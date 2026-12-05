@@ -72,7 +72,7 @@ instance uniform vec2 light_dir_xy = vec2(-0.35, -0.35);
 uniform float fill_gap_deg : hint_range(0.0, 60.0) = 12.0;
 // Floor on that gap in screen pixels: at zoom 0.25 a 12-degree gap is ~1.5 px
 // and the slots smear into a ring.
-uniform float fill_gap_min_px : hint_range(0.0, 6.0) = 2.5;
+uniform float fill_gap_min_px : hint_range(0.0, 8.0) = 3.5;
 uniform float fill_glow_strength : hint_range(0.0, 6.0) = 1.5; // was: 0.85;
 uniform float fill_crest_bias : hint_range(0.25, 6.0) = .25; // was: 2.0;
 // Brightness of an unlit slot's socket (N > 1 only), as a multiple of the rim
@@ -138,13 +138,13 @@ float sample_height(float t, float tc) {
 // arc, 0 in the gap between neighbours, AA'd at the edges. The gap is
 // `fill_gap_deg`, widened to at least `fill_gap_min_px` screen pixels, so the
 // slots stay countable at far zoom. `p_px_ang` is one screen pixel in radians
-// at this radius (from fwidth of the position, so no seam at atan's ±PI).
+// at this radius (from dFdx of the position, so no seam at atan's ±PI).
 float rim_fill_slot_body(float p_ang, float n, float p_gap_deg, float p_px_ang) {
 	float w = TAU / n;
 	float delta = p_ang - round(p_ang / w) * w;
 	float gap = max(radians(p_gap_deg), fill_gap_min_px * p_px_ang);
 	float half_body = max(w - gap, 0.0) * 0.5;
-	float aa = max(0.02, 0.5 * p_px_ang);
+	float aa = max(0.02, 0.7 * p_px_ang);
 	return 1.0 - smoothstep(half_body - aa, half_body + aa, abs(delta));
 }
 
@@ -292,7 +292,7 @@ void fragment() {
 	// the bevel. Peaks at t == tc, falls off toward whichever band edge is
 	// farther from the crest.
 	float ang = atan(p.x, -p.y); // 0 == 12 o'clock, mirrors left/right by construction
-	float px_ang = length(fwidth(p)) / max(r, 0.0001);
+	float px_ang = length(dFdx(p)) / max(r, 0.0001);
 	float lit = rim_fill_lit(ang, fill_slots, fill_gap_deg, px_ang);
 	// Sockets: every slot of an N > 1 dial that is not lit. N == 1 gets none,
 	// so the ~800 unstaked nodes of a level keep the bare rim.
@@ -303,9 +303,9 @@ void fragment() {
 	float dist_from_crest = abs(t - tc);
 	float dist_max = max(max(tc, 1.0 - tc), 0.0001);
 	float radial_w = pow(clamp(1.0 - dist_from_crest / dist_max, 0.0, 1.0), max(fill_crest_bias, 0.001));
-	// SDR socket: ring_tint (linear, <= 1) * socket_strength (< 1) stays under
-	// the bloom threshold.
-	shaded += ring_tint.rgb * (socket_strength * socket * radial_w);
+	// SDR socket: the tint clamped to 1 (the channel pulse can lift ring_tint
+	// past it) * socket_strength (< 1) stays under the bloom threshold.
+	shaded += min(ring_tint.rgb, vec3(1.0)) * (socket_strength * socket * radial_w);
 	if (lit > 0.0) {
 		// #389 — alert-tier bloom (docs/domain/hdr-color.md). fill_glow_strength
 		// (0..2) IS the stop count, so this is Emissive.at(ring_tint, stops) done
