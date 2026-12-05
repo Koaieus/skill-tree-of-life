@@ -60,11 +60,30 @@ func push(hit: HitInstance) -> void:
 	_order.insert(at, hit)
 
 
-## Every hit of [param schedule_index] in land order, landed or not: the beat
-## [HitGather] gathers, read at the beat's first landing, before any of it lands.
+## Every hit of [param schedule_index] in land order, landed or not, plus the
+## rest of its last head's landing: the hits [HitGather] gathers, read at the
+## group's first landing, before any of it lands. Ranged and melee compile one
+## index per hit, so an arrow's riders sit in later groups; they still belong
+## to its hit — the hits after the head that share its non-zero
+## [member HitInstance.hit_key], up to the next head. Their own groups then
+## hold no fresh head and gather nothing.
 func group(schedule_index: int) -> Array[HitInstance]:
 	var out: Array[HitInstance] = []
-	for hit in _order:
-		if hit.schedule_index == schedule_index:
-			out.append(hit)
+	var head: HitInstance = null
+	var end := -1
+	for i in _order.size():
+		var hit := _order[i]
+		if hit.schedule_index != schedule_index:
+			continue
+		out.append(hit)
+		end = i
+		if hit.is_head:
+			head = hit
+	if head == null or head.hit_key == 0:
+		return out
+	for i in range(end + 1, _order.size()):
+		var hit := _order[i]
+		if hit.is_head or hit.hit_key != head.hit_key:
+			break
+		out.append(hit)
 	return out

@@ -111,7 +111,10 @@ spends once per key.
   (`attack/outcome/hit_gather.gd`, #1798; ADR 0082, ADR 0083) is stage one of
   the two-stage resolver. `drain` runs it once per group per drain, over
   `queue.group(schedule_index)`: every hit of the group in land order, landed
-  or not. It gathers each fresh head; every other hit carrying `terrain_ops`
+  or not, plus the rest of its last head's landing (the following hits sharing
+  the head's non-zero `hit_key`, up to the next head). Ranged and melee compile
+  one index per hit, so without that an arrow's Heat rider would land in stage
+  two, past the land step's Catalyst conversion. It gathers each fresh head; every other hit carrying `terrain_ops`
   is fed (`HitGather.feed`), never gathered. The order inside it (admit, land,
   read, go off, generation by generation) is
   [spell-propagation.md](spell-propagation.md) § "Resolver flow", step 3b.
