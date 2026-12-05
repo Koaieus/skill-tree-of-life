@@ -1,3 +1,4 @@
+@tool
 class_name BlastVFX
 extends Node2D
 

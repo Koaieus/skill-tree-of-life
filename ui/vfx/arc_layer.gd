@@ -1,3 +1,4 @@
+@tool
 class_name ArcLayer
 extends Node2D
 
