@@ -42,6 +42,7 @@ func test_every_type_fires_under_every_preset() -> void:
 	var started := Time.get_ticks_msec()
 	for preset in _panel.Preset.values():
 		for i in _panel.type_count():
+			_panel.reset(preset)
 			var outcome: AttackOutcome = await _panel.fire(i, preset, _VOLLEY)
 			var ammo: AmmoType = _panel.type_at(i)
 			var label := "%s / %s" % [ammo.id, _panel.Preset.keys()[preset]]
@@ -57,11 +58,8 @@ func test_every_type_fires_under_every_preset() -> void:
 func _assert_preset_beat(outcome: AttackOutcome, preset: int, ammo: AmmoType, label: String) -> void:
 	var deals := not is_zero_approx(ammo.damage_scale)
 	var arrows: Array[HitInstance] = _panel.arrows_of(outcome)
-	# The panel stocks the volley up to the type's bin cap, which an element
-	# arrow scales by the attacker's starter count.
-	var mint := int(_panel._attacker.reload_yield().get(ammo.id, 0))
-	var volley := mini(_VOLLEY, ammo.stock_cap(mint))
-	assert_eq(arrows.size(), volley, "%s: the stocked volley" % label)
+	# The sandbox stocks the whole volley past the type's real bin cap.
+	assert_eq(arrows.size(), _VOLLEY, "%s: the asked-for volley" % label)
 	var gated := 0
 	var healed := 0
 	var held := 0
@@ -93,6 +91,41 @@ func test_the_tooltip_mount_follows_the_rebuilt_graph() -> void:
 		return
 	var mount: SandboxTooltipFanMount = _panel.tooltip_mount
 	assert_eq(mount.fan.graph, _panel._graph, "bound to the board on open")
-	await _panel.fire(0, _panel.Preset.NORMAL, 1)
-	assert_eq(mount.fan.graph, _panel._graph, "re-bound to the board Fire rebuilt")
+	_panel.reset(_panel.Preset.NORMAL)
+	assert_eq(mount.fan.graph, _panel._graph, "re-bound to the board Reset rebuilt")
 	assert_eq(mount.fan.get_viewport(), _panel._graph.get_viewport(), "inside the world viewport")
+
+
+## An element arrow's real bin cap (`stock_cap_reloads x mint`, 2 on a fresh
+## board) never clamps the sandbox volley.
+func test_the_volley_count_beats_an_element_bin_cap() -> void:
+	if _panel == null:
+		return
+	var fire := _type_index(&"fire")
+	assert_gt(fire, -1, "the roster carries fire")
+	var outcome: AttackOutcome = await _panel.fire(fire, _panel.Preset.NORMAL, 10)
+	assert_not_null(outcome, "fired")
+	if outcome != null:
+		assert_eq(_panel.arrows_of(outcome).size(), 10, "all ten fire arrows fly")
+
+
+## Fire keeps the board: a second type lands on the same target, carrying the
+## first volley's riders, until Reset.
+func test_fire_keeps_the_board_until_reset() -> void:
+	if _panel == null:
+		return
+	var graph: Graph = _panel._graph
+	var first: AttackOutcome = await _panel.fire(_type_index(&"fire"), _panel.Preset.NORMAL, 3)
+	var second: AttackOutcome = await _panel.fire(_type_index(&"ice"), _panel.Preset.NORMAL, 3)
+	assert_not_null(first, "first volley fired")
+	assert_not_null(second, "second volley fired on the re-armed board")
+	assert_eq(_panel._graph, graph, "Fire never rebuilt the board")
+	_panel.reset(_panel.Preset.NORMAL)
+	assert_ne(_panel._graph, graph, "Reset rebuilt it")
+
+
+func _type_index(id: StringName) -> int:
+	for i in _panel.type_count():
+		if _panel.type_at(i).id == id:
+			return i
+	return -1

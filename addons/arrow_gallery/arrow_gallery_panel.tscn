@@ -48,8 +48,14 @@ theme_override_constants/separation = 10
 [node name="FireBtn" type="Button" parent="VBox/Bar"]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "Rebuild the board under the preset and launch a real volley through BattleSystem.launch_attack."
+tooltip_text = "Launch a real volley through BattleSystem.launch_attack onto the current board; volleys stack until Reset."
 text = "▶  Fire"
+
+[node name="ResetBtn" type="Button" parent="VBox/Bar"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Rebuild the board under the preset: fresh nodes, no statuses, a live defender. Fire alone keeps the board, so volleys of different types stack."
+text = "↺  Reset"
 
 [node name="TypeLabel" type="Label" parent="VBox/Bar"]
 layout_mode = 2

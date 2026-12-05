@@ -23,7 +23,7 @@ with tabs; every tab drives the real systems. Tab scenes live under
 | Loot | `tabs/50_loot_tab.tscn` | live-edit |
 | Melee blade | `addons/melee_sandbox/` via `tabs/10_melee_tab.tscn` | live-edit |
 | Status effects (one-node bench: apply / tick / log) | `addons/status_sandbox/` via `tabs/55_status_tab.tscn` | live-edit |
-| Ranged — arrow looks (every `ammo_type_roster.tres` type, volley 1–20, board presets, fired through `BattleSystem.launch_attack` on a fresh `SandboxWorld` board per fire) | `addons/arrow_gallery/` via `tabs/11_ranged_tab.tscn`; `20_vfx_tab`'s primitive gallery stays the spell-coordinator parts catalogue and `75_outcome_tab` the recorded-replay proof for spells | live-edit |
+| Ranged — arrow looks (every `ammo_type_roster.tres` type, volley 1–20, board presets, fired through `BattleSystem.launch_attack` on a `SandboxWorld` board that persists across Fires — budgets re-armed, the quiver stocked past the type's bin cap, so volleys of different types stack — until Reset or a preset change rebuilds it) | `addons/arrow_gallery/` via `tabs/11_ranged_tab.tscn`; `20_vfx_tab`'s primitive gallery stays the spell-coordinator parts catalogue and `75_outcome_tab` the recorded-replay proof for spells | live-edit |
 | Ranged — played turn flow | — (none yet) | played |
 
 ## The load-bearing distinction: two execution modes

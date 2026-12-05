@@ -4,9 +4,9 @@ extends PanelContainer
 ## Arrow gallery: fire a volley of any [AmmoType] in the roster at a dummy, and
 ## watch it render exactly as the game draws it.
 ##
-## [b]A real launch on a sandbox board, never a hand-built outcome.[/b] Every
-## Fire builds a fresh board from the real systems (the shared
-## `sandbox_world.gd` scaffold) and goes through [method BattleSystem.launch_attack],
+## [b]A real launch on a sandbox board, never a hand-built outcome.[/b] The
+## board is built from the real systems (the shared `sandbox_world.gd`
+## scaffold) and every Fire goes through [method BattleSystem.launch_attack],
 ## so [ArrowVolleyCoordinator] draws what the game draws. Authoring an
 ## [AttackOutcome] by hand would be a second outcome producer; that is #534
 ## fork 4, and with it a per-arrow verdict mix inside one volley. Here a whole
@@ -20,6 +20,14 @@ extends PanelContainer
 ## - [b]Gained[/b]: armour plus a negative net `min_damage_taken`
 ##   ([member gained_min_damage_taken]), so the hit reclassifies to a HEAL.
 ## - [b]Crit[/b]: the attacker's `crit_chance` SET to 1.0 by a modifier.
+##
+## [b]Fire keeps the board; Reset rebuilds it.[/b] Volleys of different types
+## stack on one target (riders, statuses, damage accumulate); before each Fire
+## the attacker's turn budgets (shots per leaf, volleys, AP) are re-armed, and
+## the quiver is stocked with exactly the Volley count — past the type's real
+## bin cap, which a sandbox has no business enforcing. A preset change, or a
+## target change under a preset that arms the target, rebuilds the board: the
+## preset is board state.
 ##
 ## The type picker is filled from `ammo_type_roster.tres` at runtime, so a new
 ## arrow appears with no edit here. This tab owns the arrow LOOKS; the VFX tab's
@@ -99,6 +107,7 @@ const _FIT_MARGIN := 70.0
 @onready var _preset_list: OptionButton = %PresetList
 @onready var _target_list: OptionButton = %TargetList
 @onready var _fire_button: Button = %FireBtn
+@onready var _reset_button: Button = %ResetBtn
 @onready var _status: RichTextLabel = %StatusLabel
 
 var _roster: AmmoTypeRoster
@@ -110,6 +119,9 @@ var _attacker: Entity
 var _defender: Entity
 var _nodes: Dictionary[String, SkillNode] = {}
 var _busy: bool = false
+## The preset and target the live board was built under.
+var _board_preset: Preset = Preset.NORMAL
+var _board_target: String = _TARGETS[0]
 var _last_outcome: AttackOutcome
 var _verdict: String = ""
 
@@ -129,6 +141,9 @@ func _ready() -> void:
 	_count.min_value = 1
 	_count.max_value = MAX_VOLLEY
 	_fire_button.pressed.connect(_on_fire_pressed)
+	_reset_button.pressed.connect(_on_reset_pressed)
+	_preset_list.item_selected.connect(_on_board_choice_changed.unbind(1))
+	_target_list.item_selected.connect(_on_board_choice_changed.unbind(1))
 	_world.size_changed.connect(_layout_world)
 	tooltip_mount.attach_motion(_world_container, _pick_node_at)
 	_build_board(Preset.NORMAL)
@@ -151,9 +166,10 @@ func type_at(i: int) -> AmmoType:
 	return _types[i] if i >= 0 and i < _types.size() else null
 
 
-## Rebuild the board under [param preset] and fire [param n] arrows of roster
-## type [param type_index] at the target. Returns the committed outcome, or
-## null if nothing launched. Awaits the whole swing.
+## Fire [param n] arrows of roster type [param type_index] at the target, on
+## the live board — rebuilt first only when it was built under another
+## [param preset] / [param target_name] ([method _board_matches]). Returns the
+## committed outcome, or null if nothing launched. Awaits the whole swing.
 func fire(type_index: int, preset: Preset, n: int, target_name: String = "d_target") -> AttackOutcome:
 	var ammo := type_at(type_index)
 	if ammo == null or _busy:
@@ -161,17 +177,19 @@ func fire(type_index: int, preset: Preset, n: int, target_name: String = "d_targ
 	_busy = true
 	_refresh_status()
 	_last_outcome = null
-	_build_board(preset, target_name)
+	if not _board_matches(preset, target_name):
+		_build_board(preset, target_name)
+	_rearm()
+	var volley := clampi(n, 1, MAX_VOLLEY)
 	var quiver := _attacker.stat_board.arrows
-	var cap := ammo.stock_cap(int(_attacker.reload_yield().get(ammo.id, 0)))
-	var stocked := quiver.add(ammo.id, clampi(n, 1, MAX_VOLLEY), cap)
+	quiver.add(ammo.id, volley, quiver.stock_of(ammo.id) + volley)
 	var plan := _battle.new_plan(BattleSystem.AttackMode.RANGED, _attacker) as RangedAttackPlan
 	if plan == null or not plan.set_target(_nodes[target_name]):
-		_verdict = "[color=#ff8f6b]no ranged plan onto %s[/color]" % target_name
+		_verdict = "[color=#ff8f6b]no ranged plan onto %s — Reset the board[/color]" % target_name
 		_busy = false
 		_refresh_status()
 		return null
-	plan.ammo = [{"type": ammo.id, "count": stocked}] as Array[Dictionary]
+	plan.ammo = [{"type": ammo.id, "count": volley}] as Array[Dictionary]
 	await _battle.launch_attack(plan)
 	_verdict = _describe(_last_outcome, ammo, preset)
 	_busy = false
@@ -179,22 +197,70 @@ func fire(type_index: int, preset: Preset, n: int, target_name: String = "d_targ
 	return _last_outcome
 
 
+## Rebuild the board under [param preset] / [param target_name]: fresh nodes,
+## no statuses, a full quiver budget, a live defender.
+func reset(preset: Preset, target_name: String = _TARGETS[0]) -> void:
+	if _busy:
+		return
+	_build_board(preset, target_name)
+	_verdict = ""
+	_refresh_status()
+
+
 func _on_fire_pressed() -> void:
-	fire(_type_list.selected, _preset_list.selected as Preset, int(_count.value),
-			_TARGETS[maxi(0, _target_list.selected)])
+	fire(_type_list.selected, _selected_preset(), int(_count.value), _selected_target())
+
+
+func _on_reset_pressed() -> void:
+	reset(_selected_preset(), _selected_target())
+
+
+## The preset is board state, so picking another one shows its board at once.
+func _on_board_choice_changed() -> void:
+	if not _busy and not _board_matches(_selected_preset(), _selected_target()):
+		reset(_selected_preset(), _selected_target())
+
+
+func _selected_preset() -> Preset:
+	return maxi(0, _preset_list.selected) as Preset
+
+
+func _selected_target() -> String:
+	return _TARGETS[maxi(0, _target_list.selected)]
+
+
+## Whether the live board was built under [param preset] / [param target_name].
+## The target only matters to a preset that arms it (Held, Gained).
+func _board_matches(preset: Preset, target_name: String) -> bool:
+	if _graph == null or not is_instance_valid(_graph) or preset != _board_preset:
+		return false
+	var arms_target := preset == Preset.HELD or preset == Preset.GAINED
+	return not arms_target or target_name == _board_target
+
+
+## Hand the attacker a fresh turn's budgets without ending its turn, so volleys
+## stack on one board: shots per leaf, the volley count, action points.
+func _rearm() -> void:
+	for name_ in _nodes:
+		if name_.begins_with("a_leaf"):
+			_nodes[name_].shots_fired_this_turn = 0
+	_attacker.volleys_launched_this_turn = 0
+	_attacker.stat_board.action_points.restore_to_full()
 
 
 # ── Board ────────────────────────────────────────────────────────────────────
 
-## A fresh board per fire: statuses, stocks, shot budgets and a dead defender
-## from the last volley never leak into the next. The old one is detached
-## before the new one is named, so the two never collide.
+## A fresh board (Reset, a preset change): statuses, stocks, shot budgets and
+## a dead defender never leak across it. The old one is detached before the
+## new one is named, so the two never collide.
 func _build_board(preset: Preset, target_name: String = _TARGETS[0]) -> void:
 	for old in [_sandbox, _graph]:
 		if old != null and is_instance_valid(old):
 			old.get_parent().remove_child(old)
 			old.queue_free()
 	_nodes.clear()
+	_board_preset = preset
+	_board_target = target_name
 	_graph = _GRAPH_SCENE.instantiate() as Graph
 	_graph.name = "Graph"
 	_world_host.add_child(_graph)
@@ -302,7 +368,7 @@ func _on_attack_committed(outcome: AttackOutcome, _attacker_: Entity) -> void:
 ## An exported knob moved in the Inspector: show the new board at once.
 func _rebuild_from_knob() -> void:
 	if is_node_ready() and not _busy:
-		_build_board(_preset_list.selected as Preset, _TARGETS[maxi(0, _target_list.selected)])
+		_build_board(_selected_preset(), _selected_target())
 
 
 func _layout_world() -> void:
@@ -363,6 +429,9 @@ static func arrows_of(outcome: AttackOutcome) -> Array[HitInstance]:
 func _refresh_status() -> void:
 	if _status == null:
 		return
-	_status.text = _verdict if _verdict != "" else "Pick a type, a size and a preset, then Fire."
+	_status.text = _verdict if _verdict != "" \
+			else "Pick a type, a size and a preset, then Fire. Volleys stack until Reset."
 	if _fire_button != null:
 		_fire_button.disabled = _busy
+	if _reset_button != null:
+		_reset_button.disabled = _busy

@@ -370,14 +370,17 @@ func _on_blade_vertex_popped(defender: SkillNode, _attacker: Entity, at_pos: Vec
 	_spawn_pop_burst(at_pos, defender.get_spike_power(), color)
 
 
+## Ice cues ride the global bus, so a layer detached but not yet freed (a
+## sandbox board rebuilt this frame) still hears them: it must not spawn — an
+## effect parented off-tree never runs its `_ready`.
 func _on_ice_shattered(node: SkillNode, excess: int, _attacker: Entity) -> void:
-	if muted or node == null or not is_instance_valid(node):
+	if muted or not is_inside_tree() or node == null or not is_instance_valid(node):
 		return
 	spawn_ice_break(self, node.global_position, node.radius, excess)
 
 
 func _on_ice_held(node: SkillNode, _attacker: Entity) -> void:
-	if muted or node == null or not is_instance_valid(node):
+	if muted or not is_inside_tree() or node == null or not is_instance_valid(node):
 		return
 	spawn_ice_hold(self, node.global_position, node.radius)
 
