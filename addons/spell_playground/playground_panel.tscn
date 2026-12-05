@@ -112,15 +112,6 @@ size_flags_horizontal = 3
 text = "No spell loaded — select a SpellDef in the inspector to sync it here."
 autowrap_mode = 2
 
-[node name="HSep" type="HSeparator" parent="HBox/ControlsColumn" unique_id=169957761]
-layout_mode = 2
-
-[node name="ValuesLabel" type="RichTextLabel" parent="HBox/ControlsColumn" unique_id=2134430016]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-bbcode_enabled = true
-
 [node name="AspectSlotsRow" parent="HBox/ControlsColumn" instance=ExtResource("13_aspects")]
 unique_name_in_owner = true
 layout_mode = 2
@@ -195,6 +186,16 @@ unique_name_in_owner = true
 layout_mode = 2
 tooltip_text = "Infusion.load_of(spell): the innate load of every listed concept plus floor(points x ingest x affinity) for each one infused — what Inspector edits to an AspectIntake produce, live."
 autowrap_mode = 2
+
+[node name="HSep" type="HSeparator" parent="HBox/ControlsColumn" unique_id=169957761]
+layout_mode = 2
+
+[node name="ValuesLabel" type="RichTextLabel" parent="HBox/ControlsColumn" unique_id=2134430016]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 96)
+size_flags_vertical = 3
+bbcode_enabled = true
 
 [node name="WorldContainer" type="SubViewportContainer" parent="HBox" unique_id=1417011098]
 layout_mode = 2

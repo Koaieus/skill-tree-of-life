@@ -278,6 +278,8 @@ func _build_systems() -> void:
 	# would hand the turn to another tab's entities.
 	if _systems.turn_manager != null:
 		_systems.turn_manager.entity_root = graph
+	if _systems.armed_stack != null:
+		_systems.armed_stack.attack_plan_changed.connect(_on_stack_plan_changed)
 
 
 ## Restore the authored starting state through the REAL primitives: strip every
@@ -504,6 +506,24 @@ func _arm_plan() -> MagicAttackPlan:
 	infusion_sockets.bind(plan, _systems.armed_stack)
 	_refresh_load()
 	return plan
+
+
+## A launch's release makes the [MagicMode] level arm a fresh plan frames
+## after [method _cast]'s own re-arm found none; adopt it, so the sockets and
+## the rings follow it rather than going blank. Deferred: the stack is
+## mid-mutation when it emits, and [method _arm_plan] mutates it again.
+func _on_stack_plan_changed(plan: AttackPlan) -> void:
+	if plan is MagicAttackPlan and plan != _watched_plan:
+		_rearm_if_stale.call_deferred()
+
+
+func _rearm_if_stale() -> void:
+	if _casting or not is_inside_tree():
+		return
+	var plan: AttackPlan = _systems.armed_stack.attack_plan()
+	if plan is MagicAttackPlan and plan != _watched_plan:
+		_arm_plan()
+		_refresh_status()
 
 
 ## Follow [param plan]'s infusion and reprint the load readout. One connection at a time.

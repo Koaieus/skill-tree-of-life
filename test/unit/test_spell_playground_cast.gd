@@ -120,6 +120,22 @@ func test_casting_spends_the_caster_action_points() -> void:
 	assert_lt(ap.current, float(ap.get_value()), "launch_attack deducts the outcome's ap_cost")
 
 
+## After a launch the [MagicMode] level arms its fresh plan only once the
+## launched one is released — after the panel's own re-arm has run. The
+## infusion sockets must follow that fresh plan, not go blank.
+func test_the_infusion_sockets_rebind_to_the_plan_armed_after_a_cast() -> void:
+	# The beat clock, not the instant opt-out: the release lands frames late.
+	_panel._battle.instant_mutation = false
+	_panel.load_spell(_SPARK)
+	_panel._on_target_clicked(_node("d_hub"))
+	await _panel._cast()
+	var sockets: InfusionSockets = _panel.infusion_sockets
+	var stack: ArmedStack = _panel._systems.armed_stack
+	await wait_until(func() -> bool: return stack.attack_plan() != null and sockets.visible, 2.0)
+	assert_true(sockets.visible, "the sockets vanish after a cast")
+	assert_eq(sockets._plan, stack.attack_plan(), "bound to the plan the stack now holds")
+
+
 ## A heal that changes nothing and a cast that was REFUSED look identical from
 ## outside — both leave the board where it was. So this asserts the heal moves HP
 ## upward off a wounded node rather than asserting "no error": the panel spent a
