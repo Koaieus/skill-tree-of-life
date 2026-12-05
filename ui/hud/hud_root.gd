@@ -24,7 +24,7 @@ extends Control
 
 @onready var turn_tracker_slot: Control = %TurnTrackerSlot
 @onready var left_column_slot: Control = %LeftColumnSlot
-@onready var right_column_slot: Control = %RightColumnSlot
+@onready var right_column_slot: VBoxContainer = %RightColumnSlot
 ## Minimap | command tray | action cluster, left to right — one HBox, so the
 ## tray takes exactly the width the other two leave and can never run under
 ## End Turn.
@@ -137,10 +137,11 @@ const USABLE_RECT_INSET := 4.0
 ## The screen this HUD leaves free for world overlays, in its own canvas space
 ## (the [TooltipFan]'s, which lives beside it): the HUD's rect with each side
 ## pulled in past the furthest-reaching VISIBLE chrome docked on it — left
-## column; top strip (XP track, initiative bar, forecast); combat readout on
-## the right; command tray, action cluster, minimap and gates menu along the bottom — plus
-## [constant USABLE_RECT_INSET]. One inset per side, so it is conservative: a
-## corner the chrome leaves open is not handed out.
+## column; top strip (XP track, initiative bar, forecast); combat readout and
+## the pinned-node inspector card on the right; command tray, action cluster,
+## minimap and gates menu along the bottom — plus [constant USABLE_RECT_INSET].
+## One inset per side, so it is conservative: a corner the chrome leaves open
+## is not handed out.
 ##
 ## Computed live, not cached on `NOTIFICATION_RESIZED`: the chrome resizes on
 ## its own (the left column's cards grow as they bind) without the HUD doing
@@ -157,7 +158,7 @@ func usable_rect() -> Rect2:
 	for c: Control in [xp_track, initiative_bar, turn_forecast_strip]:
 		if c.is_visible_in_tree():
 			top = maxf(top, c.get_global_rect().end.y)
-	for c: Control in [combat_readout]:
+	for c: Control in [combat_readout, node_inspector_card]:
 		if c.is_visible_in_tree():
 			right = minf(right, c.get_global_rect().position.x)
 	for c: Control in [command_tray, action_cluster, minimap_panel, gates_menu]:

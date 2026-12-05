@@ -106,32 +106,23 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="RightColumnSlot" type="Control" parent="MarginContainer" unique_id=1978774433]
+[node name="RightColumnSlot" type="VBoxContainer" parent="MarginContainer" unique_id=1978774433]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 8
 mouse_filter = 2
+theme_override_constants/separation = 16
 
 [node name="CombatReadout" parent="MarginContainer/RightColumnSlot" unique_id=871035065 instance=ExtResource("5_combat")]
 unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -211.0
-offset_right = 0.0
-offset_bottom = 336.0
-grow_horizontal = 0
+layout_mode = 2
+size_flags_horizontal = 8
 
 [node name="NodeInspectorCard" parent="MarginContainer/RightColumnSlot" unique_id=108897864 instance=ExtResource("11_inspector")]
 unique_name_in_owner = true
 visible = false
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 490.0
-offset_bottom = 600.0
-grow_horizontal = 2
+layout_mode = 2
+size_flags_horizontal = 8
 
 [node name="BottomRow" type="HBoxContainer" parent="MarginContainer" unique_id=1568469518]
 unique_name_in_owner = true
