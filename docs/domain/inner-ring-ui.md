@@ -16,6 +16,6 @@ The surface the player sees and touches for the inner aspect ring. The ring's da
 
 ## Wearing and inspecting the build
 
-`RingSilhouette` (`ui/ring/ring_silhouette.gd`) is a pure builder from a `RingTable` and an entity's `ring_spent` to a read-only `AspectWheel`'s entries (one per aspect in ring order; a bought cell adds its tier, so depth reads) and the dominant sector for the rim. `HeroSigilCard`'s `%RingSilhouette` shows the player's build and its emblem rim takes the most-invested sector's hue. `NodeInspectorCard` shows the same silhouette for a pinned core, only while `VisionSystem` sees that core, and never the exact cells or unspent points; a non-core node, a fogged core, or a card missing either system shows no wheel.
+`RingSilhouette` (`ui/ring/ring_silhouette.gd`) is a pure builder from a `RingTable` and an entity's `ring_spent` to a read-only `AspectWheel`'s entries (one per aspect in ring order; a bought cell adds its tier, so depth reads) and the dominant sector for the rim. `RingSilhouette.arcs` turns those entries into the `RingArc` segments `HeroSigilCard`'s emblem rim draws (a floor per bought-into aspect plus a proportional share). `NodeInspectorCard` shows the same silhouette for a pinned core, only while `VisionSystem` sees that core, and never the exact cells or unspent points; a non-core node, a fogged core, or a card missing either system shows no wheel.
 
 Not built: arrow / D-pad navigation along links (mouse and Esc/confirm only).

@@ -5,6 +5,9 @@ extends Control
 ## fill exists on [GradientTexture2D] in Godot 4, so this draws N arc wedges
 ## with alpha ramping around the sweep — cheaper than a shader and just as
 ## rotatable (the parent [HeroSigilCard] spins the whole node every frame).
+##
+## Given [member arcs] it is the hero's build instead: one solid segment per
+## aspect bought into, in that aspect's hue, and hovering a segment names it.
 
 ## Authored fallback hue, in plain LDR sRGB. [method _draw] lifts it to the
 ## VALUE tier itself (#390 — a thin ring needs the full stop to read at all,
@@ -38,6 +41,19 @@ var entity_tint: Color = Color(0, 0, 0, 0):
 		segment_count = v
 		queue_redraw()
 
+## The build the rim wears, from [method RingSilhouette.arcs]; empty draws the
+## plain identity ring.
+var arcs: Array[RingArc] = []:
+	set(v):
+		arcs = v
+		queue_redraw()
+
+## Slack either side of the stroke that still counts as hovering it.
+const _HOVER_SLOP_PX := 3.0
+## Degrees of arc per polyline point of a segment.
+const _DEG_PER_POINT := 4.0
+
+
 func _ready() -> void:
 	if not resized.is_connected(queue_redraw):
 		resized.connect(queue_redraw)
@@ -62,6 +78,12 @@ func _draw() -> void:
 	var radius: float = minf(size.x, size.y) * 0.5 - ring_width * 0.5
 	if radius <= 0.0:
 		return
+	if not arcs.is_empty():
+		for arc in arcs:
+			var points := maxi(2, ceili(arc.sweep() / _DEG_PER_POINT) + 1)
+			draw_arc(center, radius, _angle(arc.start_deg), _angle(arc.end_deg), points,
+					Emissive.tint(arc.identity.tint, Emissive.VALUE), ring_width, true)
+		return
 	var lit := _lit_color()
 	for i in segment_count:
 		var t0 := float(i) / float(segment_count)
@@ -69,3 +91,26 @@ func _draw() -> void:
 		var alpha := lit.a * t0
 		var col := Color(lit.r, lit.g, lit.b, alpha)
 		draw_arc(center, radius, t0 * TAU, t1 * TAU, 2, col, ring_width, true)
+
+
+## Degrees clockwise from 12 o'clock to a `draw_arc` angle.
+func _angle(deg: float) -> float:
+	return deg_to_rad(deg) - PI / 2.0
+
+
+## The segment whose stroke is under `local_pos`, or null.
+func arc_at(local_pos: Vector2) -> RingArc:
+	var offset := local_pos - size * 0.5
+	var radius: float = minf(size.x, size.y) * 0.5 - ring_width * 0.5
+	if absf(offset.length() - radius) > ring_width * 0.5 + _HOVER_SLOP_PX:
+		return null
+	var deg := fposmod(rad_to_deg(offset.angle()) + 90.0, 360.0)
+	for arc in arcs:
+		if arc.contains(deg):
+			return arc
+	return null
+
+
+func _get_tooltip(at_position: Vector2) -> String:
+	var arc := arc_at(at_position)
+	return "%s %d" % [arc.identity.noun, arc.value] if arc != null else ""

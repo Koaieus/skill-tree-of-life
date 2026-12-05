@@ -38,6 +38,40 @@ static func entries(table: RingTable, spent: Array[StringName]) -> Array[AspectW
 	return out
 
 
+## The emblem rim as segments: one [RingArc] per entry holding anything, in
+## entry order from 12 o'clock, each followed by `gap_deg`. A segment sweeps
+## `min_arc_deg` plus its value's share of what the floors leave, so the rim is
+## always full and a one-cell aspect stays legible beside a deep one. A lone
+## aspect takes the whole rim with no gap; a floor the rim cannot afford
+## splits it evenly.
+static func arcs(entries: Array[AspectWheelEntry], min_arc_deg: float, gap_deg: float) -> Array[RingArc]:
+	var held: Array[AspectWheelEntry] = []
+	var total := 0
+	for entry in entries:
+		if entry.value > 0:
+			held.append(entry)
+			total += entry.value
+	var out: Array[RingArc] = []
+	var n := held.size()
+	if n == 0:
+		return out
+	var gap := gap_deg if n > 1 else 0.0
+	var usable := maxf(0.0, 360.0 - n * gap)
+	var floor_deg := clampf(min_arc_deg, 0.0, usable / n)
+	var spare := usable - n * floor_deg
+	var at := 0.0
+	for entry in held:
+		var arc := RingArc.new()
+		arc.id = entry.id
+		arc.identity = entry.identity
+		arc.value = entry.value
+		arc.start_deg = at
+		arc.end_deg = at + floor_deg + spare * float(entry.value) / total
+		at = arc.end_deg + gap
+		out.append(arc)
+	return out
+
+
 ## The sector holding the most bought cells (keystones included), ties broken
 ## by [constant SECTOR_ORDER]; null when nothing is bought.
 static func dominant_sector(table: RingTable, spent: Array[StringName]) -> Identity:

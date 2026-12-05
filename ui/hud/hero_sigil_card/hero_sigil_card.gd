@@ -2,8 +2,10 @@
 class_name HeroSigilCard
 extends MarginContainer
 
-## Left column, top card: class emblem (spinning ring + glyph), level badge, name +
-## class subtitle, Health as a [PoolGauge]. Also the floater-anchor origin
+## Left column, top card: class emblem (ring + glyph), level tab in the top-right
+## corner, name + class subtitle, Health as a [PoolGauge]. The emblem ring spins
+## in the hero's colour until they buy into the inner ring, then holds still as
+## their build's segments. Also the floater-anchor origin
 ## ([member float_anchor]). XP lives in [XpTrack]; `XPRow` is hidden and UNBOUND.
 ## Root is a 0-margin MarginContainer so its minimum aggregates its children. A
 ## left click emits [signal ring_requested]; the root STOPs mouse, decoration IGNOREs.
@@ -24,8 +26,6 @@ signal ring_requested
 @onready var _health_overlay: StatusOverlay = %StatusOverlay
 ## Unspent inner-ring points; hidden at zero.
 @onready var _ring_badge: Label = %RingBadge
-## The bound hero's bought ring cells as a read-only wheel.
-@onready var _silhouette: AspectWheel = %RingSilhouette
 
 ## World/UI-space anchor floaters rise from (stat gains, wounds, level-ups).
 ## A plain [Node2D] child works as a [FloaterRequest.target] unmodified —
@@ -37,12 +37,17 @@ signal ring_requested
 ## runtime-only) so it animates in the editor too, per the @tool contract.
 @export_range(0.0, 2.0, 0.01) var emblem_spin_speed: float = 0.35
 
+## Smallest sweep a bought-into aspect takes on the emblem rim. Tentative.
+@export_range(0.0, 90.0, 1.0) var min_arc_deg: float = 20.0
+## Empty arc between two rim segments. Tentative.
+@export_range(0.0, 30.0, 0.5) var arc_gap_deg: float = 6.0
+
 ## Seconds the ring badge's scale-pop lasts when a ring point is minted.
 ## Tentative, easy to change.
 @export_range(0.05, 3.0, 0.05) var badge_pulse_s: float = 0.6
 
 ## The level's ring rules, set by [method HudRoot.bind_systems]; null (a bare
-## card, a HUD fixture) leaves the silhouette empty. Setting it rebuilds.
+## card, a HUD fixture) leaves the rim plain. Setting it rebuilds.
 var ring_system: RingSystem:
 	set(v):
 		ring_system = v
@@ -74,7 +79,7 @@ func _on_gui_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if _emblem_ring != null:
+	if _emblem_ring != null and _emblem_ring.arcs.is_empty():
 		_emblem_ring.rotation += delta * emblem_spin_speed
 
 
@@ -145,19 +150,19 @@ func _on_ring_point_minted(entity: Entity) -> void:
 			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## Rebuild the wheel from the bound hero's `ring_spent`, and lend the rim the
-## dominant sector's hue (the hero's own colour while nothing is bought).
+## Rebuild the emblem rim's segments from the bound hero's `ring_spent`. A
+## segmented rim sits unrotated so its first segment starts at 12 o'clock.
 func _refresh_silhouette() -> void:
-	if _silhouette == null:
+	if _emblem_ring == null:
 		return
 	var table: RingTable = ring_system.table() if ring_system != null else null
-	if _entity == null or table == null:
-		_silhouette.bind([] as Array[AspectWheelEntry])
-		return
-	_silhouette.bind(RingSilhouette.entries(table, _entity.ring_spent))
-	var sector := RingSilhouette.dominant_sector(table, _entity.ring_spent)
-	if _emblem_ring != null:
-		_emblem_ring.entity_tint = sector.tint if sector != null else _entity.color
+	var arcs: Array[RingArc] = []
+	if _entity != null and table != null:
+		arcs = RingSilhouette.arcs(
+				RingSilhouette.entries(table, _entity.ring_spent), min_arc_deg, arc_gap_deg)
+	_emblem_ring.arcs = arcs
+	if not arcs.is_empty():
+		_emblem_ring.rotation = 0.0
 
 
 ## Paint the whole portrait — ring, sigil, fallback glyph — in the bound hero's
@@ -180,7 +185,7 @@ func _apply_entity_tint(tint: Color) -> void:
 			_emblem_glyph.remove_theme_color_override(&"font_color")
 
 
-## Set the level shown on the emblem badge. Wired by [HudRoot] to
+## Set the level shown on the corner tab. Wired by [HudRoot] to
 ## [signal XpTrack.level_display_changed] so the badge bumps on the gauge's beat
 ## rather than the instant the model levelled — and still corrects itself for a
 ## level granted outside the XP pool, which crosses no cap and beats nothing.

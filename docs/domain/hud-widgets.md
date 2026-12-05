@@ -190,12 +190,17 @@ collapsed this card to zero height inside `HudRoot`'s `LeftColumnSlot`
 that hero. The root STOPs mouse so a click never falls through to the board; every
 decorative `Control` under it IGNOREs so the click reaches the root.
 
-**The build it wears.** `%RingSilhouette`, a `read_only` `AspectWheel` over the
-emblem (under the badges, so its hub names a hovered wedge over the sigil), shows
-the hero's bought ring cells; it PASSes the mouse (hover names a wedge) and never
-accepts a click. The emblem rim takes the most-invested sector's hue, the hero's
-colour until a cell is bought. The cell table comes from `ring_system`, injected by
-`HudRoot`; without one the wheel stays empty.
+**The build it wears.** The emblem rim (`%EmblemRing`) is the build read. With
+nothing bought it is the spinning ring in the hero's colour. Once a cell is
+bought it holds still and becomes segments, one per aspect bought into, in that
+aspect's hue: `RingSilhouette.arcs` gives each `min_arc_deg` plus its tier-sum's
+share of the rest, so the rim is always full and a one-cell aspect stays legible.
+Hovering a segment tooltips the aspect and its tier sum; the ring PASSes the
+mouse and never accepts a click. The cell table comes from `ring_system`,
+injected by `HudRoot`; without one the rim stays plain.
+
+**Level.** `%LevelBadge` lives in `LevelEar`, a tab in the card's top-right
+corner, off the portrait so it never reads as one of the emblem's marks.
 
 ## MinimapPanel (`ui/hud/minimap_panel/`)
 
