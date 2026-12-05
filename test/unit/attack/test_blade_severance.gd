@@ -41,37 +41,26 @@ func _make_entity(graph: Node) -> Entity:
 	return entity
 
 
-func _set_spikes_cap(node: SkillNode, cap: float) -> void:
-	var mod := StatModifier.new()
-	mod.stat_id = &"spikes"
-	mod.operation = StatModifier.Operation.SET
-	mod.value = cap
-	node.add_local_modifier(mod)
-
-
-func _spikes_pool(node: SkillNode) -> PoolStat:
-	return node.get_combat().board().get_stat(&"spikes") as PoolStat
-
-
-## A graph with an attacker, a hostile defender, and one allocated spiked node.
-func _setup(cap: float) -> Dictionary:
+## A graph with an attacker, a hostile defender, and one allocated plain node
+## the blade strikes.
+func _setup() -> Dictionary:
 	var graph := TestWorld.create(self).graph
 	var attacker := _make_entity(graph)
 	var defender := _make_entity(graph)
 	var enemy_camp := Faction.new()
 	enemy_camp.id = &"severance_enemy"
 	defender.faction = enemy_camp
-	var spiked := _spawn_node(graph, "Spiked")
+	var struck := _spawn_node(graph, "Struck")
 	await get_tree().process_frame
 	var alloc := TestWorld.allocator_for(graph)
-	alloc.force_allocate(defender, spiked)
-	_set_spikes_cap(spiked, cap)
-	return {"graph": graph, "attacker": attacker, "defender": defender, "spiked": spiked}
+	alloc.force_allocate(defender, struck)
+	return {"graph": graph, "attacker": attacker, "defender": defender, "struck": struck}
 
 
 ## A four-vertex spine: pivot(0) - 1 - 2 - 3. Popping vertex 1 severs {2, 3},
-## which is the catastrophic single-spine case #186 exists to soften.
-func _spine_state() -> BladeState:
+## which is the catastrophic single-spine case #186 exists to soften. The
+## vertices in [param one_shot] pop on their first admitted contact.
+func _spine_state(one_shot: Array[int] = []) -> BladeState:
 	var positions: Array[Vector2] = [
 			Vector2.ZERO, Vector2(50, 0), Vector2(100, 0), Vector2(150, 0)]
 	var radii: Array[float] = [16.0, 16.0, 16.0, 16.0]
@@ -80,6 +69,8 @@ func _spine_state() -> BladeState:
 	for i in 4:
 		s.vertex_damage[i] = 3.0 + float(i)
 		s.vertex_blunting[i] = 1.0
+	for i in one_shot:
+		s.vertex_one_shot[i] = 1
 	return s
 
 
@@ -109,12 +100,11 @@ func _ev(t: float, particle_idx: int, target: SkillNode) -> BladeHitEvent:
 ## went into `dead_at` and had to be re-armed by a second gate over a second
 ## body; here it never stops being part of the blade.
 func test_a_pop_records_the_outboard_set_as_coasting_not_dead() -> void:
-	var ctx: Dictionary = await _setup(1.0)
-	var state := _spine_state()
+	var ctx: Dictionary = await _setup()
+	var state := _spine_state([1])
 	var gate := BladePopResolver.LiveGate.new(state, ctx.attacker)
 
-	assert_false(gate.admit(_ev(0.4, 1, ctx.spiked), CombatWorld.live()),
-			"the mid-spine vertex pops")
+	gate.admit(_ev(0.4, 1, ctx.struck), CombatWorld.live())
 	assert_eq(gate.result.severances.size(), 1, "one severance event")
 	var sev: BladePopResolver.Severance = gate.result.severances[0]
 	assert_eq(sev.t, 0.4, "born at the contact time, not at t=0")
@@ -226,23 +216,23 @@ func test_a_death_marks_every_incident_edge_removed() -> void:
 ## The one dropped driver: a driven neighbour that dies must stop being driven,
 ## or its corpse would be swung around by an arm it is no longer attached to.
 func test_a_dead_or_coasting_vertex_keeps_no_driver() -> void:
-	var ctx: Dictionary = await _setup(2.0)  # two pops, one defender
-	var state := _spine_state()
+	var ctx: Dictionary = await _setup()
+	var state := _spine_state([1])
 	var drivers: Array[BladeDriver] = [BladeArcDriver.new(
 			1, state.positions[0], 50.0, 0.0, TAU, _SWING)]
 	var gate := BladePopResolver.LiveGate.new(state, ctx.attacker)
-	gate.admit(_ev(0.4, 1, ctx.spiked), CombatWorld.live())
+	gate.admit(_ev(0.4, 1, ctx.struck), CombatWorld.live())
 	state.remove_vertex(1)
 	assert_eq(SwingResolve._surviving_drivers(drivers, state, gate).size(), 0,
 			"the dead driven neighbour's driver goes with it")
 
 	# And the same for a vertex that is merely coasting: alive, but no longer
 	# attached to the handle, so nothing may keep swinging it.
-	var state2 := _spine_state()
+	var state2 := _spine_state([1])
 	var drivers2: Array[BladeDriver] = [BladeArcDriver.new(
 			2, state2.positions[0], 100.0, 0.0, TAU, _SWING)]
 	var gate2 := BladePopResolver.LiveGate.new(state2, ctx.attacker)
-	gate2.admit(_ev(0.4, 1, ctx.spiked), CombatWorld.live())
+	gate2.admit(_ev(0.4, 1, ctx.struck), CombatWorld.live())
 	assert_eq(Array(gate2.result.severances[0].vertices), [2, 3], "fixture: 2 is coasting")
 	assert_eq(SwingResolve._surviving_drivers(drivers2, state2, gate2).size(), 0,
 			"a coasting vertex is not driven either")
@@ -280,27 +270,22 @@ func test_the_continuation_is_a_function_of_topology_not_of_trigger() -> void:
 
 # ---------------------------------------------------------------- acceptance 2
 
-## A coasting vertex stays ARMED: it drains a defender's spikes and pops against
-## them like any blade vertex. Only the PIVOT is exempt, and it is exempt because
-## it is the wielder's grip — #186's "the fragment's root is not exempt" is now
-## true for the plainer reason that there is no second root to exempt.
-func test_a_coasting_vertex_spends_spikes_and_is_not_exempt() -> void:
-	var ctx: Dictionary = await _setup(2.0)
-	var state := _spine_state()
+## A coasting vertex stays ARMED: it pops like any blade vertex. Only the PIVOT
+## is exempt, and it is exempt because it is the wielder's grip — #186's "the
+## fragment's root is not exempt" is now true for the plainer reason that there
+## is no second root to exempt.
+func test_a_coasting_vertex_pops_and_is_not_exempt() -> void:
+	var ctx: Dictionary = await _setup()
+	var state := _spine_state([0, 1, 2])
 	var gate := BladePopResolver.LiveGate.new(state, ctx.attacker)
-	var pool := _spikes_pool(ctx.spiked)
-	assert_eq(pool.current, 2.0, "fixture: two spikes to spend")
 
-	assert_false(gate.admit(_ev(0.3, 1, ctx.spiked), CombatWorld.live()),
-			"the mid-spine vertex pops, severing 2 and 3")
-	assert_eq(pool.current, 1.0, "one spike spent")
+	# The mid-spine vertex pops, severing 2 and 3.
+	gate.admit(_ev(0.3, 1, ctx.struck), CombatWorld.live())
 	# Vertex 2 is coasting. It arrives later and pops like anything else.
-	assert_false(gate.admit(_ev(0.6, 2, ctx.spiked), CombatWorld.live()),
-			"the coasting vertex pops rather than sailing through")
-	assert_eq(pool.current, 0.0, "and it spent the defender's remaining spikes doing it")
+	gate.admit(_ev(0.6, 2, ctx.struck), CombatWorld.live())
 	assert_eq(gate.result.vertex_pop_count(), 2, "recorded as a pop like any other")
-	# The pivot, by contrast, is exempt and spends nothing.
-	assert_true(gate.admit(_ev(0.9, 0, ctx.spiked), CombatWorld.live()),
+	# The pivot, by contrast, is exempt.
+	assert_true(gate.admit(_ev(0.9, 0, ctx.struck), CombatWorld.live()),
 			"the wielder's own grip is never popped")
 
 
@@ -308,13 +293,13 @@ func test_a_coasting_vertex_spends_spikes_and_is_not_exempt() -> void:
 ## is behind it keeps coasting. #186 had to re-root a fragment and shed a
 ## fragment-of-a-fragment for this; here it falls out of there being one state.
 func test_a_second_pop_in_the_remainder_kills_only_that_vertex() -> void:
-	var ctx: Dictionary = await _setup(2.0)
-	var state := _spine_state()
+	var ctx: Dictionary = await _setup()
+	var state := _spine_state([1, 2])
 	var gate := BladePopResolver.LiveGate.new(state, ctx.attacker)
 
-	gate.admit(_ev(0.2, 1, ctx.spiked), CombatWorld.live())
+	gate.admit(_ev(0.2, 1, ctx.struck), CombatWorld.live())
 	assert_eq(Array(gate.result.severances[0].vertices), [2, 3], "2 and 3 coast")
-	gate.admit(_ev(0.5, 2, ctx.spiked), CombatWorld.live())
+	gate.admit(_ev(0.5, 2, ctx.struck), CombatWorld.live())
 
 	assert_true(gate.result.is_dead(2, 0.5), "the coasting vertex that was hit dies")
 	assert_false(gate.result.is_dead(3, 0.9),
@@ -338,7 +323,7 @@ func test_a_second_pop_in_the_remainder_kills_only_that_vertex() -> void:
 ## the same `resolve_seed` deals different crits on the authority than a peer
 ## reproduces from the record — a desync no test of the sim itself would see.
 func test_batched_crit_rolls_equal_one_global_roll() -> void:
-	var ctx: Dictionary = await _setup(1.0)
+	var ctx: Dictionary = await _setup()
 	var attacker: Entity = ctx.attacker
 	attacker.stat_board.crit_chance.base_value = 0.5
 	const _SEED := 0x5EED_1234
@@ -349,7 +334,7 @@ func test_batched_crit_rolls_equal_one_global_roll() -> void:
 	whole.cadence = ScheduleEntry.Cadence.SWING
 	for batch in batches:
 		for key in batch:
-			whole.hits.append(_crit_hit(attacker, key, ctx.spiked))
+			whole.hits.append(_crit_hit(attacker, key, ctx.struck))
 	whole.schedule = OutcomeSchedule.compile(whole)
 	whole.crit_stream = CritRoll.stream_for(_SEED)
 	OutcomeApplier.apply(whole, CombatWorld.shadow())
@@ -364,7 +349,7 @@ func test_batched_crit_rolls_equal_one_global_roll() -> void:
 		var sub := AttackOutcome.new()
 		sub.cadence = ScheduleEntry.Cadence.SWING
 		for key in batch:
-			sub.hits.append(_crit_hit(attacker, key, ctx.spiked))
+			sub.hits.append(_crit_hit(attacker, key, ctx.struck))
 		sub.schedule = OutcomeSchedule.compile(sub)
 		sub.crit_stream = rng
 		OutcomeApplier.apply(sub, batched_world)

@@ -30,9 +30,6 @@ extends GutTest
 
 const _BOARD := preload("res://entity/default_entity_board.tres")
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
-const _SPIKE_SCENE := preload("res://skill_node/addons/defs/spike_ring_addon.tscn")
-
-const _SPIKE_POWER := 5.0
 
 
 func _spawn_node(graph: Node, nm: String) -> SkillNode:
@@ -51,29 +48,20 @@ func _make_entity(graph: Node) -> Entity:
 
 
 ## Attacker owns nothing here that the resolver reads; defender owns one
-## spiked node used as the pop target for both kills in the cascade test
-## (spikes are persistent — popping doesn't consume them, see
-## test_spike_pop.gd's test_persistent_pops_every_call).
+## plain node used as the contact target for both kills in the cascade test;
+## the pops come from the one-shot vertices, not from the node.
 func _setup() -> Dictionary:
     var graph := TestWorld.create(self).graph
     var attacker := _make_entity(graph)
     var defender := _make_entity(graph)
 
-    var spike_node := _spawn_node(graph, "Spiked")
+    var struck := _spawn_node(graph, "Struck")
     await get_tree().process_frame
 
     var alloc := TestWorld.allocator_for(graph)
-    alloc.force_allocate(defender, spike_node)
+    alloc.force_allocate(defender, struck)
 
-    var spike := _SPIKE_SCENE.instantiate() as SpikeRingAddon
-    var mod := StatModifier.new()
-    mod.stat_id = &"blade_damage"
-    mod.operation = StatModifier.Operation.ADD_BONUS
-    mod.value = _SPIKE_POWER
-    spike.local_modifiers = [mod]
-    spike_node.add_child(spike)
-
-    return {"graph": graph, "attacker": attacker, "defender": defender, "spike_node": spike_node}
+    return {"graph": graph, "attacker": attacker, "defender": defender, "struck": struck}
 
 
 ## The branchy-cycle blade described in the file header. Positions are
@@ -144,16 +132,18 @@ func test_reachable_from_pivot_removing_the_cut_vertex_orphans_everything_downst
 ## including the cycle fragment {3,4,7,8,9} coming away together once its sole
 ## gateway is gone — despite forming a cycle among themselves.
 ##
-## Since #801 the two are separate facts: a spike destroys what it touches, and
-## whatever loses its path to the handle keeps coasting.
+## Since #801 the two are separate facts: a pop destroys what it touches, and
+## whatever loses its path to the handle keeps coasting. Both popping vertices
+## are one-shot (`vertex_one_shot`): each pops on its first admitted contact.
 func test_kill_cascade_pins_dead_at_and_severances_across_two_pops() -> void:
     var ctx: Dictionary = await _setup()
     var state := _branchy_cycle_state()
+    state.vertex_one_shot[5] = 1
+    state.vertex_one_shot[2] = 1
     var gate := BladePopResolver.LiveGate.new(state, ctx.attacker)
 
-    # Pop 1: vertex 5 (branch root) at t=0.3. Kills 5, disintegrates 6.
-    assert_false(gate.admit(_ev(0.3, 5, ctx.spike_node), CombatWorld.live()),
-            "the popping contact deals no damage")
+    # Pop 1: vertex 5 (branch root, one-shot) at t=0.3. Kills 5, severs 6.
+    gate.admit(_ev(0.3, 5, ctx.struck), CombatWorld.live())
     assert_eq(gate.result.dead_at, {5: 0.3},
             "vertex 5 is destroyed — and only it")
     assert_eq(gate.result.severances.size(), 1, "one severance")
@@ -164,9 +154,9 @@ func test_kill_cascade_pins_dead_at_and_severances_across_two_pops() -> void:
     # Pop 2: vertex 2 (the true cut vertex) at t=0.6. Cuts off the branch's
     # already-dead remainder AND the entire cycle fragment {3,4,7,8,9} in one
     # stroke, since both of the cycle's attachment edges are incident to 2.
-    assert_false(gate.admit(_ev(0.6, 2, ctx.spike_node), CombatWorld.live()))
+    gate.admit(_ev(0.6, 2, ctx.struck), CombatWorld.live())
     assert_eq(gate.result.dead_at, {5: 0.3, 2: 0.6},
-            "still only the two vertices spikes actually destroyed")
+            "still only the two vertices the pops actually destroyed")
     assert_eq(gate.result.severances.size(), 2, "a second severance")
     assert_eq(Array(gate.result.severances[1].vertices), [3, 4, 7, 8, 9],
             "cutting vertex 2 takes the whole downstream cycle away, coasting")
