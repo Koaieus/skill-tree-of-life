@@ -83,15 +83,20 @@ func test_a_contact_of_an_already_popped_vertex_sets_nothing_off() -> void:
 	_prime(_f.target, 3)
 	var s := _blade()
 	s.vertex_one_shot[1] = 1  # its first admitted contact pops it
-	var heat := _heat(_f.target)
 	var gate := BladePopResolver.LiveGate.new(s, _f.attacker)
-	var hits: Array[HitInstance] = []
-	_contact(gate, s, hits, _f.cluster[1], 0.3)
-	var later := _contact(gate, s, hits, _f.target, 0.6)
-	await _land(hits)
+	var first: Array[HitInstance] = []
+	_contact(gate, s, first, _f.cluster[1], 0.3)
+	await _land(first)
 	assert_eq(gate.result.pops.size(), 1, "fixture: the one-shot contact popped the vertex")
+	var heat := _heat(_f.target)
+	var copy_t := s.vertex_t[1]
+	var hits: Array[HitInstance] = []
+	var later := _contact(gate, s, hits, _f.target, 0.6)
+	var copies := await _land(hits)
 	assert_false(later.admitted, "fixture: the popped vertex's later contact is refused")
 	assert_eq(_heat(_f.target), heat, "the Burning node keeps its Heat")
+	assert_eq(s.vertex_t[1], copy_t, "the refused contact spends nothing of the vertex's copy")
+	assert_eq(copies.size(), 0, "no copies")
 
 
 func test_a_contact_on_a_deallocated_target_sets_nothing_off() -> void:
