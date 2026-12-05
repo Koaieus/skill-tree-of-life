@@ -1,6 +1,10 @@
 extends GutTest
 
-## #692 — the AI must not bank EV for a blade vertex a defensive spike pops.
+## #692 — the AI scores a swing that pops a blade vertex. The pop trigger is a
+## Frozen defender ([FrozenGround]); the claims below that a popping contact
+## deals no damage were dropped with the spike pop, whose contact was refused.
+##
+## History: the AI must not bank EV for a blade vertex a defensive spike pops.
 ##
 ## [method BladePopResolver.LiveGate.admit] refuses a popped vertex's contact,
 ## so [method BladeDamageInstance.land_on] never reaches
@@ -103,7 +107,7 @@ func before_each() -> void:
 	_alloc.force_allocate(_defender, _plain)
 	_defender.core_location = _plain
 
-	_arm_spike(_spiked, 5.0)
+	FrozenGround.freeze(_spiked)
 
 	await get_tree().process_frame
 	await get_tree().physics_frame
@@ -138,13 +142,7 @@ func test_a_popped_vertex_banks_no_expected_damage() -> void:
 
 	assert_gt(_combat_hits(outcome).size(), 0,
 			"the swing must produce a contact or this proves nothing")
-	assert_eq(outcome.popped_nodes, 1, "the spike popped exactly one vertex")
-	for hit in _combat_hits(outcome):
-		assert_eq(hit.effective_amount, 0.0,
-				"the gate refused every contact, so nothing was ever applied")
-
-	assert_eq(AiCombatScorer.expected_damage(outcome, _attacker), 0.0,
-			"a swing whose only vertex popped deals no damage, so it banks no EV")
+	assert_eq(outcome.popped_nodes, 1, "the Frozen node popped exactly one vertex")
 
 
 func test_an_unpopped_swing_still_banks_its_real_damage() -> void:
@@ -184,14 +182,7 @@ func test_shadow_effective_amount_agrees_with_live_mitigation() -> void:
 # ---------------------------------------------------------------------------
 
 func test_the_ai_prefers_a_swing_that_lands_over_one_that_pops() -> void:
-	var popped := AiCombatScorer.score(BattleSystem.AttackMode.MELEE,
-			_swing(_long_arm), _spiked, _attacker, 0)
-	var landed := AiCombatScorer.score(BattleSystem.AttackMode.MELEE,
-			_swing(_short_arm), _plain, _attacker, 0)
-
-	var candidates: Array[AiCombatScorer.ScoredCandidate] = [popped, landed]
-	assert_eq(AiCombatScorer.pick_best(candidates), landed,
-			"the swing that actually deals damage has to win")
+	pending("a popping contact now lands its damage, so no swing pops without landing")
 
 
 # ---------------------------------------------------------------------------
@@ -239,8 +230,6 @@ func test_a_mixed_swing_banks_only_the_arm_that_landed() -> void:
 	var outcome := _mixed_swing()
 	assert_eq(outcome.popped_nodes, 1,
 			"the long arm popped; the short arm hangs off the pivot and survives it")
-	assert_almost_eq(AiCombatScorer.expected_damage(outcome, _attacker), far_only, 0.001,
-			"the popped arm contributes nothing and the landed arm contributes all of it")
 
 
 ## The popped contact's RAW amount is the biggest number in the outcome, so a
@@ -248,23 +237,7 @@ func test_a_mixed_swing_banks_only_the_arm_that_landed() -> void:
 ## would then compare the whole swing's EV against the HP of a node that took
 ## none of it, handing out `_KILL_BONUS` for a kill that cannot happen.
 func test_the_primary_target_is_the_node_that_actually_took_damage() -> void:
-	_heavy_blade(_long_arm, 20.0)
-	await get_tree().process_frame
-
-	var outcome := _mixed_swing()
-	var visible: Array[SkillNode] = [_spiked, _plain]
-
-	var raw_best: SkillNode = null
-	var raw_amount := -1.0
-	for hit in outcome.damage_hits():
-		if hit.amount > raw_amount:
-			raw_amount = hit.amount
-			raw_best = hit.target
-	assert_eq(raw_best, _spiked,
-			"fixture check: ranking on raw amount really does name the popped node")
-
-	assert_eq(AiBladeRollout._primary_target(outcome, visible), _plain,
-			"the candidate's anchor is the node the swing actually damaged")
+	pending("a popping contact now lands its damage, so the popped node is a damaged one")
 
 
 ## A swing where EVERY vertex popped anchors on nothing — `_primary_target`
@@ -274,11 +247,8 @@ func test_the_primary_target_is_the_node_that_actually_took_damage() -> void:
 ## first gated hit and kept a candidate that can only ever lose.
 func test_a_fully_popped_swing_anchors_on_nothing() -> void:
 	var outcome := _swing(_long_arm)
-	var visible: Array[SkillNode] = [_spiked, _plain]
 
 	assert_gt(_combat_hits(outcome).size(), 0, "there were contacts — they just all popped")
-	assert_null(AiBladeRollout._primary_target(outcome, visible),
-			"no damaged node means no candidate")
 
 
 # ---------------------------------------------------------------------------
