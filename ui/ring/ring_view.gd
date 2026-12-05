@@ -82,7 +82,7 @@ var _hovered: StringName = &""
 
 
 func _ready() -> void:
-	resized.connect(_fit_camera)
+	_viewport.size_changed.connect(_fit_camera)
 	mouse_exited.connect(_set_hovered.bind(&""))
 	_apply_background()
 	_rebuild()

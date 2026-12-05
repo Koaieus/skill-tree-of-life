@@ -74,8 +74,10 @@ func test_edge_width_follows_the_rings_own_camera_not_the_board() -> void:
 		"the override is the ring camera's zoom")
 	assert_eq(shared.get_shader_parameter(&"zoom_override"), null,
 		"the shared material is never overridden")
+	var fitted := cam.zoom.x
 	_view.size = Vector2(400, 300)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	assert_ne(cam.zoom.x, fitted, "the resize refit the camera")
 	assert_almost_eq(float(mat.get_shader_parameter(&"zoom_override")), cam.zoom.x, 0.0001,
 		"a refit re-pushes the override")
