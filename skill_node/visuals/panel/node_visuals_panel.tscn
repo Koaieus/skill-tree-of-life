@@ -4,7 +4,6 @@
 [ext_resource type="PackedScene" uid="uid://bqle6g2ebct0n" path="res://skill_node/visuals/node_visuals_composite.tscn" id="2_composite"]
 [ext_resource type="PackedScene" uid="uid://bkwwvwb1433d1" path="res://skill_node/visuals/inner_disk.tscn" id="3_disk"]
 [ext_resource type="PackedScene" uid="uid://dqstbewbfivft" path="res://skill_node/visuals/rim_ring.tscn" id="5_wall"]
-[ext_resource type="PackedScene" uid="uid://dgo4gx2kxagct" path="res://skill_node/visuals/rim_bonuses.tscn" id="6_rim"]
 [ext_resource type="PackedScene" uid="uid://ex5cfonh5qyp" path="res://skill_node/visuals/core_halos.tscn" id="7_halos"]
 [ext_resource type="PackedScene" uid="uid://8p2jfvxkgscr" path="res://skill_node/visuals/rune_ring.tscn" id="8_rune"]
 [ext_resource type="PackedScene" path="res://skill_node/visuals/panel/skill_node_lab.tscn" id="9_lab"]
@@ -93,16 +92,6 @@ position = Vector2(940, 90)
 
 [node name="RimRing" parent="ViewportContainer/World/RimRingSlot" unique_id=1228394251 instance=ExtResource("5_wall")]
 height_preset = 2
-
-[node name="RimBonusesSlot" type="Node2D" parent="ViewportContainer/World" unique_id=782957647]
-position = Vector2(430, 280)
-
-[node name="RimBonuses" parent="ViewportContainer/World/RimBonusesSlot" unique_id=1223461258 instance=ExtResource("6_rim")]
-rim_tone = 2
-rim_holder = 1
-fill_current = 2
-fill_max = 3
-allocated = true
 
 [node name="CoreHalosSlot" type="Node2D" parent="ViewportContainer/World" unique_id=659451673]
 position = Vector2(600, 280)
