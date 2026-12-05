@@ -35,3 +35,13 @@ func test_a_full_board_still_warns_on_a_known_stat_it_does_not_carry() -> void:
 	assert_null(board.get_stat(&"node_spikes"), "precondition: a node-only stat")
 	board.add_modifier(_modifier(&"node_spikes"))
 	assert_push_warning("no stat for id node_spikes")
+
+
+## The pop budget is gone: no def declares its stats and the default board
+## carries none of them.
+func test_the_pop_budget_stats_are_not_defined_and_not_on_the_default_board() -> void:
+	for id: StringName in [&"spikes", &"node_spikes", &"spike_regen", &"blunting"]:
+		assert_null(StatRegistry.get_def(id), "no StatDef for %s" % id)
+	var board := load("res://entity/default_entity_board.tres") as EntityStatBoard
+	for id: StringName in [&"spikes", &"spike_regen", &"blunting"]:
+		assert_null(board.get_stat(id), "the default board carries no %s" % id)

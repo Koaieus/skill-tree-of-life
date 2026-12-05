@@ -149,6 +149,14 @@ func test_a_version_14_file_is_refused() -> void:
 	assert_eq(SaveFile.from_bytes(bytes).load_result, SaveFile.LoadResult.VERSION_MISMATCH)
 
 
+## A v15 file's boards name `spikes`, `spike_regen` and `blunting`, stats this
+## build no longer defines, so it is refused.
+func test_a_version_15_file_is_refused() -> void:
+	var bytes := _sample().to_bytes()
+	bytes.encode_u32(SaveFile.VERSION_OFFSET, 15)
+	assert_eq(SaveFile.from_bytes(bytes).load_result, SaveFile.LoadResult.VERSION_MISMATCH)
+
+
 func test_a_version_below_the_oldest_loadable_is_a_version_mismatch() -> void:
 	var bytes := _sample().to_bytes()
 	bytes.encode_u32(SaveFile.VERSION_OFFSET, SaveFile.MIN_FORMAT_VERSION - 1)
