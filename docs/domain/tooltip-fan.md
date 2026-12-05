@@ -16,7 +16,11 @@ Hovering a `SkillNode` sprouts panels from it along circuit-trace lines (the
   lit).
 - **HP is just a panel** in the fan with keep-open-when-damaged retraction logic.
 - **Skin and mod-row are "which packed scene to instantiate"** (glass vs. holo),
-  not an enum baked into one scene.
+  not an enum baked into one scene. Both skins are a `FusedPanel`:
+  `ui/theme/holo_panel.tscn` (teal + scanlines) on the hover surfaces — every
+  fan panel, the spell tooltip, the node inspector — and
+  `ui/theme/glass_panel.tscn` (calm navy, no scanlines) everywhere else. Each
+  look is one shared `*_panel_material.tres`; pinned by `test_panel_skins.gd`.
 
 | Knob | Lives on |
 |---|---|
@@ -104,8 +108,8 @@ presets, participation toggles, play-in/erase/loop/hover — goes through the re
   in both directions — deliberately, since it is an authoring surface, not the
   shipped read.
 - **`FanPanel`** (`ui/tooltip_fan/fan_panel.gd`) — thin wrapper
-  around a hand-placed skin child (`FusedPanel` or `HoloPanel`, swapped by
-  editing which scene is instanced under it, not a runtime enum). Forwards a
+  around a hand-placed `FusedPanel` skin child (holo by default; the look is
+  swapped by editing which scene is instanced under it, not a runtime enum). Forwards a
   single `glow` (0..1) to whichever skin is present. A **peer of `FanTrace`**:
   owns a readable `progress` and `play_in()` / `play_out()` returning a `Tween`
   (scale+fade reveal, cubic ease-out). Drives its content rows' `set_progress`
@@ -433,8 +437,8 @@ knob meant to be tuned from that scene. `fan.tscn` instances each concrete unit
 without editable children, so the driver's per-frame writes to `%Trace` stay
 off-disk (the serialization invariant above).
 
-The skin's z-sandwich (`HoloPanel` `z = -1` / content `z = 0` / `ScanlineOverlay`
-`z = +1`) is asserted by `test/unit/ui/test_fan_scene.gd`.
+The skin's z-sandwich (skin `z = -1` / content `z = 0`; the holo skin draws its
+own scanlines) is asserted by `test/unit/ui/test_fan_scene.gd`.
 
 ## Open
 

@@ -1,25 +1,28 @@
 @tool
 class_name FusedPanel
 extends ColorRect
-## Fused "Arcane Terminal" panel: dark fill with optional gradient, animated
-## scanlines, per-edge glow, hairline border, and sharp corner AA.
-## Combines a dark, readable fill, gradient and border with HoloPanel's
-## scanlines, glow edge and CRT aesthetic.
+## The house panel: dark fill with gradient, optional animated scanlines,
+## per-edge glow, hairline border, sharp corner AA. One shader, two looks; the
+## look is which packed scene a site instances (docs/domain/tooltip-fan.md):
+## - `glass_panel.tscn` — calm navy gradient, no scanlines; the static UI.
+## - `holo_panel.tscn` — teal fill + scanlines; the hover surfaces (tooltip
+##   fan, spell tooltip, node inspector).
 ##
-## #391 split the shader's uniforms in two. Genuinely per-panel values (this
-## node's rect [member ColorRect.size], [member glow], [member glow_edges],
-## [member glow_energy], and since #1771 [member glow_color],
+## Each look's constant uniforms (fill, gradient, scanlines, glow width,
+## corner) live in ONE shared [ShaderMaterial] `.tres` —
+## `glass_panel_material.tres` / `holo_panel_material.tres` — retuned in the
+## inspector there. Every instance of a look shares that object, so a look
+## batches into one draw call (`.claude/rules/rendering-performance.md`);
+## never author an inline material on a skin node.
+##
+## Genuinely per-panel values (this node's rect [member ColorRect.size],
+## [member glow], [member glow_edges], [member glow_energy], [member glow_color],
 ## [member border_color], [member border_width]) are exported here and ride
-## `instance uniform` / `set_instance_shader_parameter` on ONE shared
-## [ShaderMaterial] ([method _shared_material]) — so every panel that doesn't
-## author its own material batches into one draw call, tinted or not.
-## Everything else that is constant across every panel scene (fill, gradient,
-## scanlines, glow width, corner) is baked into that shared material instead of
-## being an `@export` here: the point of #391 is that those can no longer drift
-## per-panel, so removing the knob is what makes the uniformity structural,
-## not just a convention. Retune them by editing [method _shared_material].
-## #1771 (owner, 2026-11-05) partly reverses that for exactly the three tint
-## knobs, whose defaults are the values the shared material used to bake.
+## `instance uniform` / `set_instance_shader_parameter`, so tinting one panel
+## never breaks its look's batch.
+
+## The look a bare `FusedPanel.new()` (no scene, no material) falls back to.
+const GLASS_MATERIAL: ShaderMaterial = preload("res://ui/theme/glass_panel_material.tres")
 
 # --- Edge glow (per-panel) ---
 
@@ -72,7 +75,7 @@ extends ColorRect
 
 func _ready() -> void:
 	if material == null:
-		material = _shared_material()
+		material = GLASS_MATERIAL
 	resized.connect(_push_size)
 	_push_size()
 	_push_instance(&"glow", glow)
@@ -88,40 +91,8 @@ func _push_size() -> void:
 
 
 ## Per-panel values ride the instance-uniform interface — set on THIS
-## CanvasItem, not on the (possibly shared) material — so panels sharing
-## [method _shared_material] don't fight over one object's uniform state.
+## CanvasItem, not on the shared look material — so panels sharing one look
+## don't fight over one object's uniform state.
 func _push_instance(param: StringName, value: Variant) -> void:
 	set_instance_shader_parameter(param, value)
 
-
-## One [ShaderMaterial], lazily built and cached at the class level, carrying
-## every constant-across-every-panel uniform. The three tint knobs are not
-## here since #1771 — they're instance uniforms, pushed per panel. Every
-## [FusedPanel] that doesn't author its own `material` override in its scene
-## shares this exact object,
-## so they batch into one draw call (`.claude/rules/rendering-performance.md`)
-## instead of each paying for a separate unbatchable material.
-static var _cached_material: ShaderMaterial = null
-
-static func _shared_material() -> ShaderMaterial:
-	if _cached_material == null:
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://ui/theme/fused_panel.gdshader")
-		mat.set_shader_parameter(&"fill_color", Color(0.06, 0.13, 0.17, 0.85))
-		mat.set_shader_parameter(&"gradient_color_b", Color(0.039, 0.043, 0.075, 0.95))
-		mat.set_shader_parameter(&"gradient_angle_deg", 158.0)
-		# #391 collapsed gradient_mix to one shared value; the fan's core_panel
-		# was the only scene that had turned it on (1.0), the rest were at the
-		# script's old default (0.0) only because nobody had touched the knob.
-		# Picking core_panel's value means every panel now gets the richer
-		# gradient fill uniformly, rather than flattening the one panel that
-		# used it — worth an eyeball pass on id_chip_panel/addons_panel.
-		mat.set_shader_parameter(&"gradient_mix", 1.0)
-		mat.set_shader_parameter(&"scanline_pitch", 1.6)
-		mat.set_shader_parameter(&"scanline_speed", 0.35)
-		mat.set_shader_parameter(&"scanline_intensity", 0.09)
-		mat.set_shader_parameter(&"glow_width", 2.0)
-		mat.set_shader_parameter(&"corner_radius", 13.0)
-		mat.set_shader_parameter(&"glow_corner_softness", 0.35)
-		_cached_material = mat
-	return _cached_material

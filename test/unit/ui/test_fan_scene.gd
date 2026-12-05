@@ -3,7 +3,7 @@ extends GutTest
 ## Tooltip V2 (#226/#314) — structural checks on `fan.tscn`, the ONE fan scene
 ## that replaced the three occupancy-class variants: the converged layout
 ## (no overlap, clear of the zoom-scaled node + Roots obstacle), the
-## z-sandwich (HoloPanel z=-1 / content z=0 / ScanlineOverlay z=+1), and trace
+## z-sandwich (skin z=-1 / content z=0), and trace
 ## self-consistency. All geometric, none a screenshot — see #226's report for
 ## what stays
 ## editor-judgment (final placement/prettiness) vs. what's asserted here.
@@ -156,10 +156,7 @@ func test_z_sandwich_is_set_up_on_every_content_panel() -> void:
 		var skin := panel.get_skin()
 		if skin == null:
 			continue
-		assert_eq(skin.z_index, -1, "%s: skin (HoloPanel) must be z=-1" % panel.name)
-		var overlay := panel.get_node_or_null("ScanlineOverlay")
-		if overlay != null:
-			assert_eq(overlay.z_index, 1, "%s: ScanlineOverlay must be z=+1" % panel.name)
+		assert_eq(skin.z_index, -1, "%s: skin must be z=-1" % panel.name)
 		var content := panel.get_node_or_null("Content")
 		if content != null:
 			assert_eq(content.z_index, 0, "%s: content must be z=0" % panel.name)

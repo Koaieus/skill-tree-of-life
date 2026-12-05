@@ -1,23 +1,10 @@
-[gd_scene format=3 uid="uid://cepou0jp2dr5y"]
+[gd_scene load_steps=3 format=3 uid="uid://cepou0jp2dr5y"]
 
-[ext_resource type="Script" uid="uid://p1nhm0xv1xns" path="res://ui/theme/holo_panel.gd" id="1_script"]
-[ext_resource type="Shader" uid="uid://cxvn17hc7s0ax" path="res://ui/theme/holo_panel.gdshader" id="2_shader"]
+[ext_resource type="Script" uid="uid://dslh8d8gygiio" path="res://ui/theme/fused_panel.gd" id="1_script"]
+[ext_resource type="Material" path="res://ui/theme/holo_panel_material.tres" id="2_mat"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_holo"]
-resource_local_to_scene = true
-shader = ExtResource("2_shader")
-shader_parameter/size = Vector2(300, 120)
-shader_parameter/tint_color = Color(0.35, 0.85, 0.95, 0.12)
-shader_parameter/corner_radius = 13.0
-shader_parameter/scanline_pitch = 3.14159
-shader_parameter/scanline_speed = 0.35
-shader_parameter/scanline_intensity = 0.09
-shader_parameter/glow_color = Color(0.4, 0.95, 1, 1)
-shader_parameter/glow = 0.0
-shader_parameter/glow_edges = 15
-
-[node name="HoloPanel" type="ColorRect"]
-material = SubResource("ShaderMaterial_holo")
+[node name="FusedPanel" type="ColorRect"]
+material = ExtResource("2_mat")
 offset_right = 300.0
 offset_bottom = 120.0
 mouse_filter = 2

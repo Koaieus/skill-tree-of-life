@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://cv28pc70yp3ll"]
 
 [ext_resource type="Script" uid="uid://do7fy25hnjypk" path="res://ui/hud/xp_track/xp_track.gd" id="1_script"]
-[ext_resource type="PackedScene" path="res://ui/theme/fused_panel.tscn" id="2_glass"]
+[ext_resource type="PackedScene" path="res://ui/theme/glass_panel.tscn" id="2_glass"]
 [ext_resource type="PackedScene" uid="uid://cpht4m7pu7b2h" path="res://ui/gauges/pool_gauge.tscn" id="3_gauge"]
 [ext_resource type="PackedScene" path="res://ui/hud/xp_track/xp_delta_chip.tscn" id="4_chip"]
 [ext_resource type="PackedScene" uid="uid://3a11l7dmup02" path="res://ui/hud/xp_track/level_up_flourish.tscn" id="5_flourish"]

@@ -1,14 +1,13 @@
 extends GutTest
 
 ## Tooltip V2 (#159, #303): FanPanel wraps whichever skin Control is hand-placed
-## as its first child (FusedPanel/HoloPanel — swap by editing the child, per
-## #215's "which packed scene" decision, not a runtime enum) and forwards a
-## single `glow` knob per skin type. Since #303, FanPanel is a peer of
-## FanTrace: a readable `progress` plus self-driven `play_in()` / `play_out()
-## -> Tween`. See docs/domain/tooltip-fan.md.
+## as its first child — a FusedPanel from `holo_panel.tscn` or
+## `glass_panel.tscn`, swapped by editing the child per #215's "which packed
+## scene" decision, not a runtime enum — and forwards a single `glow` knob to
+## it. Since #303, FanPanel is a peer of FanTrace: a readable `progress` plus
+## self-driven `play_in()` / `play_out() -> Tween`. See docs/domain/tooltip-fan.md.
 
 const _SCENE := preload("res://ui/tooltip_fan/fan_panel.tscn")
-const _HOLO_SCENE := preload("res://ui/theme/holo_panel.tscn")
 
 
 func _make() -> FanPanel:
@@ -18,36 +17,18 @@ func _make() -> FanPanel:
 	return panel
 
 
-func test_default_skin_is_the_hand_placed_fused_panel() -> void:
+func test_default_skin_is_the_holo_look() -> void:
 	var panel := _make()
 	await get_tree().process_frame
-	assert_true(panel.get_skin() is FusedPanel, "fan_panel.tscn ships a FusedPanel skin by default")
+	var skin := panel.get_skin() as FusedPanel
+	assert_not_null(skin, "fan_panel.tscn ships a FusedPanel skin")
+	if skin == null:
+		return
+	assert_same(skin.material, load("res://ui/theme/holo_panel_material.tres"),
+		"the fan's default skin wears the holo look")
 
 
-func test_swapping_the_skin_child_to_holo_is_picked_up() -> void:
-	var panel := _make()
-	await get_tree().process_frame
-	var glass := panel.get_skin()
-	panel.remove_child(glass)
-	autofree(glass)
-	var holo := _HOLO_SCENE.instantiate()
-	panel.add_child(holo)
-	assert_true(panel.get_skin() is HoloPanel, "swapping the child scene swaps the resolved skin")
-
-
-func test_glow_forwards_to_holo_panel_directly() -> void:
-	var panel := _make()
-	await get_tree().process_frame
-	var glass := panel.get_skin()
-	panel.remove_child(glass)
-	autofree(glass)
-	var holo := _HOLO_SCENE.instantiate() as HoloPanel
-	panel.add_child(holo)
-	panel.glow = 0.7
-	assert_almost_eq(holo.glow, 0.7, 0.001, "HoloPanel.glow reads FanPanel.glow directly")
-
-
-func test_glow_forwards_to_the_default_fused_panel_directly() -> void:
+func test_glow_forwards_to_the_default_skin_directly() -> void:
 	var panel := _make()
 	await get_tree().process_frame
 	panel.glow = 0.5

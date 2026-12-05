@@ -1,14 +1,14 @@
 shader_type canvas_item;
 
-// Arcane Terminal fused panel: dark fill with optional gradient, animated
-// scanlines, per-edge glow, hairline border, and sharp corner AA.
-// Combines a dark, readable fill, gradient and border with HoloPanel's
-// scanlines, glow edge and CRT aesthetic. Size is pushed from
+// The house panel shader: dark fill with optional gradient, optional animated
+// scanlines, per-edge glow, hairline border, and sharp corner AA. Hosts both
+// looks — glass_panel_material.tres (calm, no scanlines) and
+// holo_panel_material.tres (teal + scanlines); see FusedPanel.gd. Size is pushed from
 // FusedPanel.gd on _ready/resize since canvas_item shaders don't know
 // Control rect size.
 
 // Per-panel — see FusedPanel.gd (#391): rides set_instance_shader_parameter
-// on ONE shared ShaderMaterial rather than a separate material per panel, so
+// on ONE shared ShaderMaterial per look rather than a material per panel, so
 // batching survives. Genuinely varies per instance: panel footprint, the
 // glow selection/intensity, which edges glow, the glow's HDR energy, and
 // (#1771) the glow hue and the border's colour and width.

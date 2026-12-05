@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://c55r5i8obie7o"]
 
 [ext_resource type="Script" uid="uid://cmqrr204ve447" path="res://ui/hud/combat_readout/combat_readout_card.gd" id="1_fwysd"]
-[ext_resource type="PackedScene" path="res://ui/theme/fused_panel.tscn" id="2_xgr62"]
+[ext_resource type="PackedScene" path="res://ui/theme/glass_panel.tscn" id="2_xgr62"]
 
 [node name="CombatReadoutCard" type="MarginContainer" unique_id=1766223615]
 offset_right = 105.0

@@ -2,9 +2,9 @@
 class_name FanPanel
 extends Node2D
 ## Reusable circuit-fan tooltip panel (#223, epic #159). Wraps whatever skin
-## Control is hand-placed as its first child — a [FusedPanel] or [HoloPanel]
-## instance, authored in-scene like every other panel use in
-## `ui/` — and forwards a single `glow` knob to it. Skin choice is "which
+## Control is hand-placed as its first child — a [FusedPanel] instanced from
+## `holo_panel.tscn` (the fan's look) or `glass_panel.tscn`, authored in-scene
+## like every other panel use in `ui/` — and forwards a single `glow` knob to it. Skin choice is "which
 ## packed scene is instanced as the child", per #215 — not a runtime enum
 ## FanPanel owns; swap it the same way you'd swap any other panel skin, by
 ## editing the child. See docs/domain/tooltip-fan.md.
@@ -14,8 +14,7 @@ extends Node2D
 ## returning a [Tween] to `await` — same contract, same scale+fade reveal it
 ## always rendered, just self-driven instead of puppeted by FanUnit.
 
-## Normalized glow (0..1), forwarded per skin type: directly to [HoloPanel]'s
-## own `glow` or directly to [FusedPanel]'s `glow`.
+## Normalized glow (0..1), forwarded directly to the skin [FusedPanel]'s `glow`.
 @export_range(0.0, 1.0, 0.01) var glow: float = 0.3:
 	set(v):
 		glow = v
@@ -147,9 +146,8 @@ func has_content() -> bool:
 	return true
 
 
-## The skin scene hand-placed somewhere under this node — whichever of the
-## swappable skins ([HoloPanel] / [FusedPanel]) is found first, searched
-## breadth-first.
+## The skin hand-placed somewhere under this node — the first [FusedPanel]
+## found, searched breadth-first. Both looks are a [FusedPanel].
 ##
 ## Matches on skin TYPE, not on "first Control child" or "direct child". The
 ## positional version silently mis-resolved any panel that authored its
@@ -166,7 +164,7 @@ func get_skin() -> Control:
 
 static func _find_skin(root: Node) -> Control:
 	for child in root.get_children():
-		if child is HoloPanel or child is FusedPanel:
+		if child is FusedPanel:
 			return child as Control
 	for child in root.get_children():
 		var found := _find_skin(child)
@@ -181,8 +179,6 @@ func _push_glow() -> void:
 		return
 	if skin is FusedPanel:
 		(skin as FusedPanel).glow = glow
-	elif skin is HoloPanel:
-		(skin as HoloPanel).glow = glow
 
 
 ## Applies the current [member progress] as a cubic-ease-out scale

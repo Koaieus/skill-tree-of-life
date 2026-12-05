@@ -15,9 +15,9 @@ extends FusedPanel
 ## minimum size, this node sizes itself to it (floored at [member min_size]),
 ## and the content (full-rect anchored) re-centres automatically.
 ##
-## The base class IS the skin choice — it was HoloPanel before the #345
-## migration landed the whole fan on FusedPanel, and flipping the base class
-## migrates every panel that uses this script, no scene edits needed.
+## The look comes from the material `panel_base.tscn` authors on this node:
+## the shared `holo_panel_material.tres`, the fan's hover look. Every fan panel
+## inherits it, so they all batch with the other holo surfaces.
 ##
 ## [member min_size] is the pre-bind envelope authored in the scene — the
 ## footprint the static fan-overlap test measures, and the floor the panel

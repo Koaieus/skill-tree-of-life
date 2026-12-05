@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cv81a0y70nvs2"]
 
-[ext_resource type="PackedScene" path="res://ui/theme/fused_panel.tscn" id="1_glass"]
+[ext_resource type="PackedScene" path="res://ui/theme/glass_panel.tscn" id="1_glass"]
 [ext_resource type="Script" uid="uid://c8f7j8x7kxgg6" path="res://ui/hud/minimap_panel/minimap_panel.gd" id="3_panel"]
 [ext_resource type="Script" uid="uid://dw553wnqashv8" path="res://ui/hud/minimap_panel/minimap_graph_layer.gd" id="4_graph"]
 [ext_resource type="Shader" uid="uid://c258ore5pj5e1" path="res://ui/hud/minimap_panel/minimap_fog.gdshader" id="5_fog"]

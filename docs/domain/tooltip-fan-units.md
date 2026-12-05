@@ -194,8 +194,8 @@ not assumed). Envelope sized to the worst case: 8 modifier leaves
 **Gold skin exception — intended, not rendered.** The core panel is meant to
 read gold, because the core is the entity's identity and must not read as just
 another readout. Nothing renders that today: `core_panel.tscn` sets no
-`FanPanel.glow_tint`, and neither shipped skin (`FusedPanel`, `HoloPanel`) reads
-the tint — both light monochrome — so the core panel shows the default skin.
+`FanPanel.glow_tint`, and neither shipped look (holo, glass — both a `FusedPanel`)
+reads the tint — both light monochrome — so the core panel shows the default skin.
 
 `bind` renders: `PanelHeader` as the core class's `display_name`, core HP as a
 numeric `StatValueRow` (never a bar), then one row per flattened leaf of

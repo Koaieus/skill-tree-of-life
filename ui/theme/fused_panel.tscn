@@ -1,9 +1,0 @@
-[gd_scene load_steps=2 format=3]
-
-[ext_resource type="Script" path="res://ui/theme/fused_panel.gd" id="1_script"]
-
-[node name="FusedPanel" type="ColorRect"]
-offset_right = 300.0
-offset_bottom = 120.0
-mouse_filter = 2
-script = ExtResource("1_script")

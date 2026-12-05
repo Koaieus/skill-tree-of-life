@@ -1,13 +1,13 @@
 [gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://ui/tooltip_fan/fan_panel.gd" id="1_script"]
-[ext_resource type="PackedScene" path="res://ui/theme/fused_panel.tscn" id="2_glass"]
+[ext_resource type="PackedScene" path="res://ui/theme/holo_panel.tscn" id="2_holo"]
 [ext_resource type="PackedScene" uid="uid://cjwsps8ttexc" path="res://ui/tooltip_fan/panel_header.tscn" id="3_header"]
 
 [node name="FanPanel" type="Node2D"]
 script = ExtResource("1_script")
 
-[node name="FusedPanel" parent="." instance=ExtResource("2_glass")]
+[node name="FusedPanel" parent="." instance=ExtResource("2_holo")]
 offset_left = -90.0
 offset_top = -40.0
 offset_right = 90.0

@@ -1,5 +1,4 @@
-// Shared rounded-rect helpers for the Arcane Terminal panel skins
-// (fused_panel.gdshader, holo_panel.gdshader).
+// Shared rounded-rect helpers for the panel shaders (fused_panel, slab_panel).
 //
 // Parameter names are deliberately underscore-prefixed: Godot's shader codegen
 // rewrites *uniform tokens* even inside included function bodies, so a param

@@ -1,28 +1,12 @@
 [gd_scene format=3 uid="uid://bqwejggu0vmvu"]
 
 [ext_resource type="Script" uid="uid://o718jijcnvdq" path="res://ui/tooltip_fan/fan_panel.gd" id="1_script"]
-[ext_resource type="Shader" uid="uid://cplgl06jsyxbn" path="res://ui/theme/fused_panel.gdshader" id="2_qt2rc"]
+[ext_resource type="Material" path="res://ui/theme/holo_panel_material.tres" id="2_holo"]
 [ext_resource type="Script" uid="uid://cjhdneidxrmsp" path="res://ui/tooltip_fan/panels/panel_content.gd" id="3_content"]
 [ext_resource type="Script" uid="uid://dslh8d8gygiio" path="res://ui/theme/fused_panel.gd" id="3_qt2rc"]
 [ext_resource type="PackedScene" uid="uid://cjwsps8ttexc" path="res://ui/tooltip_fan/panel_header.tscn" id="4_header"]
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_u38nb"]
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_p4ij2"]
-shader = ExtResource("2_qt2rc")
-shader_parameter/fill_color = Color(0.06, 0.13, 0.17, 0.85)
-shader_parameter/gradient_color_b = Color(0.039, 0.043, 0.075, 0.95)
-shader_parameter/gradient_angle_deg = 158.0
-shader_parameter/gradient_mix = 1.0
-shader_parameter/scanline_pitch = 1.6
-shader_parameter/scanline_speed = 0.35
-shader_parameter/scanline_intensity = 0.09
-shader_parameter/glow_color = Color(0.4, 0.95, 1, 1)
-shader_parameter/glow_width = 2.0
-shader_parameter/border_color = Color(0.47, 0.55, 0.75, 0.16)
-shader_parameter/border_width = 1.0
-shader_parameter/corner_radius = 13.0
-shader_parameter/glow_corner_softness = 0.35
 
 [node name="PanelBase" type="Node2D" unique_id=351688314]
 script = ExtResource("1_script")
@@ -44,7 +28,7 @@ theme_override_styles/panel = SubResource("StyleBoxEmpty_u38nb")
 
 [node name="FusedPanel" type="ColorRect" parent="PanelContainer" unique_id=525977820]
 z_index = -1
-material = SubResource("ShaderMaterial_p4ij2")
+material = ExtResource("2_holo")
 instance_shader_parameters/glow = 0.3
 instance_shader_parameters/glow_edges = 15
 instance_shader_parameters/glow_energy = 1.0

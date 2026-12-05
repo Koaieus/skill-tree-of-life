@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://yo62frcatw28" path="res://ui/hud/action_cluster/action_cluster.gd" id="1_script"]
 [ext_resource type="PackedScene" uid="uid://cpht4m7pu7b2h" path="res://ui/gauges/pool_gauge.tscn" id="2_gauge"]
 [ext_resource type="PackedScene" uid="uid://b3prak7x5n2yc" path="res://ui/end_turn_button/end_turn_button.tscn" id="3_endturn"]
-[ext_resource type="PackedScene" path="res://ui/theme/fused_panel.tscn" id="4_glass"]
+[ext_resource type="PackedScene" path="res://ui/theme/glass_panel.tscn" id="4_glass"]
 [ext_resource type="Shader" uid="uid://kwbk1ysay5bw" path="res://ui/gauges/pool_gauge.gdshader" id="5_ouo7o"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_aibx0"]

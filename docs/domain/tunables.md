@@ -49,6 +49,9 @@ still a knob: their value is the default.
   exported HDR float (`docs/domain/hdr-color.md`).
 - **Per-instance shader variation** → `modulate` / UV / `INSTANCE_CUSTOM`,
   never a per-node uniform (`docs/domain/rendering-performance.md`).
+- **A panel look's fill, gradient, scanlines, corner** → its shared
+  `ui/theme/{glass,holo}_panel_material.tres`, tuned in the inspector; per-panel
+  tint rides `FusedPanel`'s instance-uniform exports.
 - **A value several consumers must agree on** (a router and the thing that
   rebuilds its params by hand) → one owner exports it and the others read it
   from there; a second copy is the drift, not the knob.

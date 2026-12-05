@@ -54,7 +54,8 @@ func test_values_set_in_the_tree_push_live() -> void:
 
 ## "Batching holds": no per-node material is ever authored — an untouched panel
 ## carries no material of its own before `_ready`, and a tinted panel shares
-## the very same material object as an untouched one once both are in the tree.
+## the very same material object (the glass look) as an untouched one once both
+## are in the tree.
 func test_tinting_keeps_the_one_shared_material() -> void:
 	var plain := FusedPanel.new()
 	assert_null(plain.material, "an untouched panel authors no material of its own")
@@ -64,6 +65,6 @@ func test_tinting_keeps_the_one_shared_material() -> void:
 	tinted.border_width = _TINT_WIDTH
 	_add(plain)
 	_add(tinted)
-	var shared := FusedPanel._shared_material()
+	var shared := load("res://ui/theme/glass_panel_material.tres")
 	assert_same(plain.material, shared, "untouched panel rides the shared material")
 	assert_same(tinted.material, shared, "tinted panel still rides the same shared material")

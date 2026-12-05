@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://ui/hud/gates_menu/gates_menu.gd" id="1_script"]
-[ext_resource type="PackedScene" path="res://ui/theme/fused_panel.tscn" id="3_glass"]
+[ext_resource type="PackedScene" path="res://ui/theme/glass_panel.tscn" id="3_glass"]
 
 [node name="GatesMenu" type="VBoxContainer"]
 custom_minimum_size = Vector2(220, 0)

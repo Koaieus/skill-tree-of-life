@@ -47,11 +47,12 @@ func test_active_card_tints_its_fused_panel_and_inactive_resets() -> void:
 
 
 ## Batching holds: no card authors its own material — the panel uses the one
-## shared FusedPanel material.
+## shared glass look material.
 func test_card_panel_shares_the_fused_material() -> void:
 	var card := _MAGIC.instantiate()
 	add_child_autofree(card)
 	var panel := _panel_of(card)
 	if panel == null:
 		return
-	assert_same(panel.material, FusedPanel._shared_material(), "the card panel rides the shared material")
+	assert_same(panel.material, load("res://ui/theme/glass_panel_material.tres"),
+		"the card panel rides the shared glass material")

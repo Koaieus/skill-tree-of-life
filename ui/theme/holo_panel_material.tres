@@ -1,6 +1,16 @@
 [gd_resource type="ShaderMaterial" load_steps=2 format=3]
 
-[ext_resource type="Shader" path="res://ui/theme/holo_panel.gdshader" id="1_shader"]
+[ext_resource type="Shader" uid="uid://cplgl06jsyxbn" path="res://ui/theme/fused_panel.gdshader" id="1_shader"]
 
 [resource]
 shader = ExtResource("1_shader")
+shader_parameter/fill_color = Color(0.06, 0.13, 0.17, 0.85)
+shader_parameter/gradient_color_b = Color(0.039, 0.043, 0.075, 0.95)
+shader_parameter/gradient_angle_deg = 158.0
+shader_parameter/gradient_mix = 1.0
+shader_parameter/scanline_pitch = 1.6
+shader_parameter/scanline_speed = 0.35
+shader_parameter/scanline_intensity = 0.09
+shader_parameter/glow_width = 2.0
+shader_parameter/corner_radius = 13.0
+shader_parameter/glow_corner_softness = 0.35
