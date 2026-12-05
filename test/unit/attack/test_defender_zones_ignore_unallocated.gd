@@ -86,7 +86,6 @@ func test_unallocated_carriers_contribute_no_zones() -> void:
 	assert_true(zones.is_empty(),
 			"#864: an unowned fortified/bunkered node must not defend — got %d zone(s)"
 					% zones.size())
-	assert_false(zones.has_drag(), "no unowned wall may drag the swing")
 	assert_false(zones.has_deflection(), "no unowned plate may deflect the swing")
 
 

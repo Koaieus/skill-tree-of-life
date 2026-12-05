@@ -250,7 +250,7 @@ func test_a_bunker_shatter_is_predicted_and_its_defender_is_marked() -> void:
 ## same trap `test_bunker_break_live.gd` documents for its floppy fixture).
 func test_a_plate_shows_in_the_previewed_arc() -> void:
 	await _setup(Vector2.from_angle(_TURNS * TAU) * _SPACING)
-	_grant_deflect(_blocker)
+	var plate := _grant_deflect(_blocker)
 	var plan := await _arm()
 
 	plan.refresh_prediction()
@@ -270,6 +270,21 @@ func test_a_plate_shows_in_the_previewed_arc() -> void:
 	for i in prediction.trajectory.samples.size():
 		assert_eq(prediction.trajectory.samples[i], twin.last_trajectory.samples[i],
 				"deflected sample %d must be identical" % i)
+
+	# Teeth: the plate really moved the arc. Without it, the same selection
+	# swings free and parts company with the deflected preview somewhere.
+	_blocker.remove_local_modifier(plate)
+	await get_tree().physics_frame
+	var free_plan := _twin_plan()
+	free_plan.refresh_prediction()
+	var free := free_plan.prediction()
+	assert_null(free.obstacles, "fixture: the plate's removal must take")
+	var differs := false
+	for i in mini(free.trajectory.samples.size(), prediction.trajectory.samples.size()):
+		if free.trajectory.samples[i] != prediction.trajectory.samples[i]:
+			differs = true
+			break
+	assert_true(differs, "the plate must push the previewed arc off its free path")
 
 
 # ── acceptance 4: the prediction IS the resolve ──────────────────────────────
