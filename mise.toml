@@ -24,7 +24,7 @@ pipx = "latest"
 # lint-house-rules, lint-gdscript-warnings) are
 # stdlib-only and want nothing newer than 3.7 — pinned so `mise install` is the
 # whole setup, not because the version is delicate.
-python = "3.14"
+python = "3.15"
 
 # Project board identifiers — consumed by `.mise/tasks/gh-project`.
 [env]
