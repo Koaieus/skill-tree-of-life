@@ -9,9 +9,9 @@ extends GutTest
 ## coincident at t=0, so the outcome does not depend on physics-server sync),
 ## widened to a second arm at a second radius: a full swing sweeps a complete
 ## TAU circle, so the only way to give one arm a target the OTHER arm cannot
-## also reach is to put the two targets on different-radius circles. Edges
-## never pop anything, so the long arm's edge sweeping over the short arm's
-## target is inert.
+## also reach is to put the two targets on different-radius circles. An
+## edge contact never pops a vertex, so the long arm's edge sweeping over the
+## short arm's target pops nothing.
 
 const _BOARD := preload("res://entity/default_entity_board.tres")
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
@@ -96,7 +96,7 @@ func _swing(arm: SkillNode) -> AttackOutcome:
 
 
 # ---------------------------------------------------------------------------
-# The arithmetic statement
+# One arm: a Frozen contact pops, a plain one does not
 # ---------------------------------------------------------------------------
 
 func test_a_frozen_contact_pops_exactly_one_vertex() -> void:
@@ -140,7 +140,7 @@ func test_shadow_effective_amount_agrees_with_live_mitigation() -> void:
 
 
 # ---------------------------------------------------------------------------
-# The mixed swing — one arm pops, the other lands
+# The mixed swing — both arms land, only the one on ice pops
 # ---------------------------------------------------------------------------
 
 ## Everything above swings ONE arm. A two-arm blade pops only the arm whose
@@ -226,8 +226,8 @@ func test_an_orphaned_vertex_is_not_counted_as_a_loss() -> void:
 ## coasting pass and stays true under #801, where severance becomes a constraint
 ## removal inside one sim and there is no second pass to name.
 ##
-## Geometry: the coincident Frozen node is deallocated and thawed so the blade actually ROTATES
-## before it pops (the fixture's targets sit on the arms at t=0, which would pop
+## Geometry: the coincident Frozen node is deallocated and thawed so the blade
+## actually ROTATES before it pops (the fixture's targets sit on the arms at t=0, which would pop
 ## at t≈0.008 with no separation speed and leave the remainder sitting still).
 ## IcedFar sits a quarter turn round at the long arm's radius; the outboard
 ## vertex separates there at t≈0.383 and coasts out through the third quadrant.
