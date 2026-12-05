@@ -15,8 +15,10 @@ extends Control
 ## [InfusionPickMode] is on the branch, repainted on [signal ArmedStack.changed]
 ## — so every close path (a pick, Esc, right-click, a launch, a graph click)
 ## hides it for free. Its `picked` is [method InfusionPickMode.pick] (an
-## aspect pick closes it; an element pick keeps it open, its wedges rebound to
-## the new counts); its `dismissed` pops the mode.
+## pick closes it, an element pick too); its `dismissed` pops the mode, as does a
+## left-click outside the wheel that lands on no socket (a socket's own click
+## toggles or switches the chooser itself). An element chooser also offers a
+## "none" wedge ([constant InfusionChoices.CLEAR]) while its field is forged.
 ##
 ## Flanking the arc stand the forge's two element sockets — %ShapeSocket (the
 ## crystal) left of it, %RideSocket right of it, so the arc keeps its centre
@@ -355,8 +357,27 @@ func _on_wheel_picked(id: StringName) -> void:
 	_rebind_open_field()
 
 
-## An element chooser stays open across its picks and clears: rebind its
-## wedges to the counts the write left.
+## A left-click outside the open wheel closes it — never consumed, so it still
+## reaches what is under it. A socket's own click is left to its toggle.
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT) or not _wheel.visible:
+		return
+	var open := _open()
+	if open == null:
+		return
+	var at: Vector2 = event.global_position
+	var rect := _wheel.get_global_rect()
+	if at.distance_to(rect.get_center()) <= _wheel.radius_px:
+		return
+	for s in _sockets + [_shape_socket, _ride_socket]:
+		if s.get_global_rect().has_point(at):
+			return
+	open.pop_self()
+
+
+## Rebind an open element chooser's wedges to the counts a write left (a clear
+## from the socket's right-click while its chooser is open).
 func _rebind_open_field() -> void:
 	var open := _open()
 	if open != null and open.socket < 0 and _wheel.visible and _plan != null:

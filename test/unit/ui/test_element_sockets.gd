@@ -222,29 +222,81 @@ func _armed() -> PlayerInputController:
 	return ctl
 
 
-func test_a_ride_socket_click_opens_its_chooser_and_picks_step_it() -> void:
-	var ctl := _armed()
+func _click(sockets: InfusionSockets, at: Vector2) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = true
+	ev.position = at
+	ev.global_position = at
+	sockets._input(ev)
+
+
+func _open_ride(ctl: PlayerInputController) -> InfusionSockets:
 	var plan := ctl.armed_stack.attack_plan() as MagicAttackPlan
-	assert_not_null(plan, "precondition: magic armed")
 	var sockets: InfusionSockets = _SOCKETS_SCENE.instantiate()
 	add_child_autofree(sockets)
 	sockets.bind(plan, ctl.armed_stack)
-	var points := plan.infusion.points.duplicate()
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = true
 	sockets.socket(RIDE)._gui_input(ev)
+	return sockets
+
+
+func test_a_ride_socket_click_opens_its_chooser_and_each_pick_closes_it_and_steps() -> void:
+	var ctl := _armed()
+	var plan := ctl.armed_stack.attack_plan() as MagicAttackPlan
+	assert_not_null(plan, "precondition: magic armed")
+	var points := plan.infusion.points.duplicate()
+	var sockets := _open_ride(ctl)
 	var picker := ctl.armed_stack.find(InfusionPickMode) as InfusionPickMode
 	assert_not_null(picker, "the ride socket's click opens a chooser")
 	assert_eq(picker.socket, RIDE, "on the ride field")
 	assert_true(sockets.wheel().visible, "the wheel shows")
 	assert_eq(sockets.wheel().entry_count(), ElementRoster.shared().elements.size(), "the roster's elements")
 	sockets.wheel().picked.emit(&"fire")
+	assert_eq(plan.infusion.ride_points, 1, "one pick, one point")
+	assert_null(ctl.armed_stack.find(InfusionPickMode), "an element pick closes the chooser")
+	assert_false(sockets.wheel().visible, "the wheel hides")
+	var again := ctl.armed_stack.find(MagicMode) as MagicMode
+	again.toggle_socket(RIDE)
 	sockets.wheel().picked.emit(&"fire")
 	assert_eq(plan.infusion.ride_element, &"fire", "the ride forged")
-	assert_eq(plan.infusion.ride_points, 2, "two picks, two points")
-	assert_not_null(ctl.armed_stack.find(InfusionPickMode), "an element pick keeps the chooser open")
+	assert_eq(plan.infusion.ride_points, 2, "a re-pick after reopening steps the points")
 	assert_eq(plan.infusion.points, points, "the aspects untouched")
+
+
+func test_the_chooser_offers_a_clear_wedge_only_when_forged_and_it_clears_and_closes() -> void:
+	var ctl := _armed()
+	var plan := ctl.armed_stack.attack_plan() as MagicAttackPlan
+	assert_false(InfusionChoices.field_entries(plan, RIDE).any(
+			func(e: AspectWheelEntry) -> bool: return e.id == InfusionChoices.CLEAR),
+			"nothing forged: no clear wedge")
+	plan.set_ride(&"fire", 2)
+	var sockets := _open_ride(ctl)
+	assert_eq(sockets.wheel().entry_count(), ElementRoster.shared().elements.size() + 1, "a clear wedge joins")
+	var clear: AspectWheelEntry = InfusionChoices.field_entries(plan, RIDE).filter(
+			func(e: AspectWheelEntry) -> bool: return e.id == InfusionChoices.CLEAR).front()
+	assert_true(clear.is_pickable(), "pickable")
+	sockets.wheel().picked.emit(InfusionChoices.CLEAR)
+	assert_eq(plan.infusion.ride_points, 0, "the ride is cleared")
+	assert_eq(plan.infusion.ride_element, &"", "no forged ride element")
+	assert_null(ctl.armed_stack.find(InfusionPickMode), "and the chooser closes")
+
+
+func test_a_click_outside_the_wheel_closes_it_but_a_socket_or_the_wheel_does_not() -> void:
+	var ctl := _armed()
+	var sockets := _open_ride(ctl)
+	var wheel := sockets.wheel()
+	_click(sockets, wheel.get_global_rect().get_center())
+	assert_not_null(ctl.armed_stack.find(InfusionPickMode), "a click on the wheel leaves it open")
+	var s := sockets.socket(RIDE)
+	_click(sockets, s.get_global_rect().get_center())
+	assert_not_null(ctl.armed_stack.find(InfusionPickMode), "a click on a socket is the socket's to toggle")
+	_click(sockets, wheel.get_global_rect().end + Vector2(500, 500))
+	assert_null(ctl.armed_stack.find(InfusionPickMode), "a click elsewhere closes the chooser")
+	_click(sockets, Vector2(9999, 9999))
+	assert_null(ctl.armed_stack.find(InfusionPickMode), "closing twice is harmless")
 
 
 # ── The readout follows an element socket's hover ───────────────────────────

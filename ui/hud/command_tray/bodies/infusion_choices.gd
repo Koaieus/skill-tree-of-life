@@ -11,16 +11,23 @@ extends RefCounted
 const SHAPE_SOCKET := -2
 ## The ride socket's index: not one of the aspect sockets.
 const RIDE_SOCKET := -3
-
+## The id of an element chooser's "none" wedge: picking it clears the socket.
+const CLEAR := &"__clear"
 
 
 ## Pick element [param id] in element socket [param field] ([constant SHAPE_SOCKET]
 ## or [constant RIDE_SOCKET]): a fresh element forges one point, a re-pick of
 ## the one already there one more, never past its offer ([method field_entries]'
-## `value`). A greyed entry is a no-op. True iff the pick was taken.
+## `value`); [constant CLEAR] empties the socket. A greyed entry is a no-op. True iff the pick was taken.
 static func pick_element(plan: MagicAttackPlan, field: int, id: StringName) -> bool:
 	if plan == null or plan.spell == null:
 		return false
+	if id == CLEAR:
+		if field == SHAPE_SOCKET:
+			plan.set_shape(&"", 0)
+		else:
+			plan.set_ride(&"", 0)
+		return true
 	var entry: AspectWheelEntry = null
 	for e in field_entries(plan, field):
 		if e.id == id:
@@ -52,7 +59,8 @@ static func default_of(spell: SpellDef, field: int) -> StringName:
 
 
 ## The wedges element socket [param field] offers: every [ElementRoster]
-## element, in roster order. `value` = the element's count less what the OTHER
+## element, in roster order, then a [constant CLEAR] wedge while something is
+## forged here. `value` = the element's count less what the OTHER
 ## socket spends on it ([method Infusion.spent_on] less this socket's own),
 ## `checked` = forged here, `mark` = adds / replaces against [method default_of]
 ## (none against an empty default), `disabled_reason` = the ride refused by the
@@ -91,6 +99,10 @@ static func field_entries(plan: MagicAttackPlan, field: int) -> Array[AspectWhee
 		elif entry.value <= 0:
 			entry.disabled_reason = "no %s left" % element.identity.noun
 		out.append(entry)
+	if forged[1] > 0:
+		var none := AspectWheelEntry.new(CLEAR, null, 0)
+		none.hub_text = "clear" if default_element == null else "clear (back to %s)" % default_element.identity.noun
+		out.append(none)
 	return out
 
 

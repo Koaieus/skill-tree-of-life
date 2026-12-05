@@ -5,9 +5,10 @@ extends ArmedMode
 ## the [TargetMode] above it), opened by [method MagicMode.toggle_socket]. It
 ## mirrors [SpellPickMode] — seat-local, never on the wire, never seen by the
 ## AI. Its one plan write is [method pick]'s — [method MagicAttackPlan.set_socket]
-## on an aspect socket (and close), [method InfusionChoices.pick_element] on an
-## element socket (and stay open); every other close (a pop on Esc or right-click, a graph click, a spell swap,
-## this player's launch) leaves the plan as it was. Every close tolerates the
+## on an aspect socket, [method InfusionChoices.pick_element] on an element
+## socket — and either closes it; every other close (a pop on Esc or
+## right-click, a click outside, a graph click, a spell swap, this player's
+## launch) leaves the plan as it was. Every close tolerates the
 ## chooser already being gone.
 
 var magic: MagicMode
@@ -40,14 +41,12 @@ func on_popped() -> void:
 
 ## Socket [param id] here ([method MagicAttackPlan.set_socket]) and close. On
 ## an element socket (a negative [member socket]) the pick is
-## [method InfusionChoices.pick_element] and the chooser stays open, so a
-## re-pick steps the points; it closes as any chooser does.
+## [method InfusionChoices.pick_element]; reopening and re-picking steps its points.
 func pick(id: StringName) -> void:
 	var plan := magic.plan() as MagicAttackPlan
 	if socket < 0:
 		InfusionChoices.pick_element(plan, socket, id)
-		return
-	if plan != null:
+	elif plan != null:
 		plan.set_socket(socket, id)
 	pop_self()
 
