@@ -22,6 +22,8 @@ extends Node2D
 @export var allocation_label: String = "Allocation":
 	set(value):
 		allocation_label = value
+		if _bound_node == null:
+			return
 		_rebuild_rows()
 		_apply_progress()
 
