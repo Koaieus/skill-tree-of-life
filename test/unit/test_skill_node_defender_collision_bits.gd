@@ -124,3 +124,15 @@ func _grant_drag(sn: SkillNode) -> StatModifier:
 	m.value = 1.0
 	sn.add_local_modifier(m)
 	return m
+
+
+## `swing_drag` is not a stat and layer 2 is nobody's defender bit: Bunker's
+## `deflection` is the only defender stat a node publishes, on layer 3. Layers
+## are not renumbered, so layer 2 is simply left unused (literal on purpose).
+func test_swing_drag_is_gone_and_a_bunker_sets_only_the_deflect_layer() -> void:
+	assert_null(StatRegistry.get_def(&"swing_drag"), "swing_drag is no longer a registered stat")
+	add_child(_node)
+	_node.add_child(_BUNKER_SCENE.instantiate())
+	await get_tree().physics_frame
+	assert_false(_node.get_collision_layer_value(2), "layer 2 is unused: no drag bit")
+	assert_true(_node.get_collision_layer_value(3), "bunker's deflection sets layer 3")
