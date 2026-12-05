@@ -69,19 +69,6 @@ var vertex_node: Array[SkillNode] = []
 ## wrong here). [BladeHitScan] reads this to stamp each [BladeHitEvent]'s
 ## contact speed.
 var speed_history: Array[PackedFloat32Array] = []
-## Per-particle blunting — how much of a spiked defender's remaining `spikes`
-## pool this vertex drains on contact, and the threshold it must fully clear to
-## pop (#778). The defensive counterpart of [member vertex_damage], filled the
-## same way: zeroed in build(), then each slot written by the caller from the
-## source SkillNode's get_local_value(&"blunting") (wielder board baseline
-## merged with any node-local [SpikeRingAddon] grant).
-##
-## Zero means UNFILLED, not "blunting 0" — a 0 would drain nothing and pop
-## nothing, which is not a state any node can author. Callers that build a
-## state without naming source nodes (fixtures, characterization tests) simply
-## leave the array zeroed, and [method BladePopResolver.LiveGate._blunting_for]
-## falls back to the `blunting` [StatDef]'s own default.
-var vertex_blunting: PackedFloat32Array
 ## Per-particle coefficient of restitution against a deflecting plate: the
 ## share of a disc's approach speed along the plate normal it leaves with. 0 —
 ## every plain vertex — is the position-based, inelastic contact; a Bunker
@@ -235,8 +222,6 @@ static func build(
 	s.vertex_damage = PackedFloat32Array()
 	s.vertex_damage.resize(positions_.size())  # zero-init; caller fills per-vertex
 	s.vertex_node.resize(positions_.size())  # null-init; caller fills per-vertex
-	s.vertex_blunting = PackedFloat32Array()
-	s.vertex_blunting.resize(positions_.size())  # zero-init == unfilled; see the member
 	s.vertex_restitution = PackedFloat32Array()
 	s.vertex_restitution.resize(positions_.size())
 	s.vertex_t = PackedInt32Array()

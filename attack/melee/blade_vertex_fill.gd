@@ -15,9 +15,9 @@ extends RefCounted
 ## merged with node-local modifiers, e.g. a spike). Index-paired with
 ## [constant STATE_ARRAYS]; anything that lints "what a vertex reads" reads
 ## this list.
-const VERTEX_STATS: Array[StringName] = [&"blade_damage", &"blunting"]
+const VERTEX_STATS: Array[StringName] = [&"blade_damage"]
 ## The [BladeState] array each of [constant VERTEX_STATS] lands in.
-const STATE_ARRAYS: Array[StringName] = [&"vertex_damage", &"vertex_blunting"]
+const STATE_ARRAYS: Array[StringName] = [&"vertex_damage"]
 
 
 ## Optional `(node: SkillNode, stat_id: StringName) -> Array[ModifierBins]`:

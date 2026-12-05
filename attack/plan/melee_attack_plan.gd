@@ -1041,7 +1041,7 @@ func prediction() -> SwingResult:
 ##
 ## [b]The seed is deliberately NOT stamped.[/b] A preview runs on the unstamped
 ## (0) crit stream; the committed swing stamps a fresh one. Pops and shatters do
-## not read damage — a pop is spike pool vs. blunting, a shatter is strain — so
+## not read damage — a pop is a one-shot vertex or Frozen ground, a shatter is strain — so
 ## the two agree in every ordinary case. They can part only where a crit-driven
 ## kill cascades and changes a later defender's board mid-swing. That is one
 ## more entry on the list of accepted mispredicts, not a reason to show the

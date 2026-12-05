@@ -141,8 +141,7 @@ func ownership_bit(viewer: Entity) -> int:
 	return SkillNode.Ownership.HOSTILE
 
 
-## Defensive spike magnitude — read at melee land time by
-## [BladePopResolver.LiveGate]. Delegates to the real node on a shadow too,
+## Defensive spike magnitude — sizes the pop burst. Delegates to the real node on a shadow too,
 ## deliberately: [method SkillNode.get_spike_power] sums the local modifiers of
 ## the [SpikeRingAddon]s attached to the node, and [b]addons are not combat
 ## state[/b] — no attack attaches or detaches one mid-swing. Same standing

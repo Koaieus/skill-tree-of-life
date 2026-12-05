@@ -135,7 +135,7 @@ func snap_on_ice() -> void:
 ## The gate, decided once — by the gather as this contact's beat opens, by a
 ## status rider landing ahead of it or by its [method land_on], whichever asks
 ## first (the gather, on a fresh resolve) — so `admit`'s
-## "exactly once per event" holds and a spike pops once. The gate takes the
+## "exactly once per event" holds and a vertex pops once. The gate takes the
 ## world rather than the resolved target slice: it reads the slice of each
 ## blade CONTACT's node (`_event.target`) — a pop is decided against the node
 ## the vertex swept into.
@@ -146,21 +146,13 @@ func resolve_gate(world: CombatWorld) -> void:
 	if _gate.admit(_event, world):
 		admitted = true
 		# An admitted contact may still pop its vertex (a one-shot vertex lands,
-		# then dies): the hit carries that pop as a refused spike contact does;
-		# a clone of it carries none ([method HitGather._clone]).
+		# then dies): the hit carries that pop; a clone of it carries none
+		# ([method HitGather._clone]).
 		var landed_pop := _gate.last_pop()
 		if landed_pop != null:
 			popped_vertex = landed_pop.defender
-		return
-	# A refusal is either "target already dead / vertex already popped" —
-	# nothing to say, #502's "no dud for melee" — or THIS contact popping a
-	# spike, which is a cue. Only the gate can tell the two apart, so it
-	# reports the pop it just made and the hit carries it; see
-	# [member HitInstance.popped_vertex] for why it is recorded here rather
-	# than announced inside the gate (#536).
-	var pop := _gate.last_pop()
-	if pop != null:
-		popped_vertex = pop.defender
+	# A refusal is a dead target or a dead vertex: it carries no pop, and
+	# melee's refusal is not a dud.
 
 
 ## Melee's refusal is not a dud (#502 — [member HitInstance.gated] stays

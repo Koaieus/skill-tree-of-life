@@ -348,8 +348,8 @@ func get_emblem() -> Variant:
 
 
 ## The carrier's owner's turn start: [method Entity._apply_turn_upkeep] calls
-## this once per addon on every owned node, in its per-node pass ahead of the
-## spike regen, on host and mirror alike. Never on a temporary addon. No-op.
+## this once per addon on every owned node, in its per-node pass, on host and
+## mirror alike. Never on a temporary addon. No-op.
 func on_turn_start() -> void:
 	pass
 

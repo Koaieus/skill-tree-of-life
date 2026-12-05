@@ -3,48 +3,40 @@ extends RefCounted
 
 ## Blade vertex "pop" resolution. Given the raw BladeHitEvents from a swing
 ## scan, decides which of the ATTACKER's own blade vertices are killed — each
-## pop kills the one vertex: a full `blunting` drain of the defender's `spikes`
-## pool, a one-shot vertex's first landed contact, or a landed touch on a node
-## still Frozen after its riders ([method LiveGate.snap]) — and records the
+## pop kills the one vertex: a one-shot vertex's first landed contact, or a
+## landed touch on a node still Frozen after its riders ([method LiveGate.snap])
+## — and records the
 ## vertices that kill orphaned from the handle as a coasting severance, never
 ## as dead. The result is a RECORD, not a solver. [LiveGate] is
 ## the single implementation of these predicates; the AI/preview estimate runs
 ## it against a shadow [CombatWorld]. See docs/domain/melee-blade-internals.md
 ## "Spike pop".
 
-## Per-pop record. `t` is the contact time; `defender` is the spiked node that
-## popped `particle_idx`; `position` is where to play the pop VFX.
-## `blunting_spent` is how much of the defender's `spikes` pool this contact
-## drained — always the popping vertex's full `blunting` (a partial drain
-## never pops, so it never reaches [method LiveGate._kill] / mints a Pop).
+## Per-pop record. `t` is the contact time; `defender` is the node whose
+## contact popped `particle_idx`; `position` is where to play the pop VFX.
 class Pop extends RefCounted:
 	var particle_idx: int
 	## The severed EDGE's index into [member BladeState.edges] when this record
 	## is an edge break, else -1. Exactly one of `particle_idx` / `edge_idx` is
 	## set, mirroring [BladeHitEvent]'s own convention.
 	##
-	## [b]Nothing produces one today[/b] — [method LiveGate._sever_edge] is the
-	## bunker-break seam and has no caller until the bunker lands. Under ADR 0005 a spike
-	## never breaks an edge, so a spike drain can no longer mint an edge Pop; the
-	## record shape is kept because a bunker break needs exactly it, and needs to
-	## reach the replay as a cue the same way a vertex pop does.
+	## [method LiveGate._sever_edge] mints one when a rigid blade breaks against
+	## a bunker ([SwingResolve]); it reaches the replay as a cue the same way a
+	## vertex pop does.
 	var edge_idx: int = -1
 	var t: float
 	var defender: SkillNode
 	var position: Vector2
-	var blunting_spent: float
 
 	func _init(
 			particle_idx_: int,
 			t_: float,
 			defender_: SkillNode,
-			blunting_spent_: float,
 			edge_idx_: int = -1) -> void:
 		particle_idx = particle_idx_
 		edge_idx = edge_idx_
 		t = t_
 		defender = defender_
-		blunting_spent = blunting_spent_
 		position = defender_.global_position if defender_ != null else Vector2.ZERO
 
 
@@ -136,8 +128,8 @@ class LiveGate extends RefCounted:
 	var _attacker: Entity
 	## The [Pop] the LAST [method admit] made, or null if it made none. Cleared
 	## on entry to every [method admit], so it answers "did THIS contact pop?" —
-	## which is the one thing a false return cannot say on its own (a dead
-	## target and a spike pop both refuse). [BladeDamageInstance] reads it to
+	## an admitted contact may carry a pop (a one-shot vertex), a refused one
+	## never does. [BladeDamageInstance] reads it to
 	## stamp [member HitInstance.popped_vertex]; see that member for why the cue
 	## is recorded rather than emitted from here.
 	var _last_pop: Pop = null
@@ -161,20 +153,9 @@ class LiveGate extends RefCounted:
 	var _adjacency: Dictionary = {}
 	var _adjacency_built: bool = false
 
-	## `vertex_blunting` is an OPTIONAL particle_idx -> blunting override,
-	## consulted BEFORE the state's own
-	## [member BladeState.vertex_blunting] array. Production never passes it:
-	## both blade-build call sites fill the array from each source node's
-	## `get_local_value(&"blunting")`, so the [SpikeRingAddon] raise to 2
-	## reaches [method admit] end to end. The dict stays as the seam for a
-	## fixture that wants to pin one vertex's blunting against a hand-built
-	## state it never populated. See [method _blunting_for] for the full chain.
-	var _vertex_blunting: Dictionary
-
-	func _init(state: BladeState, attacker: Entity, vertex_blunting: Dictionary = {}) -> void:
+	func _init(state: BladeState, attacker: Entity) -> void:
 		_state = state
 		_attacker = attacker
-		_vertex_blunting = vertex_blunting
 
 	## The [Pop] this gate's most recent [method admit] produced, or null.
 	func last_pop() -> Pop:
@@ -189,7 +170,10 @@ class LiveGate extends RefCounted:
 	## once per event, in true time order — mutates `result` when a contact
 	## turns out to be a live pop.
 	##
-	## [param world] selects which world the allocation / ownership / spike
+	## A vertex contact on a live allocated node is always admitted; a refusal
+	## is only a dead target or a dead vertex, and carries no pop.
+	##
+	## [param world] selects which world the allocation / Frozen
 	## reads come from. Required, not defaulted, for the same reason
 	## [method OutcomeApplier.apply]'s is — a nullable world hides an implicit
 	## live branch inside a gate whose whole job is to read one specific world.
@@ -217,14 +201,12 @@ class LiveGate extends RefCounted:
 		# other (its root is not exempt, because there is no second root).
 		if ev.particle_idx == _state.pivot_index:
 			return true
-		if not _admit_spikes(ev, node, real_node, w):
-			return false
 		# A one-shot vertex: its first admitted contact lands, then the vertex
 		# dies at that contact's `t`, so every later contact is refused above.
 		# The admitted contact carries the pop ([method last_pop]).
 		var idx := ev.particle_idx
 		if idx < _state.vertex_one_shot.size() and _state.vertex_one_shot[idx] != 0:
-			_kill(idx, ev.t, real_node, 0.0)
+			_kill(idx, ev.t, real_node)
 		return true
 
 	## Whether [param slice] ([param node]'s) reads an Ice band answered by a
@@ -240,7 +222,7 @@ class LiveGate extends RefCounted:
 	## beat opened ([method admit] noted it), at its `t` because that node
 	## [param defender] is still Frozen after the contact's terrain riders: the post-rider read ([method FrozenAdmits.read_in])
 	## asks, since this gate decides as the beat opens, before any rider lands.
-	## No drain check. The pivot keeps its exemption; an edge contact or a
+	## The pivot keeps its exemption; an edge contact or a
 	## vertex already dead (a one-shot vertex [method admit] killed) pops
 	## nothing. Returns the [Pop], or null.
 	func snap(ev: BladeHitEvent, defender: SkillNode) -> Pop:
@@ -250,44 +232,12 @@ class LiveGate extends RefCounted:
 			return null  # not Frozen as the beat opened: a contact that freezes it pops nothing
 		if ev.particle_idx == _state.pivot_index or result.is_dead(ev.particle_idx, ev.t):
 			return null
-		_kill(ev.particle_idx, ev.t, defender, 0.0)
+		_kill(ev.particle_idx, ev.t, defender)
 		return _last_pop
 
-	## The defender's spike verdict on a live vertex contact: false iff this
-	## contact pops the vertex (and so deals no damage).
-	func _admit_spikes(ev: BladeHitEvent, node: NodeCombat, real_node: SkillNode,
-			w: CombatWorld) -> bool:
-		if _attacker != null and node.ownership_bit(_attacker) == SkillNode.Ownership.MINE:
-			return true  # your own spike can't pop your own blade
-		var pool := _spikes_pool(node)
-		var remaining := float(pool.current) if pool != null else 0.0
-		if remaining <= 0.0:
-			return true  # unspiked, or already fully spent this swing
-		var blunting := _blunting_for(ev.particle_idx)
-		if remaining >= blunting:
-			pool.deplete(blunting)
-			_mark_spent(node, w)
-			_kill(ev.particle_idx, ev.t, real_node, blunting)
-			return false  # the popping contact itself deals no damage
-		# Remaining < blunting: drain the remainder and let the vertex THROUGH —
-		# "pop only if full amount is removed". No Pop record: the vertex
-		# survives and its hit lands normally.
-		pool.deplete(remaining)
-		_mark_spent(node, w)
-		return true
-
-	## The edge branch of [method admit]. Under [b]ADR 0005[/b] an edge is not a
-	## blunting element at all — [b]spikes pop vertices, bunkers break edges[/b] —
-	## so this branch reads liveness and nothing else: it never touches the
-	## defender's `spikes` pool, never depletes it, and never severs. An edge
-	## sweeping over a spiked node leaves `pool.current` exactly where it was.
-	##
-	## [b]This is an explicit SKIP of the spike gate, and it has to be.[/b] The
-	## tempting one-liner — give an edge blunting 0 and let the ladder run — is a
-	## bug, not a shortcut: `remaining >= blunting` is then trivially true, so
-	## every edge contact would `deplete(0)` and sever, which is the "zero
-	## means unfilled" gotcha inverted. Hence there is no `_blunting_for_edge`
-	## anywhere in this file, and no pool read below.
+	## The edge branch of [method admit]. Under [b]ADR 0005[/b] an edge carries
+	## no stats and a contact never severs it ([b]bunkers break edges[/b], via
+	## [method _sever_edge]), so this branch reads liveness and nothing else.
 	##
 	## Liveness still applies — "neither endpoint has died and the edge itself is
 	## intact", since an edge hanging off a popped vertex is no longer swinging —
@@ -313,12 +263,9 @@ class LiveGate extends RefCounted:
 	## thing that died differs. [method BladeState.remove_edge] drops the
 	## distance constraint too.
 	##
-	## [b]This is the bunker-break seam, and it currently has no caller.[/b] Its one caller
-	## used to be a full spike drain on an edge contact; ADR 0005 retired that —
-	## [b]a spike destroys matter, a bunker destroys structure[/b], so the thing
-	## that breaks an edge is a rigid blade shattering against a bunker, not a
-	## spike ring. Everything a bunker break needs is already here: the record,
-	## the orphan sweep, and the index-stability invariant below.
+	## [b]This is the bunker-break seam:[/b] [SwingResolve] calls it when a rigid
+	## blade breaks against a bunker. A contact never severs an edge (ADR 0005 —
+	## a bunker destroys structure).
 	##
 	## [b]It deliberately does NOT invalidate the adjacency cache.[/b] Severance
 	## is recorded in [member BladeState.removed_edges] rather than spliced out
@@ -328,70 +275,19 @@ class LiveGate extends RefCounted:
 	## severance and undo the cached adjacency (no per-severance rescan).
 	## [method invalidate_adjacency] remains for a caller that mutates
 	## `_state.edges` itself.
-	func _sever_edge(edge_idx: int, t: float, defender: SkillNode, blunting_spent: float) -> void:
+	func _sever_edge(edge_idx: int, t: float, defender: SkillNode) -> void:
 		_state.remove_edge(edge_idx)
 		result.severed_at[edge_idx] = minf(result.severed_at.get(edge_idx, INF), t)
-		var pop := Pop.new(-1, t, defender, blunting_spent, edge_idx)
+		var pop := Pop.new(-1, t, defender, edge_idx)
 		result.pops.append(pop)
 		_last_pop = pop
 		_disintegrate_unreachable(t)
 
-	## The defender's node-local `spikes` [PoolStat], or null if it never
-	## minted one — i.e. an unspiked node ([SpikeRingAddon] is the only source,
-	## see spike_ring_addon.gd). Reads through [method NodeCombat.board], so it
-	## resolves to the SHADOW's own cloned board on a shadow [param node], same
-	## as every other per-world board read in this file (mirrors how
-	## [method NodeCombat.take_damage] already deletes per-world HP with no
-	## special-casing for which world it's handed).
-	static func _spikes_pool(node: NodeCombat) -> PoolStat:
-		var b := node.board()
-		return b.get_stat(&"spikes") as PoolStat if b != null else null
-
-	## This gate's blunting for [param particle_idx], in priority order:
-	## the caller-supplied override dict, then the state's own
-	## [member BladeState.vertex_blunting] slot (what production fills), then
-	## the `blunting` [StatDef]'s authored default (currently 1) for a
-	## hand-built state that filled neither. A zero slot counts as unfilled —
-	## blunting 0 would drain nothing and pop nothing, so no authored build
-	## can produce it.
-	static func _blunting_for_dict(vertex_blunting: Dictionary, particle_idx: int) -> float:
-		if vertex_blunting.has(particle_idx):
-			return float(vertex_blunting[particle_idx])
-		var def: StatDef = StatRegistry.get_def(&"blunting")
-		return float(def.default_value) if def != null else 1.0
-
-	func _blunting_for(particle_idx: int) -> float:
-		if _vertex_blunting.has(particle_idx):
-			return float(_vertex_blunting[particle_idx])
-		if _state != null and particle_idx < _state.vertex_blunting.size():
-			var from_state := _state.vertex_blunting[particle_idx]
-			if from_state > 0.0:
-				return from_state
-		return _blunting_for_dict({}, particle_idx)
-
-	## Registers [param node]'s real [SkillNode] on its owner's sparse
-	## turn-start refresh set (Entity._on_turn_started sweeps exactly
-	## this set, never all owned nodes; see entity.gd). Gated to the LIVE world
-	## ONLY: a shadow's owner is the same real [Entity] the live world would
-	## resolve to, and marking through a shadow (AI scoring / preview, or the
-	## authority's own compute-record pass ahead of its live replay) would leak
-	## a real mutation out of a world that must not touch reality — see
-	## docs/domain/attack-timeline.md. The pool DEPLETE above still runs on
-	## whichever world's board [param node] resolves to; only this bookkeeping
-	## step is world-gated.
-	static func _mark_spent(node: NodeCombat, world: CombatWorld) -> void:
-		if world.is_shadow():
-			return
-		var owner := node.owner()
-		var entity := owner.real_entity() if owner != null else null
-		if entity != null:
-			entity.mark_spikes_spent(node.real())
-
-	func _kill(particle_idx: int, t: float, defender: SkillNode, blunting_spent: float) -> void:
+	func _kill(particle_idx: int, t: float, defender: SkillNode) -> void:
 		result.dead_at[particle_idx] = t
-		var pop := Pop.new(particle_idx, t, defender, blunting_spent)
+		var pop := Pop.new(particle_idx, t, defender)
 		result.pops.append(pop)
-		# A spike pop is a MODEL event, announced on the mutation clock —
+		# A pop is a MODEL event, announced on the mutation clock —
 		# the same clock the damage, the health bar and the shatter are on. It
 		# is not announced from HERE, though: the
 		# authority runs this gate against a SHADOW world, where an emit would

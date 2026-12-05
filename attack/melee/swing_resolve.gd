@@ -296,7 +296,7 @@ func advance(max_steps: int) -> bool:
 			if _obstacles != null:
 				var brk := _obstacles.consume_break()
 				if brk != null:
-					_gate._sever_edge(brk.edge_idx, float(severed_at) * _dt, brk.defender, 0.0)
+					_gate._sever_edge(brk.edge_idx, float(severed_at) * _dt, brk.defender)
 				# #867: and retire whatever the cascade disowned — AFTER the
 				# restore above, which puts back the pre-death strain and any
 				# armed break, and after `consume_break`, because a break armed
@@ -376,7 +376,7 @@ func _fire_fuse(fuse: Fuse, step: int) -> void:
 	var t := float(step) * _dt
 	for idx in fuse.edges:
 		if idx >= 0 and not _state.is_edge_removed(idx):
-			_gate._sever_edge(idx, t, null, 0.0)
+			_gate._sever_edge(idx, t, null)
 	var flip := GateFlipInstance.new()
 	flip.gates = fuse.gates.duplicate()
 	flip.target = fuse.gates[0].from

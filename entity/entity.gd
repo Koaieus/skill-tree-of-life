@@ -427,23 +427,11 @@ var turns_taken: int = 0
 ## controller reads; controllers hold no turn state of their own.
 var is_taking_turn: bool = false
 
-## Sparse spent-set for the `spikes` pop budget: a node lands here the
-## moment a melee contact drains its `spikes` pool ([method mark_spikes_spent],
-## called from [BladePopResolver.LiveGate._mark_spent] on the LIVE world only).
-## [method begin_turn] regenerates EXACTLY this set, then clears it — a
-## sweep of a level's hundreds of allocated nodes to top up a pool that is
-## almost always full is explicitly not acceptable. There is
-## deliberately no dormant-node exception: an owner who never takes a turn
-## never drains this set, so a node under a blocker absorbs a finite number
-## of pops for the whole run and that is intended.
-var _spiked_nodes_spent: Dictionary[SkillNode, bool] = {}
-
 ## Sparse fired-set for the per-leaf shot budget: every node this
 ## entity fired an arrow from this turn, appended by the launch commit next to
 ## its [method SkillNode.mark_shot_fired] call. [method finish_turn] zeroes
 ## EXACTLY these nodes' [member SkillNode.shots_fired_this_turn] and clears
-## the set — the same discipline as [member _spiked_nodes_spent], never a
-## sweep of the owned subgraph — and does so regardless of who owns the node
+## the set — sparse, never a sweep of the owned subgraph — and does so regardless of who owns the node
 ## by then (a leaf lost mid-turn still belongs to this firer's budget).
 var _fired_nodes_this_turn: Array[SkillNode] = []
 
@@ -664,29 +652,6 @@ func get_effects() -> Array[EffectInstance]:
 #endregion
 
 
-## Called by [method begin_turn]. Each entity self-handles its own
-## start-of-turn upkeep so we don't grow a god-mode TurnManager. Per-turn
-## bookkeeping today: replenish pools (per each pool's per_turn_mode, including
-## skill_points' CUSTOM wound-heal), run the gated node regen sweep (D-9), run
-## the class hook, then dispatch `_on_turn_start` — which is where a class's
-## healing aura (D-10, `HealAuraEffect` on `CoreClass.effects`) lands.
-##
-## NONE of it runs on the entity's FIRST turn: you open the game in the state
-## you spawned in, not one free tick of income richer. Every pool is authored at
-## its cap on `default_entity_board.tres`, so the skipped REFILLs and the
-## health ADD was a no-op anyway — what the skip actually removes is a
-## turn of `xp_per_turn` that used to level a fresh entity before it had made a
-## single move. See [member turns_taken].
-## Registers [param node] on this entity's sparse spikes-spent set — called
-## by [method BladePopResolver.LiveGate._mark_spent] the moment a melee
-## contact drains the node's `spikes` pool on the LIVE world (never a shadow
-## — see that method's doc). [method begin_turn] is the sole reader,
-## regenerating exactly this set once per turn and clearing it.
-func mark_spikes_spent(node: SkillNode) -> void:
-	if node != null:
-		_spiked_nodes_spent[node] = true
-
-
 ## True iff a [ReloadCommand] from this entity would do something: it has a
 ## [Quiver] and can pay the 1 AP. The turn-cursor half of the gate is
 ## [CommandApplier]'s.
@@ -869,7 +834,8 @@ func _spread_owned_node_statuses() -> void:
 
 
 ## The per-turn upkeep of a turn that is not the entity's first: pools,
-## node regen, class hook, spike regen, the `_on_turn_start` dispatch.
+## node regen, class hook, the `_on_turn_start` dispatch. None of it runs on
+## the first turn: you open in the state you spawned in ([member turns_taken]).
 func _apply_turn_upkeep() -> void:
 	# All pool upkeep is declarative — each pool replenishes per its def's
 	# per_turn_mode (AP/DP/movement REFILL, xp ADD, skill_points CUSTOM
@@ -910,23 +876,6 @@ func _apply_turn_upkeep() -> void:
 			n.run_addon_turn_start()
 	if core_class != null:
 		core_class.on_turn_started(self)
-	# Sparse spikes regen — exactly the nodes marked spent since the
-	# last upkeep, never a sweep of the whole owned subgraph (see
-	# _spiked_nodes_spent's doc for why that sweep is unaffordable). No
-	# dormant-node exception, deliberately: an owner who never reaches this
-	# method never regenerates, and a node under a blocker absorbing a finite
-	# number of pops for the whole run is the intended behaviour.
-	for n in _spiked_nodes_spent:
-		if not is_instance_valid(n):
-			continue
-		var b := n.get_combat().board()
-		var pool := b.get_stat(&"spikes") as PoolStat if b != null else null
-		if pool == null:
-			continue
-		var regen: float = float(n.get_local_value(&"spike_regen"))
-		if regen > 0.0:
-			pool.replenish(regen)
-	_spiked_nodes_spent.clear()
 	dispatch(&"_on_turn_start")
 
 

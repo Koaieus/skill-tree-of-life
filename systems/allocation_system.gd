@@ -178,19 +178,6 @@ func can_deallocate(node: SkillNode, entity: Entity) -> bool:
 	return true
 
 
-## Resets [param node]'s node-local `spikes` pool to full on an OWNERSHIP
-## CHANGE (#778) — "a spent budget is not a trophy for the next allocator."
-## Called from the 0 -> 1 transition in both [method allocate] and
-## [method force_allocate], never from a same-owner restake. A no-op when
-## the node never minted a `spikes` pool (unspiked — only [SpikeRingAddon]
-## mints one).
-func _restore_spikes_to_full(node: SkillNode) -> void:
-	var b := node.get_combat().board()
-	var pool := b.get_stat(&"spikes") as PoolStat if b != null else null
-	if pool != null:
-		pool.restore_to_full()
-
-
 func allocate(node: SkillNode, entity: Entity) -> bool:
 	if not can_allocate(node, entity):
 		return false
@@ -231,14 +218,13 @@ func force_allocate(entity: Entity, node: SkillNode) -> void:
 
 
 ## The one writer of a 0→1 ownership's world side effects, in this order:
-## owner, spikes, navigator mirror, entity modifiers, effects, fill = 1.
+## owner, navigator mirror, entity modifiers, effects, fill = 1.
 ## Callers own the SP accounting (spend / claim) and the announcement
 ## ([method _announce_allocated]). Tolerates an already-set owner (the setter
 ## no-ops) and an already-mirrored node ([method GraphMirror.mirror_add] is
 ## idempotent) — the scene-authored case.
 func _take_ownership(node: SkillNode, entity: Entity) -> void:
 	node.owned_by = entity
-	_restore_spikes_to_full(node)
 	if entity.navigator != null:
 		entity.navigator.mirror_add(node)
 	node.apply_entity_modifiers_to(entity.stat_board)

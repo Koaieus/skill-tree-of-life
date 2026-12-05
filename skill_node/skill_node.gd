@@ -1440,7 +1440,7 @@ func has_addon(script: Script) -> bool:
 ## vertex takes when it sweeps in (0 when unspiked). Sums every SpikeRingAddon's
 ## `blade_damage` local modifier (one quantity drives both the offensive
 ## blade_damage and this defensive pop — see docs/design/skill_node_addons.md
-## "Spikes"). Read by BladePopResolver during an attacker's swing resolution.
+## "Spikes"). Sizes the pop burst.
 ## A temporary ring is blade-local: it never adds defensive power.
 func get_spike_power() -> float:
 	var total := 0.0
