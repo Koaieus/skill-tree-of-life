@@ -1,10 +1,9 @@
 @tool
 class_name CombatCardMelee
 extends CombatReadoutCard
-## Melee readout: blade size as [CapacityBlips] diamond pips, blade damage,
-## and blunting (spike-pop power against a defender's spikes, #778). Damage
-## and blunting are plain scene-authored [CombatValueRow]s (#913) — only the
-## blips need subclass code, since [CapacityBlips] isn't a row.
+## Melee readout: blade size as [CapacityBlips] diamond pips and blade
+## damage. Damage is a plain scene-authored [CombatValueRow] — only the blips
+## need subclass code, since [CapacityBlips] isn't a row.
 
 @onready var _size_blips: CapacityBlips = %SizeBlips
 

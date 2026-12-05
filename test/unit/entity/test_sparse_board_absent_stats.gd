@@ -32,9 +32,9 @@ func test_a_blocker_board_still_warns_on_an_id_no_stat_declares() -> void:
 
 func test_a_full_board_still_warns_on_a_known_stat_it_does_not_carry() -> void:
 	var board := _DEFAULT_BOARD.duplicate(true) as EntityStatBoard
-	assert_null(board.get_stat(&"node_spikes"), "precondition: a node-only stat")
-	board.add_modifier(_modifier(&"node_spikes"))
-	assert_push_warning("no stat for id node_spikes")
+	assert_null(board.get_stat(&"node_combat_health"), "precondition: a node-only stat")
+	board.add_modifier(_modifier(&"node_combat_health"))
+	assert_push_warning("no stat for id node_combat_health")
 
 
 ## The pop budget is gone: no def declares its stats and the default board

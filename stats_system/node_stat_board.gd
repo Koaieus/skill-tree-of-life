@@ -84,15 +84,15 @@ extends StatBoard
 
 ## Node stat id -> the [StatDef] id its combat POOL is minted from (see
 ## [method _mint_stat]).
-const POOL_DEFS := {&"node_health": &"node_combat_health", &"spikes": &"node_spikes"}
+const POOL_DEFS := {&"node_health": &"node_combat_health"}
 
 
 ## Node boards are the sparse side — they legitimately mint the stats they
 ## borrow from their owner (`armor`, `node_healing`, `blade_damage`, …), so the
-## registry default applies. The exceptions are `node_health` and `spikes`:
-## the entity board's `node_health` / `spikes` are ScalarStat BASELINES, while
-## the node needs a combat POOL (max + current) built from a separate def —
-## `node_combat_health` / `node_spikes` respectively (#778). Same id, different
+## registry default applies. The exception is `node_health`: the entity
+## board's `node_health` is a ScalarStat BASELINE, while the node needs a
+## combat POOL (max + current) built from a separate def,
+## `node_combat_health`. Same id, different
 ## Stat class per board — which is precisely a fact about this board class, so
 ## it lives here instead of as a hardcoded branch in
 ## [method SkillNode._ensure_local_stat] reaching into `_extra_stats` directly.
@@ -111,7 +111,7 @@ static func pool_def_ids() -> Array[StringName]:
 	return out
 
 
-## Shared body of the `node_health` / `spikes` special cases above: mint a
+## Body of the [constant POOL_DEFS] special case above: mint a
 ## [PoolStat] for [param stat_id], sourcing its [StatDef] from [param def_id]
 ## — a DIFFERENT id than [param stat_id], which is the whole point of the
 ## redirect — and seed its base via [method PoolStat._set_base_minted] so a

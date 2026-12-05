@@ -34,7 +34,7 @@ extends Resource
 ##
 ## Emitted from the single choke point, [method _register_minted] — every
 ## `_extra_stats` writer (the default [method _mint_stat], and
-## [method NodeStatBoard._mint_pool]'s `node_health`/`spikes` redirect) routes
+## [method NodeStatBoard._mint_pool]'s `node_health` redirect) routes
 ## through it rather than assigning the dictionary directly, so a future
 ## third mint path cannot silently skip the emit (#812).
 signal stat_created(id: StringName, stat: Stat)

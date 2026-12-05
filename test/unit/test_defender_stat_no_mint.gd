@@ -1,8 +1,7 @@
 extends GutTest
 
 ## #805 §3 — pins the no-mint invariant for the whole sparse, node-local,
-## addon-authored DEFENDER stat family (`deflection`,
-## `blunting`, `spike_regen`): reading any of them off a node that never had
+## addon-authored DEFENDER stat family (`deflection`): reading any of them off a node that never had
 ## the granting addon must never allocate a Stat on that node's board, or on
 ## the owner's entity board.
 ##
@@ -23,7 +22,7 @@ const _BOARD := preload("res://entity/default_entity_board.tres")
 ## are entity board fields, so a bare node's read of any of them is the sparse
 ## (miss-both-boards) path.
 const _DEFENDER_STAT_IDS: Array[StringName] = [
-	&"deflection", &"blunting", &"spike_regen",
+	&"deflection",
 ]
 
 var _graph: Graph
@@ -71,8 +70,7 @@ func test_reading_the_sparse_defender_family_returns_the_def_default_and_mints_n
 ## no longer walks the graph asking every node for `deflection`: it is one
 ## [method BladeDefenderZones.query] against the collision bits #810 keeps in
 ## sync, so a node with no defender stat is never even returned, let alone
-## read. `blunting` on every blade vertex is still a real per-node read, and
-## the no-mint claim still has to hold for it.
+## read, and the no-mint claim still has to hold for the blade's own reads.
 func test_a_live_blade_state_build_with_no_defenders_mints_nothing() -> void:
 	var pivot := _make_node("Pivot")
 	var tip := _make_node("Tip")

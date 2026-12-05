@@ -181,23 +181,14 @@ func test_hover_node_override_shows_then_clears_on_unhover() -> void:
 	assert_false(health_row.get_node("%OverrideBadge").visible, "badge clears on unhover")
 
 
-# --- Acceptance 3: the new rows exist, the melee sliver is gone -------------
+# --- Acceptance 3: the defense card's rows exist ----------------------------
 
-func test_defense_card_has_node_health_and_spike_regen_rows() -> void:
+func test_defense_card_has_its_three_rows() -> void:
 	var card := _DEFENSE_SCENE.instantiate()
 	add_child_autofree(card)
-	var health_row: CombatValueRow = card.get_node("%NodeHealthRow")
-	var regen_row: CombatValueRow = card.get_node("%SpikeRegenRow")
-	assert_eq(health_row.stat_id, &"node_health")
-	assert_eq(regen_row.stat_id, &"spike_regen")
-
-
-func test_melee_card_has_blunting_row_and_no_sliver() -> void:
-	var card := _MELEE_SCENE.instantiate()
-	add_child_autofree(card)
-	var blunting_row: CombatValueRow = card.get_node("%BluntingRow")
-	assert_eq(blunting_row.stat_id, &"blunting")
-	assert_null(card.find_child("SizeSliver", true, false), "the re-derived STR-breakpoint sliver is retired, not just hidden")
+	assert_eq((card.get_node("%ArmorRow") as CombatValueRow).stat_id, &"armor")
+	assert_eq((card.get_node("%FloorRow") as CombatValueRow).stat_id, &"min_damage_taken")
+	assert_eq((card.get_node("%NodeHealthRow") as CombatValueRow).stat_id, &"node_health")
 
 
 # --- Acceptance 4: no subclass reimplements the override lookup ------------

@@ -48,9 +48,11 @@ enum LoadResult { OK, MISSING, CORRUPT, VERSION_MISMATCH }
 ## 15: the explosive aspect's resources and stat ids were renamed to Catalyst,
 ##     a save interns `res://` paths and its board names stat ids; no row
 ##     moved. Older files are refused.
-const FORMAT_VERSION := 15
+## 16: the board's stat set lost `spikes`, `spike_regen` and `blunting`; no
+##     row moved. Older files are refused.
+const FORMAT_VERSION := 16
 ## The oldest file that still loads — see [constant FORMAT_VERSION].
-const MIN_FORMAT_VERSION := 15
+const MIN_FORMAT_VERSION := 16
 ## The single slot — mirrors [constant Settings.SAVE_PATH]'s `user://` home.
 const SLOT_PATH := "user://save.bin"
 const MAGIC := "STLS"

@@ -21,7 +21,6 @@
 [ext_resource type="Resource" path="res://stats_system/defs/blade_speed_half.tres" id="def_blade_speed_half"]
 [ext_resource type="Resource" path="res://stats_system/defs/blade_temperature_speed.tres" id="def_blade_temperature_speed"]
 [ext_resource type="Resource" path="res://stats_system/defs/blade_speed_multiplier_max.tres" id="def_blade_speed_multiplier_max"]
-[ext_resource type="Resource" path="res://stats_system/defs/blunting.tres" id="def_blunting"]
 [ext_resource type="Resource" path="res://stats_system/defs/bounty.tres" id="def_bounty"]
 [ext_resource type="Resource" path="res://stats_system/defs/cast_range_distance.tres" id="def_cast_range_distance"]
 [ext_resource type="Resource" path="res://stats_system/defs/cast_range_hops.tres" id="def_cast_range_hops"]
@@ -57,8 +56,6 @@
 [ext_resource type="Resource" uid="uid://b47g428wp5d4w" path="res://stats_system/defs/skill_points.tres" id="def_skill_points"]
 [ext_resource type="Resource" path="res://stats_system/defs/ring_points.tres" id="def_ring_points"]
 [ext_resource type="Resource" path="res://stats_system/defs/spell_damage.tres" id="def_spell_damage"]
-[ext_resource type="Resource" path="res://stats_system/defs/spikes.tres" id="def_spikes"]
-[ext_resource type="Resource" path="res://stats_system/defs/spike_regen.tres" id="def_spike_regen"]
 [ext_resource type="Resource" path="res://stats_system/defs/sp_gain_on_levelup.tres" id="def_sp_gain_on_levelup"]
 [ext_resource type="Resource" path="res://stats_system/defs/status_resistance.tres" id="def_status_resistance"]
 [ext_resource type="Resource" uid="uid://vtw8ktmktkgq" path="res://stats_system/defs/strength.tres" id="def_strength"]
@@ -150,12 +147,6 @@ resource_name = "blade_speed_multiplier_max"
 script = ExtResource("2_scalar")
 definition = ExtResource("def_blade_speed_multiplier_max")
 base_value = 2.0
-
-[sub_resource type="Resource" id="scalar_blunting"]
-resource_name = "blunting"
-script = ExtResource("2_scalar")
-definition = ExtResource("def_blunting")
-base_value = 1.0
 
 [sub_resource type="Resource" id="scalar_bounty"]
 resource_name = "bounty"
@@ -553,16 +544,6 @@ script = ExtResource("2_scalar")
 definition = ExtResource("def_spell_damage")
 base_value = 1.0
 
-[sub_resource type="Resource" id="scalar_spike_regen"]
-resource_name = "spike_regen"
-script = ExtResource("2_scalar")
-definition = ExtResource("def_spike_regen")
-
-[sub_resource type="Resource" id="scalar_spikes"]
-resource_name = "spikes"
-script = ExtResource("2_scalar")
-definition = ExtResource("def_spikes")
-
 [sub_resource type="Resource" id="scalar_status_resistance"]
 resource_name = "status_resistance"
 script = ExtResource("2_scalar")
@@ -639,8 +620,6 @@ damage = SubResource("scalar_damage")
 attributes = SubResource("scalar_attributes")
 status_resistance = SubResource("scalar_status_resistance")
 dealloc_damage = SubResource("scalar_dealloc_damage")
-spikes = SubResource("scalar_spikes")
-spike_regen = SubResource("scalar_spike_regen")
 xp = SubResource("pool_xp")
 xp_per_turn = SubResource("scalar_xp_per_turn")
 level = SubResource("scalar_level")
@@ -672,7 +651,6 @@ infusion_slots = SubResource("scalar_infusion_slots")
 spell_damage = SubResource("scalar_spell_damage")
 blade_size = SubResource("scalar_blade_size")
 blade_damage = SubResource("scalar_blade_damage")
-blunting = SubResource("scalar_blunting")
 blade_speed_multiplier_max = SubResource("scalar_blade_speed_multiplier_max")
 blade_speed_half = SubResource("scalar_blade_speed_half")
 blade_temperature_speed = SubResource("scalar_blade_temperature_speed")

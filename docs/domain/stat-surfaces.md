@@ -38,10 +38,8 @@ below unless noted otherwise.
 |---|---|
 | `armor` | `ui/hud/combat_readout/combat_card_defense.tscn` (`stat_id = &"armor"`) |
 | `min_damage_taken` | `ui/hud/combat_readout/combat_card_defense.tscn` (`stat_id = &"min_damage_taken"`) |
-| `spike_regen` | `ui/hud/combat_readout/combat_card_defense.tscn` (`stat_id = &"spike_regen"`) |
 | `blade_damage` | `ui/hud/combat_readout/combat_card_melee.tscn` (`stat_id = &"blade_damage"`) |
 | `blade_size` | `ui/hud/combat_readout/combat_card_melee.gd` — derived row (blade pips), stays custom code, not scene `stat_id` |
-| `blunting` | `ui/hud/combat_readout/combat_card_melee.tscn` (`stat_id = &"blunting"`) |
 | `ranged_damage` | `ui/hud/combat_readout/combat_card_ranged.tscn` (`stat_id = &"ranged_damage"`) |
 | `range` | `ui/hud/combat_readout/combat_card_ranged.tscn` (`stat_id = &"range"`) |
 | `crit_chance` | `ui/hud/combat_readout/combat_card_crit.tscn` (`stat_id = &"crit_chance"`) |
@@ -89,10 +87,8 @@ above).
 | `ring_points` | `ui/ring/ring_body.gd` (the pool behind the ring's spend cells) and `ui/hud/hero_sigil_card/hero_sigil_card.gd` (unspent-points badge) |
 | `addon_slots` | `ui/tooltip_fan/panels/node_stats_panel.gd`, dynamic — baked on every node board (#332); the row is omitted only when the node carries no addons |
 | `deflection` | `ui/tooltip_fan/panels/node_stats_panel.gd`, dynamic — conditional on an addon granting it locally (`bunker_addon.tscn`) |
-| `spikes` | `ui/tooltip_fan/panels/node_stats_panel.gd`, dynamic — conditional on `skill_node/addons/spike_ring_addon.gd` granting it. On a node board the displayed pool is minted from the node_spikes def (`stats_system/node_stat_board.gd`'s `_mint_stat`, same split as node_health/node_combat_health below) |
 | `node_health` | `ui/tooltip_fan/panels/node_stats_panel.gd` (always-shown); also the entity combat card's "Node Health" row, `ui/hud/combat_readout/combat_card_defense.tscn` (`stat_id = &"node_health"`); the live per-node pool also draws at `skill_node/health_bar.gd`. On a node board the pool is minted from the node_combat_health def, not requested by node_health's own def (`stats_system/node_stat_board.gd`'s `_mint_stat`) |
 | `node_combat_health` | Not requested by its own id anywhere. It is the def `NodeStatBoard._mint_stat` substitutes in for node_health on a node board — surfaced only indirectly, via `skill_node/health_bar.gd` |
-| `node_spikes` | Not requested by its own id anywhere. It is the def `NodeStatBoard._mint_stat` substitutes in for spikes on a node board — surfaced only indirectly, via `ui/tooltip_fan/panels/node_stats_panel.gd` (the same dynamic spikes row above) |
 
 ## Pending a design decision
 
