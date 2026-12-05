@@ -47,7 +47,7 @@ The attribute sets *per-instance magnitude*; the **count of instances is always 
 
 | Color | Attribute | Primitive (the "instances") | Player's count lever |
 |---|---|---|---|
-| R | STR | swept **edges** (+ spiked nodes, + faces) of the phantom blade | blade size & composition |
+| R | STR | swept **edges** (+ faces) of the phantom blade | blade size & composition |
 | G | DEX | firing **leaves** in a volley | sprout stubs (grow degree-1 ends) |
 | B | INT | spell **damage events** (initial + each hop + loop returns) | spell propagation, gated by casting-node degree |
 
@@ -229,15 +229,15 @@ Design principle: every spell should feel like it *is* something that happens in
 
 **Faces (the "pan").** A selected cycle floods into a filled face. When the phantom swings, a far-out face sweeps a wide, fast **area**, not a line.
 
-- **Face damage = Σ(its edges) + Σ(its vertex spikes) + B**, with B a bonus (≥1). The pan lands with the weight of what built it.
+- **Face damage = Σ(its edges) + B**, with B a bonus (≥1). The pan lands with the weight of what built it.
 - **Shared-edge double-counting across adjacent triangles is a FEATURE** — it rewards triangulation, which is exactly what tensegrity wants. The thing that makes the blade rigid also makes it bite harder.
 - A big cycle (e.g. 10 edges) summing big is *exactly right* — gated by the STR budget and the specific closed topology required to field it.
 - **Tame runaway with the scalars** (B, per-edge base, or sublinear B in face size), **never the counting rule.**
-- **Anti-double-dip:** a node inside a swept face takes the face's *bundled* damage (which already includes that face's edges) and does **not** also eat those same edges separately; it still takes any *non-face* edges grazing it, plus standalone spikes, on top.
+- **Anti-double-dip:** a node inside a swept face takes the face's *bundled* damage (which already includes that face's edges) and does **not** also eat those same edges separately; it still takes any *non-face* edges grazing it, on top.
 - Trigger the face off **cycle presence** (a graph fact, always defined) rather than a geometric filled region (no runtime planarity guarantee). Render the fill when the cycle happens to be planar.
 
 
-**Core-swing (emergent, no new mechanic).** Because the handle is the attacking node and every node carries its payload into the swing: if your **core is the attacking node**, you swing *from your heart* — its payload amplifies the swing and your core is now forward and exposed. Big payoff, real danger (core positioning is a real risk). A melee class that invests offense (thorns/spikes/STR) into its core gets a signature finisher and pays for it in exposure. (Bonus: hands the Halo a melee option — swing your thorny shell.)
+**Core-swing (emergent, no new mechanic).** Because the handle is the attacking node and every node carries its payload into the swing: if your **core is the attacking node**, you swing *from your heart* — its payload amplifies the swing and your core is now forward and exposed. Big payoff, real danger (core positioning is a real risk). A melee class that invests offense (thorns/STR) into its core gets a signature finisher and pays for it in exposure. (Bonus: hands the Halo a melee option — swing your thorny shell.)
 
 ### Rigidity as a damage term (declined for now)
 
@@ -247,13 +247,13 @@ Design principle: every spell should feel like it *is* something that happens in
 
 - A **braced** cycle (a wall of triangles) delivers **full** face damage → peak. A big braced 10-cycle is peak melee.
 - The **same** 10-cycle left as a floppy hoop deflates → reduced damage.
-- **Whips are the dual, not a contradiction:** a deliberately floppy chain converts flop into **tip velocity**, powering its edge/spike crack. Flop is the *point* of a whip.
+- **Whips are the dual, not a contradiction:** a deliberately floppy chain converts flop into **tip velocity**, powering its edge crack. Flop is the *point* of a whip.
 - The genuinely bad case — the **deflated balloon** — is floppy *and* not a real whip: no rigid face to slam, no tip to snap. Worst of both.
 - Therefore **bracing (chords/diagonals → triangles) is the melee build verb.** Exact damage-vs-rigidity curve is Balance-phase; the principle is locked.
 
 **Area-fullness is the second delivery factor (delivery = f(rigidity) × g(area-fullness)).** A balloon must be *fat* as well as *firm* — a geometrically **squished** cycle (near-collinear, ~zero enclosed area) is topologically a face but physically nothing, so it should under-deliver even on the node it grazes.
 
-- **Base face magnitude stays topological** — `Σ(edges) + Σ(spikes) + B`, exactly as above. Area never changes the *base*; it only modulates **how much lands** (delivery), the same lever rigidity already pulls. This keeps magnitude legible and the trigger planarity-free (cycle presence is always defined).
+- **Base face magnitude stays topological** — `Σ(edges) + B`, exactly as above. Area never changes the *base*; it only modulates **how much lands** (delivery), the same lever rigidity already pulls. This keeps magnitude legible and the trigger planarity-free (cycle presence is always defined).
 - **Area is already rewarded once, through coverage:** a fat pan sweeps over *more enemy nodes* (breadth); a sliver grazes a line. The delivery factor adds the *per-target* half so a degenerate cycle can't cash a full pan on its one victim.
 - **Compute via the shoelace (signed) area** of the cycle's 1:1 positions. A **self-crossing / twisted** face nets ≈0 signed area → low delivery, which reads correctly as "a folded pan delivers little" — so bad embeddings degrade gracefully and never hit undefined behavior.
 - Exact `g(area)` curve is Balance-phase; the principle (fat **and** firm to inflate) is locked.
@@ -391,7 +391,7 @@ Unbuilt defensive stats:
 
 ### Thorns (unbuilt)
 
-A melee hit on a thorny node would deal flat damage back to the attacking node, not reduced by armor; the Halo aura would grant it (shell nodes `2 × thorns_base`, near-shell ±1 hop `1 × thorns_base`). None of it is built: there is no `thorns` or `thorns_base` stat and no counter-damage path. The shipped defender-side melee counter is `spikes`, which pops blade vertices (`../domain/melee-blade-sim.md`). Whether thorns and spikes ever share a stat, and spikes attacking a blade's structure, is Open Question 32.
+A melee hit on a thorny node would deal flat damage back to the attacking node, not reduced by armor; the Halo aura would grant it (shell nodes `2 × thorns_base`, near-shell ±1 hop `1 × thorns_base`). None of it is built: there is no `thorns` or `thorns_base` stat and no counter-damage path. Whether a thorns stat is ever built is Open Question 32.
 
 ---
 

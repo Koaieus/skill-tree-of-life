@@ -73,11 +73,6 @@ Owner, 2026-09-30, settled:
   Lord of Edge (owner, 2026-09-30: "not too far fetched"; the Fairy most
   likely *is* the Lord). See [lore.md](lore.md), *The pantheon*.
 
-- **Spikes** (`spike_aspect`): hedgehog-ish or something very pointy.
-  Sharp, witty, loves to poke around, at people, at things.
-- **Blunting** (`blunting_aspect`): maximal stoner. Yeah, take the edge
-  off.
-
 ## Open
 
 - The order the aspects are introduced in.
