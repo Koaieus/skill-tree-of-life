@@ -356,6 +356,57 @@ func test_hovering_a_second_node_moves_the_subscriptions_to_it() -> void:
 		"and the new one picked up")
 
 
+func _status_def(display: String) -> StatusDef:
+	var def := StatusDef.new()
+	def.id = StringName(display.to_lower())
+	def.display_name = display
+	def.identity = IdentityFixture.of(Color.WHITE)
+	def.power_max = 10.0
+	return def
+
+
+func _effect_row_texts() -> Array[String]:
+	var panel := _unit("EffectReadout")._panel as EffectReadoutPanel
+	var out: Array[String] = []
+	for row in panel._rows.get_children():
+		out.append((row as SlabRow)._label.text)
+	return out
+
+
+func test_a_status_landing_on_the_hovered_node_repaints_the_open_readout() -> void:
+	_fan.bind(TestWorld.create(self).graph)
+	_node.owned_by = _entity
+	var def := _status_def("Poisoned")
+	_node.get_combat().apply_status(def, 2.0)
+	Events.skill_node_hovered.emit(_node)
+	await get_tree().process_frame
+	var before := _effect_row_texts()
+	assert_eq(before.size(), 1, "the status already on the node is shown on open")
+	assert_string_contains(before[0], NumFmt.num(2.0))
+
+	# More stacks, then a brand-new status, while the same fan stays open.
+	_node.get_combat().apply_status(def, 4.0)
+	assert_string_contains(_effect_row_texts()[0], NumFmt.num(4.0),
+		"a stack landing repaints the status row")
+	_node.get_combat().apply_status(_status_def("Blinded"), 1.0)
+	assert_eq(_effect_row_texts().size(), 2, "a new status adds its row live")
+
+
+func test_unhovering_drops_the_status_subscription() -> void:
+	Events.skill_node_hovered.emit(_node)
+	await get_tree().process_frame
+	assert_gt(_node.statuses_changed.get_connections().size(), 0,
+		"hovering subscribes to statuses_changed")
+	var fan_conns := 0
+	for c in _node.statuses_changed.get_connections():
+		if c["callable"].get_object() == _fan:
+			fan_conns += 1
+	assert_eq(fan_conns, 1)
+	Events.skill_node_unhovered.emit()
+	for c in _node.statuses_changed.get_connections():
+		assert_ne(c["callable"].get_object(), _fan, "unhover must release it")
+
+
 func test_a_core_nodes_owner_health_is_watched_and_released() -> void:
 	_entity.core_location = _node
 	_node.owned_by = _entity

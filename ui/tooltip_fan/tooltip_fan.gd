@@ -65,6 +65,8 @@ var held := false:
 	set = _set_held
 
 var _hovered_node: SkillNode = null
+## The hovered node's live signals; cleared on unhover / re-hover.
+var _node_subs := SubBag.new()
 var _current_fan: Node = null
 
 ## Whether the [member _MORE_INFO_ACTION] gate is currently open. Written only
@@ -281,11 +283,14 @@ func _on_unhovered() -> void:
 ##   adds or drops its addon row.
 ## - `allocation_state_changed`: the cap or the channel moved — the roots'
 ##   allocation slab re-reads its M/N.
+## - `statuses_changed`: a status applied, stacked, ticked or ended — the
+##   Effects panel's status rows re-read.
 func _watch_node(node: SkillNode) -> void:
-	node.owner_changed.connect(_on_owner_changed)
-	node.damaged.connect(_on_node_damaged)
-	node.allocation_level_changed.connect(_on_stake_changed)
-	node.allocation_state_changed.connect(_on_stake_changed)
+	_node_subs.on(node.owner_changed, _on_owner_changed)
+	_node_subs.on(node.damaged, _on_node_damaged)
+	_node_subs.on(node.allocation_level_changed, _on_stake_changed)
+	_node_subs.on(node.allocation_state_changed, _on_stake_changed)
+	_node_subs.on(node.statuses_changed, _on_statuses_changed)
 	_watch_core_health(node)
 
 
@@ -312,15 +317,7 @@ func _watch_core_health(node: SkillNode) -> void:
 ## settles). A still-subscribed fan mid-fade would re-bind and re-ignite itself
 ## on the next damage tick, which is the one leak this ordering prevents.
 func _unwatch_node() -> void:
-	if _hovered_node != null and is_instance_valid(_hovered_node):
-		if _hovered_node.owner_changed.is_connected(_on_owner_changed):
-			_hovered_node.owner_changed.disconnect(_on_owner_changed)
-		if _hovered_node.damaged.is_connected(_on_node_damaged):
-			_hovered_node.damaged.disconnect(_on_node_damaged)
-		if _hovered_node.allocation_level_changed.is_connected(_on_stake_changed):
-			_hovered_node.allocation_level_changed.disconnect(_on_stake_changed)
-		if _hovered_node.allocation_state_changed.is_connected(_on_stake_changed):
-			_hovered_node.allocation_state_changed.disconnect(_on_stake_changed)
+	_node_subs.clear()
 	_unwatch_core_health()
 
 
@@ -342,6 +339,10 @@ func _on_node_damaged(_amount: float, _source: HitInstance) -> void:
 
 
 func _on_stake_changed() -> void:
+	_refresh_content()
+
+
+func _on_statuses_changed() -> void:
 	_refresh_content()
 
 
