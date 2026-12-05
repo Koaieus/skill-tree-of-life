@@ -30,7 +30,9 @@ const _ENVELOPE_ROWS := 8
 ## already previewed by CombatReadoutCard on hover, and duplicating them here
 ## risks the two displays disagreeing. `armor_pierce` is a pipeline over
 ## another entity's armor, not a number (its value is inert): never a bare row.
-const _EXCLUDED_STAT_IDS: Array[StringName] = [&"blade_damage", &"ranged_damage", &"range", &"armor_pierce", &"terrain_cap_k"]
+## `stake_level` is the allocation cap, read on the roots' allocation slab
+## ([GrantedModifiersRoot]); `stake_ceiling` never shows in a tooltip.
+const _EXCLUDED_STAT_IDS: Array[StringName] = [&"blade_damage", &"ranged_damage", &"range", &"armor_pierce", &"terrain_cap_k", &"stake_level", &"stake_ceiling"]
 
 ## Rendered via the dedicated always-shown rows ([method _add_always_shown_rows]),
 ## not the generic enumeration — skip them there so they don't double-render.
@@ -45,32 +47,6 @@ const _TERMS_ROW_SCENE: PackedScene = preload("res://ui/hud/combat_readout/comba
 ## staggered-reveal shape as [AddonsPanel] / [GrantedModifiersRoot].
 const _ROW_STAGGER_STEP := 0.12
 const _ROW_STAGGER_CAP := 0.85
-
-## The source of the channel turn count K shown in the channel row. Null →
-## the row reads "M/N → T" without the turn counter rather than guess K.
-@export var allocation_system: AllocationSystem = null
-
-
-## A channelling node's row text: fill/cap, the cap it steps toward, and turns
-## served toward the next step out of [param turns] (K). `""` when idle
-## ([param target] 0); the counter is dropped when K is unknown (≤ 0).
-static func channel_text(alloc: int, stake: int, target: int, progress: int, turns: int) -> String:
-	if target == 0:
-		return ""
-	var text := "%d/%d → %d" % [alloc, stake, target]
-	if turns > 0:
-		text += ", %d/%d turns" % [progress, turns]
-	return text
-
-
-## The channel row's label by [method SkillNode.channel_direction].
-static func channel_label(direction: int) -> String:
-	if direction > 0:
-		return "Staking"
-	if direction < 0:
-		return "Extracting"
-	return ""
-
 
 ## The node currently rendered, if any (set by [method bind]).
 var _bound_node: SkillNode = null
@@ -110,8 +86,6 @@ func _rebuild_rows() -> void:
 		return
 	if _bound_node.is_allocated():
 		_add_always_shown_rows()
-	if _bound_node.is_channelling():
-		_add_channel_row()
 	for id in _visible_dynamic_ids():
 		if StatRegistry.is_parent(id):
 			_add_terms_row(id)
@@ -139,23 +113,6 @@ func _add_always_shown_rows() -> void:
 				_bound_node.is_local_volatile(&"armor"),
 				_bound_node.is_local_volatile(&"min_damage_taken"))
 		_row_setters.append(row.set_progress)
-
-
-## The open channel, read off the node; K comes from [member allocation_system]
-## (its per-direction knob), never re-derived here.
-func _add_channel_row() -> void:
-	var dir := _bound_node.channel_direction()
-	var turns := 0
-	if allocation_system != null:
-		turns = allocation_system.stake_channel_turns if dir > 0 \
-				else allocation_system.extract_channel_turns
-	var row := _TERMS_ROW_SCENE.instantiate() as CombatValueRow
-	_rows.add_child(row)
-	row.row_label = channel_label(dir)
-	row.set_text(channel_text(_bound_node.allocation_level, _bound_node.stake_level,
-			_bound_node.channel_target, _bound_node.channel_progress, turns))
-	_row_setters.append(func(t: float) -> void:
-		row.modulate.a = Easing.out_cubic(clampf(t, 0.0, 1.0)))
 
 
 func _add_scalar_row(id: StringName) -> void:
@@ -209,7 +166,7 @@ static func _signed(v: float) -> String:
 
 
 ## Every stat id live on [member SkillNode.node_board] — baked node-only ones
-## (`stake_level`, `addon_slots`) and dynamically minted borrowed ones — minus the
+## (`addon_slots`) and dynamically minted borrowed ones — minus the
 ## offensive stats this panel deliberately excludes and the ids already
 ## rendered by [method _add_always_shown_rows]. Empty (never null) when the
 ## node has no node_board or no dynamic stats.

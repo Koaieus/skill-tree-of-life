@@ -81,14 +81,14 @@ var _more_info_held := false
 var _core_health_stat: Stat = null
 
 
-## The level's [AllocationSystem], handed to every [NodeStatsPanel] the fan
-## binds so its channel row reads K. Null in a sandbox: the row omits K.
+## The level's [AllocationSystem], handed to the [GrantedModifiersRoot] the fan
+## binds so its allocation slab's channel form reads K. Null in a sandbox: K is omitted.
 var allocation_system: AllocationSystem = null
 
 
 ## Injects the level [Graph] and [AllocationSystem]. Called by
 ## [method HudRoot.compose]; safe to leave unbound in a sandbox, where degree
-## readouts simply render 0 and the channel row carries no turn count.
+## readouts simply render 0 and the allocation slab carries no turn count.
 func bind(level_graph: Graph, level_allocation_system: AllocationSystem = null) -> void:
 	graph = level_graph
 	allocation_system = level_allocation_system
@@ -246,11 +246,6 @@ func _feed_keep_in(fan_instance: Node) -> void:
 ## gated — it renders an explicit empty row instead of vanishing.
 func _bind_content(fan_instance: Node, node: SkillNode) -> void:
 	var nodes := fan_instance.find_children("*", "", true, false)
-	# Seeded before any bind: a unit precedes its panel in the walk, and the
-	# panel renders its channel row on bind.
-	for n in nodes:
-		if n is NodeStatsPanel:
-			(n as NodeStatsPanel).allocation_system = allocation_system
 	for n in nodes:
 		if n is FanUnit:
 			var unit := n as FanUnit
@@ -258,7 +253,9 @@ func _bind_content(fan_instance: Node, node: SkillNode) -> void:
 			unit.participating = unit.has_content() \
 					and (unit_filter.is_empty() or unit.name in unit_filter)
 		elif n is GrantedModifiersRoot:
-			(n as GrantedModifiersRoot).bind(node)
+			var roots := n as GrantedModifiersRoot
+			roots.allocation_system = allocation_system
+			roots.bind(node)
 
 
 func _on_unhovered() -> void:
@@ -282,10 +279,13 @@ func _on_unhovered() -> void:
 ## - the owner's `health` pool: core HP as the death clock drains.
 ## - `allocation_level_changed`: staking across a [LevelGatedModifier]'s gate
 ##   adds or drops its addon row.
+## - `allocation_state_changed`: the cap or the channel moved — the roots'
+##   allocation slab re-reads its M/N.
 func _watch_node(node: SkillNode) -> void:
 	node.owner_changed.connect(_on_owner_changed)
 	node.damaged.connect(_on_node_damaged)
 	node.allocation_level_changed.connect(_on_stake_changed)
+	node.allocation_state_changed.connect(_on_stake_changed)
 	_watch_core_health(node)
 
 
@@ -319,6 +319,8 @@ func _unwatch_node() -> void:
 			_hovered_node.damaged.disconnect(_on_node_damaged)
 		if _hovered_node.allocation_level_changed.is_connected(_on_stake_changed):
 			_hovered_node.allocation_level_changed.disconnect(_on_stake_changed)
+		if _hovered_node.allocation_state_changed.is_connected(_on_stake_changed):
+			_hovered_node.allocation_state_changed.disconnect(_on_stake_changed)
 	_unwatch_core_health()
 
 

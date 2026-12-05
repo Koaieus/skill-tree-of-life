@@ -92,6 +92,10 @@ signal catalyst_converted(converted: Dictionary)
 ## state (a [LevelGatedModifier]'s dormancy) already current. Rides the stake
 ## pool's edge, so a board-less node (never written) never emits.
 signal allocation_level_changed
+## Emitted when anything the M/N readout shows moves: the cap (a write or a
+## local modifier, off the stake pool's value), the fill, or the channel's
+## target or progress. A readout re-reads; game logic hooks the specific edge.
+signal allocation_state_changed
 
 ## The node's authoritative, SILENT state — every field below that reads or
 ## writes it is a forwarder whose setter keeps the node's emits and visual
@@ -613,7 +617,10 @@ var channel_target: int:
 	get:
 		return state.channel_target
 	set(value):
+		if state.channel_target == value:
+			return
 		state.channel_target = value
+		allocation_state_changed.emit()
 
 ## Owner real-turn-starts counted toward the channel's next step. Written only
 ## by [AllocationSystem]; backed by [member NodeState.channel_progress].
@@ -621,7 +628,10 @@ var channel_progress: int:
 	get:
 		return state.channel_progress
 	set(value):
+		if state.channel_progress == value:
+			return
 		state.channel_progress = value
+		allocation_state_changed.emit()
 
 
 ## True while a staking channel is open on this node.
@@ -1734,6 +1744,7 @@ func _init_node_board() -> void:
 	# of the `stake_level__current` accessor. Connected here rather than in the
 	# template because a signal connection is not a resource property.
 	node_board.stake_level.current_changed.connect(_on_stake_level_changed)
+	node_board.stake_level.value_changed.connect(allocation_state_changed.emit)
 	# `addon_slots = base(0) + stake_level` — authored on the template as an
 	# intrinsic instead of built in code, so the formula is a one-file edit and
 	# binds through the ordinary reactive path. Unconditional, mirroring

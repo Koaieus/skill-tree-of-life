@@ -6,7 +6,8 @@ extends Node2D
 ## containing panel, unbounded height, a plain vertical trunk, no [FanAnchor]
 ## derivation — but still driven by [TooltipFan] through the duck-typed
 ## `play_in()`/`play_out()` contract. [method bind] renders one [ModSlabRow] per
-## flattened modifier leaf plus a "Grants <spell>" slab above them. EXEMPT from
+## flattened modifier leaf plus a "Grants <spell>" slab above them, all under
+## the allocation slab (M/N, see [method allocation_text]) that always leads. EXEMPT from
 ## `has_content()` suppression: do not add it here. See docs/domain/tooltip-fan-units.md
 
 @export_range(0.5, 1.0, 0.01) var start_scale: float = 0.9
@@ -16,13 +17,30 @@ extends Node2D
 ## [SlabRow]/[ModSlabRow] instance and so doesn't get that knob for free.
 @export_range(0.5, 1.0, 0.01) var row_start_scale: float = 0.92
 
-@export var allocation_label: String = "Allocation"
+## The word before M/N on the allocation slab — the first row of every bound
+## node (`Allocation 2/3`). Player-facing: never "stake".
+@export var allocation_label: String = "Allocation":
+	set(value):
+		allocation_label = value
+		_rebuild_rows()
+		_apply_progress()
 
+## The source of the channel turn count K in the slab's channel form. Null →
+## the slab reads "M/N → T" without the turn counter rather than guess K.
 @export var allocation_system: AllocationSystem = null
 
 
-static func allocation_text(_alloc: int, _cap: int, _target: int, _progress: int, _turns: int) -> String:
-	return ""
+## The allocation readout: fill/cap (`2/3`) idle; while channelling, the cap it
+## steps toward and turns served toward the next step out of [param turns] (K)
+## — `2/3 → 4, 1/2 turns`. The counter is dropped when K is unknown (≤ 0).
+static func allocation_text(alloc: int, cap: int, target: int, progress: int, turns: int) -> String:
+	var text := "%d/%d" % [alloc, cap]
+	if target == 0:
+		return text
+	text += " → %d" % target
+	if turns > 0:
+		text += ", %d/%d turns" % [progress, turns]
+	return text
 
 
 ## 0 = fully hidden (used to gate visibility only; individual rows fade via
@@ -51,7 +69,8 @@ const _KEYSTONE_GOLD := Color(0.98, 0.767, 0.127, 1.0)
 ## Muted tone for the "no modifiers" empty-state row — deliberately lower
 ## contrast than every other row here (spell grants are gold, modifier slabs
 ## carry their stat's tint): this line reports an absence, not a boon, and
-## must read as quieter than the content it stands in for.
+## must read as quieter than the content it stands in for. The allocation slab
+## shares it: a node fact, not a boon.
 const _EMPTY_MUTED := Color(0.55, 0.58, 0.65)
 
 ## Wording for the empty state (#227 follow-up). Lowercase, sentence-register,
@@ -107,13 +126,31 @@ func _rebuild_rows() -> void:
 	_row_setters.clear()
 	if _bound_node == null:
 		return
+	_add_allocation_slab()
 	for effect in _bound_node.get_node_effects():
 		if effect is SpellGrant and effect.spell_def != null:
 			_add_spell_line(effect.spell_def)
 	for m in StatModifier.flatten_all(_bound_node.modifiers):
 		_add_mod_row(m)
-	if _row_setters.is_empty():
+	# The empty state reports an absence of boons; the allocation slab is not one.
+	if _row_setters.size() == 1:
 		_add_empty_row()
+
+
+## The node's M/N in one text home, always the first row. K comes from
+## [member allocation_system] (its per-direction knob), never re-derived here.
+func _add_allocation_slab() -> void:
+	var node := _bound_node
+	var turns := 0
+	if allocation_system != null and node.is_channelling():
+		turns = allocation_system.stake_channel_turns if node.channel_direction() > 0 \
+				else allocation_system.extract_channel_turns
+	var text := allocation_text(node.allocation_level, node.stake_level,
+			node.channel_target, node.channel_progress, turns)
+	var row := _SLAB_ROW_SCENE.instantiate() as SlabRow
+	_rows.add_child(row)
+	row.bind_text("%s %s" % [allocation_label, text], _EMPTY_MUTED)
+	_row_setters.append(row.set_progress)
 
 
 func _add_spell_line(spell_def: SpellDef) -> void:
