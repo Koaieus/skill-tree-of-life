@@ -1,9 +1,9 @@
 extends GutTest
 
-## #805 §3 — pins the no-mint invariant for the whole sparse, node-local,
-## addon-authored DEFENDER stat family (`deflection`): reading any of them off a node that never had
-## the granting addon must never allocate a Stat on that node's board, or on
-## the owner's entity board.
+## #805 §3 — pins the no-mint invariant for the sparse, node-local,
+## addon-authored DEFENDER stat (`deflection`): reading it off a node that
+## never had the granting addon must never allocate a Stat on that node's
+## board, or on the owner's entity board.
 ##
 ## Investigated 2026-09-09 (issue #805, owner's minting worry): the invariant
 ## already holds — [method NodeCombat.get_local_value] misses both boards and
