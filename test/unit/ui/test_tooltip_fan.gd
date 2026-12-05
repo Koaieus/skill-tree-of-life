@@ -134,15 +134,15 @@ func test_releasing_more_info_mid_hover_retracts_only_the_units() -> void:
 
 # --- one fan scene, gated per unit --------------------------------------------
 
-func test_bind_hands_the_allocation_system_to_the_node_stats_panel() -> void:
+func test_bind_hands_the_allocation_system_to_the_roots() -> void:
 	var alloc: AllocationSystem = autofree(AllocationSystem.new())
 	_fan.bind(null, alloc)
 	_fan.show_for(_node)
-	var panels := _fan._current_fan.find_children("*", "NodeStatsPanel", true, false)
-	assert_false(panels.is_empty(), "the fan carries a NodeStatsPanel")
-	for p in panels:
-		assert_eq((p as NodeStatsPanel).allocation_system, alloc,
-				"K for the channel row comes from the bound AllocationSystem")
+	var roots := _fan._current_fan.find_children("*", "GrantedModifiersRoot", true, false)
+	assert_false(roots.is_empty(), "the fan carries a GrantedModifiersRoot")
+	for r in roots:
+		assert_eq((r as GrantedModifiersRoot).allocation_system, alloc,
+				"K for the allocation slab's channel form comes from the bound AllocationSystem")
 
 
 func test_hovering_mounts_the_one_fan_scene() -> void:
@@ -284,6 +284,24 @@ func test_staking_the_hovered_node_across_a_gate_rebinds_the_addon_rows() -> voi
 	_node.allocation_level = 1
 	assert_eq(_addon_mod_row_count(), before,
 		"and drops again when the level falls back below the gate")
+
+
+func test_the_allocation_slab_follows_the_hovered_node_live() -> void:
+	Events.skill_node_hovered.emit(_node)
+	await get_tree().process_frame
+	_node.allocation_level = 1
+	assert_eq(_allocation_slab_text(), "Allocation 1/1", "a fill change re-reads the slab")
+	_node.stake_level = 3
+	assert_eq(_allocation_slab_text(), "Allocation 1/3", "a cap change re-reads the slab")
+	_node.channel_target = 4
+	assert_eq(_allocation_slab_text(), "Allocation 1/3 → 4", "opening a channel re-reads the slab")
+	_node.channel_target = 0
+	assert_eq(_allocation_slab_text(), "Allocation 1/3", "closing it does too")
+
+
+func _allocation_slab_text() -> String:
+	var root := _fan._current_fan.find_children("*", "GrantedModifiersRoot", true, false)[0] as GrantedModifiersRoot
+	return (root._rows.get_child(0) as SlabRow)._label.text
 
 
 func test_unhovering_drops_the_stake_subscription() -> void:

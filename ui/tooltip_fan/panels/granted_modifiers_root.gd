@@ -16,6 +16,15 @@ extends Node2D
 ## [SlabRow]/[ModSlabRow] instance and so doesn't get that knob for free.
 @export_range(0.5, 1.0, 0.01) var row_start_scale: float = 0.92
 
+@export var allocation_label: String = "Allocation"
+
+@export var allocation_system: AllocationSystem = null
+
+
+static func allocation_text(_alloc: int, _cap: int, _target: int, _progress: int, _turns: int) -> String:
+	return ""
+
+
 ## 0 = fully hidden (used to gate visibility only; individual rows fade via
 ## the shared `set_progress(t)` contract like every other content row).
 var progress: float = 0.0

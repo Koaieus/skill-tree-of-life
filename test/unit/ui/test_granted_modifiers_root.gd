@@ -81,12 +81,12 @@ func test_spell_grant_renders_above_the_modifier_slabs_in_keystone_gold() -> voi
 	root.bind(_node)
 
 	var rows := root._rows.get_children()
-	assert_eq(rows.size(), 2, "1 spell line + 1 mod row")
-	assert_true(rows[0] is SlabRow and not rows[0] is ModSlabRow, "spell-grant line is a bare SlabRow, first row")
-	var spell_row := rows[0] as SlabRow
+	assert_eq(rows.size(), 3, "allocation slab + 1 spell line + 1 mod row")
+	assert_true(rows[1] is SlabRow and not rows[1] is ModSlabRow, "spell-grant line is a bare SlabRow, right under the allocation slab")
+	var spell_row := rows[1] as SlabRow
 	assert_eq(spell_row._label.text, "Grants Emberlance")
 	assert_eq(spell_row._slab.tint_color, GrantedModifiersRoot._KEYSTONE_GOLD, "keystone gold, not an operator tint")
-	assert_true(rows[1] is ModSlabRow, "modifier slab sits below the spell line")
+	assert_true(rows[2] is ModSlabRow, "modifier slab sits below the spell line")
 
 
 func test_spell_grant_with_no_spell_def_is_skipped() -> void:
@@ -103,9 +103,9 @@ func test_spell_grant_with_no_spell_def_is_skipped() -> void:
 	# follow-up: GrantedModifiersRoot is deliberately exempt from FanPanel's
 	# has_content() suppression contract).
 	var rows := root._rows.get_children()
-	assert_eq(rows.size(), 1, "empty-state row only, the skipped grant adds nothing")
-	assert_true(rows[0] is Label)
-	assert_eq((rows[0] as Label).text, "no modifiers")
+	assert_eq(rows.size(), 2, "allocation slab + empty-state row, the skipped grant adds nothing")
+	assert_true(rows[1] is Label)
+	assert_eq((rows[1] as Label).text, "no modifiers")
 
 
 func test_bind_adds_no_header_no_legend_no_frame() -> void:
@@ -144,7 +144,9 @@ func test_rows_rest_at_zero_and_are_driven_via_set_progress_stagger() -> void:
 	for r in rows:
 		assert_almost_eq(r.modulate.a, 1.0, 0.001)
 
-	root._set_progress(0.05)
+	# The allocation slab holds index 0, so the mod rows sit at delays
+	# 0.12 / 0.24 — probe between them.
+	root._set_progress(0.2)
 	assert_true(rows[0].modulate.a > rows[1].modulate.a, "earlier row is ahead of a later one mid-reveal (per-index stagger)")
 
 
@@ -193,7 +195,7 @@ func test_the_empty_state_row_is_centred_on_the_origin() -> void:
 	root.bind(_node)
 	await _shown(root)
 
-	var label := root._rows.get_child(0) as Label
+	var label := root._rows.get_child(1) as Label
 	assert_not_null(label, "the empty state renders a bare Label")
 	# Both halves matter: a full-width box centred on the origin still draws
 	# its text flush left, which is exactly the bug. The box hugging its text
@@ -202,6 +204,63 @@ func test_the_empty_state_row_is_centred_on_the_origin() -> void:
 		"the label box hugs its text rather than stretching across the stack")
 	assert_almost_eq(label.position.x + root._rows.position.x + label.size.x * 0.5, 0.0, 0.5,
 		"the muted 'no modifiers' row is centred on the origin")
+
+
+func test_an_unallocated_node_opens_with_a_0_of_1_slab() -> void:
+	_node.authored_modifiers = []
+	var root := _ROOT_SCENE.instantiate() as GrantedModifiersRoot
+	add_child_autofree(root)
+	root.bind(_node)
+
+	var rows := root._rows.get_children()
+	assert_true(rows[0] is SlabRow and not rows[0] is ModSlabRow, "the allocation slab is a bare SlabRow")
+	assert_eq((rows[0] as SlabRow)._label.text, "%s 0/1" % root.allocation_label)
+	assert_eq(rows.size(), 2, "the empty row counts modifiers, not the slab")
+
+
+func test_the_allocation_slab_leads_the_modifier_slabs() -> void:
+	var a := _make_modifier(StatModifier.Operation.ADD_BASE, 4.0, &"strength")
+	var b := _make_modifier(StatModifier.Operation.ADD_BASE, 2.0, &"dexterity")
+	_node.authored_modifiers = [a, b]
+	_node.stake_level = 3
+	_node.allocation_level = 2
+	var root := _ROOT_SCENE.instantiate() as GrantedModifiersRoot
+	add_child_autofree(root)
+	root.bind(_node)
+
+	var rows := root._rows.get_children()
+	assert_eq((rows[0] as SlabRow)._label.text, "Allocation 2/3")
+	var mods := _mod_slab_rows(root).map(func(r): return r._label.text)
+	assert_eq(mods, [a.format(), b.format()], "modifier slabs follow in their old order")
+	assert_eq(rows.find(_mod_slab_rows(root)[0]), 1)
+
+
+func test_a_channelling_node_reads_the_channel_form() -> void:
+	_node.stake_level = 3
+	_node.allocation_level = 2
+	_node.channel_target = 4
+	_node.channel_progress = 1
+	var alloc := AllocationSystem.new()
+	alloc.stake_channel_turns = 2
+	autofree(alloc)
+	var root := _ROOT_SCENE.instantiate() as GrantedModifiersRoot
+	add_child_autofree(root)
+	root.allocation_system = alloc
+	root.bind(_node)
+	assert_eq(root._rows.get_child(0)._label.text, "Allocation 2/3 → 4, 1/2 turns")
+
+	root.allocation_system = null
+	root.bind(_node)
+	assert_eq(root._rows.get_child(0)._label.text, "Allocation 2/3 → 4",
+			"no AllocationSystem → no turn counter")
+
+
+func test_the_label_knob_rebuilds_the_slab() -> void:
+	var root := _ROOT_SCENE.instantiate() as GrantedModifiersRoot
+	add_child_autofree(root)
+	root.bind(_node)
+	root.allocation_label = "Alloc"
+	assert_eq(root._rows.get_child(0)._label.text, "Alloc 0/1")
 
 
 ## A Container does not sort its children while hidden, and the root rests
