@@ -40,17 +40,15 @@ func test_cores_point_at_authored_nodes() -> void:
 	assert_eq(quarry.core_location.name, &"E_Core")
 
 
-func test_quarry_carries_spikes_so_the_pop_path_fires() -> void:
+func test_quarry_carries_a_spike_ring() -> void:
 	var spiked := 0
 	for n in _owned_by("Quarry"):
 		for addon in n.get_addons():
 			if addon is SpikeRingAddon:
 				spiked += 1
 	# At least one, not exactly two: how many defenders carry a ring is layout,
-	# and layout is the owner's to rearrange. Zero is the defect — a swing can
-	# then never pop a blade vertex, which is what the de-lit look exists to show.
-	assert_gt(spiked, 0,
-			"a quarry with no spikes cannot pop a blade vertex")
+	# and layout is the owner's to rearrange.
+	assert_gt(spiked, 0, "the quarry carries a Spike Ring")
 
 
 func test_wielder_material_is_one_connected_piece() -> void:

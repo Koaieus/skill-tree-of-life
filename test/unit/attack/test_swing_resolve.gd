@@ -14,7 +14,6 @@ func _spine_state() -> BladeState:
 	var s := BladeState.build(positions, 0, edges, radii)
 	for i in 4:
 		s.vertex_damage[i] = 3.0
-		s.vertex_blunting[i] = 1.0
 	return s
 
 

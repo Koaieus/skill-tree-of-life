@@ -6,7 +6,6 @@ extends GutTest
 ## SP accounting and whether they announce. Each path is pinned to the same
 ## world, and each teardown path to the world it started from.
 
-const _SPIKE_SCENE := preload("res://skill_node/addons/defs/spike_ring_addon.tscn")
 const _STR := 7.0
 
 var _w: TestWorld
@@ -91,22 +90,6 @@ func test_scene_authored_builds_the_owned_world_silently() -> void:
 	alloc.register_scene_authored_ownership()
 	_assert_owned_world("scene-authored")
 	assert_signal_not_emitted(alloc, "allocated", "level load emits no allocation")
-
-
-## The setup atom restores a spiked node's pool on every 0->1 path, the
-## scene-authored one included.
-func test_scene_authored_restores_spikes_like_force_allocate() -> void:
-	await _setup(true)
-	_node.add_child(_SPIKE_SCENE.instantiate())
-	await get_tree().process_frame
-	var pool := _node.get_combat().board().get_stat(&"spikes") as PoolStat
-	assert_not_null(pool, "spike ring mints a spikes pool")
-	# The grant scales with allocation level: an unowned ring holds no spikes
-	# until the 0->1 fill raises the cap, which the setup atom then refills.
-	pool.deplete(pool.current)
-	_w.allocator().register_scene_authored_ownership()
-	assert_gt(pool.value, 0.0, "an allocated ring has a spikes cap")
-	assert_eq(pool.current, pool.value, "scene-authored ownership refills the spike ring")
 
 
 # ── Teardown: both strip back to the pre-allocation world ────────────────────

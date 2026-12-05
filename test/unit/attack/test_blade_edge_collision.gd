@@ -273,8 +273,8 @@ class _SpikeFixture extends RefCounted:
 	var gate: BladePopResolver.LiveGate
 
 
-## [param armed] false leaves the node a plain live one: no Spike Ring, no pool.
-func _spike_fixture(spike_power: float, armed := true) -> _SpikeFixture:
+## [param armed] false leaves the node a plain live one: no Spike Ring.
+func _spike_fixture(armed := true) -> _SpikeFixture:
 	var f := _SpikeFixture.new()
 	f.graph = TestWorld.create(self).graph
 	f.attacker = autofree(Entity.new())
@@ -306,10 +306,6 @@ func _spike_fixture(spike_power: float, armed := true) -> _SpikeFixture:
 	f.spiked.add_child(spike)
 	await get_tree().process_frame
 
-	var pool := f.spiked.node_board.get_stat(&"spikes") as PoolStat
-	assert_not_null(pool, "fixture assumption: SpikeRingAddon mints a spikes pool")
-	pool.set_current(spike_power)
-
 	# Pivot ── Arm, with the spiked node parked mid-segment (the straddle pose).
 	f.state = BladeState.build(
 			[Vector2.ZERO, Vector2(400.0, 0.0)], 0, [Vector2i(0, 1)], [20.0, 20.0])
@@ -322,7 +318,7 @@ func _spike_fixture(spike_power: float, armed := true) -> _SpikeFixture:
 ## destroys structure — an edge is structure, and a spike ring has no purchase
 ## on it.
 func test_an_edge_over_a_live_node_severs_nothing() -> void:
-	var f: _SpikeFixture = await _spike_fixture(0.0, false)
+	var f: _SpikeFixture = await _spike_fixture(false)
 
 	var admitted := f.gate.admit(
 			BladeHitEvent.new(0.3, -1, 0, f.spiked), CombatWorld.live())
@@ -334,24 +330,6 @@ func test_an_edge_over_a_live_node_severs_nothing() -> void:
 			"so nothing was orphaned either — the arm still hangs off a live edge")
 	assert_eq(f.gate.result.pops.size(), 0, "and no Pop was minted")
 	assert_null(f.gate.last_pop(), "so the replay gets no pop cue from an edge")
-
-
-## The inverted-#778 trap, pinned. Expressing "edges do not blunt" as
-## `_blunting_for_edge() -> 0.0` would make `remaining >= blunting` trivially
-## true, so a nearly-empty pool would `deplete(0)` and SEVER — quietly turning
-## every edge contact into a guaranteed break. A pool this small is where that
-## bug shows up first, so this is where it is nailed down.
-func test_an_edge_does_not_even_drain_a_nearly_empty_spike_pool() -> void:
-	var f: _SpikeFixture = await _spike_fixture(0.25)
-	var pool := f.spiked.node_board.get_stat(&"spikes") as PoolStat
-
-	var admitted := f.gate.admit(
-			BladeHitEvent.new(0.3, -1, 0, f.spiked), CombatWorld.live())
-
-	assert_true(admitted, "still admitted")
-	assert_eq(pool.current, 0.25, "0.25 left is 0.25 left — an edge drains nothing")
-	assert_false(f.state.is_edge_removed(0),
-			"and above all it does NOT sever, which a blunting-0 ladder would")
 
 
 func test_a_severed_edge_is_not_scanned_again() -> void:
@@ -420,13 +398,11 @@ func test_removing_an_edge_drops_its_distance_constraint_but_not_a_brace() -> vo
 ## is a set rather than a splice, the map built once at the top of the swing is
 ## still correct afterwards and is NOT rebuilt.
 func test_severance_does_not_rebuild_the_cached_adjacency_map() -> void:
-	var f: _SpikeFixture = await _spike_fixture(4.0)
-	# Driven straight at the seam: since ADR 0005 no spike drain severs an edge,
-	# so `_sever_edge` has no production caller until #781's bunker lands. The
-	# invariant it must keep is the same either way — #795's one adjacency build
+	var f: _SpikeFixture = await _spike_fixture()
+	# Driven straight at the seam a bunker break calls: the one adjacency build
 	# per swing has to survive an edge going away mid-swing.
 	f.gate._ensure_adjacency()
-	f.gate._sever_edge(0, 0.3, f.spiked, 0.0)
+	f.gate._sever_edge(0, 0.3, f.spiked)
 
 	assert_true(f.gate._adjacency_built, "the swing's one map is still the live one")
 	var links: Array = f.gate._adjacency.get(0, [])

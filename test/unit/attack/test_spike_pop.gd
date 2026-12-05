@@ -191,16 +191,6 @@ func test_plain_node_does_not_pop() -> void:
 	assert_false(res.is_dead(1, 0.3), "vertex survives a plain contact")
 
 
-func test_attacker_own_spike_does_not_pop() -> void:
-	var ctx: Dictionary = await _setup()
-	var state := _chain_state()
-	# Re-own the spiked node to the attacker: your own spikes can't pop your blade.
-	(ctx.spike_node as SkillNode).owned_by = ctx.attacker
-	var events: Array[BladeHitEvent] = [_ev(0.3, 1, ctx.spike_node)]
-	var res := _gate_all(events, state, ctx.attacker)
-	assert_eq(res.pops.size(), 0, "own-territory spike is not a defensive pop")
-
-
 # ── LiveGate (#502): the consumption-time gate ────────────────────────────────
 
 ## Acceptance: a swing that kills a node whose islanded remainder carries

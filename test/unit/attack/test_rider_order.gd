@@ -302,17 +302,6 @@ func _contact_with_status(gate: BladePopResolver.LiveGate, target: SkillNode) ->
 	return outcome
 
 
-func test_a_spike_refused_contacts_status_is_a_dud_and_it_pops_once() -> void:
-	var fx: Dictionary = await _gate_fixture()
-	var outcome := _contact_with_status(fx.gate, fx.spiked)
-	OutcomeApplier.apply(outcome, CombatWorld.live())
-	var status := outcome.hits[1] as StatusInstance
-	assert_true(status.gated, "the refused contact's status is a dud")
-	assert_eq(status.power, 0.0)
-	assert_eq((fx.gate as BladePopResolver.LiveGate).result.pops.size(), 1, "the spikes pop once")
-	assert_eq(outcome.hits[0].popped_vertex, fx.spiked, "the contact carries the pop")
-
-
 func test_an_admitted_contacts_status_lands_after_it() -> void:
 	var fx: Dictionary = await _gate_fixture()
 	var outcome := _contact_with_status(fx.gate, fx.plain)

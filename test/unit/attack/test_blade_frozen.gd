@@ -271,7 +271,6 @@ func test_a_cold_addon_vertex_plants_cold_and_changes_no_stat() -> void:
 	await get_tree().process_frame
 	var s := _blade(16.0)
 	assert_eq(s.vertex_damage, twin.vertex_damage, "no damage stat moves")
-	assert_eq(s.vertex_blunting, twin.vertex_blunting, "no blunting stat moves")
 	var before := _cold(_f.target)
 	var hits: Array[HitInstance] = []
 	_contact(BladePopResolver.LiveGate.new(s, _f.attacker), s, hits, _f.target)

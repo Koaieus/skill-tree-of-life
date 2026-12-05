@@ -68,7 +68,6 @@ func _spine_state(one_shot: Array[int] = []) -> BladeState:
 	var s := BladeState.build(positions, 0, edges, radii)
 	for i in 4:
 		s.vertex_damage[i] = 3.0 + float(i)
-		s.vertex_blunting[i] = 1.0
 	for i in one_shot:
 		s.vertex_one_shot[i] = 1
 	return s
@@ -172,12 +171,10 @@ func test_a_severance_on_the_final_sample_re_bakes_nothing() -> void:
 func test_severance_rescales_no_damage() -> void:
 	var state := _spine_state()
 	var damage_before := state.vertex_damage.duplicate()
-	var blunting_before := state.vertex_blunting.duplicate()
 	state.remove_vertex(1)
 	state.set_damping(2, BladeState.SEVERED_DRAG)
 	state.set_damping(3, BladeState.SEVERED_DRAG)
 	assert_eq(state.vertex_damage, damage_before, "every coefficient, untouched")
-	assert_eq(state.vertex_blunting, blunting_before, "blunting too")
 
 
 ## What a death IS, in full: a frozen corpse, its constraints gone, the pivot

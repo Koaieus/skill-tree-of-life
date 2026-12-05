@@ -8,7 +8,6 @@ extends GutTest
 ## (700,100) hostile; the attacker owns the hub and the leaves.
 
 const _CHARGE_ADDON := "res://skill_node/addons/defs/charge_addon.tscn"
-const _SPIKE_SCENE := preload("res://skill_node/addons/defs/spike_ring_addon.tscn")
 
 var _f: VolleyBoardFixture
 
@@ -109,25 +108,13 @@ func test_its_vertex_lands_its_power_on_every_contact_on_that_vertex_only() -> v
 
 func test_a_refused_contact_lands_nothing() -> void:
 	await _board()
-	var spiked: SkillNode = _f.cluster[1]
-	var spike := _SPIKE_SCENE.instantiate() as SpikeRingAddon
-	var mod := StatModifier.new()
-	mod.stat_id = &"blade_damage"
-	mod.operation = StatModifier.Operation.ADD_BONUS
-	mod.value = 5.0
-	spike.local_modifiers = [mod]
-	spiked.add_child(spike)
 	var s: BladeState = await _blade()
 	var a_t := _charge(_f.target)
-	var spiked_t := _charge(spiked)
+	_f.target.owned_by = null
 	var gate := BladePopResolver.LiveGate.new(s, _f.attacker)
 	var hits: Array[HitInstance] = []
-	var popped := _contact(gate, s, hits, 1, spiked, 0.3)
-	var later := _contact(gate, s, hits, 1, _f.target, 0.6)
+	var refused := _contact(gate, s, hits, 1, _f.target, 0.3)
 	await _land(hits)
-	assert_eq(gate.result.pops.size(), 1, "fixture: the spiked defender popped the vertex")
-	assert_false(later.admitted, "fixture: the popped vertex's later contact is refused")
-	assert_false(popped.admitted, "fixture: the spiked pop refuses its own contact")
-	assert_eq(_charge(spiked), spiked_t, "the popping contact lands no Charge")
+	assert_false(refused.admitted, "fixture: a deallocated target is refused")
 	assert_eq(_charge(_f.target), a_t, "a refused contact lands no Charge")
 

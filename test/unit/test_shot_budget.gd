@@ -3,8 +3,7 @@ extends GutTest
 ## #956 (C2): the node-side shot budget. `shots_fired_this_turn` is runtime
 ## state on SkillNode (the `regen_stacks` precedent), `shots_left()` reads the
 ## node-local `max_shots_per_leaf` minus it, and the FIRER's turn end resets
-## exactly the nodes it fired from (`Entity._fired_nodes_this_turn`, the
-## `_spiked_nodes_spent` discipline) — never a sweep, regardless of owner.
+## exactly the nodes it fired from (`Entity._fired_nodes_this_turn`) — never a sweep, regardless of owner.
 
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
 const _BOARD := preload("res://entity/default_entity_board.tres")

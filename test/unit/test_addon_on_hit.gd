@@ -58,14 +58,6 @@ func _sharpen(node: SkillNode, amount: float) -> void:
 	node.add_local_modifier(sharp)
 
 
-func _set_spikes_cap(node: SkillNode, cap: float) -> void:
-	var mod := StatModifier.new()
-	mod.stat_id = &"spikes"
-	mod.operation = StatModifier.Operation.SET
-	mod.value = cap
-	node.add_local_modifier(mod)
-
-
 func before_each() -> void:
 	_graph = TestWorld.create(self).graph
 	_attacker = _make_entity()
@@ -205,20 +197,6 @@ func test_a_toxin_elsewhere_on_the_blade_leaves_the_contacting_vertex_clean() ->
 	assert_gt(outcome.damage_hits().size(), 0, "fixture: the tip still contacts")
 	assert_eq(_status_hits(outcome).size(), 0,
 			"per-vertex: the un-toxic vertex applies nothing")
-
-
-func test_a_refused_contact_applies_no_status_and_pops_once() -> void:
-	_attach_toxin(_tip)
-	_set_spikes_cap(_plate, 1.0)
-	await _settle()
-	var outcome := _plan().resolve_against(CombatWorld.live())
-
-	assert_eq(outcome.popped_nodes, 1, "the spiked plate pops the tip exactly once")
-	for status in _status_hits(outcome):
-		assert_true(status.gated, "a status behind a refused contact is a dud")
-		assert_eq(status.power, 0.0, "and lands nothing")
-	assert_eq(CombatWorld.live().combat_for(_plate).get_status_power(&"poison"), 0.0,
-			"no poison from a contact the gate refused")
 
 
 func test_two_dot_addons_on_one_carrier_both_ride_every_contact_in_addon_order() -> void:

@@ -111,15 +111,12 @@ func test_temp_spike_ring_raises_the_vertex_like_a_permanent_twin() -> void:
 	var outside: SkillNode = ctx.outside
 	outside.add_child(_SPIKE_SCENE.instantiate())
 	var permanent_dmg := float(outside.get_local_value(&"blade_damage"))
-	var permanent_blunt := float(outside.get_local_value(&"blunting"))
 	var bare := plan.build_blade_state()
 	assert_true(plan.apply_temp_upgrade(ctx.joint, preload("res://skill_node/addons/defs/spike_ring_addon.tscn")))
 	var state := plan.build_blade_state()
 	assert_ne(state.vertex_damage[1], bare.vertex_damage[1], "the temp moves its vertex")
 	assert_almost_eq(state.vertex_damage[1], permanent_dmg, 0.001,
 			"a temp spike ring reads exactly as a permanent one on the same node")
-	assert_almost_eq(state.vertex_blunting[1], permanent_blunt, 0.001,
-			"its synthesized blunting reaches the swing too")
 	assert_eq(state.vertex_damage[2], bare.vertex_damage[2], "a local temp stays on its vertex")
 
 
@@ -177,7 +174,6 @@ func test_entity_wide_strength_temp_is_inert() -> void:
 	(ctx.joint as SkillNode).add_child(_temp_addon(mods))
 	var state := plan.build_blade_state()
 	assert_eq(_column(state, &"vertex_damage"), _column(bare, &"vertex_damage"))
-	assert_eq(_column(state, &"vertex_blunting"), _column(bare, &"vertex_blunting"))
 	assert_eq(plan.max_blades(), blades_before)
 	assert_eq(_world_print(ctx), before, "no board moves")
 

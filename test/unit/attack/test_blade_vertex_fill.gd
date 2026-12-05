@@ -78,8 +78,6 @@ func test_plan_and_visual_blade_fill_identically() -> void:
 
 	assert_eq(visual_state.vertex_damage, resolve_state.vertex_damage,
 			"one fill: per-vertex damage identical on both build sites")
-	assert_eq(visual_state.vertex_blunting, resolve_state.vertex_blunting,
-			"one fill: per-vertex blunting identical on both build sites")
 	assert_eq(_constraint_pairs(visual_state), _constraint_pairs(resolve_state),
 			"one fill: addon constraints identical on both build sites")
 
@@ -88,15 +86,11 @@ func test_fill_reads_each_vertex_own_localized_stats() -> void:
 	var plan: MeleeAttackPlan = await _setup()
 	var state := plan.build_blade_state()
 	var tip: SkillNode = plan.blade_nodes[1]
-	var source := plan.source
 
 	assert_almost_eq(state.vertex_damage[2], float(tip.get_local_value(&"blade_damage")), 0.001,
 			"spiked vertex carries its own localized blade_damage")
 	assert_gt(state.vertex_damage[2], state.vertex_damage[0],
 			"the spike raises the tip above the bare pivot")
-	assert_almost_eq(state.vertex_blunting[2], float(tip.get_local_value(&"blunting")), 0.001,
-			"spiked vertex carries its own localized blunting")
-	assert_almost_eq(state.vertex_blunting[0], float(source.get_local_value(&"blunting")), 0.001)
 	assert_true(_constraint_pairs(state).has([0, 2]),
 			"the clamped joint welds its neighbours (Clamp's apply_to_blade dispatched)")
 
