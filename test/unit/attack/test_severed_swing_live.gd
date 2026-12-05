@@ -1,7 +1,7 @@
 extends GutTest
 
 ## #186 acceptance 1/2/6 end to end, re-pointed onto #801: a real swing, real
-## physics, a real spiked defender. The mid-spine vertex pops, the tip is
+## physics, a real Frozen defender. The mid-spine vertex pops, the tip is
 ## severed, and the tip goes on to hurt something — with its landings in the
 ## SAME AttackOutcome the driven swing's are in, which is what makes a peer
 ## replay them (acceptance 6) rather than re-derive a solver it does not run.
@@ -28,7 +28,7 @@ var _defender: Entity
 var _pivot: SkillNode
 var _mid: SkillNode
 var _tip: SkillNode
-var _spiked: SkillNode
+var _frozen: SkillNode
 
 
 func _spawn(nm: String, pos: Vector2) -> SkillNode:
@@ -37,16 +37,6 @@ func _spawn(nm: String, pos: Vector2) -> SkillNode:
 	_graph.add_skill_node(sn)
 	sn.global_position = pos
 	return sn
-
-
-## A fixed spikes cap, bypassing SpikeRingAddon's stake-scaled curve — same
-## technique test_spike_pop_budget.gd uses.
-func _set_spikes_cap(node: SkillNode, cap: float) -> void:
-	var mod := StatModifier.new()
-	mod.stat_id = &"spikes"
-	mod.operation = StatModifier.Operation.SET
-	mod.value = cap
-	node.add_local_modifier(mod)
 
 
 func before_each() -> void:
@@ -94,7 +84,7 @@ func before_each() -> void:
 
 	# On the MID vertex's own orbit (radius 150), a quarter turn round, so the
 	# pop happens well into the sweep and the tip is moving fast when it lets go.
-	_spiked = _spawn("Spiked", Vector2(0, 150))
+	_frozen = _spawn("Frozen", Vector2(0, 150))
 
 	await get_tree().process_frame
 
@@ -102,13 +92,10 @@ func before_each() -> void:
 	_alloc.force_allocate(_attacker, _mid)
 	_alloc.force_allocate(_attacker, _tip)
 	_attacker.core_location = _pivot
-	_alloc.force_allocate(_defender, _spiked)
-	_defender.core_location = _spiked
-	# EXACTLY one spike: the driven mid vertex spends it popping, so the
-	# defender has nothing left when the coasting tip sails back over it. With
-	# a budget to spare the spiked node pops the fragment too — correct
-	# behaviour, and it would end the flight before it reaches anything else.
-	_set_spikes_cap(_spiked, 1.0)
+	_alloc.force_allocate(_defender, _frozen)
+	_defender.core_location = _frozen
+	# Frozen: the driven mid vertex's contact lands and pops it.
+	FrozenGround.freeze(_frozen)
 	# A real blade_damage coefficient on the vertex that gets severed — the
 	# wielder's own baseline is 0, so without this the fragment would fly and
 	# hit and land exactly 0, which proves nothing about acceptance 2.

@@ -9,7 +9,7 @@ extends GutTest
 ## rather than hand-written expectations — a predictor that merely agreed with a
 ## rule would be the parallel mirror #782 exists to avoid.
 ##
-## Fixtures follow `test_severed_swing_live.gd` (spike) and
+## Fixtures follow `test_severed_swing_live.gd` (a Frozen defender) and
 ## `test_bunker_break_live.gd` (bunker) — real graph, real allocation, real
 ## physics-backed defenders, since the pop gate and the hit scan both read them.
 
@@ -50,16 +50,6 @@ func _spawn(nm: String, pos: Vector2) -> SkillNode:
 	_graph.add_skill_node(sn)
 	sn.global_position = pos
 	return sn
-
-
-## A fixed spikes cap, bypassing SpikeRingAddon's stake-scaled curve — the same
-## technique `test_spike_pop_budget.gd` and `test_severed_swing_live.gd` use.
-func _set_spikes_cap(node: SkillNode, cap: float) -> void:
-	var mod := StatModifier.new()
-	mod.stat_id = &"spikes"
-	mod.operation = StatModifier.Operation.SET
-	mod.value = cap
-	node.add_local_modifier(mod)
 
 
 func _make_entity() -> Entity:
@@ -169,25 +159,25 @@ func _twin_plan() -> MeleeAttackPlan:
 
 # ── acceptance 1: the popped vertex is ghosted, its popper is marked ─────────
 
-## The spiked case. `_blocker` sits a fifth of a turn round the MID vertex's own
-## orbit, with exactly one spike — so the mid vertex is destroyed partway
+## The pop case. `_blocker` sits a fifth of a turn round the MID vertex's own
+## orbit, Frozen — so the mid vertex is destroyed partway
 ## through the swing and the tip is severed behind it.
-func test_a_spike_pop_is_predicted_and_its_defender_is_marked() -> void:
+func test_a_pop_is_predicted_and_its_defender_is_marked() -> void:
 	await _setup(Vector2.from_angle(_TURNS * TAU) * _SPACING)
-	_set_spikes_cap(_blocker, 1.0)
+	FrozenGround.freeze(_blocker)
 	var plan := await _arm()
 
 	plan.refresh_prediction()
 	var prediction := plan.prediction()
 	assert_not_null(prediction, "an armed valid selection must have a prediction")
 	assert_eq(prediction.pops.vertex_pop_count(), 1,
-			"the spiked node pops exactly one vertex")
+			"the Frozen node pops exactly one vertex")
 	var pop: BladePopResolver.Pop = prediction.pops.pops[0]
 	assert_eq(pop.particle_idx, _MID_IDX, "the mid vertex is the one that dies")
 	assert_eq(pop.defender, _blocker, "the pop names the node that did it")
 
 	# What dies: the ghost de-lits it, and does so AT the pop time rather than
-	# pre-greying it, so the player watches the spike take it.
+	# pre-greying it, so the player watches the defender take it.
 	assert_false(prediction.pops.is_dead(_MID_IDX, 0.0),
 			"before the pop the vertex is alive — the ghosting is on the swing's clock")
 	assert_true(prediction.pops.is_dead(_MID_IDX, pop.t),
@@ -206,7 +196,7 @@ func test_a_spike_pop_is_predicted_and_its_defender_is_marked() -> void:
 ## blade. Without it the vertices would never go dark on screen.
 func test_the_mounted_ghost_replays_the_predicted_pops() -> void:
 	await _setup(Vector2.from_angle(_TURNS * TAU) * _SPACING)
-	_set_spikes_cap(_blocker, 1.0)
+	FrozenGround.freeze(_blocker)
 	var plan := await _arm()
 
 	var blade := _preview.current_blade()
@@ -292,7 +282,7 @@ func test_drag_shows_in_the_previewed_arc() -> void:
 ## an unsevered blade could reproduce.
 func test_the_prediction_matches_the_authoritative_resolve_exactly() -> void:
 	await _setup(Vector2.from_angle(_TURNS * TAU) * _SPACING)
-	_set_spikes_cap(_blocker, 1.0)
+	FrozenGround.freeze(_blocker)
 	var plan := await _arm()
 
 	plan.refresh_prediction()
@@ -327,7 +317,7 @@ func test_the_prediction_matches_the_authoritative_resolve_exactly() -> void:
 ## `MeleePreview.launch` animate the wrong swing.
 func test_predicting_never_clobbers_the_committed_artifacts() -> void:
 	await _setup(Vector2.from_angle(_TURNS * TAU) * _SPACING)
-	_set_spikes_cap(_blocker, 1.0)
+	FrozenGround.freeze(_blocker)
 	var plan := await _arm()
 
 	var world := CombatWorld.shadow()
@@ -355,7 +345,7 @@ func test_predicting_never_clobbers_the_committed_artifacts() -> void:
 ## in for N cycles without spending N × 1.2s of wall clock animating them.
 func test_the_shadow_resolve_runs_once_per_selection_not_once_per_cycle() -> void:
 	await _setup(Vector2.from_angle(_TURNS * TAU) * _SPACING)
-	_set_spikes_cap(_blocker, 1.0)
+	FrozenGround.freeze(_blocker)
 	var plan := await _arm()
 
 	# Arming is three clicks, of which the last two each move a VALID selection —
@@ -379,7 +369,7 @@ func test_the_shadow_resolve_runs_once_per_selection_not_once_per_cycle() -> voi
 
 func test_changing_the_selection_earns_a_fresh_resolve() -> void:
 	await _setup(Vector2.from_angle(_TURNS * TAU) * _SPACING)
-	_set_spikes_cap(_blocker, 1.0)
+	FrozenGround.freeze(_blocker)
 	var plan := await _arm()
 	plan.refresh_prediction()
 	var armed := plan.prediction_runs
