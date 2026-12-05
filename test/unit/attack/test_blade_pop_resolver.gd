@@ -168,3 +168,24 @@ func test_kill_cascade_pins_dead_at_and_severances_across_two_pops() -> void:
         for sev in gate.result.severances:
             assert_false(v in Array(sev.vertices),
                     "vertex %d never comes away from the handle" % v)
+
+
+# ── A Spike Ring is no pop trigger: there is no pop budget ──────────────────
+
+## A vertex contact on a hostile, allocated node carrying a permanent Spike Ring
+## at full allocation is admitted and pops nothing: the vertex pop is the
+## one-shot kill and the Frozen snap, never the defender's addon.
+func test_a_spiked_hostile_node_admits_the_contact_and_pops_nothing() -> void:
+    var ctx: Dictionary = await _setup()
+    var spiked: SkillNode = _spawn_node(ctx.graph, "Spiked")
+    await get_tree().process_frame
+    TestWorld.allocator_for(ctx.graph).force_allocate(ctx.defender, spiked)
+    spiked.stake_level = 3
+    spiked.allocation_level = 3
+    spiked.add_child(preload("res://skill_node/addons/defs/spike_ring_addon.tscn").instantiate())
+    var gate := BladePopResolver.LiveGate.new(_branchy_cycle_state(), ctx.attacker)
+    assert_true(gate.admit(_ev(0.3, 1, spiked), CombatWorld.live()),
+            "the contact is admitted: its damage lands")
+    assert_null(gate.last_pop(), "the contact carries no pop")
+    assert_eq(gate.result.pops.size(), 0, "no Pop is minted")
+    assert_true(gate.result.dead_at.is_empty(), "no vertex dies")
