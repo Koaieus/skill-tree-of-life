@@ -431,8 +431,8 @@ var is_taking_turn: bool = false
 ## entity fired an arrow from this turn, appended by the launch commit next to
 ## its [method SkillNode.mark_shot_fired] call. [method finish_turn] zeroes
 ## EXACTLY these nodes' [member SkillNode.shots_fired_this_turn] and clears
-## the set — sparse, never a sweep of the owned subgraph — and does so regardless of who owns the node
-## by then (a leaf lost mid-turn still belongs to this firer's budget).
+## the set — sparse, never a sweep of the owned subgraph — and does so
+## regardless of who owns the node by then (a leaf lost mid-turn still belongs to this firer's budget).
 var _fired_nodes_this_turn: Array[SkillNode] = []
 
 ## Volleys this entity has launched this turn, checked against the board's
