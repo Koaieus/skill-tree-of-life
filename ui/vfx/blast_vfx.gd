@@ -39,13 +39,24 @@ func _ready() -> void:
 
 
 func _on_blast_landed(mark: BlastMark) -> void:
-	if muted:
+	if muted or not plays_here(mark):
 		return
 	var delay := delay_for(mark)
 	if delay <= 0.0 or not is_inside_tree():
 		spawn(mark)
 		return
 	get_tree().create_timer(delay, false).timeout.connect(_on_stagger_elapsed.bind(mark))
+
+
+## Whether [param mark]'s ring belongs to this board: under a [Graph] (a
+## level, a sandbox world), only a mark centred on one of its nodes — the bus
+## is global, and several live sandbox tabs each mount a board. Anywhere else
+## (no Graph parent), every mark.
+func plays_here(mark: BlastMark) -> bool:
+	var board := get_parent() as Graph
+	if board == null or mark == null or not is_instance_valid(mark.centre):
+		return true
+	return board.is_ancestor_of(mark.centre)
 
 
 ## A staggered ring's cue at its time: none if muted or out of the tree since.

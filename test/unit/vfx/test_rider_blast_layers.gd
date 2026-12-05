@@ -117,3 +117,18 @@ func test_a_muted_vfx_ignores_the_bus() -> void:
 	Events.blast_landed.emit(_mark([] as Array[Identity]))
 	var visuals := _vfx.get_children().filter(func(c: Node) -> bool: return c is BlastVisual)
 	assert_eq(visuals.size(), 0, "muted = silent")
+
+
+## The bus is global and each live sandbox tab mounts its own board: a ring
+## under a [Graph] plays only for a mark centred on that board.
+func test_a_board_vfx_plays_only_its_own_boards_marks() -> void:
+	var board: Graph = preload("res://graph/graph.tscn").instantiate()
+	add_child_autofree(board)
+	var own := BlastVFX.new()
+	board.add_child(own)
+	var mine := _NODE_SCENE.instantiate() as SkillNode
+	board.add_child(mine)
+	var here := _mark([] as Array[Identity])
+	here.centre = mine
+	assert_true(own.plays_here(here), "a mark on its own board")
+	assert_false(own.plays_here(_mark([] as Array[Identity])), "a mark on another board")

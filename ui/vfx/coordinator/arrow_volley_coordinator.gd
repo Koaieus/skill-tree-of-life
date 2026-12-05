@@ -181,7 +181,7 @@ func _shots(plan: AttackPlan) -> Array[Dictionary]:
 	if outcome != null and not outcome.hits.is_empty():
 		for i in outcome.hits.size():
 			var hit: HitInstance = outcome.hits[i]
-			if hit.origin == null or hit.target == null or hit is StatusInstance:
+			if not is_arrow(hit):
 				continue
 			out.append({origin = hit.origin, target = hit.target, index = i,
 					ammo_type = _type_of(hit.ammo_type_id), attacker = hit.attacker})
@@ -317,6 +317,14 @@ func _status_tint_for(type: AmmoType) -> Color:
 ## stamps the arrow with its landing's key), in list order. A key of `0` has
 ## no riders — every bare arrow and hand-built hit is keyless. [param same_target]
 ## keeps only riders on the hit's own target (a splash spreads to neighbours).
+## Whether [param hit] is drawn as an arrow: it has both ends, and is neither a
+## status rider (a further hit of the same landing, told apart by class) nor a
+## go-off's copy (it carries a [BlastMark]; [BlastVFX] draws the blast).
+static func is_arrow(hit: HitInstance) -> bool:
+	return hit.origin != null and hit.target != null \
+			and not hit is StatusInstance and hit.blast_mark == null
+
+
 ## [method HitLanding.place] puts a landing's status riders right before its
 ## primary and the rest after it (ADR 0067), so the scan walks back over the
 ## contiguous key-sharing [StatusInstance]s and forward as far as the list goes.
@@ -372,6 +380,7 @@ func play(payload: Variant) -> void:
 	# riders (`RangedDamageFormula.riders_for`, `StatusInstance`s) are further
 	# hits for the SAME landing, sharing the arrow's origin and target — they
 	# never were arrows, so drawing them would land several arrows on one beat.
+	# A go-off's copies are skipped by their mark ([method is_arrow]).
 	var hits := outcome.hits
 	if hits.is_empty():
 		return
@@ -388,7 +397,7 @@ func play(payload: Variant) -> void:
 	var arrow_indices: Array[int] = []
 	for i in hits.size():
 		var hit: HitInstance = hits[i]
-		if hit.origin != null and hit.target != null and not hit is StatusInstance:
+		if is_arrow(hit):
 			arrow_indices.append(i)
 	var total := arrow_indices.size()
 	var release_rank: Dictionary = {}
@@ -413,7 +422,7 @@ func play(payload: Variant) -> void:
 	var arrow_k := 0
 	for i in hits.size():
 		var hit: HitInstance = hits[i]
-		if hit.origin == null or hit.target == null or hit is StatusInstance:
+		if not is_arrow(hit):
 			pending[0] -= 1
 			continue
 		var k := arrow_k

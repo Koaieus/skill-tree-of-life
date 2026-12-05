@@ -301,6 +301,25 @@ func test_a_typed_arrows_status_hit_draws_no_second_arrow() -> void:
 	await coord.play(outcome)
 
 
+## A go-off's copies (each carrying its [BlastMark]) are the blast's landings,
+## drawn by [BlastVFX]'s ring — never arrows from the bow to each neighbour.
+func test_a_blasts_copies_draw_no_arrows() -> void:
+	var coord := _mount_coord()
+	var outcome := AttackOutcome.new()
+	outcome.hits.append(_hit(0.02))
+	var mark := BlastMark.new()
+	mark.centre = _target
+	for at: Vector2 in [Vector2(560, 0), Vector2(500, 60)]:
+		var copy := _hit(0.02)
+		copy.target = _w.add_node(StringName("N%d" % int(at.y)), at)
+		copy.blast_mark = mark
+		outcome.hits.append(copy)
+	coord.play(outcome)
+	var projectiles := coord.get_children().filter(func(c): return c is Projectile)
+	assert_eq(projectiles.size(), 1, "the arrow flies; its blast's copies are the ring's, not arrows")
+	await coord.play(outcome)
+
+
 
 ## A status rider lands BEFORE its arrow (ADR 0067): the arrow's riders are
 ## the key-sharing hits on either side, and a status rider has none of its own.

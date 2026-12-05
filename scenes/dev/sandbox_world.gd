@@ -29,6 +29,7 @@ const _COMMAND_APPLIER_SCRIPT: Script = preload("res://command/command_applier.g
 const _INPUT_CONTROLLER_SCRIPT: Script = preload("res://systems/player_input_controller.gd")
 const _MELEE_PREVIEW_SCRIPT: Script = preload("res://attack/melee/melee_preview.gd")
 const _ATTACK_VFX_SCRIPT: Script = preload("res://ui/vfx/attack_vfx.gd")
+const _BLAST_VFX_SCENE: PackedScene = preload("res://ui/vfx/blast_vfx.tscn")
 const _ALLOC_VFX_SCRIPT: Script = preload("res://ui/vfx/allocation_vfx.gd")
 const _HIGHLIGHT_CONTROLLER_SCRIPT: Script = preload("res://systems/highlight_controller.gd")
 const _NODE_HIGHLIGHT_SCRIPT: Script = preload("res://ui/node_highlight_overlay/node_highlight_overlay.gd")
@@ -53,6 +54,9 @@ var input_controller: PlayerInputController
 var armed_stack: ArmedStack
 var melee_preview: MeleePreview
 var attack_vfx: AttackVFX
+## The board blast ring, mounted with [member attack_vfx]: a go-off's copies
+## draw no arrows, so without it a blast is invisible.
+var blast_vfx: BlastVFX
 ## The [BattleSystem]'s stage, mounted when `melee` or `attack_vfx` is asked
 ## for; null otherwise (a headless world).
 var presenter: AttackPresenter
@@ -75,7 +79,8 @@ var edge_highlight: EdgeHighlightOverlay
 ##                  BattleSystem, which is what makes a swing DRAW at all
 ##   attack_vfx   — mount an AttackVFX under the graph, which is what makes a
 ##                  ranged volley / spell DRAW at all (melee's counterpart is
-##                  `melee`; BattleSystem picks between the two per plan)
+##                  `melee`; BattleSystem picks between the two per plan), and
+##                  a BlastVFX beside it, which draws a go-off's ring
 ##   highlight    — mount the HighlightController + both highlight overlays, which
 ##                  is what makes TARGETING visible: origin / in-range / committed
 ##                  rings and the range finder's reach. Without it a tab's plan is
@@ -154,6 +159,8 @@ func build(p_graph: Graph, opts: Dictionary = {}) -> void:
 		attack_vfx.name = "AttackVFX"
 		graph.add_child(attack_vfx)
 		presenter.attack_vfx = attack_vfx
+		blast_vfx = _BLAST_VFX_SCENE.instantiate() as BlastVFX
+		graph.add_child(blast_vfx)
 
 	if want_commands:
 		command_applier = _COMMAND_APPLIER_SCRIPT.new()

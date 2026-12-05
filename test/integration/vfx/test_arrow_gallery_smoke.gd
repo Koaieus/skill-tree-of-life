@@ -124,6 +124,29 @@ func test_fire_keeps_the_board_until_reset() -> void:
 	assert_ne(_panel._graph, graph, "Reset rebuilt it")
 
 
+## A blasting type's single arrow is one arrow: single shots until the target's
+## band goes off, then that volley draws one arrow (its go-off's copies are the
+## ring's, never arrows) and the board has a ring to draw them with.
+func test_a_blasting_arrow_draws_one_arrow_and_the_board_has_a_ring() -> void:
+	if _panel == null:
+		return
+	for id: StringName in [&"fire", &"lightning"]:
+		_panel.reset(_panel.Preset.NORMAL)
+		assert_not_null(_panel._sandbox.blast_vfx, "%s: the sandbox mounts a blast ring" % id)
+		var blasted: AttackOutcome = null
+		for shot in 12:
+			var outcome: AttackOutcome = await _panel.fire(_type_index(id), _panel.Preset.NORMAL, 1)
+			if outcome != null and outcome.hits.any(func(h: HitInstance) -> bool: return h.blast_mark != null):
+				blasted = outcome
+				break
+		assert_not_null(blasted, "%s: a band went off within 12 single shots" % id)
+		if blasted == null:
+			continue
+		var arrows := blasted.hits.filter(func(h: HitInstance) -> bool:
+			return ArrowVolleyCoordinator.is_arrow(h))
+		assert_eq(arrows.size(), 1, "%s: one arrow flies; its blast draws no more" % id)
+
+
 func _type_index(id: StringName) -> int:
 	for i in _panel.type_count():
 		if _panel.type_at(i).id == id:
