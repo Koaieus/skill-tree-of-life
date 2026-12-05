@@ -12,7 +12,7 @@ extends GutTest
 ## [b]The two bullets of #867's spec, in order.[/b]
 ##
 ## 1. One test for all THREE defender stats at once. Spike (pop),
-##    drag (`swing_drag`) and Bunker (`deflection`) each answer
+##    and Bunker (`deflection`) each answer
 ##    ownership at a different site — [method BladePopResolver.LiveGate.admit],
 ##    and #864's gate in the zone query — so the contract "an unallocated node
 ##    does nothing to a blade" was three scattered assertions and no single
@@ -92,7 +92,7 @@ func _sharpen(node: SkillNode, amount: float) -> void:
 ## outer blade vertices: large enough and the plate dies on the contact that
 ## reaches it, small enough and it survives the whole swing.
 func _setup(addons: Array[PackedScene], allocate_defender: bool,
-		blade_damage: float, drag := false) -> Dictionary:
+		blade_damage: float) -> Dictionary:
 	var graph := TestWorld.create(self).graph
 	var attacker := _make_entity(graph)
 	var defender := _make_entity(graph)
@@ -138,8 +138,6 @@ func _setup(addons: Array[PackedScene], allocate_defender: bool,
 
 	for scene in addons:
 		plate.add_child(scene.instantiate() as SkillNodeAddon)
-	if drag:
-		_grant_drag(plate)
 
 	# The wielder's own baseline blade_damage is 0 with no CoreClass assigned
 	# (test_severed_swing_live.gd and test_bunker_break_live.gd hit the same
@@ -180,14 +178,12 @@ func _closest_approach(traj: BladeTrajectory, center: Vector2) -> float:
 
 func test_an_unowned_node_carrying_all_three_defender_stats_does_nothing() -> void:
 	var ctx: Dictionary = await _setup(
-			[_SPIKE_SCENE, _BUNKER_SCENE], false, 200.0, true)
+			[_SPIKE_SCENE, _BUNKER_SCENE], false, 200.0)
 	var plan: MeleeAttackPlan = ctx.plan
 	var plate: SkillNode = ctx.plate
 
 	# Fixture teeth: the node really does carry all three, and really is unowned.
 	assert_false(plate.is_allocated(), "fixture: the carrier must be unowned")
-	assert_gt(float(plate.get_local_value(&"swing_drag")), 0.0,
-			"fixture: the node must carry swing_drag")
 	assert_true(bool(plate.get_local_value(&"deflection")),
 			"fixture: Bunker must author deflection")
 
@@ -313,14 +309,3 @@ func test_a_plate_killed_mid_swing_stops_deflecting_from_that_moment() -> void:
 	assert_gte(first_divergence, death,
 			"#867 bullet 2: and only FROM the kill — nothing before it may move, "
 			+ "since blade_damage is not an input to the solver")
-
-
-## Drag has no shipped granter: a bare node-local `swing_drag` grant is the
-## whole fixture, keyed on the value exactly as an addon's modifier would be.
-func _grant_drag(sn: SkillNode) -> StatModifier:
-	var m := StatModifier.new()
-	m.stat_id = &"swing_drag"
-	m.operation = StatModifier.Operation.ADD_BONUS
-	m.value = 1.0
-	sn.add_local_modifier(m)
-	return m

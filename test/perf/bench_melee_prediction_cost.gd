@@ -139,9 +139,8 @@ extends GutTest
 ## replaces them costs 36 us, ~96x less, and it is CORRECT where they were not.
 ##
 ## [b]Defender carriers on `first_level`[/b]
-## (`test_defender_carrier_count_on_first_level`, #811 acceptance 5): 114 nodes
-## carry `swing_drag`, 89 carry `deflection`, 18 carry both — 185 distinct
-## carriers on an 800-node map, which is what
+## (`test_defender_carrier_count_on_first_level`, #811 acceptance 5): 89 nodes
+## carry `deflection`, the only defender stat, on an 800-node map, which is what
 ## [constant BladeDefenderZones._MAX_ZONES] (512) has to clear.
 ##
 ## [b]Blade size 4 is the whole story of that +2%.[/b] The whip bound is
@@ -526,24 +525,14 @@ func test_defender_carrier_count_on_first_level() -> void:
 	await _ensure_fixture()
 	if _frontline == null:
 		return
-	var drag := 0
 	var deflect := 0
-	var both := 0
 	var nodes := _graph.get_skill_nodes()
 	for sn in nodes:
-		var d := sn.get_collision_layer_value(SkillNode.DRAG_COLLISION_LAYER)
-		var f := sn.get_collision_layer_value(SkillNode.DEFLECT_COLLISION_LAYER)
-		if d:
-			drag += 1
-		if f:
+		if sn.get_collision_layer_value(SkillNode.DEFLECT_COLLISION_LAYER):
 			deflect += 1
-		if d and f:
-			both += 1
 	gut.p("")
 	gut.p("defender carriers on first_level (%d nodes):" % nodes.size())
-	gut.p("  %-56s %7d" % ["swing_drag", drag])
 	gut.p("  %-56s %7d" % ["deflection (Bunker)", deflect])
-	gut.p("  %-56s %7d" % ["both", both])
 	gut.p("  %-56s %7d" % ["BladeDefenderZones._MAX_ZONES cap", 512])
 	assert_gt(nodes.size(), 0, "the carrier count run must have seen a map")
 

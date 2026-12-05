@@ -2,7 +2,7 @@ extends GutTest
 
 ## #864 — an UNALLOCATED node must not defend.
 ##
-## `swing_drag` and `deflection` (Bunker) are authored as LOCAL
+## `deflection` (Bunker, or a bare grant) is authored as a LOCAL
 ## modifiers the instant the addon is parented, and procgen attaches addons at
 ## generation time — on a board where every node is still unowned. Since #810
 ## the defender collision bit is minted off that local value alone, so
@@ -53,7 +53,7 @@ func before_each() -> void:
 	_alloc = TestWorld.allocator_for(_graph)
 
 	_wall = _spawn("Wall", Vector2(120.0, 0.0), null)
-	_grant_drag(_wall)
+	_grant_deflect(_wall)
 	_plate = _spawn("Plate", Vector2(-120.0, 0.0), _BUNKER_SCENE)
 
 	await get_tree().process_frame
@@ -69,14 +69,14 @@ func _query() -> BladeDefenderZones:
 
 
 func test_fixture_actually_authors_both_defender_stats() -> void:
-	assert_gt(float(_wall.get_local_value(&"swing_drag")), 0.0,
-			"fixture: the node must carry swing_drag")
+	assert_true(bool(_wall.get_local_value(&"deflection")),
+			"fixture: the bare grant must author deflection")
 	assert_true(bool(_plate.get_local_value(&"deflection")),
 			"fixture: Bunker must author deflection")
 	assert_false(_wall.is_allocated(), "fixture: the wall is unowned")
 	assert_false(_plate.is_allocated(), "fixture: the plate is unowned")
-	assert_true(_wall.get_collision_layer_value(SkillNode.DRAG_COLLISION_LAYER),
-			"fixture: the drag bit is still minted off the local value (#810)")
+	assert_true(_wall.get_collision_layer_value(SkillNode.DEFLECT_COLLISION_LAYER),
+			"fixture: the wall's deflect bit is still minted off the local value (#810)")
 	assert_true(_plate.get_collision_layer_value(SkillNode.DEFLECT_COLLISION_LAYER),
 			"fixture: the deflect bit is still minted off the local value (#810)")
 
@@ -99,15 +99,15 @@ func test_allocating_a_carrier_makes_it_defend_again() -> void:
 	assert_eq(zones.size(), 1,
 			"the newly-owned wall defends; the still-unowned plate does not")
 	assert_true(zones.defenders.has(_wall), "the owned wall is the zone that landed")
-	assert_true(zones.has_drag(), "an owned dragging node still drags")
-	assert_false(zones.has_deflection(), "the unowned bunker still does not deflect")
+	assert_false(zones.defenders.has(_plate), "the unowned bunker still does not deflect")
+	assert_true(zones.has_deflection(), "an owned deflecting node still deflects")
 
 
-## Drag has no shipped granter: a bare node-local `swing_drag` grant is the
-## whole fixture, keyed on the value exactly as an addon's modifier would be.
-func _grant_drag(sn: SkillNode) -> StatModifier:
+## Bunker's `deflection` modifier alone, as a bare node-local grant: the one
+## stat the zone query reads, without the addon's other grants.
+func _grant_deflect(sn: SkillNode) -> StatModifier:
 	var m := StatModifier.new()
-	m.stat_id = &"swing_drag"
+	m.stat_id = &"deflection"
 	m.operation = StatModifier.Operation.ADD_BONUS
 	m.value = 1.0
 	sn.add_local_modifier(m)

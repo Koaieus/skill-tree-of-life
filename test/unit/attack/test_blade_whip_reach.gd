@@ -129,36 +129,6 @@ func test_the_w_blade_whips_far_past_its_rest_reach() -> void:
 			"fixture: the tip must pass through the annulus the test parks in")
 
 
-func test_a_fortified_node_outside_the_rest_reach_still_drags_the_swing() -> void:
-	var ctx: Dictionary = await _setup()
-	var plan: MeleeAttackPlan = ctx.plan
-	var hostile: SkillNode = ctx.hostile
-	var whip: Dictionary = _whip_point(plan)
-
-	hostile.global_position = whip.point
-	_grant_drag(hostile)
-	# An Area2D is not in the physics space until a physics frame runs — without
-	# this the defender query comes back empty and this test silently passes
-	# nothing.
-	await get_tree().process_frame
-	await get_tree().physics_frame
-
-	var pivot: Vector2 = _W[0]
-	assert_gt(pivot.distance_to(hostile.global_position), _REST_REACH + hostile.radius,
-			"fixture: the wall must sit OUTSIDE the deleted cull, or this proves nothing")
-	assert_gt(float(hostile.get_local_value(&"swing_drag")), 0.0,
-			"fixture: the grant must actually author swing_drag")
-
-	plan._invalidate_prediction()
-	plan.refresh_prediction()
-	var result: SwingResult = plan.prediction()
-	assert_not_null(result.clock, "a defender in the whip annulus must build a clock")
-	assert_true(result.clock.is_warping(),
-			"the swing must actually contact the wall and start warping — on "
-			+ "master the node is culled out of the build and never seen")
-	assert_gt(result.clock.drag, 0.0, "and bank its drag")
-
-
 func test_a_bunker_outside_the_rest_reach_still_deflects_the_swing() -> void:
 	var ctx: Dictionary = await _setup()
 	var plan: MeleeAttackPlan = ctx.plan
@@ -196,31 +166,6 @@ func test_a_bunker_outside_the_rest_reach_still_deflects_the_swing() -> void:
 			+ "trajectory means the pushout never ran")
 
 
-func test_a_node_carrying_both_stats_is_one_zone_of_both_kinds() -> void:
-	# The merge's own asymmetry (#811): `deflection` is a bool, `swing_drag` a
-	# magnitude, and a node with both is ONE entry, never two — the drag latch
-	# keys on the zone index, so a doubled zone would double its wall.
-	var ctx: Dictionary = await _setup()
-	var plan: MeleeAttackPlan = ctx.plan
-	var hostile: SkillNode = ctx.hostile
-	var whip: Dictionary = _whip_point(plan)
-
-	hostile.global_position = whip.point
-	_grant_drag(hostile)
-	hostile.add_child(_BUNKER_SCENE.instantiate() as SkillNodeAddon)
-	await get_tree().process_frame
-	await get_tree().physics_frame
-
-	var state := plan.build_blade_state()
-	assert_not_null(state.obstacles, "both stats in reach must attach a field")
-	var zones: BladeDefenderZones = state.obstacles.zones
-	assert_eq(zones.size(), 1, "one node is one zone, however many stats it carries")
-	assert_true(zones.deflects_at(0), "the zone is a plate")
-	assert_gt(zones.drags[0], 0.0, "and a wall")
-	assert_true(zones.has_drag() and zones.has_deflection(),
-			"the set reports both kinds present")
-
-
 # ── Zone ORDER is defined, because intersect_shape's is not ─────────────────
 
 ## [method PhysicsDirectSpaceState2D.intersect_shape] returns colliders in
@@ -239,14 +184,14 @@ func test_the_zone_set_is_ordered_by_stable_id_and_reproduces() -> void:
 	defender.faction = camp
 	var alloc := TestWorld.allocator_for(graph)
 
-	# Ring the pivot with walls, spawned in an order that has nothing to do with
+	# Ring the pivot with plates, spawned in an order that has nothing to do with
 	# their positions, so a position-ordered broadphase cannot accidentally
 	# agree with stable_id order.
 	var walls: Array[SkillNode] = []
 	for i in 6:
 		var a := (0.37 * float((i * 5) % 6)) * TAU
 		var sn := _spawn(graph, "Wall%d" % i, Vector2.from_angle(a) * 300.0)
-		_grant_drag(sn)
+		_grant_deflect(sn)
 		walls.append(sn)
 	await get_tree().process_frame
 	for sn in walls:
@@ -269,15 +214,15 @@ func test_the_zone_set_is_ordered_by_stable_id_and_reproduces() -> void:
 	var second := plan.build_blade_state()
 	assert_eq(second.obstacles.zones.centers, zones.centers,
 			"the same query must reproduce the same zone order, every time")
-	assert_eq(second.obstacles.zones.drags, zones.drags,
-			"and the same per-zone magnitudes, in the same slots")
+	assert_eq(second.obstacles.zones.deflects, zones.deflects,
+			"and the same per-zone kinds, in the same slots")
 
 
-## Drag has no shipped granter: a bare node-local `swing_drag` grant is the
-## whole fixture, keyed on the value exactly as an addon's modifier would be.
-func _grant_drag(sn: SkillNode) -> StatModifier:
+## Bunker's `deflection` modifier alone, as a bare node-local grant: the one
+## stat the zone query reads, without the addon's other grants.
+func _grant_deflect(sn: SkillNode) -> StatModifier:
 	var m := StatModifier.new()
-	m.stat_id = &"swing_drag"
+	m.stat_id = &"deflection"
 	m.operation = StatModifier.Operation.ADD_BONUS
 	m.value = 1.0
 	sn.add_local_modifier(m)

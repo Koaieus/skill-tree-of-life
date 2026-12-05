@@ -1,7 +1,7 @@
 extends GutTest
 
 ## #805 §3 — pins the no-mint invariant for the whole sparse, node-local,
-## addon-authored DEFENDER stat family (`deflection`, `swing_drag`,
+## addon-authored DEFENDER stat family (`deflection`,
 ## `blunting`, `spike_regen`): reading any of them off a node that never had
 ## the granting addon must never allocate a Stat on that node's board, or on
 ## the owner's entity board.
@@ -23,7 +23,7 @@ const _BOARD := preload("res://entity/default_entity_board.tres")
 ## are entity board fields, so a bare node's read of any of them is the sparse
 ## (miss-both-boards) path.
 const _DEFENDER_STAT_IDS: Array[StringName] = [
-	&"deflection", &"swing_drag", &"blunting", &"spike_regen",
+	&"deflection", &"blunting", &"spike_regen",
 ]
 
 var _graph: Graph

@@ -1434,7 +1434,7 @@ func build_drivers(blade_state: BladeState) -> Array[BladeDriver]:
 ## a stat on every one — 1744 us and 1701 us on `first_level`, measured with
 ## ZERO defenders present, i.e. entirely the cost of asking. The
 ## predicate is a collision layer bit, so the broadphase answers it: mask =
-## `swing_drag` bit | `deflection` bit, and the result is O(defenders in range).
+## the `deflection` bit, and the result is O(defenders in range).
 ##
 ## [b]Read off the LIVE graph, at the same pre-attack moment on every
 ## machine.[/b] A mirror peer re-runs `resolve()` on a throwaway shadow purely

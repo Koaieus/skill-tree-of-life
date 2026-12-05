@@ -17,7 +17,7 @@ var drag: float = 0.0
 ## Indices into [member BladeObstacleField.zones] already counted. A zone
 ## contributes its drag AT MOST ONCE for the whole swing — never disc +
 ## capsule, never once per incident edge, and never twice for a node that
-## carries `deflection` as well as `swing_drag` (that is ONE zone of two kinds,
+## carries `deflection` as well as a drag magnitude (that is ONE zone of two kinds,
 ## #811). This is the only latch: the native `field_project` pass asks
 ## [method has_banked] rather than keeping a second set of its own.
 var touched: Dictionary = {}

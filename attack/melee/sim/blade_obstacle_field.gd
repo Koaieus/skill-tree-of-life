@@ -5,7 +5,7 @@ extends RefCounted
 ## against a defender node, wrapping one immutable [BladeDefenderZones]. Two
 ## zone kinds, asymmetric on purpose — a [b]plate[/b] (`deflection`, presence
 ## only) is pushed out of, meters strain and arms a break;
-## a [b]wall[/b] (`swing_drag`, a magnitude) is only SENSED: the contact pass
+## a [b]wall[/b] (a drag zone, a magnitude) is only SENSED: the contact pass
 ## skips it and its drag is banked on the [BladeSwingClock]. A wall never
 ## meters strain and never shatters a blade. A node carrying both stats
 ## is one zone that is both kinds, latched once.
@@ -100,7 +100,7 @@ var zone_radii: PackedFloat32Array:
 var zone_defenders: Array[SkillNode]:
 	get: return zones.defenders
 
-## Per zone: the `swing_drag` magnitude and the `deflection` flag THE SOLVER
+## Per zone: the drag magnitude and the `deflection` flag THE SOLVER
 ## SEES — the authored values until this swing disowns a defender (#867), zero
 ## from that moment on. Both backends read these and never [member zones]'
 ## own.

@@ -242,27 +242,25 @@ func test_a_bunker_shatter_is_predicted_and_its_defender_is_marked() -> void:
 			"the previewed shatter is the resolved shatter")
 
 
-# ── acceptance 3: the previewed ARC is the resolved arc, drag included ───────
+# ── acceptance 3: the previewed ARC is the resolved arc, deflection included ─
 
 ## The blocker sits on the MID vertex's own orbit — the sole DRIVEN particle,
 ## which is the only one that tracks its nominal radius. A floppy tip curls
 ## sharply inward and would sail past a plate placed on its nominal arc (the
 ## same trap `test_bunker_break_live.gd` documents for its floppy fixture).
-func test_drag_shows_in_the_previewed_arc() -> void:
+func test_a_plate_shows_in_the_previewed_arc() -> void:
 	await _setup(Vector2.from_angle(_TURNS * TAU) * _SPACING)
-	_grant_drag(_blocker)
+	_grant_deflect(_blocker)
 	var plan := await _arm()
 
 	plan.refresh_prediction()
 	var prediction := plan.prediction()
-	assert_not_null(prediction.clock,
-			"a fortified node in reach gives the predicted swing a drag clock")
-	assert_gt(prediction.clock.drag, 0.0,
-			"the previewed swing is actually dragged, not merely clocked")
+	assert_not_null(prediction.obstacles,
+			"a plate in reach gives the predicted swing a defender field")
 
-	# Acceptance 3 proper: the previewed ARC is the resolved arc. The drag is in
-	# the trajectory, not merely on a clock beside it, so a dragged preview and
-	# an undragged resolve would part company here.
+	# Acceptance 3 proper: the previewed ARC is the resolved arc. The pushout is
+	# in the trajectory, so a deflected preview and an undeflected resolve would
+	# part company here.
 	var world := CombatWorld.shadow()
 	var twin := _twin_plan()
 	twin.resolve_against(world)
@@ -271,7 +269,7 @@ func test_drag_shows_in_the_previewed_arc() -> void:
 			twin.last_trajectory.samples.size(), "same number of samples")
 	for i in prediction.trajectory.samples.size():
 		assert_eq(prediction.trajectory.samples[i], twin.last_trajectory.samples[i],
-				"dragged sample %d must be identical" % i)
+				"deflected sample %d must be identical" % i)
 
 
 # ── acceptance 4: the prediction IS the resolve ──────────────────────────────
@@ -413,18 +411,17 @@ func _slice_to_completion(plan: MeleeAttackPlan, budget: int) -> int:
 ## slices must land on the SAME trajectory, the same pops and the same predicted
 ## defenders as the single-shot one.
 ##
-## The fixture carries a `swing_drag` grant, so the swing runs with a real defender
-## field and a real drag clock under it. That is the case where a botched stitch
-## is SILENT rather than visible: `clock.history`, `obstacles.history` and
-## `state.speed_history` are chunk-local by design, and a fresh clock mid-swing
-## un-banks the wall's drag and stops it sheltering what is behind it
+## The fixture carries a `deflection` grant, so the swing runs with a real
+## defender field and its (inert, plate-only) clock under it. That is the case
+## where a botched stitch is SILENT rather than visible: `clock.history`,
+## `obstacles.history` and `state.speed_history` are chunk-local by design
 ## (`test_blade_chunked_parity.gd:200-203`). The bit-identity of an arbitrary
 ## boundary is pinned upstream by
 ## `test_a_dragged_swing_is_bit_identical_across_a_chunk_boundary`; this is that
 ## guarantee carried through a whole melee resolve.
 func test_a_sliced_prediction_is_identical_to_a_single_shot_one() -> void:
 	await _setup(Vector2.from_angle(_TURNS * TAU) * _SPACING)
-	_grant_drag(_blocker)
+	_grant_deflect(_blocker)
 	await _arm()
 
 	var whole_plan := _twin_plan()
@@ -432,8 +429,8 @@ func test_a_sliced_prediction_is_identical_to_a_single_shot_one() -> void:
 	var whole := whole_plan.prediction()
 	assert_not_null(whole, "fixture: the single-shot resolve must produce a swing")
 	assert_not_null(whole.obstacles,
-			"fixture: a dragging node in reach must give the swing a defender field")
-	assert_not_null(whole.clock, "fixture: and its drag clock")
+			"fixture: a plate in reach must give the swing a defender field")
+	assert_not_null(whole.clock, "fixture: and its clock")
 
 	var sliced_plan := _twin_plan()
 	var slices := _slice_to_completion(sliced_plan, 3)
@@ -592,11 +589,11 @@ func test_the_partial_arc_continues_into_the_whole_swing_without_restarting() ->
 	assert_same(_preview.current_blade(), blade, "and the ghost was never rebuilt")
 
 
-## Drag has no shipped granter: a bare node-local `swing_drag` grant is the
-## whole fixture, keyed on the value exactly as an addon's modifier would be.
-func _grant_drag(sn: SkillNode) -> StatModifier:
+## Bunker's `deflection` modifier alone, as a bare node-local grant: the one
+## stat the zone query reads, without the addon's other grants.
+func _grant_deflect(sn: SkillNode) -> StatModifier:
 	var m := StatModifier.new()
-	m.stat_id = &"swing_drag"
+	m.stat_id = &"deflection"
 	m.operation = StatModifier.Operation.ADD_BONUS
 	m.value = 1.0
 	sn.add_local_modifier(m)

@@ -25,10 +25,6 @@ func after_each() -> void:
 		_node.free()
 
 
-func _drag_bit() -> bool:
-	return _node.get_collision_layer_value(SkillNode.DRAG_COLLISION_LAYER)
-
-
 func _deflect_bit() -> bool:
 	return _node.get_collision_layer_value(SkillNode.DEFLECT_COLLISION_LAYER)
 
@@ -38,8 +34,7 @@ func test_default_pickable_bit_survives_untouched() -> void:
 	await get_tree().physics_frame
 	assert_true(_node.get_collision_layer_value(1),
 			"the default pickable bit must stay on — the new bits are additive")
-	assert_false(_drag_bit(), "a bare node carries neither defender stat")
-	assert_false(_deflect_bit(), "a bare node carries neither defender stat")
+	assert_false(_deflect_bit(), "a bare node carries no defender stat")
 
 
 func test_bunker_addon_attach_and_detach_toggles_deflect_bit() -> void:
@@ -51,7 +46,6 @@ func test_bunker_addon_attach_and_detach_toggles_deflect_bit() -> void:
 	_node.add_child(addon)
 	await get_tree().physics_frame
 	assert_true(_deflect_bit(), "bunker's deflection mint flips the deflect bit on")
-	assert_false(_drag_bit(), "bunker never touches swing_drag")
 
 	_node.remove_child(addon)
 	addon.free()
@@ -75,55 +69,6 @@ func test_addon_attached_well_after_the_node_is_already_established_still_flips_
 	_node.add_child(_BUNKER_SCENE.instantiate())
 	await get_tree().physics_frame
 	assert_true(_deflect_bit(), "a mid-lifetime attach mints deflection and the bit follows")
-
-
-## Acceptance 3 — the registry is keyed on the LOCAL VALUE, never on addon
-## identity: a bare granted StatModifier (no addon in sight) must flip the
-## same bit an addon's local_modifiers would.
-func test_bare_granted_modifier_without_an_addon_flips_the_drag_bit() -> void:
-	add_child(_node)
-	await get_tree().physics_frame
-	assert_false(_drag_bit(), "precondition")
-
-	var m := StatModifier.new()
-	m.stat_id = &"swing_drag"
-	m.operation = StatModifier.Operation.ADD_BONUS
-	m.value = 1.0
-	_node.add_local_modifier(m)
-	await get_tree().physics_frame
-	assert_true(_drag_bit(), "a plain granted modifier mints swing_drag exactly like an addon would")
-
-	_node.remove_local_modifier(m)
-	await get_tree().physics_frame
-	assert_false(_drag_bit(), "revoking the bare modifier drops the bit again")
-
-
-## A node carrying both stats is one carrier of both kinds — both bits come
-## on independently and neither addon's presence affects the other's bit.
-func test_drag_and_bunker_together_set_both_bits_independently() -> void:
-	add_child(_node)
-	await get_tree().physics_frame
-
-	_grant_drag(_node)
-	await get_tree().physics_frame
-	assert_true(_drag_bit())
-	assert_false(_deflect_bit())
-
-	_node.add_child(_BUNKER_SCENE.instantiate())
-	await get_tree().physics_frame
-	assert_true(_drag_bit(), "the drag bit survives bunker's arrival")
-	assert_true(_deflect_bit(), "bunker's bit is now on too")
-
-
-## Drag has no shipped granter: a bare node-local `swing_drag` grant is the
-## whole fixture, keyed on the value exactly as an addon's modifier would be.
-func _grant_drag(sn: SkillNode) -> StatModifier:
-	var m := StatModifier.new()
-	m.stat_id = &"swing_drag"
-	m.operation = StatModifier.Operation.ADD_BONUS
-	m.value = 1.0
-	sn.add_local_modifier(m)
-	return m
 
 
 ## `swing_drag` is not a stat and layer 2 is nobody's defender bit: Bunker's

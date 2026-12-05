@@ -2,9 +2,9 @@ class_name BladeDefenderZones
 extends RefCounted
 
 ## The defenders one swing can meet, found ONCE by a single physics-engine
-## query on the drag/deflect collision layer bits (a graph walk only for the
+## query on the deflect collision layer bit (a graph walk only for the
 ## dirty frame after a collision-affecting write). Immutable, so one instance is
-## shared by all of a pivot's rollouts. A node carrying both stats is ONE zone.
+## shared by all of a pivot's rollouts. One node is ONE zone.
 ## Zones are ordered by [member SkillNode.stable_id]: a contract, two tie-breaks
 ## read it. See docs/domain/melee-blade-sim.md "One defender field".
 
@@ -24,7 +24,9 @@ const STRETCH_MARGIN: float = 1.10
 ## exactly like [member BladeState.positions].
 var centers: PackedVector2Array = PackedVector2Array()
 var radii: PackedFloat32Array = PackedFloat32Array()
-## Per zone: its `swing_drag` magnitude, 0.0 for a zone that is not a wall.
+## Per zone: its drag magnitude, 0.0 for a zone that is not a wall. [method
+## query] authors every zone at 0.0 — no stat feeds drag; only a hand-built
+## zone ([method add], [method BladeObstacleField.add_drag_zone]) carries one.
 var drags: PackedFloat32Array = PackedFloat32Array()
 ## Per zone: 1 iff its `deflection` is true — a bunker plate the swing is
 ## pushed out of. [PackedByteArray] rather than [code]Array[bool][/code]: this
@@ -38,7 +40,7 @@ var _has_drag: bool = false
 var _has_deflection: bool = false
 
 
-## Append one defender. `drag` is its `swing_drag` (0 for none), `deflect` its
+## Append one defender. `drag` is its drag magnitude (0 for none), `deflect` its
 ## `deflection`. A zone with neither is not a defender and is rejected.
 func add(center: Vector2, radius: float, drag: float, deflect: bool,
 		defender: SkillNode = null) -> void:
@@ -79,8 +81,8 @@ func deflects_at(z: int) -> bool:
 ## Whether [param sn] is eligible to defend at all, ahead of any stat read
 ## (#864).
 ##
-## [b]Territory defends; terrain does not.[/b] `swing_drag` and `deflection`
-## are LOCAL modifiers authored the instant a granter (a
+## [b]Territory defends; terrain does not.[/b] `deflection` is a LOCAL
+## modifier authored the instant a granter (a
 ## [BunkerAddon], a bare grant) lands, and procgen attaches addons at generation time —
 ## when the whole board is still unowned. So the physics query's collision-bit
 ## predicate, which is keyed on the local value and nothing else by #810's
@@ -145,11 +147,10 @@ static func query(
 		var params := PhysicsShapeQueryParameters2D.new()
 		params.shape = shape
 		params.transform = Transform2D(0.0, center)
-		# Both defender bits (#810). Layer 1 — every SkillNode, always — is
+		# The defender bit (#810). Layer 1 — every SkillNode, always — is
 		# deliberately NOT in the mask: that is what makes this query O(defenders)
 		# rather than O(map).
-		params.collision_mask = (1 << (SkillNode.DRAG_COLLISION_LAYER - 1)) \
-				| (1 << (SkillNode.DEFLECT_COLLISION_LAYER - 1))
+		params.collision_mask = 1 << (SkillNode.DEFLECT_COLLISION_LAYER - 1)
 		# A SkillNode's root IS the Area2D (skill_node.tscn) — mirrors BladeHitScan.
 		params.collide_with_areas = true
 		params.collide_with_bodies = false
@@ -168,8 +169,7 @@ static func query(
 		return a_id < b_id)
 	for sn in found:
 		zones.add(
-				sn.global_position, sn.radius,
-				float(sn.get_local_value(&"swing_drag")),
+				sn.global_position, sn.radius, 0.0,
 				bool(sn.get_local_value(&"deflection")),
 				sn)
 	# Debug-only cross-check (#814): only meaningful once the physics path ran
@@ -202,7 +202,7 @@ static var _dirty_frame: int = -1
 
 
 ## Every defender node in [param graph] that [method _defends], carries a
-## nonzero `swing_drag` or a true `deflection`, and lies within [param radius]
+## true `deflection`, and lies within [param radius]
 ## of [param center] — [param exclude] applied the same as the physics path.
 ## The O(map) walk both [method query]'s same-frame fallback and [method
 ## _debug_cross_check] are built on; #811 deleted this cost from the steady
@@ -220,9 +220,7 @@ static func _walk(
 		# this would "helpfully" pick up every unowned wall on the map.
 		if not _defends(sn):
 			continue
-		var drag := float(sn.get_local_value(&"swing_drag"))
-		var deflect := bool(sn.get_local_value(&"deflection"))
-		if drag <= 0.0 and not deflect:
+		if not bool(sn.get_local_value(&"deflection")):
 			continue
 		if sn.global_position.distance_to(center) > radius + sn.radius:
 			continue
@@ -244,21 +242,17 @@ static func _debug_cross_check(
 	for sn in _walk(graph, center, radius, exclude):
 		if zones.defenders.has(sn):
 			continue
-		var drag := float(sn.get_local_value(&"swing_drag"))
 		push_warning(
-				("BladeDefenderZones: %s carries %s within whip_bound %.1f but " +
+				("BladeDefenderZones: %s carries deflection within whip_bound %.1f but " +
 				"the physics query missed it — an Area2D not yet in the physics " +
 				"space? (#814)") % [
-						sn.name,
-						"swing_drag" if drag > 0.0 else "deflection",
-						radius])
+						sn.name, radius])
 
 
 ## The cap handed to [method PhysicsDirectSpaceState2D.intersect_shape], which
 ## defaults to 32 and silently truncates. Measured on `first_level` (800 nodes,
-## the densest map that ships, seed 0x57A17EE): [b]114[/b] nodes carry
-## `swing_drag`, [b]89[/b] carry `deflection`, [b]18[/b] carry both — 185
-## distinct carriers MAP-WIDE, and a whole-map query is the worst case any
+## the densest map that ships, seed 0x57A17EE): [b]89[/b] nodes carry
+## `deflection` — the only defender stat — MAP-WIDE, and a whole-map query is the worst case any
 ## radius can reach. 512 is comfortably above that, so the result is bounded by
 ## the mask and never by this. The push_warning above is the alarm if a future
 ## map passes it. See `test/perf/bench_melee_prediction_cost.gd`'s

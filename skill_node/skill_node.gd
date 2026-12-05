@@ -10,14 +10,13 @@ const EmblemSpec = preload("res://skill_node/visuals/emblem/emblem_spec.gd")
 @warning_ignore("shadowed_global_identifier")
 const EmblemResolver = preload("res://skill_node/visuals/emblem/emblem_resolver.gd")
 
-## Collision layer bits (1-based, Godot's [method Area2D.set_collision_layer_value]
-## convention) toggled on/off as this node's sparse DEFENDER stats come and go
-## the physics-queryable half of "does this node carry `swing_drag`
-## / `deflection`", consumed by the merged obstacle-field build via
-## `intersect_shape`. **Additive** to layer 1, the untouched Godot default this
-## node's `Area2D` root has never set explicitly: layer 1 is "the gameplay
-## hitbox", what blade sweeps and range gathers query.
-const DRAG_COLLISION_LAYER := 2
+## Collision layer bit (1-based, Godot's [method Area2D.set_collision_layer_value]
+## convention) toggled on/off as this node's sparse DEFENDER stat comes and goes:
+## the physics-queryable half of "does this node carry `deflection`", consumed
+## by the obstacle-field build via `intersect_shape`. **Additive** to layer 1,
+## the untouched Godot default this node's `Area2D` root has never set
+## explicitly: layer 1 is "the gameplay hitbox", what blade sweeps and range
+## gathers query. Layer 2 is unused (layers are never renumbered).
 const DEFLECT_COLLISION_LAYER := 3
 ## The `PickArea` child's only layer: the padded mouse ring, which is larger
 ## than the hitbox and so must never answer a gameplay query. A query that
@@ -28,11 +27,9 @@ const GAMEPLAY_QUERY_MASK := 0xFFFFFFFF & ~(1 << (PICK_COLLISION_LAYER - 1))
 ## Which physics layer number each sparse defender stat's presence toggles —
 ## the registry [method _sync_defender_bit] writes against, keyed on the
 ## STAT ID rather than on which addon (or bare granted [StatModifier]) put a
-## nonzero value there. `swing_drag` is a magnitude (any nonzero drag counts);
-## `deflection` is `ValueType.BOOL` (presence only) but reads the same way —
+## nonzero value there. `deflection` is `ValueType.BOOL` (presence only) —
 ## `Stat._coerce` already collapses a bool stat's value to `0.0`/`1.0`.
 const _DEFENDER_LAYER_BITS: Dictionary = {
-	&"swing_drag": DRAG_COLLISION_LAYER,
 	&"deflection": DEFLECT_COLLISION_LAYER,
 }
 

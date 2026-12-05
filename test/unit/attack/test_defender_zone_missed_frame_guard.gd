@@ -2,8 +2,8 @@ extends GutTest
 
 ## #814 / #1136 — a defender the physics space has not seen yet.
 ##
-## [method BladeDefenderZones.query] answers "who carries `swing_drag` /
-## `deflection` in reach?" with [method
+## [method BladeDefenderZones.query] answers "who carries `deflection` in
+## reach?" with [method
 ## PhysicsDirectSpaceState2D.intersect_shape], and an `Area2D` whose collision
 ## bit just changed is not visible to that query until a physics frame has run
 ## past it (`.claude/rules/melee-fixtures.md`'s "two extra teeth"). Before
@@ -100,18 +100,18 @@ func _setup() -> Dictionary:
 	return {"plan": plan, "hostile": hostile}
 
 
-func test_a_same_frame_drag_grant_is_found_by_the_walk_fallback() -> void:
+func test_a_same_frame_deflect_grant_is_found_by_the_walk_fallback() -> void:
 	var ctx: Dictionary = await _setup()
 	var plan: MeleeAttackPlan = ctx.plan
 	var hostile: SkillNode = ctx.hostile
 
 	# The addon's modifier transfer is synchronous (`child_entered_tree`, see
-	# `.claude/rules/skill-node-addons.md`), so `swing_drag` reads nonzero the
+	# `.claude/rules/skill-node-addons.md`), so `deflection` reads true the
 	# instant this returns, and `_sync_defender_bit` stamps the dirty frame
 	# the same instant.
-	_grant_drag(hostile)
-	assert_gt(float(hostile.get_local_value(&"swing_drag")), 0.0,
-			"fixture: the grant must actually author swing_drag before the "
+	_grant_deflect(hostile)
+	assert_true(bool(hostile.get_local_value(&"deflection")),
+			"fixture: the grant must actually author deflection before the "
 			+ "physics half is even in question")
 	# The red this test can actually observe (see the class doc): strip either
 	# `mark_broadphase_dirty` call site and this goes red because the stamp
@@ -142,7 +142,7 @@ func test_one_physics_frame_later_the_physics_path_takes_over_and_agrees() -> vo
 	var plan: MeleeAttackPlan = ctx.plan
 	var hostile: SkillNode = ctx.hostile
 
-	_grant_drag(hostile)
+	_grant_deflect(hostile)
 	var dirty_frame_at_attach: int = BladeDefenderZones._dirty_frame
 
 	await get_tree().physics_frame
@@ -164,11 +164,11 @@ func test_one_physics_frame_later_the_physics_path_takes_over_and_agrees() -> vo
 				"physics path and fallback must agree on which node defends")
 
 
-## Drag has no shipped granter: a bare node-local `swing_drag` grant is the
-## whole fixture, keyed on the value exactly as an addon's modifier would be.
-func _grant_drag(sn: SkillNode) -> StatModifier:
+## Bunker's `deflection` modifier alone, as a bare node-local grant: the one
+## stat the zone query reads, without the addon's other grants.
+func _grant_deflect(sn: SkillNode) -> StatModifier:
 	var m := StatModifier.new()
-	m.stat_id = &"swing_drag"
+	m.stat_id = &"deflection"
 	m.operation = StatModifier.Operation.ADD_BONUS
 	m.value = 1.0
 	sn.add_local_modifier(m)

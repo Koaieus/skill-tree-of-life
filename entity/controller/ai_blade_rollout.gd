@@ -491,7 +491,7 @@ static func _coarse_rank_and_select(proposals: Array, entity: Entity, enemy_posi
 			zones_by_pivot[pivot] = probe.query_defender_zones(
 					pivot.global_position, float(bounds.get(pivot, 0.0)))
 		MeleeAttackPlan.attach_defender_field(state, zones_by_pivot[pivot])
-		# The coarse tier models swing drag here: without a clock, a wall that
+		# The coarse tier models swing drag here: without a clock, a drag zone that
 		# would bog the real swing down would rank as if it were empty ground.
 		var clock: BladeSwingClock = BladeSwingClock.new(MeleeAttackPlan.SWING_DURATION) \
 				if state.obstacles != null else null

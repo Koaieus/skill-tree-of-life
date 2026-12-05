@@ -13,8 +13,8 @@ extends GutTest
 ##
 ## Everything here runs on HAND-BUILT blades and hand-placed drag zones, per the
 ## issue's own NOTES: AI-built blades sit at the floppy end and under-report
-## drag's bite. Nothing pins an authored `.tres` magnitude — the number on
-## whatever grants `swing_drag` is the owner's to tune, so these tests pin the
+## drag's bite. Nothing pins an authored magnitude — no stat feeds a drag zone
+## today (the clock's drag channel has no producer), so these tests pin the
 ## SHAPE (more fortified nodes ⇒ more drag ⇒ less arc) and the invariants
 ## (monotonic, exactly inert when untouched).
 
@@ -455,15 +455,3 @@ func test_the_same_dragged_swing_reproduces_identically() -> void:
 	for i in a_traj.samples.size():
 		assert_eq(a_traj.samples[i], b_traj.samples[i],
 				"sample %d must reproduce bit-identically" % i)
-
-
-# ── The stat channel exists and is inert by default ────────────────────────
-
-func test_swing_drag_is_a_registered_stat_that_defaults_to_no_drag() -> void:
-	var def := StatRegistry.get_def(&"swing_drag")
-	assert_not_null(def, "swing_drag must be in the StatDefRoster")
-	if def != null:
-		assert_eq(def.default_value, 0.0,
-				"an ordinary node must drag nothing, or every swing pays for "
-				+ "drag whether or not anything granted it")
-
