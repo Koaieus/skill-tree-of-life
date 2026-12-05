@@ -329,6 +329,9 @@ const _ON_PATH := Vector2(-246.7, 408.4)
 
 func _severed_swing(spike_on_path: bool) -> AttackOutcome:
 	_alloc.force_deallocate(_spiked)
+	# Thaw it too: Frozen ground pops a vertex whoever holds it.
+	var slice := CombatWorld.live().combat_for(_spiked)
+	slice.add_terrain(ElementRoster.shared().by_id(&"fire"), -slice.terrain_t())
 	var far := _spawn("SpikedFar", Vector2(0.0, _LONG))
 	var outboard := _spawn("Outboard", Vector2(_LONG * 2.0, 0.0))
 	var on_path: SkillNode = _spawn("SpikedOnPath", _ON_PATH) if spike_on_path else null
