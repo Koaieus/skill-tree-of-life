@@ -4,7 +4,7 @@ extends SkillNodeVisual
 ## scene-composed in node_visuals_composite.tscn). Forwards the knobs that must
 ## stay in sync across children (identity tints, allocation_level, rim radii,
 ## stake) and is the sole authority on the node's identity. The shelved
-## encoders (RimBonuses, RuneRing) are not instanced here.
+## RuneRing encoder is not instanced here.
 ## See docs/domain/skillnode-visuals.md "Identity contract".
 
 const MAX_STAKE_CAP := 4
@@ -488,10 +488,8 @@ func _sync_shared() -> void:
 
 
 ## Lines the base rim up with the disk edge, activates its tint on allocation,
-## and (#341) drives its current/max dial fill. The RimBonuses stake dial that
-## used to live here as a separate scene is still shelved (#238) — its
-## SEMANTICS are reclaimed by RimRing's own `fill_current`/`fill_max`, forwarded
-## straight from this node's `allocation_level`/`stake_level` below.
+## and drives its current/max dial fill: RimRing's own `fill_current`/`fill_max`,
+## forwarded straight from this node's `allocation_level`/`stake_level` below.
 func _sync_stake() -> void:
 	if not is_node_ready():
 		return

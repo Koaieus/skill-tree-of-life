@@ -23,7 +23,7 @@ reach their enums).
 | `core_gimbal` / `core_halos` | core looks (3D rig / 2D rotate-once layers) |
 | `sensed_outline` | non-shader archetype-only fog representation |
 | `node_visuals_composite` | the one layer that knows its children; owns identity fan-out, carve routing, stake dial |
-| `rim_bonuses` / `rune_ring` | not in the composite; instanced only in the sandbox "Node Visuals" tab |
+| `rune_ring` | not in the composite; instanced only in the sandbox "Node Visuals" tab |
 
 `SkillNode` (`skill_node.tscn`) instances `node_visuals_composite.tscn` as
 `%NodeVisualsComposite`; `_sync_visuals()` drives it. Preview every component and
@@ -36,10 +36,10 @@ groups InnerDisk, RimRing and CorePresence.
 `SkillNodeRingVisual.ring_centerline()` delegates to `SkillNode.ring_centerline`
 rather than forking the formula.
 
-### rim_bonuses and rune_ring: off the composite
+### rune_ring: off the composite
 
-They are alternate looks, not simultaneous layers, and crowd each other. Their
-scenes and scripts stay in the repo and in the Node Visuals tab (that preview is
+It is an alternate look, not a simultaneous layer. Its
+scene and script stay in the repo and in the Node Visuals tab (that preview is
 the shelf); nothing is left hidden-but-instanced, because a level carries
 500-2500 SkillNodes and an unused child costs tree nodes, `_ready` work and
 potentially an instance-uniform slot on every one
@@ -66,16 +66,20 @@ exist: `geom_inner_r` is handed to both so the disk's edge and the ring's floor
 line up, and `RimRing` carries no disk knowledge. Never merge the two tints back
 into one.
 
-**Shelved encoders.** `RimBonuses` (rim gems plus the segmented stake dial) and
-`RuneRing` were authored as alternate looks, never simultaneous layers, and
-crowded each other out; both are cut from the production stack. Their scenes
-stay in the repo and previewable in the sandbox host's Node Visuals tab, which is
-the shelf. Nothing hidden-but-instanced is left behind on purpose: a level
+**Shelved encoder.** `RuneRing` was authored as an alternate look, never a
+simultaneous layer, and is cut from the production stack. Its scene stays in
+the repo and previewable in the sandbox host's Node Visuals tab, which is the
+shelf. (The rim-gem encoder — tone gems, holder marks and a segmented stake dial —
+was deleted outright in #1865; its dial lives on as the `RimRing` term below.) Nothing hidden-but-instanced is left behind on purpose: a level
 carries ~500-2500 of these, so an unused child is tree nodes, `_ready` work and
 potentially an instance-uniform slot on every one
 (a level carries thousands of nodes). The dial's function was reclaimed as a
 shader term on `RimRing` itself: `_sync_stake` forwards
 `allocation_level` / `stake_level` into `%RimRing.fill_current` / `.fill_max`.
+For N > 1 every slot is drawn — unlit as a dim SDR socket (`socket_strength`),
+lit as the HDR arc — with the gaps floored at `fill_gap_min_px` screen pixels so
+the cap stays countable at far zoom; N == 1 is the bare rim at 0/1 and one
+unbroken ring at 1/1. Tune it in `skill_node/visuals/rim_fill_dial_matrix.tscn`.
 
 `entity_tint` says "this is MINE" (the disk, the core look); `archetype_tint` says
 "this is what I AM" (every rim) and stays legible whether or not the node is

@@ -14,7 +14,7 @@ extends Node2D
 ## plus whether the node is [member allocated]. The composite
 ## (node_visuals_composite.gd) is the SOLE authority on all four: it pushes
 ## them into every child uniformly, so a component can never be added and then
-## silently forgotten in a fan-out (the bug that left RimBonuses' glow dial
+## silently forgotten in a fan-out (the bug that once left a rim dial
 ## rendering in entity color long after rims went archetype-colored).
 ##
 ## Children then consume these **freely**, as they see fit — that's the point

@@ -75,8 +75,8 @@ static var _shared_material: ShaderMaterial
 
 ## #341: current/max allocation-dial fill, folded into rim_ring.gdshader as its
 ## ONE new instance uniform ([code]fill_slots[/code]). Static — no spin; see
-## the shader's class doc. `0` pushes a zero fill, which the shader reads as
-## "draw nothing dial-wise at all" (not even an unlit slot outline).
+## the shader's class doc. For `fill_max > 1` the shader draws every slot —
+## unlit ones as dim sockets — so `0/N` shows its cap; `0/1` is the bare rim.
 ##
 ## DECLARED BEFORE [member fill_current] on purpose: exported props deserialize
 ## in declaration order (same gotcha as [member height_preset]/

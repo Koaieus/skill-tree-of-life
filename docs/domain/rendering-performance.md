@@ -65,8 +65,8 @@ Two consequences that have already shaped the code:
 
 - **An unused component in `node_visuals_composite.tscn` is not free**, even at
   `visible = false` — it costs tree nodes, `_ready` work, and potentially a
-  uniform slot on every node in the level. That is why #238 shelved RuneRing and
-  RimBonuses out of the composite rather than leaving them hidden, and why #172
+  uniform slot on every node in the level. That is why #238 shelved RuneRing (and
+  the since-deleted rim-gem encoder) out of the composite rather than leaving them hidden, and why #172
   deleted the RimRing2-4 stake placeholders.
 - **Per-node visual variation belongs in `instance uniform`s on one shared
   material**, never in a duplicated material. `InnerDisk` and `RimRing` both
