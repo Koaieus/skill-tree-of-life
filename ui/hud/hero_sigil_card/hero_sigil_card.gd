@@ -9,12 +9,14 @@ extends MarginContainer
 ## ([member float_anchor]). XP lives in [XpTrack]; `XPRow` is hidden and UNBOUND.
 ## Root is a 0-margin MarginContainer so its minimum aggregates its children. A
 ## left click emits [signal ring_requested]; the root STOPs mouse, decoration IGNOREs.
+## Hovering the card swells [EmblemHalo] round the portrait: the card is a button.
 ## See docs/domain/hud-widgets.md
 
 ## The player clicked the card: open the ring for the bound hero.
 signal ring_requested
 
 @onready var _emblem_ring: EmblemRing = %EmblemRing
+@onready var _hover_halo: EmblemHalo = %HoverHalo
 @onready var _emblem_glyph: Label = %EmblemGlyph
 @onready var _sigil_glyph: SigilGlyph = %SigilGlyph
 @onready var _level_badge: Label = %LevelBadge
@@ -42,6 +44,9 @@ signal ring_requested
 ## Empty arc between two rim segments. Tentative.
 @export_range(0.0, 30.0, 0.5) var arc_gap_deg: float = 6.0
 
+## Seconds the portrait's hover halo takes to swell in or out. Tentative.
+@export_range(0.0, 1.0, 0.01) var hover_fade_s: float = 0.12
+
 ## Seconds the ring badge's scale-pop lasts when a ring point is minted.
 ## Tentative, easy to change.
 @export_range(0.05, 3.0, 0.05) var badge_pulse_s: float = 0.6
@@ -64,11 +69,15 @@ var _shown_level: int = 1
 ## unit when `bind` re-points at a different hero (#459 hot-seat handover).
 var _binds := BindScope.new()
 var _badge_tween: Tween
+var _hover_tween: Tween
+var _hot := false
 
 
 func _ready() -> void:
 	set_process(true)
 	gui_input.connect(_on_gui_input)
+	mouse_entered.connect(_set_hot.bind(true))
+	mouse_exited.connect(_on_mouse_exited)
 
 
 func _on_gui_input(event: InputEvent) -> void:
@@ -76,6 +85,31 @@ func _on_gui_input(event: InputEvent) -> void:
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		ring_requested.emit()
+
+
+## A child that stops the mouse (the health gauge) reports as an exit while the
+## pointer is still on the card; only a real leave cools the halo.
+func _on_mouse_exited() -> void:
+	if not Rect2(Vector2.ZERO, size).has_point(get_local_mouse_position()):
+		_set_hot(false)
+
+
+## Whether the card is showing its hover reaction.
+func is_hot() -> bool:
+	return _hot
+
+
+func _set_hot(on: bool) -> void:
+	if on == _hot or _hover_halo == null:
+		return
+	_hot = on
+	if _hover_tween != null:
+		_hover_tween.kill()
+	if hover_fade_s <= 0.0:
+		_hover_halo.strength = 1.0 if on else 0.0
+		return
+	_hover_tween = create_tween()
+	_hover_tween.tween_property(_hover_halo, ^"strength", 1.0 if on else 0.0, hover_fade_s)
 
 
 func _process(delta: float) -> void:

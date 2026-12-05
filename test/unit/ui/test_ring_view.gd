@@ -81,3 +81,29 @@ func test_edge_width_follows_the_rings_own_camera_not_the_board() -> void:
 	assert_ne(cam.zoom.x, fitted, "the resize refit the camera")
 	assert_almost_eq(float(mat.get_shader_parameter(&"zoom_override")), cam.zoom.x, 0.0001,
 		"a refit re-pushes the override")
+
+
+func test_the_core_reports_hover_and_stays_inert() -> void:
+	var at := _view.cell_local_position(_table.centre())
+	assert_true(_view.core_at(at), "the core's own position is on the core")
+	assert_false(_view.core_at(_view.cell_local_position(_first_buyable())), "a cell is not the core")
+	watch_signals(_view)
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	_view._gui_input(move)
+	assert_signal_emitted_with_parameters(_view, "core_hovered", [true])
+	assert_true((_view.get_node("%CoreSigil") as RingCore).hovered)
+	move.position = Vector2(-10000, -10000)
+	_view._gui_input(move)
+	assert_signal_emitted_with_parameters(_view, "core_hovered", [false])
+
+
+func test_show_core_dresses_the_centre_as_the_hero() -> void:
+	var sigil := load("res://entity/core/sigil/triangle_sigil.tres") as Sigil
+	_view.show_core(Color.RED, sigil, true)
+	var core := _view.get_node("%CoreSigil") as RingCore
+	assert_eq(core.tint, Color.RED)
+	assert_eq(core.sigil, sigil)
+	assert_true(core.active, "points to spend light the core")
+	_view.show_core(Color.RED, sigil, false)
+	assert_false(core.active)

@@ -171,6 +171,11 @@ name + class subtitle, Health as a `PoolGauge` with a dimmed "+N/t" regen captio
 Also the floater-anchor origin for entity/core stat-change toasts
 (`float_anchor`; `GameRoot` wires `FloaterDirector.player_anchor`).
 
+The whole card is the door to the inner ring (a left click emits
+`ring_requested`), so hovering anywhere on it swells `%HoverHalo` (`EmblemHalo`,
+chrome gold like the badge and level tab) round the portrait. The exit handler
+rect-checks the pointer, because a mouse-stopping child reports as an exit.
+
 **XP is not this card's business.** The gauge, its "+N XP" chip and the
 level-replay state machine live in `XpTrack`. `XPRow` survives only as hidden,
 deliberately UNBOUND scenery: a second binder on the same `xp` pool would run its

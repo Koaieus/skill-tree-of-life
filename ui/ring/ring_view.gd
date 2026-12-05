@@ -5,8 +5,9 @@ extends SubViewportContainer
 ## positions, edges and keystones are authored there, never computed) in its
 ## own bloom viewport, a camera fitted to its bounds (its edges' screen-constant
 ## width follows that camera, not the board's), its own background and a
-## core sigil in place of the centre node's disk. [method show_state] colours
-## each cell bought / buyable / locked as [method RingTable.can_buy] says.
+## [RingCore] in place of the centre node's disk, dressed as the hero by
+## [method show_core]. [method show_state] colours each cell bought / buyable /
+## locked as [method RingTable.can_buy] says.
 ##
 ## The display instance is presentation only: no `owned_by`, no
 ## AllocationSystem. Input lands on THIS container alone — the SubViewport
@@ -19,6 +20,8 @@ extends SubViewportContainer
 signal cell_hovered(cell: StringName)
 ## A left click; `&""` = a miss (or the inert core).
 signal cell_clicked(cell: StringName)
+## The pointer moved onto / off the centre core (inert, but it explains itself).
+signal core_hovered(on: bool)
 
 enum State { LOCKED, BUYABLE, BOUGHT }
 
@@ -70,7 +73,7 @@ enum State { LOCKED, BUYABLE, BOUGHT }
 @onready var _camera: Camera2D = %Camera
 @onready var _fill: ColorRect = %BackgroundFill
 @onready var _texture: TextureRect = %BackgroundTexture
-@onready var _sigil: RingGlyph = %CoreSigil
+@onready var _sigil: RingCore = %CoreSigil
 @onready var _marker: RingGlyph = %SelectionMarker
 
 var _graph: Graph = null
@@ -84,6 +87,7 @@ var _hovered: StringName = &""
 func _ready() -> void:
 	_viewport.size_changed.connect(_fit_camera)
 	mouse_exited.connect(_set_hovered.bind(&""))
+	mouse_exited.connect(_set_core_hovered.bind(false))
 	_apply_background()
 	_rebuild()
 
@@ -101,6 +105,14 @@ func show_state(table: RingTable, spent: Array[StringName], selected: StringName
 			_states[c] = State.LOCKED
 	_selected = selected if _cells.has(selected) else &""
 	_apply_all()
+
+
+## Dress the centre as the hero: their colour (alpha 0 = nobody, neutral), their
+## class mark, and whether a point is waiting to be spent.
+func show_core(tint: Color, sigil: Sigil, can_spend: bool) -> void:
+	_sigil.tint = tint
+	_sigil.sigil = sigil
+	_sigil.active = can_spend
 
 
 func state_of(cell: StringName) -> State:
@@ -143,6 +155,15 @@ func cell_at(local: Vector2) -> StringName:
 	return best
 
 
+## Whether `local` (container coordinates) is on the centre core.
+func core_at(local: Vector2) -> bool:
+	if _camera == null or _camera.zoom.x <= 0.0 or not _sigil.visible:
+		return false
+	var vs := Vector2(_viewport.size)
+	var world := _camera.position + (local / float(stretch_shrink) - vs * 0.5) / _camera.zoom
+	return world.distance_to(_sigil.position) <= _sigil.drawn_radius()
+
+
 func _propagate_input_event(_event: InputEvent) -> bool:
 	return false
 
@@ -150,6 +171,7 @@ func _propagate_input_event(_event: InputEvent) -> bool:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_set_hovered(cell_at(event.position))
+		_set_core_hovered(_hovered == &"" and core_at(event.position))
 	elif event is InputEventMouseButton and event.pressed \
 			and event.button_index == MOUSE_BUTTON_LEFT:
 		cell_clicked.emit(cell_at(event.position))
@@ -161,6 +183,13 @@ func _set_hovered(cell: StringName) -> void:
 		return
 	_hovered = cell
 	cell_hovered.emit(cell)
+
+
+func _set_core_hovered(on: bool) -> void:
+	if on == _sigil.hovered:
+		return
+	_sigil.hovered = on
+	core_hovered.emit(on)
 
 
 func _node_named(cell: StringName) -> SkillNode:

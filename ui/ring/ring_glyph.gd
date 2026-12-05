@@ -2,7 +2,7 @@
 class_name RingGlyph
 extends Node2D
 ## A plain disc or circle outline the [RingView] draws on its own display
-## layer: the centre core's sigil and the selection marker. Presentation only.
+## layer: the selection marker. Presentation only.
 
 @export var radius: float = 24.0:
 	set(v):

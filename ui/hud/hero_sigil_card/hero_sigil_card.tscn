@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" uid="uid://cpht4m7pu7b2h" path="res://ui/gauges/pool_gauge.tscn" id="4_gauge"]
 [ext_resource type="Shader" uid="uid://kwbk1ysay5bw" path="res://ui/gauges/pool_gauge.gdshader" id="5_whxag"]
 [ext_resource type="PackedScene" path="res://ui/status_overlay/status_overlay.tscn" id="6_overlay"]
+[ext_resource type="Script" path="res://ui/hud/hero_sigil_card/emblem_halo.gd" id="7_halo"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_badge"]
 content_margin_left = 4.0
@@ -119,6 +120,17 @@ mouse_filter = 2
 custom_minimum_size = Vector2(64, 64)
 layout_mode = 2
 size_flags_vertical = 4
+
+[node name="HoverHalo" type="Control" parent="Padded/Content/Portrait"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("7_halo")
 
 [node name="EmblemRing" type="Control" parent="Padded/Content/Portrait" unique_id=991628644]
 mouse_filter = 1

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://ui/ring/ring_view.gd" id="1_view"]
 [ext_resource type="PackedScene" path="res://ui/theme/bloom_viewport.tscn" id="2_bloom"]
 [ext_resource type="Script" path="res://ui/ring/ring_glyph.gd" id="3_glyph"]
+[ext_resource type="Script" path="res://ui/ring/ring_core.gd" id="4_core"]
 
 [node name="RingView" type="SubViewportContainer"]
 custom_minimum_size = Vector2(320, 320)
@@ -42,8 +43,7 @@ unique_name_in_owner = true
 [node name="CoreSigil" type="Node2D" parent="Viewport/Display"]
 unique_name_in_owner = true
 visible = false
-script = ExtResource("3_glyph")
-color = Color(0.8586, 0.9018, 0.9482, 1)
+script = ExtResource("4_core")
 
 [node name="SelectionMarker" type="Node2D" parent="Viewport/Display"]
 unique_name_in_owner = true

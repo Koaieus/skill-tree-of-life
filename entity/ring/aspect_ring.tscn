@@ -648,15 +648,3 @@ to = NodePath("../../Nodes/CorruptionT2")
 [node name="E_GreedT2_BleedingT2" parent="Edges" node_paths=PackedStringArray("from", "to") instance=ExtResource("3_edge")]
 from = NodePath("../../Nodes/GreedT2")
 to = NodePath("../../Nodes/BleedingT2")
-
-[node name="E_SunderT1_BleedingT1" parent="Edges" node_paths=PackedStringArray("from", "to") instance=ExtResource("3_edge")]
-from = NodePath("../../Nodes/SunderT1")
-to = NodePath("../../Nodes/BleedingT1")
-
-[node name="E_BleedingT1_WeaknessT1" parent="Edges" node_paths=PackedStringArray("from", "to") instance=ExtResource("3_edge")]
-from = NodePath("../../Nodes/BleedingT1")
-to = NodePath("../../Nodes/WeaknessT1")
-
-[node name="E_BlindnessT1_CorruptionT1" parent="Edges" node_paths=PackedStringArray("from", "to") instance=ExtResource("3_edge")]
-from = NodePath("../../Nodes/BlindnessT1")
-to = NodePath("../../Nodes/CorruptionT1")

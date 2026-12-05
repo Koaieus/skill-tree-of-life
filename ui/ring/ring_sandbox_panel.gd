@@ -2,12 +2,17 @@
 extends PanelContainer
 ## Sandbox-host panel for [RingView]: the default ring, a button cycling the
 ## bought set through none / a few / many, and a log of hovered / clicked
-## cell names. A click selects that cell. The view's knobs tune in its
+## cell names. A click selects that cell; the core wears [member core_tint] and
+## [member core_sigil], lit while the cycle is not on its last step. The view's
+## knobs tune in its
 ## inspector; the bought set is grown by buying the first buyable cell, the
 ## way PoE adjacency allows.
 
 ## Cells bought at each cycle step. Tentative.
 @export var bought_steps: PackedInt32Array = PackedInt32Array([0, 3, 12])
+## The stand-in hero the core is dressed as.
+@export var core_tint: Color = Color(0.3187, 0.7773, 0.4484)
+@export var core_sigil: Sigil = preload("res://entity/core/sigil/triangle_sigil.tres")
 
 @onready var _view: RingView = %View
 @onready var _log: Label = %Log
@@ -23,6 +28,7 @@ func _ready() -> void:
 	_cycle.pressed.connect(_on_cycle)
 	_view.cell_hovered.connect(_on_hovered)
 	_view.cell_clicked.connect(_on_clicked)
+	_view.core_hovered.connect(func(on: bool) -> void: _log.text = "hover: core" if on else "hover: —")
 	_show()
 
 
@@ -41,6 +47,7 @@ func _show() -> void:
 	var spent := _spent()
 	_cycle.text = "Bought: %d (cycle)" % spent.size()
 	_view.show_state(_table, spent, _selected)
+	_view.show_core(core_tint, core_sigil, _step < bought_steps.size() - 1)
 
 
 func _on_cycle() -> void:

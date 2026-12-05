@@ -73,3 +73,16 @@ func test_can_buy_is_adjacency_to_core_or_a_bought_cell() -> void:
 func test_the_sampled_ring_instance_is_freed() -> void:
 	var sys := _system()
 	assert_eq(sys.get_child_count(), 0, "no live ring Graph left under RingSystem")
+
+
+func test_no_edge_joins_two_t1_cells() -> void:
+	# Every T1 already touches Core, so a T1-T1 link changes no buy and only
+	# draws a chord across the centre.
+	var table := _system().table()
+	for n in table.cells():
+		var c := table.cell(n)
+		if c.tier != 1:
+			continue
+		for nb in c.neighbours:
+			var other := table.cell(nb)
+			assert_false(other != null and other.tier == 1, "%s links T1 %s" % [n, nb])

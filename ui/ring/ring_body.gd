@@ -3,7 +3,8 @@ class_name RingBody
 extends ModalBodyBase
 ## [RingModal]'s body: a [RingView] of the entity's inner ring plus a detail
 ## panel for the hovered (else selected) cell — its aspect's glyph and noun,
-## the exact grant, the cost and, when it cannot be bought, why. Resolves to
+## the exact grant, the cost and, when it cannot be bought, why. With no cell
+## (or the centre hovered) the panel explains the core instead. Resolves to
 ## `[cell_name]`; the UI never mutates the ring — [HudRoot] submits the
 ## [SpendRingCellCommand].
 ##
@@ -27,10 +28,12 @@ var _table: RingTable = null
 var _selected: StringName = &""
 var _hovered: StringName = &""
 var _pending: StringName = &""
+var _core_hovered := false
 
 
 func _ready() -> void:
 	_view.cell_hovered.connect(_on_hovered)
+	_view.core_hovered.connect(_on_core_hovered)
 	_view.cell_clicked.connect(select)
 
 
@@ -140,6 +143,11 @@ func _on_hovered(cell: StringName) -> void:
 	_show_detail()
 
 
+func _on_core_hovered(on: bool) -> void:
+	_core_hovered = on
+	_show_detail()
+
+
 func _refresh() -> void:
 	if not is_node_ready():
 		return
@@ -148,19 +156,45 @@ func _refresh() -> void:
 		spent = _entity.ring_spent
 	var marked := _pending if _pending != &"" else _selected
 	_view.show_state(_table, spent, marked)
+	var sigil: Sigil = null
+	if _entity != null and _entity.core_class != null:
+		sigil = _entity.core_class.sigil
+	_view.show_core(_entity.color if _entity != null else Color(0, 0, 0, 0), sigil,
+			_can_spend(spent))
 	_show_detail()
+
+
+## Whether the hero can afford any cell open to them right now.
+func _can_spend(spent: Array[StringName]) -> bool:
+	if _table == null:
+		return false
+	var pts := _points()
+	for name_ in _table.buyable(spent):
+		if _table.cell(name_).cost <= pts:
+			return true
+	return false
+
+
+## The panel with no cell to show: what the centre is and what to do from it.
+func _show_core_detail() -> void:
+	_glyph.texture = null
+	_noun.text = "%s's core" % _entity.display_name if _entity != null else "Your core"
+	if _entity != null:
+		_noun.add_theme_color_override(&"font_color", _entity.color)
+	else:
+		_noun.remove_theme_color_override(&"font_color")
+	_grant.text = "Every path starts here. Buy a cell linked to the core, then grow outward along the links."
+	var pts := _points()
+	_cost.text = "%d ring point%s to spend" % [pts, "" if pts == 1 else "s"] if pts > 0 \
+			else "No ring points to spend"
+	_why.text = ""
 
 
 func _show_detail() -> void:
 	var name_ := _hovered if _hovered != &"" else (_pending if _pending != &"" else _selected)
 	var c := _table.cell(name_) if _table != null else null
-	if c == null:
-		_glyph.texture = null
-		_noun.text = "Select a cell"
-		_noun.remove_theme_color_override(&"font_color")
-		_grant.text = ""
-		_cost.text = ""
-		_why.text = ""
+	if c == null or (_core_hovered and _hovered == &""):
+		_show_core_detail()
 		return
 	var aspect := c.aspect as Aspect
 	var ident: Identity = aspect.identity if aspect != null else c.sector
