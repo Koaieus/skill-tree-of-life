@@ -57,13 +57,9 @@ These are established mechanics referenced consistently in the design docs.
 
 ---
 
-### Spikes *(defensive collision model OPEN)*
+### Spikes
 
-**Candidate worth exploring:** spikes **damage or sever the edges/faces of an incoming phantom blade** on collision, a **physics-layer melee defense** (it only matters vs. melee, not ranged/magic). Because a phantom blade's rigidity comes from triangulation, **popping an edge can de-rigidify a braced blade into a floppy whip mid-swing.** This is thorns reframed: instead of flat counter-damage to the attacker's node HP, spikes attack the attacker's *blade structure*.
-
-*Rejected/uncertain:* spikes damage *your own* nodes when struck. Leaning **no**.
-
-**Open collision questions (dedicated pass, do not implement until specified):** what exactly does contact do (damage an edge's HP? sever it outright? cost the blade rigidity?), how it is balanced, and what feels right.
+Spike Ring carries only a local `blade_damage` modifier; it has no defensive collision effect. Its reshaping into Bleeding × Addon is #1437.
 
 **Halo integration:** the Halo shell aura grants spikes, so the shell becomes a literal **spike-ring / wall against incoming melee blades.** Counterplay: a well-placed **ranged** attack can knock out a shell node and **distort the wall**. See `core_classes.md` (The Halo).
 - **Proposal *(OPEN)*:** the spikes aura targets **any** node at shell distance, *including enemy-owned ones*; if an enemy allocates a node onto your ring, your aura spikes *their* node. Positional, not ownership-gated. Gate this behind the collision-model decision above.

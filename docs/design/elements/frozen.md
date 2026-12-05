@@ -16,8 +16,7 @@ blade node, it.. shatters the ice … but *also* shatters the offending blade
 node!"* (the blade's touch is one breaker among three — § What breaks the
 ice), then *"We want to pop just the two vtx. Not too dramatic, and
 remember Ice is 0D. Point like. Single target. So no splash or anything just
-a fragile snap"*. First contact pops that one vertex (the spike pop, no drain
-check, nothing severed) only if the node is still Frozen after that contact's
+a fragile snap"*. First contact pops that one vertex (nothing severed) only if the node is still Frozen after that contact's
 terrain riders. **A vertex whose touch thaws the node with its own Heat does not pop**
 (owner, 2026-11-11, picked *No pop: read after riders*): the contact lands as
 on an unfrozen node, with no break, no burst and no extra landing, and the

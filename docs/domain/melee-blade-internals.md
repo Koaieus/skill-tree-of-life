@@ -2,39 +2,28 @@
 
 Per-class contracts for the melee solver and plan modules. The model and its invariants are in `melee-blade-sim.md`.
 
-## Spike pop: `BladePopResolver`
+## Vertex pop: `BladePopResolver`
 
 Given the raw `BladeHitEvent`s of a swing scan, `BladePopResolver` decides which
 of the attacker's own blade vertices die and which are then severed from the
 driven handle (orphaned: they keep coasting, they are not killed).
 
-- A blade vertex that sweeps into a spiked, allocated enemy node drains that
-  node's remaining `spikes` pool by the vertex's own `blunting`. Remaining >=
-  blunting: the pool depletes by blunting and the vertex **pops** (the vertex
-  itself dies). Remaining < blunting: the remainder drains to 0 and the vertex
-  is **not** popped; it passes through as an ordinary contact ("pop only if the
-  full amount is removed", owner). A partial drain therefore never reaches
-  `LiveGate._kill` or mints a `Pop`; `blunting_spent` on a `Pop` is always the
-  vertex's full `blunting`.
-- The contact deals damage to nobody but the defender it pops against: the
-  spiked node takes none, and a popping vertex's own hit never lands
-  (`BladeDamageInstance.land_on` returns as soon as `admit` refuses the
-  contact, before `super.land_on`, the only place damage is applied).
-- Two other pops kill a vertex whose contact **lands**, at the contact's `t`,
-  with no drain: a one-shot vertex (`BladeState.vertex_one_shot`, a Frozen
-  copy among them) dies after its first admitted contact, inside `admit`; a
-  vertex touching a node still Frozen after that contact's own terrain riders
-  dies at Ice's post-rider read (`LiveGate.snap`, asked by
-  `FrozenAdmits.read_in`, since `admit` runs as the beat opens, before any rider
-  lands). Either landed hit carries the pop (`popped_vertex`), as a refused
-  spike contact does. Whether that touch also breaks the ice is Ice's
-  (elements.md § Ice on the node).
+- A vertex contact on a live, allocated node is always admitted: there is no
+  pool to drain and no ownership exemption. A refused contact is only a dead
+  target or a dead vertex, and a refusal never carries a pop.
+- Two pops kill a vertex whose contact **lands**, at the contact's `t`: a
+  one-shot vertex (`BladeState.vertex_one_shot`, a Frozen copy among them) dies
+  after its first admitted contact, inside `admit`; a vertex touching a node
+  still Frozen after that contact's own terrain riders dies at Ice's post-rider
+  read (`LiveGate.snap`, asked by `FrozenAdmits.read_in`, since `admit` runs as
+  the beat opens, before any rider lands). Either landed hit carries the pop
+  (`popped_vertex`) and the defender takes the hit as usual. Whether that touch
+  also breaks the ice is Ice's (elements.md § Ice on the node).
 - Killing a vertex — the one vertex, whatever popped it — disconnects everything downstream of it from the pivot.
   Every vertex no longer reachable through surviving edges is recorded as a
   **severance**: it keeps coasting on the same trajectory, because nothing pulls
   on it any more. It is not killed. The pivot is exempt (popping the wielder's
-  own handle is out of scope). An unspiked node (no `spikes` pool; only
-  `SpikeRingAddon` mints one) never pops anything at any stake level.
+  own handle is out of scope).
 - The result is a record, not a solver: each dead vertex carries its death time
   (callers drop its hits from then on) and each severance the set it orphaned.
   Re-baking the trajectory around those facts is `MeleeAttackPlan.resolve_against`'s

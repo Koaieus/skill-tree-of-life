@@ -223,13 +223,10 @@ Edges collide so a truss slamming a bunker cannot slip between its vertices
   triangulating for rigidity silently multiply damage. ADR 0005 holds the
   argument; **do not re-propose a gentler derivation.** Edge *geometry* does
   derive from the endpoints (physics, not offence).
-- **A capsule contact never touches the spike system.** A spike destroys matter,
-  a bunker destroys structure. `BladePopResolver.LiveGate._admit_edge` skips the
-  spike ladder explicitly; giving an edge blunting `0` would make `remaining >=
-  blunting` trivially true and sever on every contact.
-- **Spacing luck is harmless for spikes** (owner, 2026-09-08: *"blades be floppy
-  as heck, intentionally threading the spiked-defender needle would be close to
-  impossible"*) but real for bunkers and walls, which capsules fix.
+- **A capsule contact never pops a vertex.** A bunker destroys structure by
+  severing an edge; `BladePopResolver.LiveGate._admit_edge` admits the contact
+  and pops nothing.
+- **Spacing luck is real for bunkers and walls**, which capsules fix.
 - **Severance is a set, not a splice.** Only the bunker break severs an edge
   today. `BladeState.removed_edges` records indices; `state.edges` is never
   spliced because a `BladeHitEvent` carries an `edge_idx` into it, and the
@@ -342,7 +339,7 @@ rigid body turning about one pivot; per-driver clocks would shear the blade).
   the gaps between vertex arcs, so disc-only sensing would reintroduce spacing
   luck for drag *magnitude*, where threading a wall is the whole mechanic (it is
   the surviving half of "a capsule contact is a full contact for every defender
-  effect"; ADR 0005 retired only the damage and spikes half).
+  effect"; ADR 0005 retired only the damage half).
 - **Anti-double-dip, for drag only**: a zone contributes its `swing_drag` **at
   most once per swing** (a node touched by disc plus two capsules would
   otherwise bank three times). ADR 0005's "nothing to double-count" is about
@@ -447,12 +444,12 @@ release. No forced `await physics_frame` (the resolve must complete synchronousl
 |---|---|---|
 | Bunker | `+5 armor`, `-5 min_damage_taken`, `+1 deflection` | solid plate; breaks only a rigid blade ("Bunker deflection"); a Bunker member is heavy and can knock a defender's Bunker off |
 | Clamp | none (a brace per neighbour pair) | welds its joint; see `ClampAddon` |
-| Spike ring | `blade_damage` modifiers, a node-local `spikes` pool (scales 1:2:3 with allocation level) and `spike_regen` (`PerTurnMode.ADD`) | the spike ladder below |
+| Spike ring | `blade_damage` modifiers only (pending #1437) | none: an ordinary hit target |
 | Element addon (#1805 / #1806 / #1807 author the scenes) | one `ApplyStatusEffect` rider of the element's terrain status, no stat modifier, `temp_cost_aspects = {<element>_element: 1}` (pinned by `test_element_addon_shape.gd`) | the rider lands on that vertex's contacts only |
 | Heat | the element addon for Fire: one `ApplyStatusEffect` of `heat` at `power = 1` (the innate Heat per vertex; tentative knob), `temp_cost_aspects = {fire_element: 1}`, ember look `HeatVisual` | the vertex built from this node lands 1 Heat on every contact the gate admits, that vertex only; a refused contact lands nothing; a contact on a Frozen node is never refused |
 | Toxin | `+1 poison_aspect` on the owner's `entity_modifiers`; `+1 poison_stacks_per_hit` (x2 at level 3) | the blade vertex built from this node applies `poison` on every contact it lands, that vertex only; a refused contact applies nothing |
 
-**Spike ladder.** On contact, remaining `spikes` >= the attacking vertex's `blunting` (default 1, 2 on a spiked attacking vertex) deplete by `blunting` and pop the vertex (it deals no damage and severs everything downstream of it from the pivot); remaining < `blunting` drains the remainder and lets the vertex through for ordinary damage. `spikes` regenerates by `spike_regen` at the owner's turn start only, so a node under a blocker that never takes a turn absorbs a finite number of pops for the whole run. Ownership change resets the pool to full. `thorns` is not a stat; it is `armor` / `min_damage_taken`.
+`thorns` is not a stat; it is `armor` / `min_damage_taken`.
 
 ## Bunker deflection
 
@@ -558,10 +555,9 @@ Self-limiting: once the edge is gone that region is floppy and the blade flows p
 - **The hit still lands.** The mitigated hit on a bunker is the ordinary
   `BladeHitScan` contact against its `armor` / `min_damage_taken`; the field adds
   deflection and the break and never suppresses it.
-- **No pop budget — `node_health` is the budget.** A break costs the bunker nothing
+- **`node_health` is the budget.** A break costs the bunker nothing
   beyond the mitigated hit every contact already lands (owner, 2026-09-08: *"Bunker
-  nodes still take damage! … they are not immortal. Spikes are offensively useful
-  so we limit their defensive use."*). A dedicated `plate_integrity` pool is a
+  nodes still take damage! … they are not immortal."*). A dedicated `plate_integrity` pool is a
   possible later step; nothing anticipates it.
 - **Residue.** Per-element-per-collider dedup means a second break by the same
   vertex against the same bunker lands no second hit; the break is real, the damage
