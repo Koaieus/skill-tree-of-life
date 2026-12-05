@@ -54,7 +54,7 @@ substep sweeping empty space (`_is_region_empty`). Targets publish a
   survive the cap is broadphase-ordered. `_warn_if_truncated` is the alarm; the
   gap stays open (`test_gap_melee_hit_detection_truncates_a_physics_query`).
 - **Result order is stabilised.** Godot documents no ordering for overlapping
-  colliders, and `MeleeAttackPlan` pops spikes during its scan of these events,
+  colliders, and `MeleeAttackPlan` pops vertices during its scan of these events,
   so raw order could change the hit set itself. `scan` stable-sorts its own
   output: `t` first, ties on `SkillNode.stable_id` (a value every peer agrees
   on), never collider identity or query position.

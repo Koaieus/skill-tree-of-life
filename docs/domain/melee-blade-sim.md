@@ -534,7 +534,7 @@ index, GLOBAL step, defender). The per-sample walk checks `obstacles.has_break_a
 exactly alongside a pop, stops, and rewinds by *reading* the severance sample
 (`chunk.samples[local]`, `prev_samples[local]`, `clock.history[local]`,
 `obstacles.history[local]`); the loop then calls `consume_break()` and severs
-through `BladePopResolver.LiveGate._sever_edge`, the call a spike pop takes, so the
+through `BladePopResolver.LiveGate._sever_edge`, so the
 same `_disintegrate_unreachable` cascade fires. The field never mutates
 `state.constraints` or `state.edges`, so an optimistic bake stays a pure function.
 Self-limiting: once the edge is gone that region is floppy and the blade flows past.
@@ -573,7 +573,7 @@ Self-limiting: once the edge is gone that region is floppy and the blade flows p
 
 ## Severance is a constraint removal
 
-When a spike pop kills a blade vertex, everything downstream stops being reachable
+When a vertex pop kills a blade vertex, everything downstream stops being reachable
 from the driven pivot, and it **keeps going** (owner, 2026-09-08: *"leaf node sits
 on blade, swinging. sim constraint ties it to its neighbour via edge. say its
 neighbour gets popped … constraint: gone … it's the same old same old, just one
@@ -597,14 +597,14 @@ draws it with no new code. `removed_vertices` is a recorded set, never a splice:
 `BladeHitEvent`'s `particle_idx` and `Pop.particle_idx` index `positions`.
 
 **Orphans are COASTING, not dead.** `BladePopResolver.Result` says two things:
-`dead_at` (a spike destroyed this vertex; its hits are refused from then on) and
+`dead_at` (a pop destroyed this vertex; its hits are refused from then on) and
 `severances` (this *set* lost its path to the handle; still armed, still landing
 speed-scaled hits, can be popped again). Only the **pivot** is exempt from popping.
 
 **The seam is "what left, and when" — never "why".**
 `BladePopResolver.LiveGate._disintegrate_unreachable` is the single place a
 severance is born, whatever removed the vertex, and appends a
-`BladePopResolver.Severance` of `{t, vertices}` only. A spike pop and the bunker
+`BladePopResolver.Severance` of `{t, vertices}` only. A vertex pop and the bunker
 break both go through it.
 `test_the_continuation_is_a_function_of_topology_not_of_trigger` pins it.
 
@@ -694,8 +694,7 @@ nothing.
 in `build()`): `LiveGate.admit` lands a flagged vertex's first admitted contact,
 then `_kill`s the vertex at that `t`, so later contacts are refused; the admitted
 hit carries the pop in `popped_vertex` (`resolve_gate` stamps it on an admission
-too), and `OutcomeApplier.land_one` emits the cue as it lands. A spiked defender's
-pop still refuses its contact; the pivot keeps its exemption. #1807 sets the flag.
+too), and `OutcomeApplier.land_one` emits the cue as it lands. The pivot keeps its exemption. #1807 sets the flag.
 
 ### `MeleeAttackPlan.resolve()`
 
