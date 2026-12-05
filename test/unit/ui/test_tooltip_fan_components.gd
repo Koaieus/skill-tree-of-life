@@ -90,7 +90,7 @@ func test_stat_value_row_scalar_form() -> void:
 	var def := _stat_def(&"str", "Strength", Color.RED)
 	row.bind_scalar(def, 5.0)
 	assert_eq(row._name_label.text, "Strength")
-	assert_eq(row._value_label.text, "+5")
+	assert_eq(row._value_label.text, "5", "an absolute value never reads as a bonus")
 
 
 func test_stat_value_row_scalar_form_keeps_negative_sign() -> void:
@@ -140,7 +140,7 @@ func test_stat_value_row_int_stat_rounds_a_scaled_fraction() -> void:
 	var def := _stat_def(&"strength", "Strength", Color.RED)
 	def.value_type = StatDef.ValueType.INT
 	row.bind_scalar(def, 39.97)
-	assert_eq(row._value_label.text, "+40")
+	assert_eq(row._value_label.text, "40")
 
 
 func test_stat_value_row_float_stat_keeps_decimals() -> void:
@@ -149,7 +149,7 @@ func test_stat_value_row_float_stat_keeps_decimals() -> void:
 	var def := _stat_def(&"crit_chance", "Crit Chance", Color.RED)
 	def.value_type = StatDef.ValueType.FLOAT
 	row.bind_scalar(def, 1.5)
-	assert_eq(row._value_label.text, "+1.5")
+	assert_eq(row._value_label.text, "1.5")
 
 
 func test_stat_value_row_tints_name_by_stat_def() -> void:

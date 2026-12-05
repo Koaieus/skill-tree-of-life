@@ -7,7 +7,7 @@ extends Control
 ## out ahead of the content panels (#228/#230/#231). See docs/domain/tooltip-fan.md.
 ##
 ## Renders three independent forms — pick the bind method matching the data:
-##   [method bind_scalar]        "+5"      — a single signed value
+##   [method bind_scalar]        "5"       — one absolute value (a negative keeps its sign)
 ##   [method bind_pool]          "6 / 10"  — current / max, never a bar
 ##   [method bind_parenthetical] "5 (3)"   — a value with a bracketed second
 ##                                            reading (e.g. armor + min_damage_taken)
@@ -39,11 +39,11 @@ var value_volatile: bool = false
 var paren_volatile: bool = false
 
 
-## Scalar form: a single signed value, e.g. `+5` / `-3`.
+## Scalar form: one absolute value, e.g. `5` / `-3`. Never a leading `+` — the
+## value IS the stat, not a bonus over something; a delta belongs in a terms row.
 func bind_scalar(stat_def: StatDef, value: float, volatile := false) -> void:
 	_bind_name(stat_def)
-	var prefix := "+" if value >= 0.0 else ""
-	_value_label.text = prefix + _val(value, stat_def)
+	_value_label.text = _val(value, stat_def)
 	_bind_volatility(volatile, false, false)
 
 
