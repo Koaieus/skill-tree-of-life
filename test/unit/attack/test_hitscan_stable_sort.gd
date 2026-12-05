@@ -4,8 +4,8 @@ extends GutTest
 ## gameplay-meaningful primary key, and a tie (two colliders newly hit in the
 ## SAME query, whose relative order Godot's broadphase does not define)
 ## breaks on SkillNode.stable_id — a value every peer agrees on. Since
-## MeleeAttackPlan pops defensive spikes DURING its trajectory scan, an
-## unpinned tie could change WHICH spikes pop, not just the arithmetic
+## MeleeAttackPlan pops blade vertices DURING its trajectory scan, an
+## unpinned tie could change WHICH vertices pop, not just the arithmetic
 ## (see blade_hit_scan.gd's class docstring and attack-timeline.md).
 ##
 ## test_stable_sort_orders_a_tie_by_stable_id_not_arrival_order pins the sort
@@ -15,7 +15,6 @@ extends GutTest
 
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
 const _BOARD := preload("res://entity/default_entity_board.tres")
-const _SPIKE_SCENE := preload("res://skill_node/addons/defs/spike_ring_addon.tscn")
 const _PLAYER_FACTION := preload("res://entity/factions/player.tres")
 
 
@@ -103,13 +102,6 @@ func test_same_plan_resolves_an_identical_hit_sequence_twice() -> void:
 
 	var target_a := _spawn(graph, "TargetA", Vector2(150, 0))
 	var target_b := _spawn(graph, "TargetB", Vector2(150, 0))
-	var spike := _SPIKE_SCENE.instantiate() as SpikeRingAddon
-	var mod := StatModifier.new()
-	mod.stat_id = &"blade_damage"
-	mod.operation = StatModifier.Operation.ADD_BONUS
-	mod.value = 5.0
-	spike.local_modifiers = [mod]
-	target_a.add_child(spike)
 
 	await get_tree().process_frame
 	alloc.force_allocate(attacker, pivot)
@@ -118,6 +110,7 @@ func test_same_plan_resolves_an_identical_hit_sequence_twice() -> void:
 	alloc.force_allocate(defender, target_a)
 	alloc.force_allocate(defender, target_b)
 	defender.core_location = target_a
+	FrozenGround.freeze(target_a)
 	await get_tree().process_frame
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -141,7 +134,8 @@ func test_same_plan_resolves_an_identical_hit_sequence_twice() -> void:
 		pop_sequences.append(pop_ids)
 
 	assert_false(hit_sequences[0].is_empty(), "fixture produced no blade contacts")
+	assert_false(pop_sequences[0].is_empty(), "fixture: the Frozen target pops a vertex")
 	assert_eq(hit_sequences[0], hit_sequences[1],
 			"the same plan + seed against the same graph must land the same hits in the same order")
 	assert_eq(pop_sequences[0], pop_sequences[1],
-			"and pop the same spikes in the same order")
+			"and pop on the same defenders in the same order")

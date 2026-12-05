@@ -180,7 +180,7 @@ func test_the_coasting_tip_damages_what_it_travels_through() -> void:
 	await get_tree().physics_frame
 
 	# Pass 2: the same swing, now with something in the coasting tip's way. The
-	# scout pass ran against a shadow, so the defender's spike is still unspent.
+	# scout pass ran against a shadow, so the defender is still Frozen.
 	var plan := _plan()
 	# AGAINST THE LIVE WORLD deliberately: `resolve()` computes on a shadow (as
 	# the authority does before replaying its own record), so the real node's HP

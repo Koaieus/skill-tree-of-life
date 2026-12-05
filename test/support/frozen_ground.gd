@@ -8,7 +8,9 @@ extends RefCounted
 
 
 ## Sets [param node]'s Cold to its T + [param excess] (Frozen when excess ≥ 1).
-## The default excess outlasts a plain contact's terrain riders.
+## The default excess outlasts a plain contact's terrain riders. A vertex at
+## least as heavy as the node shatters the ice on touch, and the node pops
+## nothing after it — the pivot included, which is never popped itself.
 static func freeze(node: SkillNode, excess := 3) -> void:
 	var c := CombatWorld.live().combat_for(node)
 	var fire := ElementRoster.shared().by_id(&"fire")

@@ -273,7 +273,8 @@ class _SpikeFixture extends RefCounted:
 	var gate: BladePopResolver.LiveGate
 
 
-func _spike_fixture(spike_power: float) -> _SpikeFixture:
+## [param armed] false leaves the node a plain live one: no Spike Ring, no pool.
+func _spike_fixture(spike_power: float, armed := true) -> _SpikeFixture:
 	var f := _SpikeFixture.new()
 	f.graph = TestWorld.create(self).graph
 	f.attacker = autofree(Entity.new())
@@ -290,6 +291,11 @@ func _spike_fixture(spike_power: float) -> _SpikeFixture:
 	await get_tree().process_frame
 	var alloc := TestWorld.allocator_for(f.graph)
 	alloc.force_allocate(f.defender, f.spiked)
+	if not armed:
+		f.state = BladeState.build(
+				[Vector2.ZERO, Vector2(400.0, 0.0)], 0, [Vector2i(0, 1)], [20.0, 20.0])
+		f.gate = BladePopResolver.LiveGate.new(f.state, f.attacker)
+		return f
 
 	var spike := _SPIKE_SCENE.instantiate() as SpikeRingAddon
 	var mod := StatModifier.new()
@@ -315,16 +321,13 @@ func _spike_fixture(spike_power: float) -> _SpikeFixture:
 ## severed the edge; now it does neither. A spike destroys matter, a bunker
 ## destroys structure — an edge is structure, and a spike ring has no purchase
 ## on it.
-func test_an_edge_over_a_spiked_node_drains_nothing_and_severs_nothing() -> void:
-	var f: _SpikeFixture = await _spike_fixture(4.0)
-	var pool := f.spiked.node_board.get_stat(&"spikes") as PoolStat
-	var before := pool.current
+func test_an_edge_over_a_live_node_severs_nothing() -> void:
+	var f: _SpikeFixture = await _spike_fixture(0.0, false)
 
 	var admitted := f.gate.admit(
 			BladeHitEvent.new(0.3, -1, 0, f.spiked), CombatWorld.live())
 
 	assert_true(admitted, "the contact is admitted — it just carries no damage")
-	assert_eq(pool.current, before, "the defender's spikes are untouched")
 	assert_false(f.state.is_edge_removed(0), "and the edge is intact")
 	assert_eq(f.gate.result.severed_at.size(), 0, "nothing was recorded as severed")
 	assert_eq(f.gate.result.dead_at.size(), 0,

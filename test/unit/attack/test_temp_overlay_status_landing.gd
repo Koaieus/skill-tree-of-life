@@ -54,14 +54,6 @@ func _sharpen(node: SkillNode, amount: float) -> void:
 	node.add_local_modifier(sharp)
 
 
-func _set_spikes_cap(node: SkillNode, cap: float) -> void:
-	var mod := StatModifier.new()
-	mod.stat_id = &"spikes"
-	mod.operation = StatModifier.Operation.SET
-	mod.value = cap
-	node.add_local_modifier(mod)
-
-
 func before_each() -> void:
 	_graph = TestWorld.create(self).graph
 	_attacker = _make_entity()
