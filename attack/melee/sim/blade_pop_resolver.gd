@@ -10,7 +10,7 @@ extends RefCounted
 ## as dead. The result is a RECORD, not a solver. [LiveGate] is
 ## the single implementation of these predicates; the AI/preview estimate runs
 ## it against a shadow [CombatWorld]. See docs/domain/melee-blade-internals.md
-## "Spike pop".
+## "Vertex pop".
 
 ## Per-pop record. `t` is the contact time; `defender` is the node whose
 ## contact popped `particle_idx`; `position` is where to play the pop VFX.
@@ -51,7 +51,7 @@ class Pop extends RefCounted:
 ## [member BladeState.damping] for exactly this set before it re-bakes the tail.
 ##
 ## [b]Trigger-agnostic on purpose.[/b] A severance is described by "which
-## vertices left the handle, and when" and by nothing about WHY — a spike pop
+## vertices left the handle, and when" and by nothing about WHY — a pop
 ## today, the bunker break tomorrow. Whatever severs feeds
 ## [method LiveGate._disintegrate_unreachable], and there is one continuation.
 ##
@@ -67,7 +67,7 @@ class Severance extends RefCounted:
 		vertices = vertices_
 
 
-## `dead_at`: particle_idx -> time a spike DESTROYED it. A hit by that vertex
+## `dead_at`: particle_idx -> time a pop DESTROYED it. A hit by that vertex
 ## at `ev.t >= dead_at[idx]` must be dropped. This holds destroyed
 ## vertices only — a vertex that merely lost its path to the handle coasts on
 ## and is recorded in `severances` instead, so `dead_at.size()` and

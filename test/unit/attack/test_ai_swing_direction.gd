@@ -155,16 +155,18 @@ func test_the_winning_candidate_reports_its_direction() -> void:
 ## compared candidate-to-candidate against its own CW twin, not through
 ## `gather_melee_candidates`' overall winner (which a different, legitimate
 ## pivot wins outright — see the class doc).
-func test_the_canonical_popped_swing_scores_zero_and_loses_to_its_cw_twin() -> void:
+func test_the_canonical_popped_swing_banks_only_the_ice_and_loses_to_its_cw_twin() -> void:
 	var visible: Array[SkillNode] = [_spiked_ahead, _plain_behind]
 	var popped := AiBladeRollout._resolve_and_score(
 			_attacker, _pivot, [_arm], false, visible, 0)
-	var popped_ev := popped.ev if popped != null else 0.0
+	assert_not_null(popped, "pivot=Pivot/members=[Arm]/CCW lands the ice before it pops")
+	assert_almost_eq(popped.ev, _ev(false), 0.001,
+			"the popped candidate scores exactly what a fresh resolve banks")
 
 	var cw := AiBladeRollout._resolve_and_score(
 			_attacker, _pivot, [_arm], true, visible, 0)
 	assert_not_null(cw, "pivot=Pivot/members=[Arm]/CW lands PlainBehind before the spike")
-	assert_gt(cw.ev, popped_ev, "CW banks the plain node on top of the ice")
+	assert_gt(cw.ev, popped.ev, "CW banks the plain node on top of the ice")
 	assert_almost_eq(cw.ev, _ev(true), 0.001,
 			"the candidate's ev must equal a fresh, independent resolve of the same plan")
 	# The comparison the old best.swing_cw assertion stood in for: on THIS
