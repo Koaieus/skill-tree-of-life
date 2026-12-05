@@ -17,7 +17,6 @@ extends GutTest
 
 const _BOARD := preload("res://entity/default_entity_board.tres")
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
-const _SPIKE_SCENE := preload("res://skill_node/addons/defs/spike_ring_addon.tscn")
 
 var _graph: Graph
 var _alloc: AllocationSystem
@@ -99,16 +98,6 @@ func before_each() -> void:
 	await get_tree().physics_frame
 
 
-func _arm_spike(power: float) -> void:
-	var mod := StatModifier.new()
-	mod.stat_id = &"blade_damage"
-	mod.operation = StatModifier.Operation.ADD_BONUS
-	mod.value = power
-	var spike := _SPIKE_SCENE.instantiate() as SpikeRingAddon
-	spike.local_modifiers = [mod]
-	_target.add_child(spike)
-
-
 func _launch() -> void:
 	var plan := _bs.new_plan(BattleSystem.AttackMode.MELEE, _bs.turn_manager.current_entity) as MeleeAttackPlan
 	plan.set_pivot(_pivot)
@@ -160,34 +149,26 @@ func test_last_hits_stamp_arrival_time_from_the_event() -> void:
 			"a real contact time, not the old hardcoded 0.0")
 
 
-func test_live_swing_spike_pops_the_arm() -> void:
-	_arm_spike(5.0)
-	var hp_before := _target.get_current_hp()
+func test_live_swing_on_frozen_ground_pops_the_arm() -> void:
+	FrozenGround.freeze(_target)
 	watch_signals(Events)
 
 	await _launch()
 
 	assert_signal_emit_count(Events, "blade_vertex_popped", 1,
-			"exactly one spike pop for a single-arm blade")
+			"exactly one pop for a single-arm blade")
 	assert_eq(get_signal_parameters(Events, "blade_vertex_popped", 0)[0], _target,
-			"the pop is recorded against the spiked target")
-	# Characterizing today's actual outcome, whatever it is — the pop
-	# resolver's "no damage to the popper" contract is asserted separately in
-	# test_spike_pop.gd; this test's job is byte-for-byte parity across the
-	# refactor, not re-litigating that contract.
-	var hp_after := _target.get_current_hp()
-	assert_almost_eq(hp_after, hp_before, 0.001,
-			"today's live swing: the popping contact deals no damage")
+			"the pop is recorded against the Frozen target")
 
 
 ## #536, acceptance 3 for MELEE: `resolve_against` runs the whole swing —
-## the physics scan, the spike-pop gate, every landing — and if it was handed a
+## the physics scan, the pop gate, every landing — and if it was handed a
 ## shadow, the real world does not move. The magic half of this is in
 ## `test/unit/spell/test_wave_gating.gd`; the applier-level half is in
 ## `test/unit/combat/test_combat_world.gd`. This is the mode whose resolve does
 ## the most work outside the applier, so it gets its own.
 func test_a_shadow_resolve_runs_the_whole_swing_and_mutates_nothing_real() -> void:
-	_arm_spike(5.0)
+	FrozenGround.freeze(_target)
 	var plan := _bs.new_plan(BattleSystem.AttackMode.MELEE, _bs.turn_manager.current_entity) as MeleeAttackPlan
 	plan.set_pivot(_pivot)
 	plan.toggle_member(_arm)

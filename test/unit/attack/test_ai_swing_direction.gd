@@ -41,7 +41,6 @@ extends GutTest
 
 const _BOARD := preload("res://entity/default_entity_board.tres")
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
-const _SPIKE_SCENE := preload("res://skill_node/addons/defs/spike_ring_addon.tscn")
 
 const _R := 200.0
 
@@ -97,13 +96,7 @@ func before_each() -> void:
 	_alloc.force_allocate(_defender, _plain_behind)
 	_defender.core_location = _plain_behind
 
-	var mod := StatModifier.new()
-	mod.stat_id = &"blade_damage"
-	mod.operation = StatModifier.Operation.ADD_BONUS
-	mod.value = 5.0
-	var spike := _SPIKE_SCENE.instantiate() as SpikeRingAddon
-	spike.local_modifiers = [mod]
-	_spiked_ahead.add_child(spike)
+	FrozenGround.freeze(_spiked_ahead)
 
 	await get_tree().process_frame
 	await get_tree().physics_frame
@@ -121,10 +114,9 @@ func _ev(cw: bool) -> float:
 
 
 func test_direction_changes_what_a_swing_banks() -> void:
-	assert_eq(_ev(false), 0.0,
-			"CCW meets the spike first, pops, and never reaches the plain node")
-	assert_gt(_ev(true), 0.0,
-			"CW takes the plain node before the spike stops it")
+	assert_gt(_ev(true), _ev(false),
+			"CCW meets the ice first, pops, and never reaches the plain node; " +
+			"CW takes the plain node before the ice stops it")
 
 
 ## The regression that matters: the rollout has to OFFER both directions, or
@@ -167,14 +159,12 @@ func test_the_canonical_popped_swing_scores_zero_and_loses_to_its_cw_twin() -> v
 	var visible: Array[SkillNode] = [_spiked_ahead, _plain_behind]
 	var popped := AiBladeRollout._resolve_and_score(
 			_attacker, _pivot, [_arm], false, visible, 0)
-	assert_null(popped,
-			"pivot=Pivot/members=[Arm]/CCW meets the spike first and banks nothing " +
-			"— _primary_target must find no landed hit to score")
+	var popped_ev := popped.ev if popped != null else 0.0
 
 	var cw := AiBladeRollout._resolve_and_score(
 			_attacker, _pivot, [_arm], true, visible, 0)
 	assert_not_null(cw, "pivot=Pivot/members=[Arm]/CW lands PlainBehind before the spike")
-	assert_gt(cw.ev, 0.0, "and its ev is the real damage it banked")
+	assert_gt(cw.ev, popped_ev, "CW banks the plain node on top of the ice")
 	assert_almost_eq(cw.ev, _ev(true), 0.001,
 			"the candidate's ev must equal a fresh, independent resolve of the same plan")
 	# The comparison the old best.swing_cw assertion stood in for: on THIS
