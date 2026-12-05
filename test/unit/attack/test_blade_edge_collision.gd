@@ -1,8 +1,8 @@
 extends GutTest
 
 ## Blade EDGES collide, as swept capsules (#785) — and, under [b]ADR 0005[/b],
-## that is [b]all[/b] they do. [b]Nodes deal damage, edges give rigidity; spikes
-## pop vertices, bunkers break edges.[/b]
+## that is [b]all[/b] they do. [b]Nodes deal damage, edges give rigidity; a Frozen
+## node or a one-shot vertex pops, bunkers break edges.[/b]
 ##
 ## The defect edge collision exists to close is the [b]straddle[/b]: a truss
 ## blade slams into a bunker and the initial nodes pass either side of it — with
@@ -11,14 +11,11 @@ extends GutTest
 ## edge capsule catches it on contact. Keeping a bunker out of the blade's
 ## interior is the whole reason edges got hit-scan.
 ##
-## #785 also, briefly, gave edges an `edge_damage` stat and enrolled them in the
-## spike system, both derived as the MIN of their endpoints'. ADR 0005 retired
-## both, so half of the tests below pin an [b]absence[/b]: an edge sweeping over
-## a spiked node drains nothing, severs nothing, and lands nothing. Those are
-## worth more than what they replaced — the failure mode they guard against
-## (blunting 0 makes `remaining >= blunting` trivially true, so every contact
-## `deplete(0)`s and severs) is silent, and it is exactly what an obvious "just
-## zero it out" implementation produces.
+## Edges carry no damage stat and no pop mechanics, so half of the tests below
+## pin an [b]absence[/b]: an edge sweeping over a live node severs nothing and
+## lands nothing. The failure mode they guard against is silent — a contact that
+## resolves to zero damage still passes through the sever path — and it is
+## exactly what an obvious "just zero it out" implementation produces.
 ##
 ## Geometry is tested against a STATIC two-sample trajectory rather than a real
 ## swing: the capsule maths is a fact about a pose, and pinning it without the

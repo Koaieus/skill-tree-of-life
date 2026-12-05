@@ -5,7 +5,7 @@ extends GutTest
 ## A blade sweeps a full TAU either way, so direction never changes what it can
 ## REACH. It changes two other things:
 ##
-##   - the ORDER of contact. A defensive spike pop kills the vertex and severs
+##   - the ORDER of contact. A Frozen pop shatters the vertex and severs
 ##     everything downstream from that instant ([BladePopResolver]), so one
 ##     direction can bank a hit the other pops before ever arriving at.
 ##   - the PATH. The blade is a PBD chain that lags its driver, so reversing
@@ -15,7 +15,7 @@ extends GutTest
 ## default, so half the move set was unreachable.
 ##
 ## Deliberately its own fixture rather than a case bolted onto
-## `test_ai_scoring_spike_pop.gd`: this geometry is angular, and that file's
+## `test_ai_scoring_pop.gd`: this geometry is angular, and that file's
 ## nodes sit at radii close enough to the sweep circle to pop the arm at t~=0
 ## from the side, in BOTH directions, which silently makes the test vacuous.
 ##
@@ -28,7 +28,7 @@ extends GutTest
 ## ever allocates the attacker two nodes, so "Arm" is ALSO a viable pivot —
 ## sweeping "Pivot" (the attacker's own core, per [member Entity.core_location]
 ## below) as its one member — and that swing genuinely lands `PlainBehind` for
-## real damage before it ever meets the spike, legitimately outscoring the
+## real damage before it ever meets the iced node, legitimately outscoring the
 ## canonical `pivot=Pivot, members=[Arm], cw=true` swing below.
 ## `gather_melee_candidates`' overall winner therefore has `swing_cw == false`
 ## correctly: the rollout found a better attack, not a fabricated one — a
@@ -50,7 +50,7 @@ var _attacker: Entity
 var _defender: Entity
 var _pivot: SkillNode
 var _arm: SkillNode
-var _spiked_ahead: SkillNode
+var _iced_ahead: SkillNode
 var _plain_behind: SkillNode
 
 
@@ -80,23 +80,23 @@ func before_each() -> void:
 	_defender.faction = camp
 	_graph.add_child(_defender)
 
-	# Arm starts at angle 0. The spike is 40 degrees CCW of it, the plain node
+	# Arm starts at angle 0. The iced node is 40 degrees CCW of it, the plain node
 	# 40 degrees CW — so each direction meets a different one first.
 	_pivot = _spawn("Pivot", Vector2.ZERO)
 	_arm = _spawn("Arm", _polar(0.0))
 	_graph.add_edge(_pivot, _arm)
-	_spiked_ahead = _spawn("SpikedAhead", _polar(40.0))
+	_iced_ahead = _spawn("IcedAhead", _polar(40.0))
 	_plain_behind = _spawn("PlainBehind", _polar(-40.0))
 
 	await get_tree().process_frame
 	_alloc.force_allocate(_attacker, _pivot)
 	_alloc.force_allocate(_attacker, _arm)
 	_attacker.core_location = _pivot
-	_alloc.force_allocate(_defender, _spiked_ahead)
+	_alloc.force_allocate(_defender, _iced_ahead)
 	_alloc.force_allocate(_defender, _plain_behind)
 	_defender.core_location = _plain_behind
 
-	FrozenGround.freeze(_spiked_ahead)
+	FrozenGround.freeze(_iced_ahead)
 
 	await get_tree().process_frame
 	await get_tree().physics_frame
@@ -139,7 +139,7 @@ func test_the_rollout_proposes_both_directions() -> void:
 ## End to end: the direction the rollout scores must be the direction it hands
 ## back, so the launch path can carry it onto the plan.
 func test_the_winning_candidate_reports_its_direction() -> void:
-	var visible: Array[SkillNode] = [_spiked_ahead, _plain_behind]
+	var visible: Array[SkillNode] = [_iced_ahead, _plain_behind]
 	var candidates := AiBladeRollout.gather_melee_candidates(_attacker, visible, 0)
 
 	assert_gt(candidates.size(), 0, "the rollout must find a melee candidate")
@@ -156,7 +156,7 @@ func test_the_winning_candidate_reports_its_direction() -> void:
 ## `gather_melee_candidates`' overall winner (which a different, legitimate
 ## pivot wins outright — see the class doc).
 func test_the_canonical_popped_swing_banks_only_the_ice_and_loses_to_its_cw_twin() -> void:
-	var visible: Array[SkillNode] = [_spiked_ahead, _plain_behind]
+	var visible: Array[SkillNode] = [_iced_ahead, _plain_behind]
 	var popped := AiBladeRollout._resolve_and_score(
 			_attacker, _pivot, [_arm], false, visible, 0)
 	assert_not_null(popped, "pivot=Pivot/members=[Arm]/CCW lands the ice before it pops")
@@ -165,7 +165,7 @@ func test_the_canonical_popped_swing_banks_only_the_ice_and_loses_to_its_cw_twin
 
 	var cw := AiBladeRollout._resolve_and_score(
 			_attacker, _pivot, [_arm], true, visible, 0)
-	assert_not_null(cw, "pivot=Pivot/members=[Arm]/CW lands PlainBehind before the spike")
+	assert_not_null(cw, "pivot=Pivot/members=[Arm]/CW lands PlainBehind before the iced node")
 	assert_gt(cw.ev, popped.ev, "CW banks the plain node on top of the ice")
 	assert_almost_eq(cw.ev, _ev(true), 0.001,
 			"the candidate's ev must equal a fresh, independent resolve of the same plan")
@@ -178,15 +178,15 @@ func test_the_canonical_popped_swing_banks_only_the_ice_and_loses_to_its_cw_twin
 ## drift from a fresh plan.resolve() of the identical (pivot, members, cw) —
 ## for a POPPED candidate specifically, since a popped contact is where the
 ## rollout's accounting was suspected to fabricate damage. Both candidates
-## this fixture's rollout actually returns pop SpikedAhead (after already
+## this fixture's rollout actually returns pop IcedAhead (after already
 ## landing PlainBehind), so both exercise the popped path.
 func test_rollout_ev_matches_a_fresh_resolve_for_a_popped_candidate() -> void:
-	var visible: Array[SkillNode] = [_spiked_ahead, _plain_behind]
+	var visible: Array[SkillNode] = [_iced_ahead, _plain_behind]
 	var candidates := AiBladeRollout.gather_melee_candidates(_attacker, visible, 0)
 	assert_gt(candidates.size(), 0, "the rollout must find a melee candidate")
 	for c in candidates:
 		assert_gt(c.outcome.popped_nodes, 0,
-				"this fixture's candidates are expected to pop SpikedAhead")
+				"this fixture's candidates are expected to pop IcedAhead")
 		var direct_plan := MeleeAttackPlan.new()
 		direct_plan.attacker = _attacker
 		direct_plan.source = c.source_node
