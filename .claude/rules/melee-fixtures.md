@@ -42,8 +42,8 @@ because it went red on every deliberate rearrange of a scratchpad.
 
 `BladeHitScan` queries the **2D physics server** (areas only, bodies off) — and
 since #811 so does the defender field: `BladeDefenderZones.query()` is one
-`intersect_shape` against the `swing_drag` / `deflection` collision bits, so a
-fortified or bunkered node the physics space has not seen yet simply does not
+`intersect_shape` against the `deflection` collision bit, so a
+bunkered node the physics space has not seen yet simply does not
 defend, with no error — unless the write itself is what made it stale (see
 below). Anything that sets `PROCESS_MODE_DISABLED` on the world (the melee
 sandbox tab does exactly that when its tab is hidden) takes those Area2Ds out

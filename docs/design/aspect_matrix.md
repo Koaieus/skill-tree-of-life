@@ -139,8 +139,9 @@ blade nodes. Spike nodes currently POP blade nodes, bunkers deflect them and
 fortress slows them. Each of these is intrusive and should be balanced and
 intuitive and not every aspect should grow one most likely. But other defensive
 modifiers on addons like boosting some health or other defensive stat is mostly
-fine"*. Pop (Spike Ring), deflect (Bunker) and drag (no granter since Fortress was struck,
-#1369) are taken; a new blade interaction needs a reason none of the three covers.
+fine"*. Pop (Spike Ring) and deflect (Bunker) are taken; swing drag is deleted
+(owner, 2026-12-05, #1855: temperature owns blade speed). A new blade interaction
+needs a reason neither covers.
 
 **Addon column note:** "addon" and "temp addon" are one thing — a
 `SkillNodeAddon` scene (entity + node-local modifier lists, plus the
@@ -249,8 +250,9 @@ designs converge, as a question rather than a gate.
 2026-10-05).** Reading the tables, a mechanic sitting on a row that does not
 name it must stick out — *"should be the first thing that comes to mind,
 and should stick out, be jarring, be thorn in the eye"*. The worked case:
-Fortress (node health) carries swing drag, which is a *slow*, while the slow
-concept has no row to hold it. Moving drag over fixes both rows at once:
+Fortress (node health) carried swing drag, which is a *slow*, while the slow
+concept had no row to hold it (both since gone: Fortress struck, #1369; the stat
+deleted, #1855). Moving drag over fixes both rows at once:
 *"moving drag slow out of a "node hp buffing" addon and onto a slow-related
 row ... is what takes 2 rows that both have 1 thematic or gameplay-wise
 faults or misplacements and solves both by moving one mechanic over from 1
@@ -755,10 +757,8 @@ and the same never-scales rule holds for an element's school.
 - **Struck: Fatigue / Slow and Paralysis**, *"the whole tardy bunch"*. No
   status attacks the tempo axis; tempo stays core-class and addon territory.
 - **Fortress may be struck** *"until we can give it a better meaning or
-  modifier content"*, and swing drag may leave it for no home at all: *"Possibly
-  none, or something if we find it. I need to see it in action first"*.
-  The pie-break reading above (drag as Fortress's misplaced slow) has no slow
-  row to move to now.
+  modifier content"*. Swing drag went with it: the stat is deleted (owner,
+  2026-12-05, #1855).
 - **School balance: 1 row per school is fine, 2 is ideal**, and the spread
   stays within one. Owner: *"ideally min and max differ by at most 1, keeping
   them in lockstep. If each school got N rows, then N±1 would still be
@@ -1088,7 +1088,7 @@ proposal, 2026-10-05; the per-addon calls live in
 
 | Family (proposed) | Addons | State |
 |---|---|---|
-| Fortify | Bunker (armor, floor, deflect) | the buff in Sunder's domain, Curse its counter (owner, 2026-10-16, #1369); on a blade: heavy, and a hard enough bunker × bunker hit destroys the defender's Bunker. Fortress struck (owner, 2026-10-16): `swing_drag` is an unowned concept, never force-homed |
+| Fortify | Bunker (armor, floor, deflect) | the buff in Sunder's domain, Curse its counter (owner, 2026-10-16, #1369); on a blade: heavy, and a hard enough bunker × bunker hit destroys the defender's Bunker. Fortress struck (owner, 2026-10-16); `swing_drag` deleted (owner, 2026-12-05, #1855) |
 | Survival | Lifeline, Lifelink, Fountain (heal / cleanse) | Lifeline may merge into Fountain; Lifelink keystone / core-class only. Anchor Node (`skill_node_specializations.md`, "a built-in Lifeline") is Lifeline's intrinsic variant or struck — unruled |
 | Topology | Gate, Winch, Clamp | Clamp shipped, aspect-less; each further temp clamp on a swing costs more (owner, 2026-10-16, #1369); Gate landing; Winch has a determinism fork. Clamp is blade-build crafting more than board topology; Winch's Serpent relief is a class concern |
 | Spell routing | Anti-Magic, Conduit, Relay, Void? | needs design. Anti-Magic (+1 hop cost through the node) is an addon, not a status, and never Silence's twin (owner, round 7). Owner shapes, 2026-10-06: a hop-nabbing "black hole, but less intense", a node that mangles its local `degree` to confuse degree-targeting spells, a projectile-eater (struck by the owner as unbalanced). Relay's damage bonus is spell power riding a routing addon |

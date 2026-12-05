@@ -67,7 +67,7 @@ Don't "tidy" these (reasons in the doc § "Wire form"): only accumulated state c
 
 ## BOOL stats
 
-`deflection` is the only `StatDef` with `value_type = BOOL`. A BOOL modifier renders as a bare trait line; **INCREASE / MULTIPLY on a BOOL stat is a content error**. The no-mint invariant holds across the sparse node-local defender tier (`deflection`, `swing_drag`, `blunting`, `spike_regen`): reading one off a node without the granting addon mints nothing (`test_defender_stat_no_mint.gd`).
+`deflection` is the only `StatDef` with `value_type = BOOL`. A BOOL modifier renders as a bare trait line; **INCREASE / MULTIPLY on a BOOL stat is a content error**. The no-mint invariant holds across the sparse node-local defender tier (`deflection`, `blunting`, `spike_regen`): reading one off a node without the granting addon mints nothing (`test_defender_stat_no_mint.gd`).
 
 ## Level
 

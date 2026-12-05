@@ -301,10 +301,12 @@ the curve: it is pure `+ - * /`, and `sqrt` (speed from `sp_sq`) is exempt from
 
 ## Swing drag
 
-A wall of dragging nodes bogs a blade down. The magnitude is a defender-side,
-node-local stat `swing_drag` (base 0). Nothing ships a granter: Fortress, which
-did, was struck (owner, 2026-10-16, #1369) and drag waits for a fitting owner;
-tests grant a bare `swing_drag` `StatModifier` on the node.
+A wall of dragging zones bogs a blade down. The magnitude is a per-zone drag
+value on the defender field. **No stat feeds it**: the `swing_drag` stat and its
+collision bit were deleted (owner, 2026-12-05, #1855; temperature owns blade
+speed, `docs/design/elements/terrain.md`), so `BladeDefenderZones.query()`
+authors every zone at drag 0 and the channel below runs only on hand-built
+zones (`BladeObstacleField.add_drag_zone`). Whether it stays is #1863.
 
 ### It acts on the CLOCK
 
@@ -313,8 +315,8 @@ distance constraints fight the damping, and `_step` re-applies drivers *after*
 Verlet, so `BladeArcDriver.apply()` overwrites the damped position outright.
 `BladeState.damping` is the **severance** knob, for particles no driver steers.
 What drag can move is the driver's argument. `BladeSwingClock` owns the angular
-progress `f` the driver evaluates its ease at; every fortified node touched adds
-its `swing_drag` to a running total, and the clock advances
+progress `f` the driver evaluates its ease at; every drag zone touched adds
+its magnitude to a running total, and the clock advances
 
 ```
 f += (sub_dt / duration) * 1 / (1 + drag)
@@ -331,15 +333,15 @@ rigid body turning about one pivot; per-driver clocks would shear the blade).
   it slows the rest of the arc and never the approach to itself.
 - **Free when unmet**: `MeleeAttackPlan` attaches a clock only when the swing has
   a defender field; even then the clock is inert until first contact (the driver
-  reads `t / duration` verbatim), so a swing that never touches its fortified
-  node is bit-identical to one with no field. The warping clock's `_f` is carried
+  reads `t / duration` verbatim), so a swing that never touches its drag
+  zone is bit-identical to one with no field. The warping clock's `_f` is carried
   in the native loop (`clock_tick` per substep).
 - **Sensing is on discs AND rim-trimmed capsules.** A sweep's edges cross exactly
   the gaps between vertex arcs, so disc-only sensing would reintroduce spacing
   luck for drag *magnitude*, where threading a wall is the whole mechanic (it is
   the surviving half of "a capsule contact is a full contact for every defender
   effect"; ADR 0005 retired only the damage half).
-- **Anti-double-dip, for drag only**: a zone contributes its `swing_drag` **at
+- **Anti-double-dip, for drag only**: a zone contributes its drag **at
   most once per swing** (a node touched by disc plus two capsules would
   otherwise bank three times). ADR 0005's "nothing to double-count" is about
   damage; do not delete the rule on its authority.
@@ -352,18 +354,17 @@ There is **one** contact test in the melee solver, and the physics engine finds
 what it tests against ([ADR 0014](../adr/0014-one-physics-built-defender-field.md)
 holds the decision and dead alternatives).
 
-`BladeDefenderZones.query()` issues a single `intersect_shape` against the two
-collision-layer bits a `SkillNode` toggles from its own `swing_drag` /
-`deflection` values (bit 2 `swing_drag`, bit 3 `deflection`; bit 1 is the
-gameplay hitbox). Mouse picking is a separate, padded `PickArea` on bit 4, which
+`BladeDefenderZones.query()` issues a single `intersect_shape` against the
+collision-layer bit a `SkillNode` toggles from its own `deflection` value (bit 3;
+bit 1 is the gameplay hitbox, bit 2 is unused since `swing_drag` went). Mouse picking is a separate, padded `PickArea` on bit 4, which
 every gameplay query masks out (`SkillNode.GAMEPLAY_QUERY_MASK`). The result is an **immutable**
 parallel-array table (centres, radii, drag magnitudes, deflect flags, source
 nodes). `BladeObstacleField` wraps one and owns every mutable accumulator;
 `BladeSwingClock` owns the banked drag.
 
-- **One question, one query:** "which nodes near this swing carry `swing_drag`
-  or `deflection`?" is the physics layer bits, a single `intersect_shape`
-  against a mask of both, never a walk of every `SkillNode` (a rest-pose radius
+- **One question, one query:** "which nodes near this swing carry
+  `deflection`?" is the physics layer bit, a single `intersect_shape`
+  against that mask, never a walk of every `SkillNode` (a rest-pose radius
   cull also undershoots a whipped blade's real reach). For one physics frame
   after a collision-affecting write, `mark_broadphase_dirty` makes the query a
   graph walk instead (the dirty-frame fallback).
@@ -372,10 +373,10 @@ nodes). `BladeObstacleField` wraps one and owns every mutable accumulator;
   proposals (`AiBladeRollout` evaluates up to 192 concurrently in
   `WorkerThreadPool` tasks): the query runs on the main thread, the solver reads
   plain arrays.
-- **Two kinds, one zone:** a node carrying both stats is ONE entry, both a wall
-  and a plate, never two; the latch that stops a zone paying its drag twice keys
-  on the zone index. The kinds are asymmetric: `deflection` is a bool stat
-  (presence only), `swing_drag` a magnitude.
+- **Two kinds, one zone:** a zone carrying both a drag and a deflect flag is ONE
+  entry, both a wall and a plate, never two; the latch that stops a zone paying
+  its drag twice keys on the zone index. The kinds are asymmetric: `deflection`
+  is a bool stat (presence only), drag a magnitude (hand-built zones only).
 - **Order is by `SkillNode.stable_id`, and that is a contract.** `intersect_shape`
   returns colliders in undefined, machine-dependent broadphase order. Two
   first-wins tie-breaks read this order (`BladeSwingClock._warping`'s seeding,
@@ -384,11 +385,11 @@ nodes). `BladeObstacleField` wraps one and owns every mutable accumulator;
   (`test_attack_determinism.gd`).
 
 - **Two zone kinds, asymmetric on purpose.** `deflection` is a BOOL (presence
-  only); `swing_drag` a magnitude. A plate is pushed out of, meters strain, arms a
+  only); drag a magnitude. A plate is pushed out of, meters strain, arms a
   break. A wall is **sensed and nothing more**: `project()` skips it in the
   pushout and banks its drag on the clock. A wall never enters the field's `_near`
   set, which gates the strain accumulator (a wall in it could shatter a blade, a
-  plate-only effect). **A node with both stats is ONE zone of both kinds**,
+  plate-only effect). **A zone with both kinds is ONE zone**,
   latched once (the drag latch keys on the zone index).
 - **One query answers "who is in range"**, so `BladeHitScan` and the field agree by
   construction; the wall test runs per solver **substep**. Reach is `zone radius +
@@ -432,7 +433,7 @@ The production correction is a dirty-frame fallback: the two collision writers o
 physics frame `query()` fills the zones from a graph walk instead (release and
 debug alike; a same-frame *position* move does not stamp). In a debug build
 (`OS.is_debug_build()`) `query()` also re-walks `graph.get_skill_nodes()` for
-`swing_drag > 0` / `deflection` nodes within its `whip_bound` disc and
+`deflection` nodes within its `whip_bound` disc and
 `push_warning`s any the physics query dropped; that O(map) walk must never run in
 release. No forced `await physics_frame` (the resolve must complete synchronously,
 `.claude/rules/attack-timeline.md`).
