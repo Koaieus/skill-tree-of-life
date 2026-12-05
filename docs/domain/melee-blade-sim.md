@@ -217,8 +217,7 @@ Edges collide so a truss slamming a bunker cannot slip between its vertices
   zero-amount hit would buy a crit roll, a schedule entry and a record line: a
   change to the counting rule with no gameplay content (`combat_system.md`: tame
   runaway with the scalars, never the counting rule).
-- **An edge carries no stats**: no `edge_damage` def, no per-edge array, no
-  blunting, and no derivation from endpoints by MIN, MAX or mean. A truss and a
+- **An edge carries no stats**: no `edge_damage` def, no per-edge array, and no derivation from endpoints by MIN, MAX or mean. A truss and a
   chain with the same nodes differ only in edges, so a derivation would make
   triangulating for rigidity silently multiply damage. ADR 0005 holds the
   argument; **do not re-propose a gentler derivation.** Edge *geometry* does
@@ -534,8 +533,8 @@ index, GLOBAL step, defender). The per-sample walk checks `obstacles.has_break_a
 exactly alongside a pop, stops, and rewinds by *reading* the severance sample
 (`chunk.samples[local]`, `prev_samples[local]`, `clock.history[local]`,
 `obstacles.history[local]`); the loop then calls `consume_break()` and severs
-through `BladePopResolver.LiveGate._sever_edge`, so the
-same `_disintegrate_unreachable` cascade fires. The field never mutates
+through `BladePopResolver.LiveGate._sever_edge`, which fires the
+`_disintegrate_unreachable` cascade. The field never mutates
 `state.constraints` or `state.edges`, so an optimistic bake stays a pure function.
 Self-limiting: once the edge is gone that region is floppy and the blade flows past.
 

@@ -61,9 +61,6 @@ These are established mechanics referenced consistently in the design docs.
 
 Spike Ring carries only a local `blade_damage` modifier; it has no defensive collision effect. Its reshaping into Bleeding × Addon is #1437.
 
-**Halo integration:** the Halo shell aura grants spikes, so the shell becomes a literal **spike-ring / wall against incoming melee blades.** Counterplay: a well-placed **ranged** attack can knock out a shell node and **distort the wall**. See `core_classes.md` (The Halo).
-- **Proposal *(OPEN)*:** the spikes aura targets **any** node at shell distance, *including enemy-owned ones*; if an enemy allocates a node onto your ring, your aura spikes *their* node. Positional, not ownership-gated. Gate this behind the collision-model decision above.
-
 ---
 
 ### Gate *(confirmed — owner design pass 2026-09-30, #187)*

@@ -8,8 +8,8 @@ Given the raw `BladeHitEvent`s of a swing scan, `BladePopResolver` decides which
 of the attacker's own blade vertices die and which are then severed from the
 driven handle (orphaned: they keep coasting, they are not killed).
 
-- A vertex contact on a live, allocated node is always admitted: there is no
-  pool to drain and no ownership exemption. A refused contact is only a dead
+- A vertex contact on a live, allocated node is always admitted: whoever
+  owns the node. A refused contact is only a dead
   target or a dead vertex, and a refusal never carries a pop.
 - Two pops kill a vertex whose contact **lands**, at the contact's `t`: a
   one-shot vertex (`BladeState.vertex_one_shot`, a Frozen copy among them) dies
