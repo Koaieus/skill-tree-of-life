@@ -70,6 +70,17 @@ shader_type canvas_item;
 
 uniform float width : hint_range(0.0, 32.0) = 3.0;
 global uniform float edge_camera_zoom = 1.0;
+// A per-material stand-in for `edge_camera_zoom`, for a Graph drawn under its
+// OWN camera in its own viewport (the inner ring's `RingView`): a global is one
+// value for every viewport, so without this such a view follows the BOARD's
+// zoom. 0 = follow the global. Set only on a duplicated material
+// (`Graph.set_edge_zoom_override`), never on the shared .tres.
+uniform float zoom_override = 0.0;
+
+// The zoom every screen-constant width divides by — the one read of the two.
+float edge_zoom() {
+	return max(zoom_override > 0.0 ? zoom_override : edge_camera_zoom, 0.0001);
+}
 
 // ClampAddon's edge-widening visual (issue #455): how much extra width a
 // clamped endpoint adds (1.0 = edge doubles to 2x `width` at that end). The
@@ -113,7 +124,7 @@ uniform float clamp_widen_zoom_response : hint_range(0.0, 1.0) = 0.5;
 // it is supposed to contain or pads dead space around it.
 float clamp_widen_effective() {
 	return clamp_widen_amount
-			* pow(max(edge_camera_zoom, 0.0001), clamp_widen_zoom_response);
+			* pow(edge_zoom(), clamp_widen_zoom_response);
 }
 
 // The visible-in-the-fade-zone floor now lives in `vision_field.gdshaderinc`
@@ -180,7 +191,7 @@ void vertex() {
 		// `Edge._screen_constant_width()`'s old, proven math
 		// (`width / _current_zoom`), just driving one shared global uniform
 		// instead of N per-edge `Line2D` writes.
-		float half_width_local = (width * 0.5) / max(edge_camera_zoom, 0.0001);
+		float half_width_local = (width * 0.5) / edge_zoom();
 		// The quad's local X already spans the segment (stretched by the
 		// instance transform's x-scale, see Graph.set_edge_transform); only Y
 		// carries width, and only its SIGN survives from the base mesh — the
@@ -188,7 +199,7 @@ void vertex() {
 		// Padded past the true half-width (#454) so fragment()'s AA feather has
 		// room to fade out instead of being hard-clipped at the mesh edge —
 		// same idea as the ring branch's margin above, mirrored for a strip.
-		float aa_pad_local = _BAR_AA_PAD_PX / max(edge_camera_zoom, 0.0001);
+		float aa_pad_local = _BAR_AA_PAD_PX / edge_zoom();
 		// ClampAddon widening (#455): a QuadMesh has only 4 vertices, so the
 		// actual taper curve can't be expressed here — geometry just needs to
 		// cover the WORST-CASE width so fragment()'s per-pixel taper (against
@@ -210,7 +221,7 @@ void fragment() {
 	float shape_alpha = 1.0;
 	if (is_loop > 0.5) {
 		rgb = COLOR.rgb;
-		float half_width_world = (width * 0.5) / max(edge_camera_zoom, 0.0001);
+		float half_width_world = (width * 0.5) / edge_zoom();
 		float dist = length(local_vertex) * 2.0 * loop_half_extent;
 		float d = abs(dist - loop_radius_world) - half_width_world;
 		// Centered on the true edge (`d == 0` -> alpha 0.5), not extended
@@ -228,7 +239,7 @@ void fragment() {
 		// `d == 0` at the TRUE (unpadded) half-width keeps the measured
 		// on-screen width unchanged — centering on the real edge instead of
 		// extending outward from it is what avoids the ring's old bulge bug.
-		float half_width_local = (width * 0.5) / max(edge_camera_zoom, 0.0001);
+		float half_width_local = (width * 0.5) / edge_zoom();
 		// ClampAddon widening (#455): the taper is a straight lerp between the
 		// two ENDS — each endpoint contributes 1 if it carries a ClampAddon and
 		// 0 if it doesn't, and UV.x interpolates between them. UV.x == 0 is the

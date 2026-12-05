@@ -3,7 +3,8 @@ class_name RingView
 extends SubViewportContainer
 ## Draws the inner ring: a display instance of the authored ring scene (its
 ## positions, edges and keystones are authored there, never computed) in its
-## own bloom viewport, a camera fitted to its bounds, its own background and a
+## own bloom viewport, a camera fitted to its bounds (its edges' screen-constant
+## width follows that camera, not the board's), its own background and a
 ## core sigil in place of the centre node's disk. [method show_state] colours
 ## each cell bought / buyable / locked as [method RingTable.can_buy] says.
 ##
@@ -256,3 +257,4 @@ func _fit_camera() -> void:
 	var z := minf(room.x / bounds.size.x, room.y / bounds.size.y)
 	_camera.position = bounds.get_center()
 	_camera.zoom = Vector2(z, z)
+	_graph.set_edge_zoom_override(z)

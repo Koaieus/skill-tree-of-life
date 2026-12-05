@@ -50,6 +50,8 @@ var _edge_slot_owner: Array[Edge] = []
 ## never shrunk. See `_grow_edge_mesh_capacity`'s docstring for why this is
 ## kept separate from the live edge count.
 var _edge_mesh_capacity: int = 0
+## Whether `edge_mesh.material` is this graph's own copy ([method set_edge_zoom_override]).
+var _edge_material_is_own := false
 
 # Topology index. Rebuilt lazily whenever either container gains or loses a
 # child, so it stays correct for procgen, remove_skill_node, and any direct
@@ -205,6 +207,19 @@ func _init_edge_mesh() -> void:
 	_edge_slot.clear()
 	_edge_slot_owner.clear()
 	_edge_mesh_capacity = 0
+
+
+## Draws this graph's edges at `zoom` instead of the board camera's global
+## `edge_camera_zoom` — for a graph shown under its own camera in its own
+## viewport (`RingView`); `0.0` follows the global again. Copies the shared edge
+## material once, so the override never leaks onto another graph.
+func set_edge_zoom_override(zoom: float) -> void:
+	if edge_mesh == null:
+		return
+	if not _edge_material_is_own:
+		edge_mesh.material = edge_mesh.material.duplicate()
+		_edge_material_is_own = true
+	(edge_mesh.material as ShaderMaterial).set_shader_parameter(&"zoom_override", zoom)
 
 
 ## Registers a freshly added [Edge] with its render target — every edge,

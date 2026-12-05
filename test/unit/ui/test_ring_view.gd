@@ -58,3 +58,24 @@ func test_click_reports_cell_name() -> void:
 	ev.position = at
 	_view._gui_input(ev)
 	assert_signal_emitted_with_parameters(_view, "cell_clicked", [cell])
+
+
+func test_edge_width_follows_the_rings_own_camera_not_the_board() -> void:
+	# The edge shader divides `width` by the GLOBAL `edge_camera_zoom` the board
+	# camera pushes; the ring has its own fitted camera in its own viewport, so
+	# its edge material carries a per-material override of that zoom instead —
+	# on a copy, never on the shared material every board graph draws with.
+	var mesh := _view.display_graph().edge_mesh
+	var shared := load("res://graph/edge_mesh_material.tres") as ShaderMaterial
+	var mat := mesh.material as ShaderMaterial
+	assert_ne(mat, shared, "the ring draws with its own copy of the edge material")
+	var cam := _view.get_node("%Camera") as Camera2D
+	assert_almost_eq(float(mat.get_shader_parameter(&"zoom_override")), cam.zoom.x, 0.0001,
+		"the override is the ring camera's zoom")
+	assert_eq(shared.get_shader_parameter(&"zoom_override"), null,
+		"the shared material is never overridden")
+	_view.size = Vector2(400, 300)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_almost_eq(float(mat.get_shader_parameter(&"zoom_override")), cam.zoom.x, 0.0001,
+		"a refit re-pushes the override")
