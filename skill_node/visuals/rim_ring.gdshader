@@ -23,17 +23,19 @@ shader_type canvas_item;
 // Light math (sn_light_dir / sn_diffuse) is shared with inner_disk.gdshader via
 // lighting.gdshaderinc so the disk and its rim can never drift onto two lights.
 //
-// #341 — the allocation dial, folded in as a 7th instance uniform. Reclaims
-// the shelved RimBonuses stake-fill dial's SEMANTICS (current/max, evenly
-// gapped slots, 0/* draws nothing, M==N==1 is one gapless ring) as a term in
-// THIS shader rather than a separate CanvasItem, because at the ~99% common
-// case (stake_level == allocation_level == 1) the dial's lit ring and this
-// rim's own emissive band are literally the same pixels — see
-// .claude/rules/skill-node-visuals.md. NO SPIN: the shelved version animated
-// only to hide a parked asymmetric fixed-start-angle arc; anchoring the lit
-// slots at 12 o'clock and growing them outward symmetrically (rim_fill_lit
-// below) fixes that artifact directly, so there's nothing left for a clock to
-// paper over. Do not reintroduce TIME/fill_spin here.
+// The allocation dial, folded in as an instance uniform (`fill_slots`):
+// current/max as evenly gapped slots around the rim, drawn in THIS shader
+// rather than a separate CanvasItem, because at the ~99% common case
+// (stake_level == allocation_level == 1) the dial's lit ring and this rim's
+// own emissive band are literally the same pixels — see
+// .claude/rules/skill-node-visuals.md. Contract:
+//   N == 1: 0/1 is the bare rim (no dial term at all); 1/1 is one gapless lit ring.
+//   N  > 1: EVERY slot is drawn — unlit as a dim SDR socket (`socket_strength`,
+//           never blooms), lit as the HDR glowing arc. The `fill_gap_deg` gaps
+//           between slots fall to the dark ambient rim, so they divide sockets
+//           and lit arcs alike; 0/3 reads as three sockets, not as a bare rim.
+// NO SPIN: lit slots anchor at 12 o'clock and grow outward symmetrically
+// (rim_fill_lit below). Do not reintroduce TIME/fill_spin here.
 
 #include "res://skill_node/visuals/lighting.gdshaderinc"
 // #414 — see the same block in inner_disk.gdshader. Alpha, not RGB: an alpha
@@ -68,8 +70,15 @@ instance uniform vec2 light_dir_xy = vec2(-0.35, -0.35);
 // between slots, the additive glow's strength, and how sharply it favors the
 // crest over the rest of the band.
 uniform float fill_gap_deg : hint_range(0.0, 60.0) = 12.0;
+// Floor on that gap in screen pixels: at zoom 0.25 a 12-degree gap is ~1.5 px
+// and the slots smear into a ring.
+uniform float fill_gap_min_px : hint_range(0.0, 6.0) = 2.5;
 uniform float fill_glow_strength : hint_range(0.0, 6.0) = 1.5; // was: 0.85;
 uniform float fill_crest_bias : hint_range(0.25, 6.0) = .25; // was: 2.0;
+// Brightness of an unlit slot's socket (N > 1 only), as a multiple of the rim
+// tint on the same crest falloff as the lit arc. Capped under 1.0 so a socket
+// stays SDR and never blooms (docs/domain/hdr-color.md).
+uniform float socket_strength : hint_range(0.0, 0.8) = 0.45;
 
 float height_level(float t) {
 	return t;
@@ -125,6 +134,20 @@ float sample_height(float t, float tc) {
 	return mix(0.0, sample_bevel(local_t), step(tc, t));
 }
 
+// Slot-body mask for N slots, slot 0 centred at 12 o'clock: 1 inside a slot's
+// arc, 0 in the gap between neighbours, AA'd at the edges. The gap is
+// `fill_gap_deg`, widened to at least `fill_gap_min_px` screen pixels, so the
+// slots stay countable at far zoom. `p_px_ang` is one screen pixel in radians
+// at this radius (from fwidth of the position, so no seam at atan's ±PI).
+float rim_fill_slot_body(float p_ang, float n, float p_gap_deg, float p_px_ang) {
+	float w = TAU / n;
+	float delta = p_ang - round(p_ang / w) * w;
+	float gap = max(radians(p_gap_deg), fill_gap_min_px * p_px_ang);
+	float half_body = max(w - gap, 0.0) * 0.5;
+	float aa = max(0.02, 0.5 * p_px_ang);
+	return 1.0 - smoothstep(half_body - aa, half_body + aa, abs(delta));
+}
+
 // Allocation dial (#341): additive lit-slot mask, computed directly from
 // (fill_current, fill_max) — no CPU precompute, nothing beyond fill_slots
 // itself. Slots are evenly gapped around the FULL circle with slot 0 CENTERED
@@ -147,9 +170,10 @@ float sample_height(float t, float tc) {
 // still landing on SOME valid symmetric set for every M in [0, N]. See
 // .claude/rules/skill-node-visuals.md for the worked derivation.
 //
-// `0/*` (p_slots.x < 1) returns 0 everywhere — no ring, no outline, nothing.
+// `0/*` (p_slots.x < 1) returns 0 everywhere — the unlit slots are the
+// socket term's (see fragment), not this function's.
 // `M == N == 1` is the gapless special case: one full unbroken lit ring.
-float rim_fill_lit(float p_ang, vec2 p_slots, float p_gap_deg) {
+float rim_fill_lit(float p_ang, vec2 p_slots, float p_gap_deg, float p_px_ang) {
 	float m = p_slots.x;
 	float n = p_slots.y;
 	if (m < 0.5 || n < 0.5) {
@@ -159,15 +183,12 @@ float rim_fill_lit(float p_ang, vec2 p_slots, float p_gap_deg) {
 		return 1.0;
 	}
 
-	float w = TAU / n;
-	float idx = round(p_ang / w);
-	float delta = p_ang - idx * w;
-	float gap_rad = radians(p_gap_deg);
-	float half_body = max(w - gap_rad, 0.0) * 0.5;
-	float in_body = 1.0 - smoothstep(half_body - 0.02, half_body + 0.02, abs(delta));
+	float in_body = rim_fill_slot_body(p_ang, n, p_gap_deg, p_px_ang);
 	if (in_body <= 0.0) {
 		return 0.0;
 	}
+	float w = TAU / n;
+	float idx = round(p_ang / w);
 
 	float k = mod(idx, n);             // canonical slot index, 0..N-1
 	float n_even = 1.0 - mod(n, 2.0);  // 1 if N even, 0 if odd
@@ -271,11 +292,21 @@ void fragment() {
 	// the bevel. Peaks at t == tc, falls off toward whichever band edge is
 	// farther from the crest.
 	float ang = atan(p.x, -p.y); // 0 == 12 o'clock, mirrors left/right by construction
-	float lit = rim_fill_lit(ang, fill_slots, fill_gap_deg);
+	float px_ang = length(fwidth(p)) / max(r, 0.0001);
+	float lit = rim_fill_lit(ang, fill_slots, fill_gap_deg, px_ang);
+	// Sockets: every slot of an N > 1 dial that is not lit. N == 1 gets none,
+	// so the ~800 unstaked nodes of a level keep the bare rim.
+	float socket = 0.0;
+	if (fill_slots.y > 1.5) {
+		socket = max(rim_fill_slot_body(ang, fill_slots.y, fill_gap_deg, px_ang) - lit, 0.0);
+	}
+	float dist_from_crest = abs(t - tc);
+	float dist_max = max(max(tc, 1.0 - tc), 0.0001);
+	float radial_w = pow(clamp(1.0 - dist_from_crest / dist_max, 0.0, 1.0), max(fill_crest_bias, 0.001));
+	// SDR socket: ring_tint (linear, <= 1) * socket_strength (< 1) stays under
+	// the bloom threshold.
+	shaded += ring_tint.rgb * (socket_strength * socket * radial_w);
 	if (lit > 0.0) {
-		float dist_from_crest = abs(t - tc);
-		float dist_max = max(max(tc, 1.0 - tc), 0.0001);
-		float radial_w = pow(clamp(1.0 - dist_from_crest / dist_max, 0.0, 1.0), max(fill_crest_bias, 0.001));
 		// #389 — alert-tier bloom (docs/domain/hdr-color.md). fill_glow_strength
 		// (0..2) IS the stop count, so this is Emissive.at(ring_tint, stops) done
 		// by hand: ring_tint.rgb arrives already srgb_to_linear()'d (the
