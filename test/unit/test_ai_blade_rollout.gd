@@ -659,7 +659,7 @@ func test_gather_melee_candidates_empty_without_visible_enemy() -> void:
 ## TACTICIAN penalizes, FIGHTER (one rung below) does not.
 ## test_ai_combat_scorer.gd already covers this at the scorer-unit level with
 ## a synthetic popped_nodes; this is the full-loop version the slice B
-## comment flagged as pending — a real defensive-spike pop, produced by an
+## comment flagged as pending — a real Frozen-ground pop, produced by an
 ## actual rollout candidate's resolve(), flowing into the tier-gated penalty.
 func test_shape_risk_reflects_a_real_pop_and_is_tier_gated() -> void:
 	var pivot := _spawn("Pivot")
@@ -667,8 +667,8 @@ func test_shape_risk_reflects_a_real_pop_and_is_tier_gated() -> void:
 	var target := _spawn("Target")
 	_add_edge(pivot, member)
 	pivot.global_position = Vector2.ZERO
-	member.global_position = Vector2(60.0, 0.0)
-	target.global_position = Vector2(60.0, 0.0)
+	member.global_position = Vector2(150.0, 0.0)
+	target.global_position = Vector2(150.0, 0.0)
 
 	_alloc.force_allocate(_ai_entity, pivot)
 	_ai_entity.core_location = pivot
@@ -676,16 +676,10 @@ func test_shape_risk_reflects_a_real_pop_and_is_tier_gated() -> void:
 	_alloc.force_allocate(_hostile, target)
 	_hostile.core_location = target
 
-	# Defensive spike on the target: whichever blade vertex sweeps into it
-	# pops (see BladePopResolver / test_spike_pop.gd's fixture pattern).
-	var spike_scene := preload("res://skill_node/addons/defs/spike_ring_addon.tscn")
-	var spike := spike_scene.instantiate() as SpikeRingAddon
-	var mod := StatModifier.new()
-	mod.stat_id = &"blade_damage"
-	mod.operation = StatModifier.Operation.ADD_BONUS
-	mod.value = 5.0
-	spike.local_modifiers = [mod]
-	target.add_child(spike)
+	# Frozen ground under the target: the blade vertex that touches it lands,
+	# then pops. Target sits clear of the pivot's disc — the pivot's own touch
+	# would shatter the ice and pop nothing (the pivot is exempt).
+	FrozenGround.freeze(target)
 
 	await get_tree().process_frame
 	await get_tree().physics_frame
