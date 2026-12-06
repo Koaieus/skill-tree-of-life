@@ -47,7 +47,7 @@ is a graph in a SubViewport instances the mount in its panel scene, calls
 (again after every rebuild — it retires the old fan), and
 `attach_motion(<the SubViewportContainer>, <the panel's own hit-test>)`. The
 hit-test is `func(local_pos: Vector2) -> SkillNode` (null = empty space), the
-same one the tab already uses for clicks.
+same one the tab already uses for clicks. `hover`/`unhover` also call `SkillNode.set_pointer_hover` on the node, so its health bar, terrain bars and ring react as in the game (physics picking stays off).
 
 Three things differ from the HUD's fan, all set by the mount:
 

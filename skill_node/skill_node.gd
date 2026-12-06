@@ -2077,11 +2077,22 @@ func is_mouse_hovered() -> bool:
 func _on_pick_mouse_entered() -> void:
 	_mouse_hovering = true
 	if _hover_owner() == null:
-		_take_hover()
+		set_pointer_hover(true)
 
 
 func _on_pick_mouse_exited() -> void:
 	_mouse_hovering = false
+	set_pointer_hover(false)
+
+
+## The one door to pointer hover: the game's pick area and a sandbox mount (whose
+## viewport has physics picking off) both call it. `true` takes hover, handing
+## over from the previous owner; `false` releases it if this node owns it.
+func set_pointer_hover(hovered: bool) -> void:
+	if hovered:
+		if not is_mouse_hovered():
+			_take_hover()
+		return
 	if not is_mouse_hovered():
 		return
 	_hover_owner_id = 0
@@ -2101,7 +2112,7 @@ func _arbitrate_hover(event: InputEvent) -> void:
 	if owner_node != null and owner_node._mouse_hovering \
 			and owner_node._rim_distance(event) <= _rim_distance(event):
 		return
-	_take_hover()
+	set_pointer_hover(true)
 
 
 func _rim_distance(event: InputEvent) -> float:

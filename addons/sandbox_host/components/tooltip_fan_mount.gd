@@ -54,16 +54,24 @@ func hover(node: SkillNode) -> void:
 		return
 	if node == _hovered or fan == null or not is_instance_valid(fan):
 		return
+	_release_node()
 	_hovered = node
+	node.set_pointer_hover(true)
 	fan.show_for(node)
 
 
 func unhover() -> void:
 	if _hovered == null:
 		return
+	_release_node()
 	_hovered = null
 	if fan != null and is_instance_valid(fan):
 		fan.hide_fan()
+
+
+func _release_node() -> void:
+	if _hovered != null and is_instance_valid(_hovered):
+		_hovered.set_pointer_hover(false)
 
 
 ## Hovers whatever [param pick] (`func(local_pos: Vector2) -> SkillNode`, null
