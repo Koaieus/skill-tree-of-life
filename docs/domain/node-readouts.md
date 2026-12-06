@@ -67,3 +67,14 @@ From the hub's decisions; each layer confirms its row as it adopts the gate
 (#1870, #1872), and until then runs its own copy of this rule. A bench that
 forces a readout sets it `ON` on its graph's policy (the terrain tab's pin
 toggle, the status bench); there is no per-node pin.
+
+### The tooltip's members
+
+The fan reads the same policy, one id per member, under its own rule rather
+than a `ReadoutGate` (docs/domain/tooltip-fan.md § "Two-tier gate"). The ids
+live on `TooltipFan.READOUT_IDS`, not in `ON_NODE_IDS`.
+
+| id | member | auto rule | `ON` |
+|---|---|---|---|
+| `tooltip.Roots` | modifier + allocation slabs | on hover | on hover, sticks after unhover |
+| `tooltip.<Unit>` (`IdChip`, `NodeStats`, `Addons`, `Owner`, `Core`, `ProcgenDebug`, `EffectReadout`) | that `fan.tscn` unit | hover + Shift, with content | on hover without Shift, with content; sticks |

@@ -212,6 +212,33 @@ roots-only flash.
 **Deferred:** the visual affordance telling the player Shift exists (#416); the
 gate works silently meanwhile.
 
+**The board's policy over the gate (#1873).** Every member answers to the bound
+graph's `ReadoutPolicy` (docs/domain/node-readouts.md) under
+`tooltip.<member name>` — `TooltipFan.READOUT_IDS`, pinned to `fan.tscn`'s
+`fan_unit` group by a test. Applied in `_should_up` / `_member_should_up`, never
+in `participating`:
+
+| mode | Roots | a FanUnit |
+|---|---|---|
+| `OFF` | never plays in | never plays in, Shift or not |
+| `AUTO` | up on hover (above) | up on hover while Shift is held (above) |
+| `ON` | up on hover, stays up after unhover | up on hover with content, no Shift; stays up after unhover |
+
+- **The subject sticks.** It is the node of the last `show_for` (pointer or
+  code). While a member is `ON` (a root, or a unit with content), unhover keeps
+  the fan on the subject: `ON` members stay, `AUTO` ones play out as above. A
+  new `show_for` replaces the subject; with nothing `ON` unhover retires the fan
+  exactly as before. No click-to-pin: the game ships all-`AUTO`.
+- **`held` and the reveal gate win over `ON`**: a held fan is dropped
+  outright, an unrevealed node opens none.
+- **A policy change re-reconciles** a live fan — a mode moving
+  (`ReadoutPolicy.changed`) or the graph swapping its policy
+  (`Graph.readout_policy_changed`).
+- **An `OFF` unit keeps its clock pin** while it has content (`participating`
+  is content-only, and the driver shares pins over it), so it leaves a gap in
+  the ring. Only the sandbox writes `OFF` today.
+- The unit is the grain: slab rows inside a panel are not separately switchable.
+
 ## Fan geometry: what is derived vs. what is authored
 
 **Exactly one quantity is authored per unit: where its panel wants to sit.**
