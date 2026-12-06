@@ -180,6 +180,6 @@ func test_the_record_replays_to_the_same_stacks() -> void:
 	OutcomeApplier.apply(AttackRecord.rebuild(wired, r.graph), CombatWorld.live())
 	var live := CombatWorld.live()
 	assert_eq(_column(r, _POISON, live), _column(r, _POISON), "poison lands where the shadow said")
-	assert_eq(_column(r, _GREED, live), _column(r, _GREED), "Greed spends once per haul on replay too")
+	assert_eq(_column(r, _GREED, live), _column(r, _GREED), "Greed spends the same slices on replay too")
 	assert_eq(_column(r, _POISON, live)[0], 29)
 	r.shadow.free_shadow()
