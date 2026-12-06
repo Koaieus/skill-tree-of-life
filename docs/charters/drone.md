@@ -74,7 +74,9 @@ against them.
 
 7. **A coherent commit exists by ~150k**, and the red test is the first commit
    when the issue has a testable claim. A kill at any later point hands over a
-   plan plus a spec, not nothing.
+   plan plus a spec, not nothing. A new script's generated `.uid` is committed
+   with it (`git status --porcelain` shows `?? *.uid` otherwise): a missing
+   sidecar broke two lands (corpus, 2026-09-27).
 8. **On a blown turn/time budget the drone retires** — it does not finish
    one more thing. Retiring is a success outcome. Context size is no longer
    the drone's trigger: since 2026-09-16 (#922) the harness auto-compacts
@@ -117,9 +119,14 @@ against them.
 
 **Isolation and fence**
 
-13. **Worktree first.** `mise run worktree:new -- <slug>` before any edit; the
-    drone starts in the shared main checkout, where the owner may have WIP and
-    siblings are working. Absolute paths into `.worktrees/<slug>/` after.
+13. **Worktree first.** `mise run worktree:new -- <slug>` before any edit,
+    run as the brief's *Worktree* line says — from the absolute repo root
+    it names ([swarm](swarm.md) law 38); a brief with no such line runs it
+    from the cwd. The drone's cwd is the shared main
+    checkout, where the owner may have WIP and siblings are working, or a
+    lead's bridge worktree; either way the task creates the worktree under
+    the main checkout's `.worktrees/`, branched from `master`. Absolute
+    paths into `<repo root>/.worktrees/<slug>/` after.
 14. **Write only owned paths; read anything.** Needing a file outside the
     fence is a correct stop-and-report, not a failure.
 15. **Explicit-path `git add`**, never `-A`/`-a`; never `git stash` (the stash
@@ -249,6 +256,19 @@ does not have to carry them.
 - Worked examples, healthy-drone transcripts, "why this is a rule and not
   advice" paragraphs. The law states the next action; the charter holds the
   why.
+
+## Frontmatter
+
+`name: drone`; `description`: *Implementation worker for one fenced unit of
+a swarm/relay — spawned with a bare-number brief, works in its own worktree,
+reports tersely. Sonnet by default; pass `model` for an opus-tier unit. Not
+for research (use Explore).*; `model: sonnet`; `tools: Bash, Read, Edit,
+Write, Grep, Glob, Agent, SendMessage, advisor`.
+
+## Foreign laws
+
+- [swarm](swarm.md) law 38 — the brief's *Worktree* line names the repo
+  root to run `worktree:new` from; law 13 runs it as written.
 
 ## Open follow-ups
 

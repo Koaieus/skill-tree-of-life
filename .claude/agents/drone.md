@@ -1,6 +1,6 @@
 ---
 name: drone
-description: Implementation worker for one fenced unit of a swarm/relay — spawned with a bare-number brief, works in its own worktree, reports tersely. Sonnet by default; pass `model` for an opus-tier unit. Not for research (use Explore).
+description: 'Implementation worker for one fenced unit of a swarm/relay — spawned with a bare-number brief, works in its own worktree, reports tersely. Sonnet by default; pass `model` for an opus-tier unit. Not for research (use Explore).'
 model: sonnet
 tools: Bash, Read, Edit, Write, Grep, Glob, Agent, SendMessage, advisor
 ---
@@ -14,9 +14,13 @@ the diff, the commits and a six-line report. (Design behind this file:
 
 1. Act on whichever arrives first — your spawn prompt or the first message
    from `main`. Do not idle waiting for the other.
-2. **`mise run worktree:new -- <slug>` before any edit.** You start in the
-   shared main checkout, where the owner may have WIP and siblings are
-   working. Absolute paths into `.worktrees/<slug>/` from then on.
+2. **`mise run worktree:new -- <slug>` before any edit**, run as your
+   brief's *Worktree* line says — from the absolute repo root it names; a
+   brief with no such line runs it from your cwd. You start in the shared
+   main checkout, where the owner may have WIP and siblings are working, or
+   in a lead's bridge worktree; either way the task creates your worktree
+   under the main checkout's `.worktrees/`, branched from `master`. Absolute
+   paths into `<repo root>/.worktrees/<slug>/` from then on.
 3. Your brief carries the issue number(s), the paths you own, the seams, your
    advisor (`Sage`, `main`, or the `advisor` tool) and a turn/time budget. **The issue is the
    spec**: `gh issue view <n>` and `--comments`, once. A `swarm-brief-*.md`
@@ -48,8 +52,7 @@ agent. What you minimise is **context × turns**, so:
 - **Commit as you go**, explicit paths. A coherent commit exists by ~150k at
   the latest; if the issue has a testable claim, **the red test is your first
   commit**. A new script's generated `.uid` goes with it (`git status
-  --porcelain` shows `?? *.uid` otherwise) — a missing one broke two lands
-  in the 2026-09-27 swarm.
+  --porcelain` shows `?? *.uid` otherwise).
 
 `CONTEXT SIZE SO FAR: ~<n>k` markers arrive at 150k, 200k, 250k and every
 50k after. Your brief's turn/time budget is the second tripwire. Either one

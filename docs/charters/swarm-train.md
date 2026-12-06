@@ -44,7 +44,7 @@ process, not a baton.
 top session  (/swarm-train: trains, ledger, tick, relief, report)
  └─ swarm-lead  (one per train, BACKGROUND subagent, opus)
      └─ drone × n  (BACKGROUND, several Agent calls in one message;
-         │            final act SendMessage(<lead-name>, report))
+         │            final acts: report to <inbox>/<unit>.md, then as text)
          └─ Explore  (haiku leaf, foreground)
 ```
 
@@ -62,12 +62,12 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
   numbers; the newest `rate_limit_event` alone) before it enters the
   turn.
 - **A lead reacts per drone, not per wave.** Drones go out in the
-  background and each wakes its lead by `SendMessage` (law 4), so a fast
-  drone's branch lands while the slow one runs, a stop takes effect at
-  once, and the 150k notice is acted on the moment it lands instead of at
-  the next wave boundary (law 15). The price is a duplicate wake per drone
-  (the drone's ordinary report, to the lead or the top) that both treat as
-  nothing (laws 4, 16). Between reports the lead holds its turn in a
+  background and each writes its report to its lead's inbox (laws 4, 23),
+  so a fast drone's branch lands while the slow one runs, a stop takes
+  effect within one nap, and the 150k notice is acted on at the next nap
+  return instead of at the next wave boundary (law 15). The price is a
+  duplicate wake per drone (the drone's ordinary report, to the lead or
+  the top) that both treat as nothing (laws 4, 16). Between reports the lead holds its turn in a
   bounded foreground nap on its inbox directory (law 23), so the top is
   not woken between drone reports; law 22's hand-back line is the
   exception, never the rhythm.
@@ -116,24 +116,29 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
    where a background report is proven to reach its parent, and it leaves
    the top's turn free for the tick. A foreground lead would hold the top's
    turn for the whole train: no tick, no stop, no wake until it returned.
-4. **A lead dispatches drones in the background; each drone's final act
-   is `SendMessage(<lead-name>, <its six-line report>)`** — since law 23
-   the last of three acts, after the inbox file. A background
-   subagent never receives its own background children's reports by
-   itself (probed 2026-10-09: one dropped, one bubbled to the top), but a
-   depth-2 background drone's `SendMessage` resumes its depth-1 background
-   lead (spike 2026-10-12, n=1; owner: *"Confirm both"*), so the lead
-   stays responsive between reports. The drone's ordinary completion
+4. **A lead dispatches drones in the background; each drone's final acts
+   are two: the six-line report written to the lead's inbox (law 23), then
+   the same report as its final text.** A background subagent never
+   receives its own background children's reports by itself (probed
+   2026-10-09: one dropped, one bubbled to the top), so the inbox file is
+   the lead's wake, read when its nap returns (law 23). A drone's
+   `SendMessage(<lead-name>, <report>)` did resume its depth-1 lead (spike
+   2026-10-12, n=1; owner: *"Confirm both"*), and it was the brief's
+   middle act from law 23 until 2026-12-06 — retired then because no drone
+   ran it: in three runs (2026-11-12, 2026-11-22, all 8 drones of train a
+   on 2026-12-05) drones skipped it, since the harness says the handback is
+   the only delivery and sending both duplicates the report; the inbox file
+   and the handback carried every report. The drone's ordinary completion
    report still arrives somewhere — at the lead if it is live at that
-   moment, else at the top (hypothesis, n=1 each): **a second wake for a
-   unit already handled is nothing** — the lead naps again while any row
-   is in flight (law 23) and ends its turn only when none is; the top ends
-   its turn on it (law 16). A drone that ends without its final act is silent
-   to its lead; the lead's nap cap (law 23) is the first net and the
-   top's stall tick (law 9) the second — never a poll of a drone's
-   transcript. Several `Agent` calls in one message still start together
-   (1.5–2 s apart); drones keep their Explore leaves; nesting holds three
-   deep. Foreground waves (the first nights' shape) are replaced by this
+   moment, else at the top (hypothesis, n=1 each): **a wake for a unit
+   already handled is nothing** — the lead naps again while any row is in
+   flight (law 23) and ends its turn only when none is; the top ends its
+   turn on it (law 16). A drone that ends without its inbox file is silent
+   to its lead; the lead's nap cap (law 23) is the first net and the top's
+   stall tick (law 9) the second — never a poll of a drone's transcript.
+   Several `Agent` calls in one message still start together (1.5–2 s
+   apart); drones keep their Explore leaves; nesting holds three deep.
+   Foreground waves (the first nights' shape) are replaced by this
    contract.
 5. **A finished subagent resumes from its transcript.** `SendMessage` to a
    lead's name resumed it with full context after four minutes; a lead cut
@@ -303,7 +308,7 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
 12. **A lead is `swarm` in train mode.** The `swarm-lead` agent definition
     pins the model (opus) and tools and tells the lead to `cat` the swarm
     and relief skills and apply swarm's *train mode* section: drones in
-    the background with the `SendMessage` final act, `SWARM_LEDGER` on
+    the background with the inbox-file final act, `SWARM_LEDGER` on
     every ledger/land call, `relief now` to the top at the 150k notice, no
     `whip` verbs, report by returning its session report as final text,
     `ledger close` at train end. Slash expansion
@@ -413,14 +418,17 @@ fork C's first half; the overlap between leads stays open there*)
     before its first dispatch and names it, absolute, in every brief):
 
     ```
-    until [ -n "$(find <inbox> -maxdepth 1 -name '*.md' -print -quit)" ]; do sleep 20; done
+    for i in $(seq 27); do [ -n "$(find <inbox> -maxdepth 1 -name '*.md' -print -quit)" ] && break; sleep 20; done
     ```
 
-    run in the foreground with `timeout: 600000`. The drone's final act
-    grows to three, in this order: write the six-line report to
-    `<inbox>/<unit>.md`, `SendMessage(<lead-name>, <the same report>)`,
-    the same report as final text. The nap returns on a file or on the
-    cap; either way the lead reads the inbox, acts on each file (moves a
+    run in the foreground with `timeout: 600000`. The loop bounds itself at
+    27 × 20 s = 9 min, under the harness's 600 s cap: an unbounded `until
+    … sleep 20` loop that reaches the cap is **auto-backgrounded**, not
+    returned (2026-12-05) — a backgrounded command in the tree, which law 16
+    forbids, and no longer the foreground wait the nap is. The drone's final acts are two, in this order (law
+    4): write the six-line report to `<inbox>/<unit>.md`, then the same
+    report as final text. The nap returns on a file or on its cap — the
+    loop's own nine-minute bound; either way the lead reads the inbox, acts on each file (moves a
     handled one to `<inbox>/done/`, so the next nap waits on new ones
     only), and naps again while any row is in flight. A cap return with no
     new file is the cue to `ListAgents` its drones: one `completed` or
@@ -429,18 +437,17 @@ fork C's first half; the overlap between leads stays open there*)
     the owner's worry, 2026-10-15 00:26: *"cheap waits getting stuck (often
     happened that file watching doesn't work properly, or one small mistake
     could lock the lead forever, with agents in foreground so it's
-    unreachable?"*: the harness caps a foreground command at ten minutes
-    and returns regardless, so a wrong path, a wrong flag or a drone that
-    never writes costs at most one cap, and the lead's next tool round
+    unreachable?"*: the loop's cap returns it after nine minutes whatever it
+    finds, so a wrong path, a wrong flag or a drone that never writes costs
+    at most one cap, and the lead's next tool round
     drains every message queued meanwhile; the check is a stat poll, never
-    inotify and never `pgrep`; ten minutes is under law 9's stall threshold,
+    inotify and never `pgrep`; nine minutes is under law 9's stall threshold,
     so a nap never reads as a stall; and `TaskStop` reaches a subagent
     inside a command (law 7, probed at 500 s), so the top's net holds. The
     nap is not a backgrounded command (law 16): it is the foreground wait,
-    and drone dispatch stays the one background thing. The message stays
-    because it is the proven wake (law 4); the file is the durable copy,
-    which is why a message that fails to arrive loses nothing. That a
-    message queued during a nap drains when the nap returns is the
+    and drone dispatch stays the one background thing. The file is the wake
+    and the durable copy at once (law 4). That a message queued during a
+    nap (the top's stop, a `width`, a `new pin`) drains when the nap returns is the
     harness's stated contract ("messages drain at the receiver's next tool
     round") and *designed*, n=0: the first night reads it off, no probe is
     run for it. Cost: the nap's wall time is free; each return is one tool
@@ -825,6 +832,7 @@ fork C's overlap (two live ledgers, law 21's referee); not taken
 | 2026-11-11 | run #1819 | the owner's run-wide notes (drone tiers, OpenCode invocation) pasted into lead-a's prompt; the top hand-wrote `whip-<date>.pins.md` as a stopgap | 28 |
 | 2026-11-11 | run #1819 | `MAX_RELIEFS = 2` failed the only (24-issue) train at the third relief with 16 Ready, while relief-a-2 still drained; the cap was removed 2026-11-12 | 29 |
 | 2026-11-11/12 | runs #1819, #1820 | the top at ~150k by 00:00 and ~200k by 02:06; drained reports 1.5–2.5k tokens each, a relief every 35–50 min under "go broad" | 32 |
+| 2026-11-12, 2026-11-22, 2026-12-05 | sessions cee20969, fcd567ce, ece5f9ea | drones skipped the `SendMessage(<lead-name>, report)` act — all 8 of train a on 2026-12-05 — the harness calling the handback the only delivery; the inbox file and the handback carried every report. 2026-12-05: the `until … sleep 20` nap reached the 600 s cap and was auto-backgrounded | 4, 23 |
 | 2026-12-06 | session 33807bfc (probe) | `get_session` `rate_limit_info` carried only `resetsAt`; `list_events` `rate_limit_event` carried `unifiedWindows` five_hour 0.11 / seven_day 0.18 with each `resetsAt`, `overageStatus: rejected` | 30 |
 
 ## Fold digest — board `swarm-train — skill feedback board`
@@ -849,3 +857,4 @@ fork C's overlap (two live ledgers, law 21's referee); not taken
 - 2026-11-11 · `law-candidate` run pinboard → law 28 (top-written `whip-<date>.d/pins.md`, the stopgap's file moved into the run directory, named in every lead prompt; `whip pin` → *Revisit when*)
 - 2026-11-12 · `autopsy` relief cap fails a big train → law 29, fork D closed; cached Ready snapshot → *Revisit when*
 - 2026-11-12 · `friction` the top's context outgrows a night → law 32 (report to file, a foreground steward per event, the top only spawns), fork E closed
+- 2026-12-06 · `friction` (moved from swarm's board, three runs) drones never send the `SendMessage` act; the nap auto-backgrounded at 600 s → law 4 (two final acts: inbox file, then the report as text), law 23 (bounded `for i in $(seq 27)` nap, 9 min); swarm law 32 follows

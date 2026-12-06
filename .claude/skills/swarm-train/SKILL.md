@@ -138,7 +138,7 @@ A tick turn is exactly: the usage read (§6), this table, the Ready diff, the wi
 | gone, its train unfinished, a `resumed <name>` note already there | steward event `cut off <name>` |
 | `running`, every transcript older than `stall_minutes` | `TaskStop <name>`, then steward event `stalled <name>` |
 
-- A lead's ten-minute foreground nap is under the stall threshold and never reads as a stall. Never poll a drone's transcript for its report.
+- A lead's nine-minute foreground nap is under the stall threshold and never reads as a stall. Never poll a drone's transcript for its report.
 - **The cap** (15 h) is read at every tick. Past it nothing is spawned; the lead in flight finishes its train and its `done` ends the run. `CAPPED` in the header is a live run with a lead to watch.
 - **The owner's stop** ends the run the same way: `mise run whip -- stop`.
 

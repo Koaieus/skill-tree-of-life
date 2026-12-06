@@ -273,18 +273,18 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     output tokens and keeps the parts consistent; the drones' read cost is
     unchanged.
 
-38. **A drone's worktree is cut from the repo root, from `master`'s tip.**
-    `mise run worktree:new` branches from the HEAD of the checkout it runs
-    in and nests under that checkout's `.worktrees/`, and a lead's cwd — a
-    train's bridge worktree, pinned at the run's start — is not the repo
-    root; drones inherit it. So the brief names the absolute repo root to
-    run `worktree:new` from, and the drone confirms before its first edit
-    that the `master` tip the brief names is an ancestor of its branch
-    (`merge-base --is-ancestor`, so a sibling landing in between is no
-    false alarm), resetting its empty branch to `master` if not (the
-    brief's *Worktree* line). **Why:** 2026-11-12, three of six drones nested their
-    worktrees under the bridge, one branched a day behind `master`, one got
-    a doubled `wt-wt-` prefix.
+38. **A drone runs `worktree:new` from the repo root.** `mise run
+    worktree:new` itself creates under the main checkout's `.worktrees/`
+    and branches from `master` whatever its cwd, but it runs the copy of
+    the task in the checkout it is invoked from: a bridge worktree cut
+    before that fix runs its own stale copy — branching from its HEAD,
+    nesting under itself — until it is rebased. So the brief's *Worktree*
+    line still names the absolute repo root to run it from; nothing else
+    is the drone's to check. **Why:** 2026-11-12, three of six drones
+    nested their worktrees under the bridge, one branched a day behind
+    `master`, one got a doubled `wt-wt-` prefix; the tool fixed all three
+    2026-12-06, and the ancestor check and reset this law carried until
+    then are retired.
 
 31. **Retired 2026-10-12: whip relay mode** (#1578; ADR 0056,
     `docs/adr/0056-overnight-runs-are-one-session-over-a-subagent-tree.md`). It swapped the lead's three
@@ -298,17 +298,16 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     train's top session, not a person, and four things change (owner,
     2026-10-10). Drones go out
     **in the background** — law 16's one message, every `Agent` call
-    `run_in_background: true` — and every brief's final act is three
-    things in order: the six-line report written to
-    `<inbox>/<unit>.md` (the lead's inbox directory,
-    `docs/handoffs/swarm-<date>-<lead-name>.inbox/`, named absolute in the
-    brief), `SendMessage(<lead-name>, <the same report>)`, then the report
-    as text: a background subagent never receives its own background
-    children's reports by itself (spike, 2026-10-09: one dropped, one
-    bubbled to the top), but a drone's `SendMessage` resumes it (spike,
-    2026-10-12, swarm-train law 4), so the lead acts per drone and a
-    second wake for a unit already handled (the drone's ordinary report)
-    is nothing — nap again while any row is in flight, end the turn only
+    `run_in_background: true` — and every brief's final acts are two, in
+    order: the six-line report written to `<inbox>/<unit>.md` (the lead's
+    inbox directory, `docs/handoffs/swarm-<date>-<lead-name>.inbox/`, named
+    absolute in the brief), then the report as text — never a
+    `SendMessage` to the lead (swarm-train law 4: a background subagent
+    never receives its own background children's reports by itself, the
+    inbox file is the lead's wake, and drones skipped a `SendMessage` act
+    as a duplicate of the handback), so the lead acts per drone and a
+    wake for a unit already handled (the drone's ordinary report) is
+    nothing — nap again while any row is in flight, end the turn only
     when none is. **No whip verbs**: the top carries the
     transport, so the lead reports by **writing** this charter's session
     report to `docs/handoffs/whip-<date>.d/report-<lead-name>.md` and
@@ -324,8 +323,10 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     units remain ends its turn on `blocked on <outgoing>` until the top's
     `drained` line wakes it — swarm-train law 10; with drones in flight it
     never ends its turn but naps in the foreground on its inbox directory,
-    `until [ -n "$(find <inbox> -maxdepth 1 -name '*.md' -print -quit)" ]; do sleep 20; done`
-    with `timeout: 600000`, reads the inbox on every return (file or cap),
+    `for i in $(seq 27); do [ -n "$(find <inbox> -maxdepth 1 -name '*.md' -print -quit)" ] && break; sleep 20; done`
+    with `timeout: 600000` — its cap is the loop's own nine-minute
+    bound, since a loop that reaches the harness's 600 s limit is
+    auto-backgrounded, a backgrounded command the tree forbids — reads the inbox on every return (file or cap),
     moves a handled file to `<inbox>/done/`, and on a cap return with no
     file checks its drones by `ListAgents` — swarm-train law 23; only a
     lead that slipped out of its nap ends on the one line `interim: <n>/<m>
@@ -334,7 +335,7 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     for the tryout (tentative — the pass's call, swarm-train law 13): its `APPROVED` line goes to `main`, which in a tree is
     the top, and a sibling resume is unprobed; drones' advisor is the
     `advisor` tool. The owner's stop arrives as a message from the top and
-    drains when the lead's nap returns, ten minutes at most. A tree's leads all share the top's session id
+    drains when the lead's nap returns, nine minutes at most. A tree's leads all share the top's session id
     (probed, 2026-10-10), so the ledger tool's session lookup is never
     consulted in a tree: the lead's prompt names its swarm ledger,
     `docs/handoffs/swarm-<date>-<lead-name>.md` (swarm-train law 20), and
@@ -355,7 +356,7 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     not the six-line report gets one `SendMessage` to continue, never a
     transcript poll or `pgrep` wait (the inbox nap of swarm-train law 23
     is the one sanctioned sleep loop); a drone that ends
-    without its final act is silent: one `ListAgents` shows it `completed`
+    without its inbox file is silent: one `ListAgents` shows it `completed`
     or `killed` with no inbox file, and the lead treats it as a failed unit
     itself — law 24's worktree check, `mise run ledger -- note <n> 'ended
     without report'`, then re-dispatch or retire — the top's stall tick is
@@ -438,19 +439,16 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     A non-zero is handed back to the drone once; twice is a stop. Its
     verdict is the exit code or a `LANDED` / `✗` line — a filter on its
     output must match both (`grep -E 'LANDED|✗|ERROR'`), never success
-    alone. A green `land` prints only each step's last `✓` line, so a test
-    file that failed to parse and was skipped is invisible in it; the
-    gate's run-health line catches it (law 22). **A red `check` on a stale class cache is not the
-    drone's strike.** When the rebase brought in a `class_name` or a
-    renamed asset a sibling landed — the red reads `Could not find type`,
-    `Could not find base class`, `Identifier "<X>" not declared`, `Could
-    not resolve external class member`, `Failed to load script` or
-    `non-existent resource` — the lead runs `mise run refresh` in the
-    drone's worktree (a red land leaves that worktree rebased; `refresh`
-    may print "nothing changed" and still fix it), run like the gate
-    (law 21: backgrounded standalone, foreground with `timeout: 600000` in
-    train mode), and lands again; only a second red after that refresh
-    counts.
+    alone. `land` itself refreshes the worktree's class cache after its
+    rebase when the rebase brought in a `class_name` the cache lacks, a
+    moved asset, a re-keyed `.uid` or a newly imported asset, and its test
+    step is red when it prints `! collected … reported` or `Ignoring
+    script` — so a stale-cache red and a parse-skipped test file both stop
+    at the unit's own land, and a red `check` after that refresh is the
+    drone's strike like any other. **Why:** repeated stale-cache reds and a parse-skipped test file passed by a green land
+    (2026-10-19 … 2026-11-22) were mechanised into `land` 2026-12-06; the
+    hand-`refresh`-and-re-land retry this law carried until then is
+    retired.
 21. **The full suite runs once per train** (plus law 36's after-land run
     for a contract-changing unit), after every branch of the batch
     is fast-forwarded, and only when the batch is runtime-observable
@@ -465,8 +463,7 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     asked for in its brief's suite clause (*report the collected and
     reported script counts*), since a rename is what makes a local collide
     with a member. The test cache needs no hand `refresh`: `mise run test*`
-    refreshes it itself on `class_name` drift (`land`'s `check` does not —
-    law 20).
+    and `land` (law 20) refresh it themselves on `class_name` drift.
 36. **A unit that changes a contract gets the full suite right after its
     land**, before the next unit lands: a report whose `DID:` changes a
     widely-called signature, a default or constant, an ordering, or an
@@ -602,9 +599,7 @@ The laws cite these by name; the skill carries each verbatim.
 
   ```
   Unit: #<n> (hub #<h>). Branch from master tip <sha>.
-  Worktree: `(cd <absolute repo root> && mise run worktree:new -- <slug>)`, never from your cwd;
-    before your first edit `git -C <worktree> merge-base --is-ancestor <sha> HEAD` must
-    succeed — if not, `git -C <worktree> reset --hard master` (nothing committed yet).
+  Worktree: `(cd <absolute repo root> && mise run worktree:new -- <slug>)`, never from your cwd.
   Fence (yours alone): <paths — including every scene / board that references the changed system>
   Seams this run: <who owns what, each seam's sha>
   Tier: <opus|sonnet>
@@ -626,15 +621,13 @@ The laws cite these by name; the skill carries each verbatim.
   Trap list: <peer's list verbatim, unverified items marked as questions>   # only if one was asked for
   ```
 
-  Train mode appends law 32's three final acts after it.
+  Train mode appends law 32's two final acts after it.
 - **Report shape tail** (law 17): six lines; a `PULL` or a stuck stop
   rides in `NOTES:`.
 - **The gate** (law 21, and law 36's after-land suite): `mise run test`
   with `run_in_background: true`, then end the turn (train mode:
   foreground, `timeout: 600000`); its verdict read with `grep -E 'failing
   ·|! collected|ERROR task'`.
-- **Stale-cache land red** (law 20): `(cd <worktree> && mise run refresh)`,
-  then `mise run land -- <branch> [--closes <n>]` again.
 - **Worktrees** (laws 25, 35): list with `mise run worktree:ls`; check
   each with `git -C <path> log master..HEAD` + `status --porcelain`
   before removing it (a stray too); remove with `mise run worktree:rm --
@@ -718,6 +711,44 @@ this at wave size 1; `relief` takes a running swarm over.*
   report shape), `warp`'s rebase discipline (`land` mechanises it), or
   always-on rules.
 
+## Foreign laws
+
+- [swarm-train](swarm-train.md) law 4 — train-mode drones go out in the
+  background and end on two acts, the inbox file then the report as text;
+  law 32 puts them in every brief.
+- [swarm-train](swarm-train.md) law 10 — a relief reads the outgoing's
+  ledger and inbox by name, writes its own, and waits on `drained`; law
+  32 carries the lead's side.
+- [swarm-train](swarm-train.md) law 12 — the lead is `swarm` in train
+  mode; law 32 is that mode.
+- [swarm-train](swarm-train.md) law 13 — Sage is out of train mode; law
+  32 gives drones the `advisor` tool.
+- [swarm-train](swarm-train.md) law 15 — the lead's limit is its
+  context; law 32 asks relief at law 6's notice.
+- [swarm-train](swarm-train.md) law 16 — nothing in the tree backgrounds
+  a command; law 32 runs gate and `land` in the foreground and briefs the
+  foreground suite.
+- [swarm-train](swarm-train.md) law 20 — the lead's ledger is keyed by
+  its name; law 32 exports it as `SWARM_LEDGER` on every call.
+- [swarm-train](swarm-train.md) law 21 — a row before dispatch is the
+  claim; law 32 never dispatches a unit another live ledger holds.
+- [swarm-train](swarm-train.md) law 22 — a lead that slipped out of its
+  nap ends on the one `interim:` line.
+- [swarm-train](swarm-train.md) law 23 — the lead naps in the foreground
+  on its inbox with the bounded loop, reads it on every return, checks
+  its drones on a cap return.
+- [swarm-train](swarm-train.md) law 25 — a refused command is
+  stop-and-report; law 32 carries the drone's and lead's half.
+- [swarm-train](swarm-train.md) law 28 — law 32 reads the pinboard before
+  each dispatch and carries a drone's pins into its brief.
+- [swarm-train](swarm-train.md) law 31 — a `width <n>` message sets law
+  4's cap at the next dispatch.
+- [swarm-train](swarm-train.md) law 32 — the lead writes its report to
+  `whip-<date>.d/report-<lead-name>.md` and returns one line.
+
+- [relief](relief.md) law 6 — a subagent dies with its parent, so law 32
+  leaves a train's relief to the top, asked by `relief now`.
+
 ## Open follow-ups
 
 - **`/compact` with drones in flight** (owner, 2026-09-15): if a lead can
@@ -739,19 +770,21 @@ this at wave size 1; `relief` takes a running swarm over.*
 - **The inbox nap's `sleep`** (law 32, swarm-train law 23): the harness's
   Bash tool says foreground `sleep` is blocked. Probed 2026-10-17 from a
   subagent in bypass mode: an `until …; do sleep 20; done` loop ran (and a
-  bare `sleep 5` in the swarm-train pass the same day). Unprobed: a lead in another permission mode, and a
-  full 600 s cap. Revisit when a lead's nap returns a block instead of a
+  bare `sleep 5` in the swarm-train pass the same day). The full 600 s cap
+  was reached 2026-12-05 and auto-backgrounded the loop, hence the bounded
+  nine-minute loop. Unprobed: a lead in another permission mode. Revisit when a lead's nap returns a block instead of a
   file or the cap — then the nap moves to `Monitor`, a redesign through
   swarm-train's charter.
 
-- **`land` and `worktree:new` mechanise three laws' workarounds** (named
-  2026-12-06, not made in the fold pass): `land` refreshing the worktree's
-  class cache after its rebase when the rebase brought in a `class_name`
-  (as `test*` does) retires law 20's stale-cache clause; `land` failing on
-  `Ignoring script` or a `! collected … reported` mismatch lets a
-  parse-skipped test file stop at its own land instead of law 22's gate; `worktree:new` defaulting its base to `master`
-  and its directory to the main checkout's `.worktrees/` whatever the cwd
-  shrinks law 38 to nothing. Revisit each law when its tool change lands.
+- **`land` and `worktree:new` mechanised three laws' workarounds**
+  (ac5398a6, 239add15, 2026-12-06): `land` refreshes a stale class cache
+  after its rebase and fails a test step that skipped a script, and
+  `worktree:new` cuts from `master` under the main checkout's
+  `.worktrees/` from any cwd. Law 20's stale-cache retry is retired, law
+  22 keeps only the gate's and the cross-run counts, law 38 shrinks to
+  running the task from the repo root. Revisit law 38 when no bridge
+  worktree older than ac5398a6 can still be live: then the *Worktree*
+  line may drop its `cd`.
 
 ## Fold digest — board `swarm — skill feedback board`
 
