@@ -1,10 +1,12 @@
 extends GutTest
 
-## Greed's defender-side landing term: a debuff-tagged status landing on a host
-## that holds Greed lands doubled, and each HIT (not each rider) spends one
-## Greed stack. The hit is the [HitLanding]'s [member HitLanding.hit_key],
-## carried on every [StatusInstance] it emits. A status on a cracked core
-## falls through to the entity, so the entity's Greed is read only then.
+## Greed's defender-side reaction: a hit's riders land as one payload per
+## landing entry ([method OutcomeApplier.drain]), and a host holding a whole
+## Greed stack before the payload answers it ([method GreedStatus._on_payload_taken]):
+## each landed debuff again, one spend per payload. The entry is the
+## [HitLanding]'s [member HitLanding.hit_key] on its target (a go-off copy is
+## its own). A status on a cracked core falls through to the entity, so the
+## entity's Greed is asked only then.
 
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
 const _BOARD := preload("res://entity/default_entity_board.tres")
@@ -319,9 +321,8 @@ func test_entity_greed_is_dormant_for_a_hit_on_its_nodes() -> void:
 
 
 # #1798 item 12: an element rider (Heat, Cold, Charge) lands as node terrain and
-# never passes through Greed, neither doubled nor spending it. Green with no
-# guard: the three defs carry no `debuff` tag, so `_greed_arms` answers false
-# before it ever asks the host to arm.
+# never passes through Greed, neither doubled nor spending it: it is no aspect
+# rider, so it never forms a payload (and carries no `debuff` tag besides).
 func test_a_terrain_rider_is_never_doubled_by_greed_and_spends_none() -> void:
 	# Heat and Cold net on one axis: Cold lands on the core, the others on the node.
 	for pair: Array in [[_HEAT, _node], [_COLD, _core], [_CHARGE, _node]]:
