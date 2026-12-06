@@ -36,17 +36,19 @@ const MAX_CHANNEL := 0.92
 ## [method configure].
 @export var row_offset_r: float = -1.7
 
-## Seconds the show-gate fades the row in / out. Tentative, easy to change.
+## Seconds the show-gate fades the row in. Tentative, easy to change. The hide
+## snaps: a hidden row leaves the canvas ([member CanvasItem.visible]).
 @export_range(0.0, 2.0, 0.01) var fade_in: float = ReadoutGate.DEFAULT_FADE_IN
-@export_range(0.0, 2.0, 0.01) var fade_out: float = ReadoutGate.DEFAULT_FADE_OUT
 
 ## The one door the gate's fades come through; a test sets `clock.manual`.
 var clock := TweenClock.new()
 ## The row's show-gate ([ReadoutGate], id [constant ReadoutPolicy.SHOT_PIPS],
 ## hover never counts): `wants` is the armed-ranged-leaf rule the caller passes
 ## to [method refresh]; the gate owns fog, mode and `modulate.a`. The owner
-## tint is therefore [member CanvasItem.self_modulate].
+## tint is therefore [member CanvasItem.self_modulate]. `visible` follows the
+## gate (render budget: hundreds of nodes, few rows up).
 var _gate: ReadoutGate = null
+var _wants: bool = false
 
 ## Lit pips currently shown (== `shots_left()` while shown).
 var lit: int = 0
@@ -82,7 +84,9 @@ func _ready() -> void:
 	centered = true
 	if owner is SkillNode:
 		_gate = ReadoutGate.new(self, ReadoutPolicy.SHOT_PIPS, owner as SkillNode, clock,
-				fade_in, fade_out, false)
+				fade_in, 0.0, false)
+		_gate.shown_changed.connect(_sync_visible.unbind(1))
+	_sync_visible()
 
 
 ## Whether the row is up: it has pips and its show-gate passes.
@@ -102,10 +106,12 @@ func configure(radius: float) -> void:
 func refresh(lit_count: int, total_count: int, wants: bool, tint: Color = Color.WHITE) -> void:
 	total = clampi(total_count, 0, CAPACITY)
 	lit = clampi(lit_count, 0, total)
-	visible = total > 0
+	_wants = wants
 	if _gate != null:
 		_gate.set_wants(wants)
-	if not visible:
+	_sync_visible()
+	# Painted even while hidden: a policy flip to ON shows it without a refresh.
+	if total == 0:
 		return
 	# The strip is [CAPACITY lit][CAPACITY unlit]; a window of `total` cells
 	# ending `lit` cells into the unlit half shows exactly `lit` lit dots
@@ -117,3 +123,7 @@ func refresh(lit_count: int, total_count: int, wants: bool, tint: Color = Color.
 	c.b = minf(c.b, MAX_CHANNEL)
 	c.a = 1.0
 	self_modulate = c
+
+
+func _sync_visible() -> void:
+	visible = total > 0 and (_gate.is_shown() if _gate != null else _wants)

@@ -58,10 +58,11 @@ func bind_health(pool: PoolStat) -> void:
 	_subs.clear()
 	_pool = pool
 	_bind_overlay()
-	visible = _pool != null
 	if _pool != null:
 		_subs.on(_pool.current_changed, _on_current_changed)
 		_subs.now(_pool.value_changed, _on_max_changed)
+	# After the first paint: a hidden bar snaps to the new owner's fill.
+	visible = _pool != null
 	if _gate != null:
 		_gate.set_wants(_pool != null)
 
@@ -79,7 +80,7 @@ func _on_current_changed(_new_current: Variant = null) -> void:
 	if _pool == null:
 		return
 	var hp := float(_pool.current)
-	if is_zero_approx(modulate.a) and not (_gate != null and _gate.is_shown()):
+	if not visible or (is_zero_approx(modulate.a) and not (_gate != null and _gate.is_shown())):
 		# First paint of a (re)bind, while the bar is still invisible: snap.
 		# Tweening from the previous owner's fill IS the visible pop.
 		_kill_value_tween()
