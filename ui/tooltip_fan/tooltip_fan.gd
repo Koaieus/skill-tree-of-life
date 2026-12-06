@@ -35,6 +35,9 @@ extends Node2D
 
 const _GROUP := &"fan_unit"
 
+## The readout ids this fan answers to in the board's [ReadoutPolicy].
+const READOUT_IDS: Array[StringName] = []
+
 ## The "more info" input action (project.godot: Shift). Held while hovering
 ## a node, the [FanUnit] members fan out alongside the always-on Roots —
 ## the two-tier gate described in the class doc. Modeled as an InputMap

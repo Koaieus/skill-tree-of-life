@@ -652,29 +652,178 @@ func _any_member_active() -> bool:
 	return false
 
 
-# --- host overrides (sandbox tabs) --------------------------------------------
+# --- the readout policy (#1873) ------------------------------------------------
 
-func test_force_more_info_fans_the_units_in_without_the_action() -> void:
-	_fan.force_more_info = true
+func test_on_fans_the_units_in_without_the_action() -> void:
+	_bind_a_graph()
+	_policy().set_mode(&"tooltip.IdChip", ReadoutPolicy.Mode.ON)
 	Events.skill_node_hovered.emit(_node)
-	var frames := 0
-	while _unit("IdChip").state == FanUnit.State.HIDDEN and frames < 120:
-		await get_tree().process_frame
-		frames += 1
+	await _wait_up("IdChip")
 	assert_false(Input.is_action_pressed(_MORE_INFO_ACTION), "precondition: the action is not held")
 	assert_ne(_unit("IdChip").state, FanUnit.State.HIDDEN,
-		"the override opens the gate a host has no key for")
+		"ON opens the unit on hover with no Shift")
 
 
-func test_unit_filter_keeps_other_units_out_across_a_rebind() -> void:
+func test_off_keeps_other_units_out_across_a_rebind() -> void:
 	_give_the_node_every_units_content()
-	_fan.unit_filter = [&"NodeStats", &"Owner"]
+	for id in TooltipFan.READOUT_IDS:
+		if id != &"tooltip.NodeStats" and id != &"tooltip.Owner" and id != &"tooltip.Roots":
+			_policy().set_mode(id, ReadoutPolicy.Mode.OFF)
+	Input.action_press(_MORE_INFO_ACTION)
 	Events.skill_node_hovered.emit(_node)
-	var names: Array[StringName] = []
-	for u in _participating_units():
-		names.append(u.name)
-	assert_eq(names.size(), 2, "only the filtered units participate: %s" % [names])
-	assert_true(&"NodeStats" in names and &"Owner" in names)
+	assert_eq(_up_names(), ["NodeStats", "Owner"] as Array[String],
+		"only the units not at OFF may show")
 
 	_node.damaged.emit(1.0, null)
-	assert_eq(_participating_units().size(), 2, "a live rebind keeps the filter")
+	assert_eq(_up_names(), ["NodeStats", "Owner"] as Array[String], "a live rebind keeps them out")
+
+
+func test_a_unit_at_off_never_plays_in_with_the_action_held() -> void:
+	_bind_a_graph()
+	_policy().set_mode(&"tooltip.IdChip", ReadoutPolicy.Mode.OFF)
+	Input.action_press(_MORE_INFO_ACTION)
+	Events.skill_node_hovered.emit(_node)
+	await _wait_up("NodeStats")
+	assert_ne(_unit("NodeStats").state, FanUnit.State.HIDDEN, "precondition: Shift fans AUTO units in")
+	for _i in range(30):
+		await get_tree().process_frame
+	assert_eq(_unit("IdChip").state, FanUnit.State.HIDDEN, "OFF never plays in, Shift or not")
+
+
+func test_roots_at_off_never_play_in() -> void:
+	_bind_a_graph()
+	_policy().set_mode(&"tooltip.Roots", ReadoutPolicy.Mode.OFF)
+	Events.skill_node_hovered.emit(_node)
+	for _i in range(30):
+		await get_tree().process_frame
+	assert_false(_fan._current_fan.get_node("Roots").visible, "OFF roots stay down")
+
+
+func test_unhover_keeps_an_on_unit_up_and_retracts_the_auto_ones() -> void:
+	_bind_a_graph()
+	_policy().set_mode(&"tooltip.NodeStats", ReadoutPolicy.Mode.ON)
+	Input.action_press(_MORE_INFO_ACTION)
+	Events.skill_node_hovered.emit(_node)
+	await _wait_up("IdChip")
+	await _wait_up("NodeStats")
+	assert_ne(_unit("IdChip").state, FanUnit.State.HIDDEN, "precondition: Shift raised the AUTO chip")
+
+	Events.skill_node_unhovered.emit()
+	assert_not_null(_fan._current_fan, "a member at ON keeps the fan on its subject")
+	var frames := 0
+	while _unit("IdChip").state != FanUnit.State.HIDDEN and frames < 240:
+		await get_tree().process_frame
+		frames += 1
+	assert_eq(_unit("IdChip").state, FanUnit.State.HIDDEN, "the AUTO unit plays out as today")
+	assert_true(_is_up(_unit("NodeStats")), "the ON unit stays up on the subject")
+	assert_eq(_fan._hovered_node, _node, "the subject sticks")
+
+
+func test_show_for_another_node_moves_a_stuck_fan() -> void:
+	_bind_a_graph()
+	_policy().set_mode(&"tooltip.NodeStats", ReadoutPolicy.Mode.ON)
+	_fan.show_for(_node)
+	var first: Node = _fan._current_fan
+	_fan.hide_fan()
+	assert_same(_fan._current_fan, first, "precondition: stuck")
+	var other := _SKILL_NODE_SCENE.instantiate() as SkillNode
+	add_child_autofree(other)
+	_fan.show_for(other)
+	assert_eq(_fan._hovered_node, other, "a new subject replaces the old")
+	assert_ne(_fan._current_fan, first, "the fan moved")
+
+
+func test_with_nothing_on_unhover_retires_the_fan() -> void:
+	_bind_a_graph()
+	_fan.show_for(_node)
+	_fan.hide_fan()
+	assert_null(_fan._current_fan, "no ON member: today's unhover")
+	assert_null(_fan._hovered_node)
+
+
+func test_held_drops_a_stuck_fan() -> void:
+	_bind_a_graph()
+	_policy().set_mode(&"tooltip.NodeStats", ReadoutPolicy.Mode.ON)
+	_fan.show_for(_node)
+	_fan.hide_fan()
+	assert_not_null(_fan._current_fan, "precondition: stuck")
+	_fan.held = true
+	assert_null(_fan._current_fan, "held wins over ON")
+	_fan.held = false
+
+
+func test_an_unrevealed_node_opens_no_fan_under_on() -> void:
+	_bind_a_graph()
+	_policy().set_mode(&"tooltip.NodeStats", ReadoutPolicy.Mode.ON)
+	_policy().set_mode(&"tooltip.Roots", ReadoutPolicy.Mode.ON)
+	_node.revealed = false
+	_fan.show_for(_node)
+	assert_null(_fan._current_fan, "the reveal gate wins over ON")
+
+
+func test_a_policy_change_while_up_reconciles_the_fan() -> void:
+	_bind_a_graph()
+	Events.skill_node_hovered.emit(_node)
+	for _i in range(10):
+		await get_tree().process_frame
+	assert_eq(_unit("IdChip").state, FanUnit.State.HIDDEN, "precondition: AUTO without Shift")
+	_policy().set_mode(&"tooltip.IdChip", ReadoutPolicy.Mode.ON)
+	await _wait_up("IdChip")
+	assert_ne(_unit("IdChip").state, FanUnit.State.HIDDEN, "a mode change re-reconciles")
+
+
+func test_a_policy_swap_while_up_reconciles_the_fan() -> void:
+	_bind_a_graph()
+	Events.skill_node_hovered.emit(_node)
+	await get_tree().process_frame
+	var swapped := ReadoutPolicy.new()
+	swapped.set_mode(&"tooltip.IdChip", ReadoutPolicy.Mode.ON)
+	_fan.graph.readout_policy = swapped
+	await _wait_up("IdChip")
+	assert_ne(_unit("IdChip").state, FanUnit.State.HIDDEN, "the graph swapping its policy re-reconciles")
+
+
+func test_readout_ids_are_the_roots_plus_the_fan_units() -> void:
+	var fan: Node = autofree(load("res://ui/tooltip_fan/fan.tscn").instantiate())
+	var expected: Array[String] = []
+	for n in fan.find_children("*", "", true, false):
+		if n.is_in_group(&"fan_unit"):
+			expected.append("tooltip." + String(n.name))
+	if not "tooltip.Roots" in expected:
+		expected.append("tooltip.Roots")
+	expected.sort()
+	var actual: Array[String] = []
+	for id in TooltipFan.READOUT_IDS:
+		actual.append(String(id))
+	actual.sort()
+	assert_eq(actual, expected)
+
+
+func _bind_a_graph() -> void:
+	var graph := TestWorld.create(self).graph
+	_fan.bind(graph)
+
+
+func _policy() -> ReadoutPolicy:
+	return _fan.graph.get_readout_policy()
+
+
+func _is_up(unit: FanUnit) -> bool:
+	return unit.state == FanUnit.State.IN or unit.state == FanUnit.State.LOOP
+
+
+func _wait_up(unit_name: String) -> void:
+	var frames := 0
+	while _unit(unit_name).state == FanUnit.State.HIDDEN and frames < 120:
+		await get_tree().process_frame
+		frames += 1
+
+
+## Names (as Strings, sorted) of the units the coordinator would have UP now.
+func _up_names() -> Array[String]:
+	var out: Array[String] = []
+	for m in _fan._collect_members(_fan._current_fan):
+		if m is FanUnit and _fan._should_up(m as FanUnit):
+			out.append(String(m.name))
+	out.sort()
+	return out
