@@ -3,14 +3,13 @@ class_name HealthBar
 extends ProgressBar
 
 ## Node combat health bar — shows the SkillNode's per-node HP pool (max vs
-## current). Hidden when unallocated or at full HP, fades in on hover or damage.
+## current). Its show rule is a [ReadoutGate] (id `HEALTH_BAR`; AUTO wants
+## `hp < max`, hover counts); an unallocated node has no pool, so no mode shows
+## it. The status blips riding it answer to their own gate (`STATUS_BLIPS`).
 ## The pool/owner subscriptions are bound in a [SubBag] only while the bar is on
 ## screen ([method SubBag.now] repaints before the fade-in, so it never shows a
 ## stale fill); always-on listeners stay node-local. `@tool`, so `modulate` and
 ## `value` are baked in the scene. See docs/domain/node-hp.md "HealthBar".
-
-const _FADE_IN_DURATION  := 0.12
-const _FADE_OUT_DURATION := 0.45
 
 const _DMG_DURATION  := 0.18
 const _HEAL_DURATION := 0.45
@@ -22,16 +21,14 @@ const _COLOR_LOW  := Color(1.0, 0.22, 0.22, 1.0)
 var _fill_style: StyleBoxFlat = null
 var _pool: PoolStat = null
 var _skill_node: SkillNode = null
-var _hovered: bool = false
+## The show rule ([ReadoutGate]); owns this bar's `modulate.a`.
+var _gate: ReadoutGate = null
+## The status blips' gate: fades [member _overlay] alone, always wanted, so
+## only `STATUS_BLIPS` OFF (or fog) takes them off a shown bar.
+var _blips_gate: ReadoutGate = null
 ## The one door both tweens come through; a test sets `clock.manual` and steps.
 var clock := TweenClock.new()
-var _fade_tween: Tween = null
 var _value_tween: Tween = null
-## The alpha the current fade is committed to. Tracked separately from the live
-## `modulate.a` because a fade tween can be mid-flight — comparing against the
-## momentary alpha would let `_fade_to` early-return while a tween still drives
-## alpha toward the *opposite* target, leaving the bar stuck (#147).
-var _fade_target: float = 0.0
 ## The owner whose entity-level [signal Entity.node_health_cap_changed] this bar
 ## subscribes to *while shown* (#660). The node pool's own `value_changed` no
 ## longer fires when the OWNER's `node_health` baseline moves — the cap is
@@ -44,7 +41,7 @@ var _cap_source: Entity = null
 var _subs := SubBag.new()
 ## Whether [member _subs] currently holds the live bindings. Guards the
 ## re-entrancy [method SubBag.now] introduces — its synchronous first call lands
-## in [method _on_current_changed], which re-enters [method _update_visibility].
+## in [method _on_current_changed], which re-enters [method _sync].
 var _bound: bool = false
 ## The node's own status rows ([StatusOverlay]); bound to the node's
 ## [NodeCombat], so it never shows the owner's rows.
@@ -53,18 +50,11 @@ var _bound: bool = false
 ## [enum StatusOverlay.Layer] CATALYST, outside this bar's fade); bound beside
 ## [member _overlay] to the same rows.
 @export var catalyst_layer: StatusOverlay
-## Bench pin ([member SkillNode.pin_health_bar]): shown regardless of HP or hover.
-var pinned: bool = false:
-	set(value):
-		if pinned == value:
-			return
-		pinned = value
-		_update_visibility()
 
 
 ## Whether the bar is on screen: its gate shows it and it has a pool to show.
 func is_shown() -> bool:
-	return _pool != null and _fade_target > 0.0
+	return _pool != null and _gate != null and _gate.is_shown()
 
 
 func _ready() -> void:
@@ -79,8 +69,14 @@ func _ready() -> void:
 	if _skill_node == null:
 		return
 
+	_gate = ReadoutGate.new(self, ReadoutPolicy.HEALTH_BAR, _skill_node, clock)
+	_gate.shown_changed.connect(_sync.unbind(1))
+	if _overlay != null:
+		_blips_gate = ReadoutGate.new(_overlay, ReadoutPolicy.STATUS_BLIPS, _skill_node, clock)
+		_blips_gate.set_wants(true)
+		# Born shown, not faded in: the overlay only ever rides this bar's fade.
+		_overlay.modulate.a = 1.0 if _blips_gate.is_shown() else 0.0
 	_skill_node.owner_changed.connect(_on_owner_changed, CONNECT_DEFERRED)
-	_skill_node.hover_changed.connect(_on_hover_changed)
 	# The sprout trigger, and the reason an undamaged node needs no pool
 	# subscription: node-LOCAL, one listener, no entity fan-out.
 	_skill_node.damaged.connect(_on_node_hp_event)
@@ -93,7 +89,7 @@ func _ready() -> void:
 
 ## Re-target at whichever `node_health` pool and owner this node now has. The
 ## live bindings are released first: they point at the *previous* pool/entity,
-## and [method _update_visibility] re-sprouts against the new pair if the bar is
+## and [method _sync] re-sprouts against the new pair if the bar is
 ## still meant to be on screen.
 func _on_owner_changed() -> void:
 	if _skill_node == null:
@@ -107,7 +103,7 @@ func _on_owner_changed() -> void:
 	_pool = _skill_node.node_board.get_stat(&"node_health") as PoolStat \
 			if allocated and _skill_node.node_board != null else null
 	_cap_source = _skill_node.owned_by if allocated else null
-	_update_visibility()
+	_sync()
 
 
 # ── Show-scoped bindings ────────────────────────────────────────────────────
@@ -153,8 +149,8 @@ func _on_current_changed(_new_current: Variant = null) -> void:
 	if _pool == null:
 		return
 	var hp := float(_pool.current)
-	if is_zero_approx(modulate.a) and is_zero_approx(_fade_target):
-		# First paint of a sprout: the bar is invisible, so snap rather than
+	if is_zero_approx(modulate.a):
+		# The bar is invisible (a sprout's first paint): snap rather than
 		# tween. Tweening from a stale fill IS the visible pop.
 		_kill_value_tween()
 		value = hp
@@ -162,7 +158,7 @@ func _on_current_changed(_new_current: Variant = null) -> void:
 		_tween_value(hp, _DMG_DURATION, Tween.EASE_OUT, Tween.TRANS_CUBIC)
 	else:
 		_tween_value(hp, _HEAL_DURATION, Tween.EASE_IN_OUT, Tween.TRANS_CUBIC)
-	_update_visibility()
+	_sync()
 
 
 ## The cap moved — from a node-local modifier (the pool's own `value_changed`)
@@ -179,54 +175,30 @@ func _on_max_changed() -> void:
 	_on_current_changed()
 
 
-# ── Hover ───────────────────────────────────────────────────────────────────
-
-func _on_hover_changed(hovered: bool) -> void:
-	_hovered = hovered
-	_update_visibility()
-
+# ── Visibility ──────────────────────────────────────────────────────────────
 
 ## Node-local damage/heal announcement. While the bar is released this is the
 ## only thing that can wake it; while it is bound it is redundant with
-## `current_changed` and costs one no-op visibility pass.
+## `current_changed` and costs one no-op pass.
 func _on_node_hp_event(_amount: float = 0.0, _source: HitInstance = null) -> void:
-	_update_visibility()
+	_sync()
 
 
-# ── Visibility ──────────────────────────────────────────────────────────────
-
-## The single gate: it decides whether the bar is on screen AND whether it holds
-## live subscriptions, so the two can never disagree.
+## The single place that reconciles the gate with the live bindings, so on
+## screen and subscribed can never disagree: pushes AUTO's reason (`hp < max` —
+## a depleted node reads as an empty bar, not no bar), then binds while shown
+## and releases while hidden. Runs again on every [signal ReadoutGate.shown_changed].
 ##
-## `hp < max` counts as damaged: a depleted node must read as an empty bar, not
-## as no bar at all. Only a node at full HP hides itself — and a hidden bar is
-## an unsubscribed one.
-func _update_visibility() -> void:
-	if _pool == null:
-		_release()
-		return _fade_to(0.0)
-	var hp := float(_pool.current)
-	var shown: bool = pinned or _hovered or hp < _pool.value
-	if shown:
-		# Before the fade: `_bind_live`'s first paint must land while alpha is
-		# still 0 for the snap-not-tween branch above to fire.
-		_bind_live()
-		_fade_to(1.0)
-	else:
-		_fade_to(0.0)
-		_release()
-
-
-func _fade_to(target_alpha: float) -> void:
-	if is_equal_approx(_fade_target, target_alpha):
+## No pool is no content: `visible` goes false, so even ON shows nothing.
+func _sync() -> void:
+	if _gate == null:
 		return
-	_fade_target = target_alpha
-	if _fade_tween:
-		_fade_tween.kill()
-	_fade_tween = clock.tween(self)
-	var dur := _FADE_IN_DURATION if target_alpha > 0.0 else _FADE_OUT_DURATION
-	_fade_tween.tween_property(self, "modulate:a", target_alpha, dur) \
-			.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	visible = _pool != null
+	_gate.set_wants(_pool != null and float(_pool.current) < _pool.value)
+	if is_shown():
+		_bind_live()
+	else:
+		_release()
 
 
 # ── Value tween ─────────────────────────────────────────────────────────────

@@ -10,8 +10,9 @@ extends Node2D
 ## Under each bar, the element's one label ([method label_for] — the one name
 ## read; the tooltip row calls it too, and nothing re-derives it).
 ##
-## Shown while hovered or pinned, on owned and unowned nodes alike, and briefly
-## when a world turn moved this node's terrain ([method flash], the spread cue).
+## Its show rule is a [ReadoutGate] (id `TERRAIN_BARS`, hover counts): under
+## AUTO shown while hovered, on owned and unowned nodes alike, and briefly when
+## a world turn moved this node's terrain ([method flash], the spread cue).
 ## Subscribed to [signal SkillNode.terrain_changed] only while shown ([SubBag]:
 ## [method SubBag.now] paints first, [method SubBag.clear] on hide). Draws
 ## everything itself in [method _draw]; never joins [StatusOverlay], only
@@ -103,49 +104,36 @@ const _EMPTY_PRIMED := Color(0.12, 0.12, 0.14, 0.7)
 ## they are up ([method stack_bottom]). Tentative placement.
 @export var stack_below: Control
 
-## Bench pin ([member SkillNode.pin_health_bar]): shown regardless of hover.
-var pinned: bool = false:
-	set(value):
-		if pinned == value:
-			return
-		pinned = value
-		_update_visibility()
-
 ## The one door every tween comes through; a test sets `clock.manual` and steps.
 var clock := TweenClock.new()
 
 var _node: SkillNode = null
-var _hovered: bool = false
+## The show rule ([ReadoutGate]); owns this layer's `modulate.a`.
+var _gate: ReadoutGate = null
 var _flashing: bool = false
 var _subs := SubBag.new()
 var _bound: bool = false
 var _bars: Array[Bar] = []
 var _time: float = 0.0
-var _fade_target: float = 0.0
-var _fade_tween: Tween = null
 var _flash_tween: Tween = null
 
 
+## Wires regardless of the editor hint: a live sandbox tab runs with it set
+## (docs/domain/sandbox-framework.md). Only this scene's own editor tab, where
+## there is no owning node, is left to [method _preview].
 func _ready() -> void:
 	set_process(false)
-	# In the editor the bars only preview their knobs ([method _preview]); the
-	# live wiring is game-only.
-	if not Engine.is_editor_hint():
-		modulate.a = 0.0
-		_wire()
-
-
-func _wire() -> void:
 	_node = owner as SkillNode
 	if _node == null:
 		return
-	_node.hover_changed.connect(_on_hover_changed)
+	_gate = ReadoutGate.new(self, ReadoutPolicy.TERRAIN_BARS, _node, clock, _FADE_IN_S, _FADE_OUT_S)
+	_gate.shown_changed.connect(_on_shown_changed)
 	_listen_settled()
-	_place_below()
+	_on_shown_changed(_gate.is_shown())
 
 
 func _enter_tree() -> void:
-	if not Engine.is_editor_hint() and is_node_ready():
+	if is_node_ready():
 		_listen_settled()
 
 
@@ -329,18 +317,18 @@ static func bars_for(node: SkillNode, max_overflow: int) -> Array[Bar]:
 
 # ── Show gate ───────────────────────────────────────────────────────────────
 
-## Pinned, hovered or mid spread cue.
+## The gate's verdict: the policy's mode, hover, the spread cue and fog.
 func is_shown() -> bool:
-	return pinned or _hovered or _flashing
+	return _gate != null and _gate.is_shown()
 
 
-## The spread cue: fade in, hold [member flash_hold_s], fade out. A hovered or
-## pinned node is already shown and does not flash.
+## The spread cue: fade in, hold [member flash_hold_s], fade out — AUTO's one
+## reason besides hover. Bars already shown for another reason do not flash.
 func flash() -> void:
-	if _node == null or _hovered or pinned:
+	if _gate == null or (_gate.is_shown() and not _flashing):
 		return
 	_flashing = true
-	_update_visibility()
+	_gate.set_wants(true)
 	if _flash_tween:
 		_flash_tween.kill()
 	_flash_tween = clock.tween(self)
@@ -350,40 +338,21 @@ func flash() -> void:
 
 func _end_flash() -> void:
 	_flashing = false
-	_update_visibility()
+	_gate.set_wants(false)
 
 
-func _on_hover_changed(hovered: bool) -> void:
-	_hovered = hovered
-	_update_visibility()
-
-
-## The single gate: on screen and subscribed, or neither.
-func _update_visibility() -> void:
-	if _node == null:
-		return
-	if is_shown():
+## On screen and subscribed, or neither.
+func _on_shown_changed(shown: bool) -> void:
+	if shown:
 		if not _bound:
 			_bound = true
 			_subs.now(_node.terrain_changed, _refresh)
-		_fade_to(1.0)
 	else:
-		_fade_to(0.0)
 		if _bound:
 			_bound = false
 			_subs.clear()
 		set_process(false)
 		_place_below()
-
-
-func _fade_to(alpha: float) -> void:
-	if is_equal_approx(_fade_target, alpha):
-		return
-	_fade_target = alpha
-	if _fade_tween:
-		_fade_tween.kill()
-	_fade_tween = clock.tween(self)
-	_fade_tween.tween_property(self, "modulate:a", alpha, _FADE_IN_S if alpha > 0.0 else _FADE_OUT_S)
 
 
 ## The y, below the node centre, under everything the bars draw right now:
@@ -400,7 +369,7 @@ func _place_below() -> void:
 
 ## Re-read the bars and repaint; the flicker runs only while a tail is up.
 func _refresh() -> void:
-	if not is_node_ready() or Engine.is_editor_hint():
+	if not is_node_ready():
 		queue_redraw()
 		return
 	_bars = bars_for(_node, max_overflow_blocks) if _node != null else []
@@ -420,9 +389,7 @@ func _process(delta: float) -> void:
 # ── Drawing ─────────────────────────────────────────────────────────────────
 
 func _draw() -> void:
-	var bars := _bars
-	if Engine.is_editor_hint():
-		bars = _preview()
+	var bars := _preview() if _is_own_scene() else _bars
 	var font := ThemeDB.fallback_font
 	var row := bar_height + gap * 2.0 + label_size
 	for i in bars.size():
@@ -468,7 +435,7 @@ func _draw_bar(bar: Bar, y: float, font: Font) -> void:
 ## Editor feedback for the knobs: a sample bar, only in this scene's own editor tab.
 func _preview() -> Array[Bar]:
 	var out: Array[Bar] = []
-	if not is_inside_tree() or get_tree().edited_scene_root != self:
+	if not _is_own_scene():
 		return out
 	var b := Bar.new()
 	b.degree = 1
@@ -490,3 +457,8 @@ func _preview() -> Array[Bar]:
 	trapped.layout = layout(trapped.count, 1, 3, max_overflow_blocks)
 	out.append(trapped)
 	return out
+
+
+## This scene open in its own editor tab — the one place the preview draws.
+func _is_own_scene() -> bool:
+	return Engine.is_editor_hint() and is_inside_tree() and get_tree().edited_scene_root == self

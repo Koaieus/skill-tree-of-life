@@ -21,7 +21,6 @@ display_name = "Bearer"
 unique_name_in_owner = true
 owned_by = NodePath("../../Entities/Bearer")
 core_presence_visible = false
-pin_health_bar = true
 
 [node name="VisionRing" type="Node2D" parent="."]
 unique_name_in_owner = true

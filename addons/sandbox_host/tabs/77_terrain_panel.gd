@@ -93,9 +93,12 @@ func _on_knob() -> void:
 		node.terrain_bars.flash_hold_s = _flash.value
 
 
+## The pin is the board's readout policy: ON forces both bars, AUTO restores them.
 func _apply_pin() -> void:
-	for node in _nodes:
-		node.pin_health_bar = _pin_bars.button_pressed
+	var mode := ReadoutPolicy.Mode.ON if _pin_bars.button_pressed else ReadoutPolicy.Mode.AUTO
+	var policy := _graph.get_readout_policy()
+	policy.set_mode(ReadoutPolicy.HEALTH_BAR, mode)
+	policy.set_mode(ReadoutPolicy.TERRAIN_BARS, mode)
 
 
 func _selected_node() -> SkillNode:

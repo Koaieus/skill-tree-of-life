@@ -291,16 +291,6 @@ var self_loops: Array[Edge] = []
 		if is_node_ready():
 			_refresh_core_presence()
 
-## Presentation-only bench knob: keep the node HP bar on screen (and bound)
-## at full HP too, instead of sprouting only on damage or hover — and the
-## terrain bars ([TerrainBars], #1796) with it.
-@export var pin_health_bar: bool = false:
-	set(value):
-		pin_health_bar = value
-		if is_node_ready():
-			_health_bar.pinned = value
-			terrain_bars.pinned = value
-
 @export_group("Lab")
 @warning_ignore("unused_private_class_variable") # editor button: the inspector holds the Callable
 @export_tool_button("Open Node Lab", "PackedScene") var _open_lab_button = _open_node_lab
@@ -309,7 +299,6 @@ var self_loops: Array[Edge] = []
 @onready var visuals: Node2D = $Visuals
 @onready var hover_ring: Node2D = $Visuals/HoverRing
 @onready var core_health_bar: CoreHealthBar = $Visuals/CoreHealthBar
-@onready var _health_bar: HealthBar = $Visuals/HealthBar
 @onready var _catalyst_layer: StatusOverlay = get_node_or_null(^"Visuals/CatalystLayer")
 @onready var _node_visuals: Node2D = $Visuals/NodeVisualsComposite
 @onready var terrain_bars: TerrainBars = $Visuals/TerrainBars
@@ -736,8 +725,6 @@ func _ready() -> void:
 	_refresh_core_presence()
 	_refresh_hp_binding()
 	_sync_visuals()
-	_health_bar.pinned = pin_health_bar
-	terrain_bars.pinned = pin_health_bar
 
 
 func _refresh_core_presence() -> void:
