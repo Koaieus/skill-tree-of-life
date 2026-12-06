@@ -370,7 +370,7 @@ class _RiderPayload:
 
 	func collect(hit: HitInstance) -> void:
 		var si := hit as StatusInstance
-		if si == null or si.gated or si.def == null or si.power <= 0.0:
+		if si == null or si.gated or not si.power_resolved or si.def == null or si.power <= 0.0:
 			return
 		landed[si.def] = int(landed.get(si.def, 0)) + int(si.power)
 		# A replay's host: the first rider that landed names it (a gated one

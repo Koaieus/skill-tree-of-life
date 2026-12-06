@@ -128,8 +128,8 @@ func land_on(node: NodeCombat, world: CombatWorld) -> void:
 		amount = 0.0
 		effective_amount = 0.0
 		return
-	if not power_resolved:
-		host_kind = _host_kind_on(node)
+	if not power_resolved and _host_kind_on(node) == HostKind.ENTITY:
+		host_kind = HostKind.ENTITY
 	var host = landing_host(node)
 	if host == null:
 		# A replay whose node lost its owner to an earlier hit's cascade:
@@ -193,15 +193,14 @@ func payload_key(d: StatusDef, row: NodeStatus) -> Variant:
 
 
 ## The host this status lands on at [param node] — the node's slice, or its
-## owner's entity on a fall-through (null when that owner is gone). Fresh, the
-## fall-through is read off [param node] (a cracked core); resolved, it is the
-## recorded [member host_kind]. Riders never move HP, so asked before a landing
+## owner's entity on a fall-through (null when that owner is gone): the
+## [member host_kind] already set (recorded, on a resolved hit), or, fresh, a
+## cracked core at [param node]. Riders never move HP, so asked before a landing
 ## entry's first rider lands it names the host every rider of the entry lands on.
 func landing_host(node: NodeCombat):
 	if node == null:
 		return null
-	var k := host_kind if power_resolved else _host_kind_on(node)
-	if k == HostKind.ENTITY:
+	if host_kind == HostKind.ENTITY or (not power_resolved and _host_kind_on(node) == HostKind.ENTITY):
 		return node.owner()
 	return node
 
