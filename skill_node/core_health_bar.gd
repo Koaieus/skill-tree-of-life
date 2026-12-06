@@ -154,3 +154,8 @@ func _bind_overlay() -> void:
 func _sync_overlay() -> void:
 	if _overlay != null:
 		_overlay.set_fill(value, max_value)
+
+
+## Stub: whether this readout is up (red step).
+func is_shown() -> bool:
+	return visible

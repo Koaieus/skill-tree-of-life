@@ -65,7 +65,7 @@ func test_ranged_leaf_shows_shots_left_of_max() -> void:
 	_ctl.arm_attack(BattleSystem.AttackMode.RANGED)
 	_leaf.mark_shot_fired(2)
 	var p := _pips(_leaf)
-	assert_true(p.visible, "ranged + my leaf: pips shown")
+	assert_true(p.is_shown(), "ranged + my leaf: pips shown")
 	assert_eq(p.lit, 3, "shots_left() == 5 - 2")
 	assert_eq(p.total, 5, "max_shots_per_leaf at level 1")
 
@@ -74,12 +74,12 @@ func test_melee_mode_hides_pips() -> void:
 	_ctl.arm_attack(BattleSystem.AttackMode.RANGED)
 	_leaf.mark_shot_fired(2)
 	_ctl.arm_attack(BattleSystem.AttackMode.MELEE)
-	assert_false(_pips(_leaf).visible, "melee: no pips")
+	assert_false(_pips(_leaf).is_shown(), "melee: no pips")
 
 
 func test_no_plan_hides_pips() -> void:
 	_leaf.mark_shot_fired(1)
-	assert_false(_pips(_leaf).visible, "no attack plan armed: no pips")
+	assert_false(_pips(_leaf).is_shown(), "no attack plan armed: no pips")
 
 
 func test_firer_turn_end_reset_relights_all() -> void:
@@ -89,7 +89,7 @@ func test_firer_turn_end_reset_relights_all() -> void:
 	# The exact write Entity.finish_turn performs over its fired set.
 	_leaf.shots_fired_this_turn = 0
 	assert_eq(_pips(_leaf).lit, 5, "turn-end reset relights every pip")
-	assert_true(_pips(_leaf).visible)
+	assert_true(_pips(_leaf).is_shown())
 
 
 func test_non_leaf_hides_pips() -> void:
@@ -98,8 +98,8 @@ func test_non_leaf_hides_pips() -> void:
 	_graph.add_edge(_leaf, third)
 	_alloc.force_allocate(_attacker, third)
 	_ctl.arm_attack(BattleSystem.AttackMode.RANGED)
-	assert_false(_pips(_leaf).visible, "degree 2 inside my territory: not a leaf")
-	assert_true(_pips(third).visible, "the new degree-1 node is")
+	assert_false(_pips(_leaf).is_shown(), "degree 2 inside my territory: not a leaf")
+	assert_true(_pips(third).is_shown(), "the new degree-1 node is")
 
 
 func test_other_entitys_leaf_hides_pips() -> void:
@@ -111,4 +111,42 @@ func test_other_entitys_leaf_hides_pips() -> void:
 	_graph.add_skill_node(theirs)
 	_alloc.force_allocate(foe, theirs)
 	_ctl.arm_attack(BattleSystem.AttackMode.RANGED)
-	assert_false(_pips(theirs).visible, "not the attacker's node")
+	assert_false(_pips(theirs).is_shown(), "not the attacker's node")
+
+
+# ── The show-gate ([ReadoutGate], id SHOT_PIPS; hover never counts) ────────
+
+func _set_mode(mode: ReadoutPolicy.Mode) -> void:
+	_graph.get_readout_policy().set_mode(ReadoutPolicy.SHOT_PIPS, mode)
+
+
+func test_off_hides_an_armed_leafs_pips() -> void:
+	_ctl.arm_attack(BattleSystem.AttackMode.RANGED)
+	_leaf.mark_shot_fired(1)
+	assert_true(_pips(_leaf).is_shown(), "fixture: AUTO shows an armed leaf's pips")
+	_set_mode(ReadoutPolicy.Mode.OFF)
+	assert_false(_pips(_leaf).is_shown(), "OFF hides pips AUTO would show")
+
+
+func test_on_with_no_plan_shows_the_unlit_row() -> void:
+	_set_mode(ReadoutPolicy.Mode.ON)
+	var p := _pips(_leaf)
+	assert_true(p.is_shown(), "ON: a node with max_shots_per_leaf > 0 shows its row")
+	assert_eq(p.total, 5, "the full row")
+	assert_eq(p.lit, 0, "unlit: no ranged plan armed")
+
+
+func test_hover_alone_never_shows_pips() -> void:
+	_leaf.hover_changed.emit(true)
+	assert_false(_pips(_leaf).is_shown(), "hover does not count for the pips")
+
+
+func test_fog_hides_pips_in_every_mode() -> void:
+	_ctl.arm_attack(BattleSystem.AttackMode.RANGED)
+	_leaf.mark_shot_fired(1)
+	assert_true(_pips(_leaf).is_shown(), "fixture: AUTO shows an armed leaf's pips")
+	for mode in [ReadoutPolicy.Mode.OFF, ReadoutPolicy.Mode.AUTO, ReadoutPolicy.Mode.ON]:
+		_set_mode(mode)
+		_leaf.revealed = false
+		assert_false(_pips(_leaf).is_shown(), "fog hides the pips in mode %d" % mode)
+		_leaf.revealed = true

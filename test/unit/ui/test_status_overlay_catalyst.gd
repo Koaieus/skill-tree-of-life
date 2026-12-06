@@ -119,18 +119,54 @@ func test_a_fully_spent_row_still_pulses_the_crystals_it_had() -> void:
 	assert_eq(layer.pulse_crystals.size(), 3, "the pulse flashes the crystals spent")
 
 
+# ── The show-gate ([ReadoutGate], id CATALYST; hover never counts) ────────
+
+func _set_mode(mode: ReadoutPolicy.Mode) -> void:
+	_nodes[0].get_graph().get_readout_policy().set_mode(ReadoutPolicy.CATALYST, mode)
+
+
+func test_auto_shows_a_carrier_and_hides_a_crystal_free_node() -> void:
+	var layer := _layer(_nodes[0])
+	assert_false(layer.is_shown(), "no crystals, no pulse: nothing to show")
+	_nodes[0].get_combat().apply_status(_CATALYST, 3.0)
+	assert_true(layer.is_shown(), "AUTO: a carrier shows its crystals")
+
+
+func test_off_hides_a_carrier() -> void:
+	_nodes[0].get_combat().apply_status(_CATALYST, 3.0)
+	_set_mode(ReadoutPolicy.Mode.OFF)
+	assert_false(_layer(_nodes[0]).is_shown(), "OFF hides crystals AUTO would show")
+	_nodes[0].catalyst_converted.emit({})
+	assert_false(_layer(_nodes[0]).is_shown(), "OFF hides the pulse too")
+
+
+func test_on_never_invents_crystals() -> void:
+	_set_mode(ReadoutPolicy.Mode.ON)
+	assert_false(_layer(_nodes[0]).is_shown(), "ON: a node with no crystals shows no layer")
+
+
+func test_hover_alone_never_shows_it() -> void:
+	_nodes[0].hover_changed.emit(true)
+	assert_false(_layer(_nodes[0]).is_shown(), "hover does not count for the Catalyst")
+
+
 # ── Fog ─────────────────────────────────────────────────────────────────────
 
 func test_a_fogged_carrier_hides_its_crystals_and_pulse() -> void:
 	_nodes[0].get_combat().apply_status(_CATALYST, 3.0)
 	var layer := _layer(_nodes[0])
-	assert_true(layer.visible, "fixture: a revealed carrier shows its crystals")
+	assert_true(layer.is_shown(), "fixture: a revealed carrier shows its crystals")
+	for mode in [ReadoutPolicy.Mode.OFF, ReadoutPolicy.Mode.AUTO, ReadoutPolicy.Mode.ON]:
+		_set_mode(mode)
+		_nodes[0].revealed = false
+		assert_false(layer.is_shown(), "fog hides a carrier's Catalyst in mode %d" % mode)
+		_nodes[0].revealed = true
+	_set_mode(ReadoutPolicy.Mode.AUTO)
 	_nodes[0].revealed = false
-	assert_false(layer.visible, "fog hides a carrier's Catalyst")
 	_nodes[0].catalyst_converted.emit({})
-	assert_false(layer.visible, "nor does a fogged conversion pulse")
+	assert_false(layer.is_shown(), "a fogged conversion pulse draws nothing")
 	_nodes[0].lantern_lit = true
-	assert_true(layer.visible, "a lantern gives the revealed look")
+	assert_true(layer.is_shown(), "a lantern gives the revealed look")
 	_nodes[0].lantern_lit = false
 	_nodes[0].revealed = true
-	assert_true(layer.visible, "revealed again, the crystals return")
+	assert_true(layer.is_shown(), "revealed again, the crystals return")

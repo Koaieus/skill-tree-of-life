@@ -95,3 +95,8 @@ func refresh(lit_count: int, total_count: int, shown: bool, tint: Color = Color.
 	c.b = minf(c.b, MAX_CHANNEL)
 	c.a = 1.0
 	modulate = c
+
+
+## Stub: whether this readout is up (red step).
+func is_shown() -> bool:
+	return visible

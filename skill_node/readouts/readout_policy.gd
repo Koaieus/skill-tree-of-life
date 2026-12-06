@@ -16,7 +16,11 @@ enum Mode { OFF, AUTO, ON }
 const HEALTH_BAR := &"health_bar"
 const STATUS_BLIPS := &"status_blips"
 const TERRAIN_BARS := &"terrain_bars"
-const ON_NODE_IDS: Array[StringName] = [HEALTH_BAR, STATUS_BLIPS, TERRAIN_BARS]
+const CATALYST := &"catalyst"
+const CORE_HEALTH_BAR := &"core_health_bar"
+const SHOT_PIPS := &"shot_pips"
+const ON_NODE_IDS: Array[StringName] = [HEALTH_BAR, STATUS_BLIPS, TERRAIN_BARS,
+		CATALYST, CORE_HEALTH_BAR, SHOT_PIPS]
 
 ## Readout id → mode. An id absent here reads [constant Mode.AUTO].
 @export var modes: Dictionary[StringName, Mode] = {}

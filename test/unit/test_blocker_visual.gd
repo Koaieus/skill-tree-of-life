@@ -151,7 +151,7 @@ func test_core_health_bar_visibility_untouched_by_boulder() -> void:
 	await get_tree().process_frame
 	var is_core := sn.owned_by != null and sn.owned_by.core_location == sn
 	assert_eq(
-		sn.core_health_bar.visible, sn.revealed and is_core,
+		sn.core_health_bar.is_shown(), sn.revealed and is_core,
 		"core HP bar keeps its ordinary revealed-and-is-core rule for a blocked node")
 
 

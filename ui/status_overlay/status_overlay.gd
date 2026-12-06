@@ -439,3 +439,8 @@ func _draw_crystal(r: Rect2, tint: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([apex, left, Vector2(r.position.x, r.end.y - r.size.y * 0.2), base]),
 			tint)
 
+
+
+## Stub: whether this readout is up (red step).
+func is_shown() -> bool:
+	return visible
