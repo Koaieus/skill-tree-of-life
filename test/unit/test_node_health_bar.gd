@@ -134,6 +134,20 @@ func test_hover_binds_and_unhover_releases() -> void:
 	assert_eq(_bound_bars(), 0, "unhover releases it again")
 
 
+## The sandbox path: the tooltip mount hovers the node itself, so the bar reacts
+## with no physics picking.
+func test_mount_hover_binds_and_unhover_releases() -> void:
+	var mount = load("res://addons/sandbox_host/components/tooltip_fan_mount.tscn").instantiate()
+	add_child_autofree(mount)
+	mount.mount(_graph, _graph)
+	mount.hover(_node)
+	assert_eq(_bound_bars(), 1, "a mount-hovered bar is bound at full HP")
+	_bar.clock.advance(1.0)
+	assert_gt(_bar.modulate.a, 0.5, "and fades in")
+	mount.unhover()
+	assert_eq(_bound_bars(), 0, "unhover releases it")
+
+
 ## A VISIBLE bar hears the entity-level cap move and repaints — both ends of it,
 ## since the pool stores damage taken and a cap move is therefore also a
 ## `current` move with no `current_changed` of its own.
