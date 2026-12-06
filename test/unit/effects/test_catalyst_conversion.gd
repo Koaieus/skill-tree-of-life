@@ -725,3 +725,112 @@ func _store_of(def: StatusDef) -> int:
 	return int(_node.get_status_power(def.id))
 
 
+
+
+# ── At death (#1604): the pick, then the flush's conversion ──────────────────
+# The pick is pure: the bigger of |temperature| and Charge takes the store, a
+# tie (bare node included) picks among the tied by a seed hashed from the
+# node's peer-identical state. The flush converts a dead node's snapshotted
+# store into the pick's terrain on the same node.
+
+const _SEEDS := 64
+
+
+func _picks(t: int, charge: int) -> Dictionary:
+	var seen := {}
+	for i in _SEEDS:
+		var seed := CatalystStatus.death_seed(i, 3, t, charge)
+		seen[_def.death_pick(t, charge, seed)] = true
+	return seen
+
+
+func test_death_pick_the_bigger_count_takes_the_store() -> void:
+	assert_eq(_picks(3, 1).keys(), [CatalystStatus.DeathPick.HEAT], "Heat over Charge")
+	assert_eq(_picks(-1, 3).keys(), [CatalystStatus.DeathPick.CHARGE], "Charge over |t|")
+	assert_eq(_picks(-3, 1).keys(), [CatalystStatus.DeathPick.COLD], "Cold over Charge")
+
+
+func test_death_pick_a_bare_node_picks_each_of_the_three_across_seeds() -> void:
+	var seen := _picks(0, 0)
+	assert_eq(seen.size(), 3, "Heat, Cold and Charge all occur")
+	for i in _SEEDS:
+		var seed := CatalystStatus.death_seed(i, 3, 0, 0)
+		assert_eq(_def.death_pick(0, 0, seed), _def.death_pick(0, 0, seed), "the same seed, the same pick")
+	assert_ne(CatalystStatus.death_seed(1, 3, 0, 0), CatalystStatus.death_seed(2, 3, 0, 0),
+			"the seed varies node to node")
+
+
+func test_death_pick_a_tie_picks_between_the_tied_two_only() -> void:
+	var hot := _picks(2, 2)
+	assert_eq(hot.size(), 2, "both tied elements occur")
+	assert_false(hot.has(CatalystStatus.DeathPick.COLD), "never the third")
+	var cold := _picks(-2, 2)
+	assert_eq(cold.size(), 2, "both tied elements occur")
+	assert_false(cold.has(CatalystStatus.DeathPick.HEAT), "never the third")
+
+
+func test_death_pick_weights_steer_and_all_zero_falls_back_to_uniform() -> void:
+	_def.pick_weight_heat = 0
+	_def.pick_weight_cold = 0
+	assert_eq(_picks(0, 0).keys(), [CatalystStatus.DeathPick.CHARGE], "a zero weight never picks")
+	_def.pick_weight_charge = 0
+	assert_eq(_picks(0, 0).size(), 3, "all zero: uniform, never a modulo by 0")
+
+
+## B dies (a death strip by its owner) and the beat flushes.
+func _die() -> void:
+	CombatWorld.live().combat_for_entity(_holder).strip_node(_node, StatusSpread.CAUSE_DEATH)
+	CombatWorld.live().flush_removals()
+
+
+func test_death_converts_the_store_into_the_bigger_temperature() -> void:
+	assert_gte(_node.terrain_cap(), 5, "fixture: the cap leaves room")
+	_put(2, 0)
+	_node.apply_status(_CATALYST_TRES, 3.0)
+	var cues: Array = []
+	_b.catalyst_converted.connect(func(d: Dictionary) -> void: cues.append(d))
+	_die()
+	assert_eq(_node.terrain_t(), 5, "Heat 2 plus the 3 converted")
+	assert_eq(_store_of(_CATALYST_TRES), 0, "no Catalyst row")
+	assert_eq(cues, [{_heat_id: 3}], "one conversion cue, tinted by Heat")
+
+
+func test_death_converts_to_charge_or_cold_when_bigger() -> void:
+	_put(1, 2)
+	_node.apply_status(_CATALYST_TRES, 2.0)
+	_die()
+	assert_eq([_node.terrain_t(), _node.charge()], [1, 4], "Charge over |t| takes the store")
+	_put(-2, 1)
+	_b.owned_by = _holder
+	_holder.navigator.mirror_add(_b)
+	_node.apply_status(_CATALYST_TRES, 2.0)
+	_die()
+	assert_eq([_node.terrain_t(), _node.charge()], [-4, 1], "Cold over Charge takes the store")
+
+
+func test_death_on_a_bare_node_goes_wholly_to_the_seeded_pick() -> void:
+	_node.apply_status(_CATALYST_TRES, 2.0)
+	var seed := CatalystStatus.death_seed(_w.graph.get_stable_id(_b), 2, 0, 0)
+	var pick := _CATALYST_TRES.death_pick(0, 0, seed)
+	_die()
+	var want := {CatalystStatus.DeathPick.HEAT: [2, 0], CatalystStatus.DeathPick.COLD: [-2, 0],
+			CatalystStatus.DeathPick.CHARGE: [0, 2]}
+	assert_eq([_node.terrain_t(), _node.charge()], want[pick], "the whole store, to the pure pick")
+
+
+func test_a_death_past_t_leaves_the_node_primed_and_nothing_goes_off() -> void:
+	var t := _t()
+	_put(t, 0)
+	_node.apply_status(_CATALYST_TRES, 1.0)
+	_die()
+	assert_eq(_node.terrain_t(), t + 1, "converted past T")
+	assert_not_null(_node.terrain_band(_fire), "primed")
+	assert_eq(_node.terrain_t(), t + 1, "no go-off spent it")
+
+
+func test_a_voluntary_dealloc_does_not_convert() -> void:
+	_put(2, 0)
+	_node.apply_status(_CATALYST_TRES, 3.0)
+	CombatWorld.live().combat_for_entity(_holder).strip_node(_node, StatusSpread.CAUSE_DEALLOC)
+	CombatWorld.live().flush_removals()
+	assert_eq(_node.terrain_t(), 2, "a dealloc converts nothing")

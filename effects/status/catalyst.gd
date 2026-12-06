@@ -128,6 +128,19 @@ func convert(host, landing: Dictionary, take := Callable()) -> Dictionary:
 	return out
 
 
+## STUB
+enum DeathPick { HEAT, COLD, CHARGE }
+@export_range(0, 10, 1, "or_greater") var pick_weight_heat: int = 1
+@export_range(0, 10, 1, "or_greater") var pick_weight_cold: int = 1
+@export_range(0, 10, 1, "or_greater") var pick_weight_charge: int = 1
+
+static func death_seed(_stable_id: int, _store: int, _t: int, _charge: int) -> int:
+	return 0
+
+func death_pick(_t: int, _charge: int, _seed: int) -> DeathPick:
+	return DeathPick.HEAT
+
+
 ## The row's cap on [param host]: its k × T while [member cap_k_times_t] and the
 ## host is a node that has one; 0 (none) otherwise. A gain only: a cap that
 ## drops under a standing row takes nothing from it ([method StatusDef.cap_on]).
