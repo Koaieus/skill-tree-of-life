@@ -304,7 +304,9 @@ run check` plus its own test file decides done vs rewrite.
    docs. Run `mise run test` with `run_in_background: true`, then end the
    turn. Read its verdict with `grep -E 'failing ·|! collected|ERROR task'`.
 3. **Every suite verdict is read with its run-health line**: `! collected <N>
-   scripts but <M> reported` is a red gate, always. The test tasks refresh
+   scripts but <M> reported` is a red gate, always. After a new `class_name`
+   lands, also compare the gate's script count with the previous run's — a
+   missing or unstaged `.uid` is a test that silently never ran. The test tasks refresh
    their own class cache; no hand `refresh` is needed for them.
 4. **Red train** → bisect by `mise run test:dir` on the merge points.
 5. **Push**: `git -C <repo> push origin master` — `Closes` fires on push. Then

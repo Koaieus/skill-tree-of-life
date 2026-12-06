@@ -458,9 +458,10 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     docs. Red train → bisect by `test:dir` on merge points.
 22. **Every suite verdict is read with its run-health line**: `! collected
     <N> scripts but <M> reported` is a red gate, always — a test file that
-    failed to parse (or a missing or unstaged `.uid`) is a test that
-    silently never ran, `check` does not see it, and no cache predicate
-    does. A unit that renames across the tree or lints it gets that line
+    failed to parse is a test that silently never ran, and `check` does not
+    see it. **After a new `class_name` lands, also compare the gate's
+    script count with the previous run's**: a missing or unstaged `.uid`
+    is a test that silently never ran, and no cache predicate sees it. A unit that renames across the tree or lints it gets that line
     asked for in its brief's suite clause (*report the collected and
     reported script counts*), since a rename is what makes a local collide
     with a member. The test cache needs no hand `refresh`: `mise run test*`
@@ -481,7 +482,8 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     train gate found them.
 23. **`Closes` fires on push** (`git -C <repo> push origin master`). Then
     `mise gh-project -- hygiene --fix` once,
-    which derives every hub. A blocked unit goes back to `ready` with a
+    which derives every hub. A blocked unit goes back to `ready` (`mise
+    gh-project -- status <n> ready`) with a
     comment; never `in-progress` with nobody on it.
 24. **A killed drone's worktree is checked before it is written off**: `git
     -C .worktrees/<slug> log master..HEAD` + `status --porcelain`; commit
@@ -558,7 +560,8 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     would not catch the wrong answer: ask an idle peer session (`ListAgents`)
     for *where this will break* — not a plan, not a file summary — and (1)
     which files it holds so the drone stays clear. Say "if you're mid-task,
-    answer (1) alone". Dispatch without waiting; the drone reads for its first
+    answer (1) alone". Dispatch without waiting (a list that arrives after
+    dispatch goes to the drone by `SendMessage`); the drone reads for its first
     stretch, so a list arriving minutes later still lands before code. Relay
     it verbatim into the brief; anything the peer flagged as *unverified* goes
     to the drone as an open question to resolve by reading, never as fact.
