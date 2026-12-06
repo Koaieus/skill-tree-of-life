@@ -136,3 +136,48 @@ func test_a_whole_entity_death_converts_every_catalyst_node_alike_on_replay() ->
 	assert_null(n.owned_by, "fixture: the replay strips N with its entity")
 	assert_eq(_ints(n, CombatWorld.live()), [3, 0, 0], "the replay converts N alike")
 
+
+
+## [param n]'s ints as the pure pick predicts for a bare node holding
+## [param store] at its flush.
+func _predicted(n: SkillNode, store: int) -> Array:
+	var seed := CatalystStatus.death_seed(_w.graph.get_stable_id(n), store, 0, 0)
+	match _CATALYST.death_pick(0, 0, seed):
+		CatalystStatus.DeathPick.HEAT:
+			return [store, 0, 0]
+		CatalystStatus.DeathPick.COLD:
+			return [-store, 0, 0]
+	return [0, store, 0]
+
+
+func test_a_cascade_converts_every_cut_off_catalyst_node_with_its_own_pick_alike_on_replay() -> void:
+	var n: SkillNode = await _alone()
+	var leaves: Array[SkillNode] = []
+	for i in 2:
+		var m := _w.add_node(StringName("M%d" % i), Vector2(-5000.0 * (i + 1), 0.0))
+		_w.link(n, m)
+		leaves.append(m)
+	_w.allocate(_red, leaves)
+	await get_tree().process_frame
+	for x: SkillNode in [n, leaves[0], leaves[1]]:
+		_slice(x, CombatWorld.live()).apply_status(_CATALYST, 2.0)
+	var outcome := _kill(n)
+	await _drain(outcome, _shadow)
+	for x: SkillNode in [n, leaves[0], leaves[1]]:
+		assert_eq(_ints(x, _shadow), _predicted(x, 2), "%s converts by its own pick" % x.name)
+	await _replay(outcome)
+	for x: SkillNode in [n, leaves[0], leaves[1]]:
+		assert_false(x.is_allocated(), "fixture: the replay cuts %s off" % x.name)
+		assert_eq(_ints(x, CombatWorld.live()), _ints(x, _shadow), "%s converts alike on replay" % x.name)
+
+
+func test_a_turn_side_tick_kill_converts_by_the_pure_pick_with_no_record() -> void:
+	var n: SkillNode = await _alone()
+	var live := _slice(n, CombatWorld.live())
+	live.apply_status(_CATALYST, 2.0)
+	var want := _predicted(n, 2)
+	DotTick.mint(live, _KILL, HitInstance.AmountBasis.FLAT)
+	CombatWorld.live().flush_removals()
+	assert_false(n.is_allocated(), "fixture: the tick kills N")
+	assert_eq(_ints(n, CombatWorld.live()), want,
+			"the same state gives the same pick on every peer: nothing to receive")

@@ -1,4 +1,4 @@
-# Catalyst — the store, the trade, both triggers, cap, decay, barrel, goo arrow
+# Catalyst — the store, the trade, its triggers, cap, decay, barrel, goo arrow
 
 What *is*. Catalyst is an element-generic converter that sits on a node: the
 Heat, Cold or Charge that lands on its node, or the band its node primes
@@ -40,10 +40,10 @@ the goo arrow, the barrel and Firecracker; it carries no `GoOff`.
   stays at or under the Fire band's `decay_per_world_turn` (a pinned
   invariant, both read from the defs).
 - **Death.** Its spread, `CatalystSpread`
-  (`effects/status/spread/catalyst_spread.gd`), burns a removed node's whole
-  row in one transfer on a cause in `triggers` (default death only); nothing
-  spills onto a neighbour. The burn writes the row off and deals no damage of
-  its own.
+  (`effects/status/spread/catalyst_spread.gd`), moves no stacks: a removal on
+  a cause in `triggers` (default death only) converts the node's store into
+  terrain on the same node (§ At death); nothing spills onto a neighbour and
+  nothing deals damage. Any other removal releases the row with the strip.
 
 ## The trade
 
@@ -71,7 +71,7 @@ Catalyst off the row (or hand it to a `take` callable), and return the stacks
 to land. The converted stacks obey the element's k × T cap and overflow like
 any other landing.
 
-## Two triggers
+## The triggers
 
 **At land.** `HitGather._convert_landing` runs once per node per land commit:
 when Heat, Cold or Charge stacks land on a node holding Catalyst (a hit's or a
@@ -122,6 +122,30 @@ authority's settled world), and `Graph.remove_skill_node`'s edge removals are
 not covered yet.
 Multiple counts over the new T split the store by excess past it, as above.
 Pinned by `test/unit/effects/test_catalyst_prime_by_degree.gd`.
+
+**At death** (#1604, ADR 0100). A node removed on a cause in
+`CatalystSpread.triggers` (a kill, a cascade cut-off, a whole-entity death, a
+DoT or Burning tick) converts its leftover store at the beat's flush
+(`CombatWorld._convert_removed`, from `_spill_pending`): the whole store goes
+to one element, traded at `ratio_in` : `ratio_out` (`CatalystStatus.trade`),
+and lands as terrain on the same, now neutral, node through one settle-seat
+commit (the strip leaves terrain alone). The pick
+(`CatalystStatus.death_pick`): the bigger of |temperature| (Heat or Cold, one
+slider) and Charge; a tie picks among the tied by the pick weights, so a bare
+node picks among all three and |t| = Charge > 0 between that temperature and
+Charge. Its seed is `CatalystStatus.death_seed`, a pure hash of the node's
+stable id, store, t and Charge, never a live RNG nor the run seed. An
+elemental killing hit converted at land already, so only a leftover is here;
+the rule never reads the hit. Nothing goes off: stacks past T leave the corpse
+primed for the next hit there. Live, the conversion cue fires. Inside an
+attack the conversion rides the beat's recording hit as a row op plus a
+terrain op, which a replay feeds as the beat opens (the row empties before
+the strip, so nothing converts twice); a turn-side death has no record and
+every peer computes the same pick. A whole-entity death's strips are
+computed by the peer's own flush, to the same pick. Pinned by
+`test/unit/effects/test_catalyst_conversion.gd` (the pick, the flush) and
+`test/integration/attack/test_catalyst_death_replay.gd` (replay, cascade,
+whole-entity, tick).
 
 ## The goo arrow
 
@@ -195,15 +219,16 @@ All tentative, easy to change.
 | `ratio_in` / `ratio_out` | 1 / 1 | `CatalystStatus` (`effects/status/catalyst.tres`) | the trade rate, Catalyst : landing element; editor feedback in the status sandbox tab |
 | `cap_k_times_t` | true | `CatalystStatus` | cap the row's gains at its node's k × T (a dropped cap never trims); off leaves `power_max` alone |
 | `per_tick` | 1.0 | the def's `FlatDecay` | Catalyst lost per world turn |
-| `triggers` | death | `CatalystSpread` | which removal causes burn the row |
+| `triggers` | death | `CatalystSpread` | which removal causes convert the row (§ At death) |
+| `pick_weight_heat` / `_cold` / `_charge` | 1 / 1 / 1 | `CatalystStatus` | how a death pick's tie leans; all tied at 0 reads uniform. Tentative |
 | `crystal_size`, `crystal_cap`, `conversion_pulse_seconds` | 5.0, 6, 0.5 | `StatusOverlay` | the look |
 
-`CatalystSpread` authors no damage: the death burn writes the row off and
+`CatalystSpread` authors no damage: the death conversion makes terrain and
 deals none, and `describe()` says so.
 
 ## Guards
 
-`test/unit/effects/test_catalyst_conversion.gd` (the split, both triggers,
+`test/unit/effects/test_catalyst_conversion.gd` (the split, the triggers, the death pick,
 cap, allocation, the world-turn decay, the goo arrow),
 `test/unit/spell/test_firecracker.gd`,
 `test/unit/skill_node/test_catalyst_barrel_addon.gd`,
