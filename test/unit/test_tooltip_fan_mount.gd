@@ -1,8 +1,8 @@
 extends GutTest
 
 ## The sandbox tooltip mount: the real TooltipFan inside a world SubViewport,
-## driven by explicit hover calls (never the global Events), gate held open,
-## only the pinned units fanning out.
+## driven by explicit hover calls (never the global Events); the pinned units
+## and the roots ON in the graph's policy (no Shift, sticky), the rest OFF.
 
 const _MOUNT_PATH := "res://addons/sandbox_host/components/tooltip_fan_mount.tscn"
 const _GRAPH_SCENE := preload("res://graph/graph.tscn")
@@ -59,12 +59,14 @@ func after_each() -> void:
 
 ## Names as Strings: StringName's `<` compares pointers, so sorting a
 ## StringName array is run-order dependent and the assert would flake.
+## The units the fan would have UP now — the policy, not `participating`
+## (which stays "has content").
 func _participating() -> Array[String]:
 	var out: Array[String] = []
 	if _mount.fan == null or _mount.fan._current_fan == null:
 		return out
 	for n in _mount.fan._current_fan.find_children("*", "FanUnit", true, false):
-		if (n as FanUnit).participating:
+		if _mount.fan._should_up(n as FanUnit):
 			out.append(String(n.name))
 	out.sort()
 	return out
@@ -108,7 +110,9 @@ func test_hovering_the_same_node_again_keeps_the_fan() -> void:
 	_mount.hover(_rich)
 	assert_same(_mount.fan._current_fan, first, "same node is a no-op")
 	_mount.unhover()
-	assert_null(_mount.fan._current_fan, "unhover retires it")
+	assert_same(_mount.fan._current_fan, first, "the pinned units are ON: unhover leaves the fan stuck")
+	_mount.hover(_bare)
+	assert_ne(_mount.fan._current_fan, first, "a new subject moves it")
 
 
 func test_motion_over_the_container_hovers_what_the_pick_returns() -> void:
@@ -124,7 +128,8 @@ func test_motion_over_the_container_hovers_what_the_pick_returns() -> void:
 	assert_not_null(_mount.fan._current_fan, "pointer over a node hovers it")
 	motion.position = Vector2(400, 100)
 	container.gui_input.emit(motion)
-	assert_null(_mount.fan._current_fan, "pointer over empty space unhovers")
+	assert_false(_rich.is_mouse_hovered(), "pointer over empty space unhovers")
+	assert_eq(_mount.fan._hovered_node, _rich, "the ON units keep the fan on its subject")
 
 
 func test_remount_replaces_the_fan() -> void:
@@ -153,3 +158,15 @@ func test_hover_takes_the_nodes_pointer_hover_and_unhover_releases_it() -> void:
 	_mount.unhover()
 	assert_signal_emitted_with_parameters(_bare, "hover_changed", [false])
 	assert_false(_bare.is_mouse_hovered())
+
+
+func test_mount_writes_the_pins_into_the_graphs_policy() -> void:
+	if _mount == null:
+		return
+	var policy := _graph.get_readout_policy()
+	assert_eq(policy.mode_of(&"tooltip.NodeStats"), ReadoutPolicy.Mode.ON)
+	assert_eq(policy.mode_of(&"tooltip.EffectReadout"), ReadoutPolicy.Mode.ON)
+	assert_eq(policy.mode_of(&"tooltip.Roots"), ReadoutPolicy.Mode.ON)
+	assert_eq(policy.mode_of(&"tooltip.Owner"), ReadoutPolicy.Mode.OFF)
+	assert_eq(policy.mode_of(ReadoutPolicy.HEALTH_BAR), ReadoutPolicy.Mode.AUTO,
+		"only the tooltip ids are written")
