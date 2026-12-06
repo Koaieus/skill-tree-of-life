@@ -93,9 +93,9 @@ const KEY_HIT_AMMO_TYPE := "h_ammo"
 ## a peer lands on the shipped host, never re-derives it from node HP.
 const KEY_HIT_STATUS_HOST := "h_shost"
 ## [member HitInstance.hit_key] per hit, every kind — `0` for a keyless one
-## (a bare arrow). The replay arms Greed on the same hit the shadow did, so
-## the live host spends exactly what the shadow spent, once per hit, and a
-## peer's coordinator finds an arrow's riders by it. Named for its first use.
+## (a bare arrow). A peer's coordinator finds an arrow's riders by it, and
+## [method OutcomeApplier.drain] partitions released riders into payloads by it
+## (with target and blast mark). Named for its first use.
 const KEY_HIT_STATUS_KEY := "h_skey"
 ## Forced deallocations, flattened across ALL hits (#518) — one entry per
 ## cascaded node, plus [constant KEY_DEALLOC_COUNT] giving how many belong to
@@ -209,6 +209,16 @@ const KEY_ROW_DELTA := "rw_d"
 const KEY_ROW_CONV_COUNT := "rw_cn"
 const KEY_ROW_CONV_ELEMENT := "rw_ce"
 const KEY_ROW_CONV_STACKS := "rw_cs"
+## A landing payload's reaction ([member StatusInstance.payload_deltas], on
+## its first rider): one count per hit slicing flat per-delta columns, the def
+## as its resource_path, the signed delta and the row key (`var_to_str`, as
+## [constant KEY_SPILL_KEY]). The landing host is the payload riders' own
+## (`KEY_HIT_STATUS_HOST`). All omitted when no hit carries any, so a record
+## without one is dict-identical to an older one.
+const KEY_PAYLOAD_COUNT := "pd_n"
+const KEY_PAYLOAD_DEF := "pd_def"
+const KEY_PAYLOAD_DELTA := "pd_d"
+const KEY_PAYLOAD_KEY := "pd_key"
 ## Stage one's Ice cues ([member HitInstance.ice_cues]): one count per hit
 ## slicing flat per-cue columns, the node's stable id and its excess
 ## ([constant HitInstance.ICE_HELD] for a hold). A presentation cue like
@@ -334,6 +344,10 @@ var row_deltas := PackedFloat64Array()
 var row_conv_counts := PackedInt32Array()
 var row_conv_elements := PackedStringArray()
 var row_conv_stacks := PackedInt32Array()
+var payload_counts := PackedInt32Array()
+var payload_defs := PackedStringArray()
+var payload_deltas := PackedFloat64Array()
+var payload_keys := PackedStringArray()
 var ice_counts := PackedInt32Array()
 var ice_nodes := PackedInt32Array()
 var ice_excess := PackedInt32Array()
@@ -417,6 +431,10 @@ static func wire_fields() -> Array[WireFields.Field]:
 		WireFields.Field.new(&"row_conv_counts", TYPE_PACKED_INT32_ARRAY).as_key(KEY_ROW_CONV_COUNT).omitted_at_default(),
 		WireFields.Field.new(&"row_conv_elements", TYPE_PACKED_STRING_ARRAY).as_key(KEY_ROW_CONV_ELEMENT).omitted_at_default(),
 		WireFields.Field.new(&"row_conv_stacks", TYPE_PACKED_INT32_ARRAY).as_key(KEY_ROW_CONV_STACKS).omitted_at_default(),
+		WireFields.Field.new(&"payload_counts", TYPE_PACKED_INT32_ARRAY).as_key(KEY_PAYLOAD_COUNT).omitted_at_default(),
+		WireFields.Field.new(&"payload_defs", TYPE_PACKED_STRING_ARRAY).as_key(KEY_PAYLOAD_DEF).omitted_at_default(),
+		WireFields.Field.new(&"payload_deltas", TYPE_PACKED_FLOAT64_ARRAY).as_key(KEY_PAYLOAD_DELTA).omitted_at_default(),
+		WireFields.Field.new(&"payload_keys", TYPE_PACKED_STRING_ARRAY).as_key(KEY_PAYLOAD_KEY).omitted_at_default(),
 		WireFields.Field.new(&"ice_counts", TYPE_PACKED_INT32_ARRAY).as_key(KEY_ICE_COUNT).omitted_at_default(),
 		WireFields.Field.new(&"ice_nodes", TYPE_PACKED_INT32_ARRAY).as_key(KEY_ICE_NODE).omitted_at_default(),
 		WireFields.Field.new(&"ice_excess", TYPE_PACKED_INT32_ARRAY).as_key(KEY_ICE_EXCESS).omitted_at_default(),
@@ -483,6 +501,11 @@ static func capture(outcome: AttackOutcome, graph: Graph) -> Dictionary:
 		for op: Array in hit.row_ops:
 			if op.size() > 4 and not (op[4] as Dictionary).is_empty():
 				any_converted = true
+	var any_payload := false
+	for hit in outcome.hits:
+		if hit is StatusInstance and not (hit as StatusInstance).payload_deltas.is_empty():
+			any_payload = true
+			break
 	var any_ice := false
 	for hit in outcome.hits:
 		if not hit.ice_cues.is_empty():
@@ -564,6 +587,16 @@ static func capture(outcome: AttackOutcome, graph: Graph) -> Dictionary:
 					for id: Variant in conv:
 						r.row_conv_elements.append(String(id))
 						r.row_conv_stacks.append(int(conv[id]))
+		if any_payload:
+			var deltas: Array = []
+			if hit is StatusInstance:
+				deltas = (hit as StatusInstance).payload_deltas
+			r.payload_counts.append(deltas.size())
+			for entry: Array in deltas:
+				var pdef: StatusDef = entry[0]
+				r.payload_defs.append(pdef.resource_path if pdef != null else "")
+				r.payload_deltas.append(float(entry[1]))
+				r.payload_keys.append(var_to_str(entry[2] if entry.size() > 2 else true))
 		if any_ice:
 			r.ice_counts.append(hit.ice_cues.size())
 			for cue: Array in hit.ice_cues:
@@ -661,6 +694,8 @@ static func rebuild(d: Dictionary, graph: Graph, rate: float = -1.0) -> AttackOu
 	var row_at := 0
 	# Running offset over the flattened converted stacks, advanced per row op.
 	var conv_at := 0
+	# Running offset over the flattened payload deltas, advanced per hit.
+	var payload_at := 0
 	# Running offset over the flattened Ice cues, advanced per hit.
 	var ice_at := 0
 	# Running offsets for the gate-flip arrays: `flip_at` over flip hits,
@@ -748,7 +783,7 @@ static func rebuild(d: Dictionary, graph: Graph, rate: float = -1.0) -> AttackOu
 		# (HitInstance.resolve_amount), and a peer must land it, not re-scale it.
 		hit.amount = amount
 		# The landing key, on every hit: a peer's coordinator finds an arrow's
-		# riders by it, a peer's host spends Greed once per landing by it.
+		# riders by it, a peer's drain partitions released riders by it.
 		if i < r.status_keys.size():
 			hit.hit_key = r.status_keys[i]
 		# The authority already decided every land-time gate; a replay never
@@ -832,6 +867,19 @@ static func rebuild(d: Dictionary, graph: Graph, rate: float = -1.0) -> AttackOu
 					hit.row_ops.append([_node_of(r.row_nodes[at], graph),
 							StatusInstance.HostKind.NODE, def, r.row_deltas[at], conv])
 			row_at += r.row_counts[i]
+		if i < r.payload_counts.size():
+			var psi := hit as StatusInstance
+			for k in r.payload_counts[i]:
+				var at := payload_at + k
+				if psi == null or at >= r.payload_deltas.size():
+					continue
+				var path := r.payload_defs[at]
+				if path.is_empty() or not ResourceLoader.exists(path):
+					push_warning("AttackRecord: payload def %s not found on this machine" % path)
+					continue
+				psi.payload_deltas.append([load(path) as StatusDef, r.payload_deltas[at],
+						str_to_var(r.payload_keys[at]) if at < r.payload_keys.size() else true])
+			payload_at += r.payload_counts[i]
 		if i < r.ice_counts.size():
 			for k in r.ice_counts[i]:
 				var at := ice_at + k

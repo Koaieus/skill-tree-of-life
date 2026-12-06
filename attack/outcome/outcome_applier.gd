@@ -58,7 +58,13 @@ static func drain(queue: HitQueue, world: CombatWorld, beat: BeatClock,
 	# depletes takes none of its aspect riders (ADR 0092 §3). Kept here, not on
 	# the world: the removal collector flushes per `schedule_index`, which
 	# splits an arrow from its own riders.
+	#
+	# Held riders release as PAYLOADS, one per landing entry ([_RiderPayload]):
+	# the first held rider opens one, and the release then takes that entry's
+	# held riders, in queue order, before any other entry's. Each still lands
+	# alone; the entry's reaction lands after its last one.
 	var held: Array[HitInstance] = []
+	var payload: _RiderPayload = null
 	var incoming: HitInstance = null
 	var depleted := {}
 	var beat_key := NAN
@@ -67,9 +73,16 @@ static func drain(queue: HitQueue, world: CombatWorld, beat: BeatClock,
 		if incoming == null and queue.has_next():
 			incoming = queue.next()
 		var hit: HitInstance
+		var released := false
 		if not held.is_empty() and (incoming == null
 				or incoming.structural_key != held[0].structural_key):
-			hit = held.pop_front()
+			var at := payload.index_in(held) if payload != null else -1
+			if at < 0:
+				payload = _RiderPayload.open(held[0], world)
+				at = 0
+			hit = held[at]
+			held.remove_at(at)
+			released = true
 		elif incoming != null:
 			hit = incoming
 			incoming = null
@@ -108,6 +121,11 @@ static func drain(queue: HitQueue, world: CombatWorld, beat: BeatClock,
 		for e: DeallocEntry in hit.deallocations:
 			if e != null and e.node != null and not e.was_core:
 				depleted[e.node] = true
+		if released:
+			payload.collect(hit)
+			if payload.index_in(held) < 0:
+				payload.close()
+				payload = null
 		if announced != null:
 			_announce_blast(hit, world, announced)
 	world.flush_removals()
@@ -296,3 +314,85 @@ static func in_arrival_order(hits: Array[HitInstance]) -> Array[HitInstance]:
 	for entry in decorated:
 		ordered.append(entry[2])
 	return ordered
+
+
+## One landing entry's released riders — a hit's, on one target; a go-off copy
+## carries its head's [member HitInstance.hit_key] yet is its own entry, keyed
+## apart by its [member HitInstance.blast_mark] (ADR 0086), while two reaches of
+## one go-off on one node share the mark and so the payload. Riders land one by
+## one in queue order through their own `land_on` (a row-reading rider reads
+## the row its predecessors left); the payload only COLLECTS each landed int.
+## [method close] then decides the defender's reaction
+## ([method StatusDef._on_payload_taken], asked of the landing host's rows as
+## they stood when the payload opened) and applies it — or, rebuilt, applies the
+## recorded [member StatusInstance.payload_deltas] and never asks. See
+## docs/domain/hit-resolution.md "Rider payloads".
+class _RiderPayload:
+	var hit_key: int
+	var target: SkillNode
+	var mark: BlastMark
+	var world: CombatWorld
+	## The entry's first rider in queue order: it carries the reaction's deltas.
+	var first: StatusInstance
+	var replay := false
+	## `[NodeStatus, power]` per row on the landing host before the payload.
+	var before: Array = []
+	var host = null
+	## `{StatusDef: int}` — each def's summed landed stacks.
+	var landed := {}
+
+	static func open(rider: HitInstance, p_world: CombatWorld) -> _RiderPayload:
+		var p := _RiderPayload.new()
+		p.hit_key = rider.hit_key
+		p.target = rider.target
+		p.mark = rider.blast_mark
+		p.world = p_world
+		p.first = rider as StatusInstance
+		if p.first != null:
+			p.replay = p.first.power_resolved
+			if not p.replay:
+				if is_instance_valid(p.target):
+					p.host = p.first.landing_host(p_world.combat_for(p.target))
+				if p.host != null:
+					for row: NodeStatus in p.host.get_statuses():
+						p.before.append([row, float(row.power)])
+		return p
+
+	func has(hit: HitInstance) -> bool:
+		return hit.hit_key == hit_key and hit.target == target and hit.blast_mark == mark
+
+	## The first rider of this entry still in [param held], or -1.
+	func index_in(held: Array[HitInstance]) -> int:
+		for i in held.size():
+			if has(held[i]):
+				return i
+		return -1
+
+	func collect(hit: HitInstance) -> void:
+		var si := hit as StatusInstance
+		if si == null or si.gated or si.def == null or si.power <= 0.0:
+			return
+		landed[si.def] = int(landed.get(si.def, 0)) + int(si.power)
+		# A replay's host: the first rider that landed names it (a gated one
+		# never decided its host kind).
+		if replay and host == null and is_instance_valid(target):
+			host = si.landing_host(world.combat_for(target))
+
+	func close() -> void:
+		if first == null:
+			return
+		if not replay:
+			first.payload_deltas = []
+			if landed.is_empty() or host == null:
+				return
+			for pair: Array in before:
+				var row: NodeStatus = pair[0]
+				if row.def == null:
+					continue
+				for delta: Array in row.def._on_payload_taken(host, pair[1], landed):
+					var d: StatusDef = delta[0]
+					if d != null and float(delta[1]) != 0.0:
+						first.payload_deltas.append([d, float(delta[1]), first.payload_key(d, row)])
+		elif host == null and is_instance_valid(target):
+			host = first.landing_host(world.combat_for(target))
+		first.land_payload_deltas(host)

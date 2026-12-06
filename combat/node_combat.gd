@@ -738,11 +738,6 @@ func exert() -> void:
 	_status_host.exert()
 
 
-## See [method StatusHost.greed_arm].
-func greed_arm(hit_key: int) -> bool:
-	return _status_host.greed_arm(hit_key)
-
-
 ## This node took a critical DAMAGE hit: every row on this slice and on
 ## [param entity] (default [method owner] — a core's status reads entity-wide,
 ## so a crit on any of its nodes reaches it) asks its def

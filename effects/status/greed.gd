@@ -2,8 +2,9 @@
 class_name GreedStatus
 extends StatusDef
 
-## Greed: the defender-side landing term lives in [StatusHost] (a debuff hit
-## lands doubled and spends one stack); this def adds Avarice — every stack
+## Greed: a defender-side reaction to a landed hit
+## ([method _on_payload_taken]: a debuff hit lands doubled and spends one
+## stack), plus Avarice — every stack
 ## still held plants [member avarice_increase_per_stack] percent of `INCREASE`
 ## on the host's `bounty`, the stat [LootSystem] scales a removed node's kill
 ## XP by. A node host raises that node's payout; an entity host (a core's
@@ -24,6 +25,22 @@ const STAT_ID := &"bounty"
 ## again, and UNSCALED so the Avarice does not ladder with allocation level.
 const AvariceModifier := preload("res://effects/status/modifiers/avarice_modifier.gd")
 const _MODIFIER_TEMPLATE := preload("res://effects/status/modifiers/avarice_modifier.tres")
+
+
+## With a whole stack before the hit (G ≥ 1), every `debuff`-tagged def the
+## hit landed gets its landed stacks again (Greed included), and the row
+## spends one iff anything was doubled. One spend per landing entry, however
+## many riders it carried and in whatever order.
+func _on_payload_taken(_host, power: float, landed: Dictionary) -> Array:
+	if power < 1.0:
+		return []
+	var out: Array = []
+	for d: StatusDef in landed:
+		if d != null and d.tags.has(&"debuff") and int(landed[d]) > 0:
+			out.append([d, float(landed[d])])
+	if not out.is_empty():
+		out.append([self, -1.0])
+	return out
 
 
 func _on_applied(host, power: float) -> void:

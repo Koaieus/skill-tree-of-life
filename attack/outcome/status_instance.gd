@@ -36,7 +36,7 @@ var power: float = 0.0
 var power_resolved: bool = false
 ## A raw transfer ([HaulEffect]): [member power] lands as authored — no
 ## `stacks_per_hit` fold, no [member stack_terms], no crit, no
-## [member stack_scale] — while the block gate and Greed's ×2 still apply.
+## [member stack_scale] — while the block gate still applies.
 ## Resolve-local: the record ships the landed [member power] and a rebuilt hit
 ## is [member power_resolved], so a replay never needs it.
 var raw: bool = false
@@ -65,6 +65,13 @@ var stack_terms: Array[StackTerm] = []
 ## same host without re-deriving it from node HP.
 enum HostKind { NODE, ENTITY }
 var host_kind: HostKind = HostKind.NODE
+## The row deltas its landing payload's reaction decided (`[StatusDef, delta,
+## key]`, from [method StatusDef._on_payload_taken]'s pairs), on the payload's FIRST rider in
+## queue order only — empty on every other rider. Written by
+## [method OutcomeApplier.drain] on a fresh landing and shipped by [AttackRecord]
+## (`KEY_HIT_PAYLOAD_*`), so a rebuilt payload applies them as recorded and never
+## asks the hook.
+var payload_deltas: Array = []
 
 func _init() -> void:
 	kind = Kind.STATUS
@@ -110,8 +117,10 @@ func is_aspect_rider() -> bool:
 ## an aspect rider on a node its own beat's damage depleted (ADR 0092 §3). The
 ## dud ships as [constant AttackRecord.FLAG_GATED], so a replay lands the same
 ## dud. Stacks are folded once on the authority (scaling,
-## [member stack_terms], crit, Greed) and a rebuilt hit lands its recorded
-## number as-is. See docs/domain/status-effects.md "StatusInstance.land_on".
+## [member stack_terms], crit) and a rebuilt hit lands its recorded number
+## as-is. A defender's reaction to the hit (Greed) is not here: it is the
+## payload's, after every rider of the landing entry has landed
+## ([method OutcomeApplier.drain]). See docs/domain/status-effects.md "StatusInstance.land_on".
 func land_on(node: NodeCombat, world: CombatWorld) -> void:
 	if gated or rider_gated(node, world):
 		gated = true
@@ -120,18 +129,15 @@ func land_on(node: NodeCombat, world: CombatWorld) -> void:
 		effective_amount = 0.0
 		return
 	if not power_resolved:
-		if node.is_core() and node.get_current_hp() <= 0.0:
-			host_kind = HostKind.ENTITY
-	var host = node
-	if host_kind == HostKind.ENTITY:
-		host = node.owner()
-		if host == null:
-			# A replay whose node lost its owner to an earlier hit's cascade:
-			# nothing to land on, nothing landed (`apply_status` self-gates
-			# only on a node).
-			amount = 0.0
-			effective_amount = 0.0
-			return
+		host_kind = _host_kind_on(node)
+	var host = landing_host(node)
+	if host == null:
+		# A replay whose node lost its owner to an earlier hit's cascade:
+		# nothing to land on, nothing landed (`apply_status` self-gates
+		# only on a node).
+		amount = 0.0
+		effective_amount = 0.0
+		return
 	if not power_resolved:
 		if def != null:
 			if not raw:
@@ -151,20 +157,57 @@ func land_on(node: NodeCombat, world: CombatWorld) -> void:
 			power = StatusDef.round_half_up(power)
 			if host.blocks_status(def):
 				power = 0.0
-			if _greed_arms(host):
-				power *= 2.0
 		power_resolved = true
-	else:
-		_greed_arms(host)
 	host.apply_status(def, power, _attacker_camp_id(), _attacker_id())
 	amount = power
 	effective_amount = power
 
 
-## Whether this landing is a debuff with stacks AND [param host] arms Greed
-## for its hit — spending one stack the first time it sees [member hit_key].
-func _greed_arms(host) -> bool:
-	return def != null and power > 0.0 and def.tags.has(&"debuff") and host.greed_arm(hit_key)
+## Apply [member payload_deltas] on [param host] — the landing host of the
+## payload this is the first rider of. A positive delta lands as a raw resolved
+## amount under this rider's applier (the row its riders landed on; no fold,
+## crit or block); a negative one moves the reacting row's own stacks, keyed as
+## recorded ([method StatusHost.adjust_power]: a spend on an absent row is a
+## no-op).
+func land_payload_deltas(host) -> void:
+	if host == null:
+		return
+	for entry: Array in payload_deltas:
+		var d: StatusDef = entry[0]
+		var delta: float = entry[1]
+		if d == null:
+			continue
+		if delta > 0.0:
+			host.apply_status(d, delta, _attacker_camp_id(), _attacker_id())
+		elif delta < 0.0:
+			host.adjust_status_power(d, delta, entry[2] if entry.size() > 2 else true)
+
+
+## The key a reaction delta on [param d] lands under: [param row]'s own when
+## the delta is that reacting row's, else the row this rider's applier files
+## [param d] under.
+func payload_key(d: StatusDef, row: NodeStatus) -> Variant:
+	if row != null and row.def == d:
+		return row.key
+	return d.group_key(_attacker_camp_id(), _attacker_id())
+
+
+## The host this status lands on at [param node] — the node's slice, or its
+## owner's entity on a fall-through (null when that owner is gone). Fresh, the
+## fall-through is read off [param node] (a cracked core); resolved, it is the
+## recorded [member host_kind]. Riders never move HP, so asked before a landing
+## entry's first rider lands it names the host every rider of the entry lands on.
+func landing_host(node: NodeCombat):
+	if node == null:
+		return null
+	var k := host_kind if power_resolved else _host_kind_on(node)
+	if k == HostKind.ENTITY:
+		return node.owner()
+	return node
+
+
+func _host_kind_on(node: NodeCombat) -> HostKind:
+	return HostKind.ENTITY if node.is_core() and node.get_current_hp() <= 0.0 else HostKind.NODE
 
 
 ## The applier's camp for [method StatusDef.group_key]: its faction's id,

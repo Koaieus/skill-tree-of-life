@@ -430,6 +430,21 @@ func _on_crit_taken(_host, power: float) -> float:
 	return power
 
 
+## A landing entry's riders (one hit's, on one host: a go-off copy is its own
+## entry) all landed on [param host], this row's host: return the row deltas
+## this row reacts with, `[StatusDef, delta]` pairs — bonus stacks for a landed
+## def (positive), the row's own spend (negative). PURE: it writes nothing; the
+## caller applies the deltas after every rider has landed
+## ([method OutcomeApplier.drain]). [param power] is this row's RAW count
+## BEFORE the payload landed (a row the payload itself created is never asked);
+## [param landed] is `{StatusDef: int}`, each def's summed landed stacks (> 0).
+## Asked once per row present before the payload, on the landing host only —
+## never on a node's owner as well. A rebuilt payload never asks: it applies
+## its recorded deltas. The default reacts with nothing.
+func _on_payload_taken(_host, _power: float, _landed: Dictionary) -> Array:
+	return []
+
+
 ## The status left [param host] — decayed out, cured, cleared or removed.
 ## Fires exactly once per removal.
 func _on_removed(_host) -> void:
