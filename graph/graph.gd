@@ -16,6 +16,7 @@ signal node_added(skill_node: SkillNode)
 signal node_removed(skill_node: SkillNode)
 signal edge_added(edge: Edge)
 signal edge_removed(edge: Edge)
+signal readout_policy_changed
 
 ## Where dynamically-spawned [Entity] instances live (procgen, scripted setup).
 ## Parallel to the other containers — Graph owns the slot, GameRoot owns the
@@ -72,6 +73,12 @@ var _topology_dirty: bool = true
 	set(value):
 		spatial_cell_px = value
 		_spatial_dirty = true
+
+@export var readout_policy: ReadoutPolicy
+
+
+func get_readout_policy() -> ReadoutPolicy:
+	return ReadoutPolicy.new()
 
 # Spatial index over SkillNode centres, beside the adjacency cache and dirtied
 # by the same container hooks. Never rebuilds in play (allocation adds or
