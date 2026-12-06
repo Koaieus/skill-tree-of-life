@@ -62,6 +62,11 @@ var pinned: bool = false:
 		_update_visibility()
 
 
+## Whether the bar is on screen: its gate shows it and it has a pool to show.
+func is_shown() -> bool:
+	return _pool != null and _fade_target > 0.0
+
+
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	modulate.a = 0.0

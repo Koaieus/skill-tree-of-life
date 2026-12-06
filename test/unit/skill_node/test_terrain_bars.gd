@@ -162,7 +162,7 @@ func test_one_label_per_element() -> void:
 
 # ── 3. The show gate and the change signal ───────────────────────────────
 
-func test_bars_show_on_hover_and_pin_on_an_unowned_node() -> void:
+func test_bars_show_on_hover_and_on_on_an_unowned_node() -> void:
 	assert_false(_leaf.is_allocated(), "precondition: unowned")
 	var bars := _leaf.terrain_bars
 	assert_false(bars.is_shown())
@@ -170,8 +170,39 @@ func test_bars_show_on_hover_and_pin_on_an_unowned_node() -> void:
 	assert_true(bars.is_shown(), "hover shows")
 	_leaf.hover_changed.emit(false)
 	assert_false(bars.is_shown(), "unhover hides")
-	_leaf.pin_health_bar = true
-	assert_true(bars.is_shown(), "the bench pin shows")
+	_w.graph.get_readout_policy().set_mode(ReadoutPolicy.TERRAIN_BARS, ReadoutPolicy.Mode.ON)
+	assert_true(bars.is_shown(), "ON (the bench pin) shows")
+
+
+func _terrain_mode(mode: ReadoutPolicy.Mode) -> void:
+	_w.graph.get_readout_policy().set_mode(ReadoutPolicy.TERRAIN_BARS, mode)
+
+
+func test_on_shows_unhovered_bars() -> void:
+	_terrain_mode(ReadoutPolicy.Mode.ON)
+	assert_true(_leaf.terrain_bars.is_shown(), "ON shows an unhovered node's bars")
+	_terrain_mode(ReadoutPolicy.Mode.AUTO)
+	assert_false(_leaf.terrain_bars.is_shown(), "back to AUTO, unhovered → hidden")
+
+
+func test_off_hides_hovered_bars() -> void:
+	_leaf.hover_changed.emit(true)
+	_terrain_mode(ReadoutPolicy.Mode.OFF)
+	assert_false(_leaf.terrain_bars.is_shown(), "OFF hides a hovered node's bars")
+
+
+func test_auto_shows_on_hover() -> void:
+	_terrain_mode(ReadoutPolicy.Mode.AUTO)
+	_leaf.hover_changed.emit(true)
+	assert_true(_leaf.terrain_bars.is_shown(), "AUTO: hovered → shown")
+
+
+func test_unrevealed_bars_are_hidden_in_every_mode() -> void:
+	_leaf.hover_changed.emit(true)
+	_leaf.revealed = false
+	for mode in [ReadoutPolicy.Mode.OFF, ReadoutPolicy.Mode.AUTO, ReadoutPolicy.Mode.ON]:
+		_terrain_mode(mode)
+		assert_false(_leaf.terrain_bars.is_shown(), "fogged, mode %d → hidden" % mode)
 
 
 func test_a_live_write_that_moves_an_int_emits_one_terrain_changed() -> void:

@@ -209,23 +209,94 @@ func test_release_leaves_the_bar_settled_and_faded_out() -> void:
 			"the in-flight heal tween still finished on the released bar")
 
 
-# ── Bench pin ───────────────────────────────────────────────────────────────
+# ── The readout policy (ReadoutGate, docs/domain/node-readouts.md) ──────────
 
-## A pinned bar is on screen at FULL HP — the one state the default gate hides
-## — and, being shown, holds the live binding like any other shown bar.
-func test_pinned_bar_shows_and_binds_at_full_hp() -> void:
-	_node.pin_health_bar = true
+func _policy() -> ReadoutPolicy:
+	return _graph.get_readout_policy()
+
+
+func _set_mode(mode: ReadoutPolicy.Mode) -> void:
+	_policy().set_mode(ReadoutPolicy.HEALTH_BAR, mode)
 	_bar.clock.advance(1.0)
+
+
+## `ON` is the bench pin: on screen at FULL HP, unhovered — the one state AUTO
+## hides — and, being shown, it holds the live binding like any shown bar.
+func test_on_shows_and_binds_a_full_hp_unhovered_bar() -> void:
+	_set_mode(ReadoutPolicy.Mode.ON)
 	assert_almost_eq(float(_hp().current), _hp().value, 0.001, "still at full HP")
-	assert_almost_eq(_bar.modulate.a, 1.0, 0.01, "a pinned bar is shown at full HP")
+	assert_true(_bar.is_shown(), "ON shows a full-HP bar")
+	assert_almost_eq(_bar.modulate.a, 1.0, 0.01, "faded in")
 	assert_eq(_bound_bars(), 1, "a shown bar is a bound bar")
 
 
-## Unpinning an undamaged node falls back to the default gate: hidden, released.
-func test_unpinning_a_full_hp_bar_hides_and_releases_it() -> void:
-	_node.pin_health_bar = true
-	_bar.clock.advance(1.0)
-	_node.pin_health_bar = false
-	_bar.clock.advance(1.0)
-	assert_almost_eq(_bar.modulate.a, 0.0, 0.01, "unpinned + full HP → hidden")
+## Back to AUTO on an undamaged node: hidden and released again.
+func test_on_back_to_auto_hides_and_releases_a_full_hp_bar() -> void:
+	_set_mode(ReadoutPolicy.Mode.ON)
+	_set_mode(ReadoutPolicy.Mode.AUTO)
+	assert_false(_bar.is_shown(), "AUTO + full HP + unhovered → hidden")
+	assert_almost_eq(_bar.modulate.a, 0.0, 0.01, "faded out")
 	assert_eq(_bound_bars(), 0, "and unsubscribed")
+
+
+func test_off_hides_a_damaged_hovered_bar_and_holds_no_subscription() -> void:
+	_node.take_damage(3.0, null)
+	_node.hover_changed.emit(true)
+	assert_true(_bar.is_shown(), "precondition: AUTO shows it")
+	_set_mode(ReadoutPolicy.Mode.OFF)
+	assert_false(_bar.is_shown(), "OFF hides a damaged, hovered bar")
+	assert_almost_eq(_bar.modulate.a, 0.0, 0.01, "faded out")
+	assert_eq(_bound_bars(), 0, "a hidden bar holds no live subscription")
+
+
+func test_auto_shows_on_hover_or_damage() -> void:
+	assert_false(_bar.is_shown(), "AUTO: full HP, unhovered → hidden")
+	_node.hover_changed.emit(true)
+	assert_true(_bar.is_shown(), "AUTO: hovered → shown")
+	_node.hover_changed.emit(false)
+	_node.take_damage(3.0, null)
+	assert_true(_bar.is_shown(), "AUTO: damaged → shown")
+
+
+## The fog rule: a damaged node out of sight shows no bar, in every mode.
+func test_an_unrevealed_damaged_bar_is_hidden_in_every_mode() -> void:
+	_node.take_damage(3.0, null)
+	_node.revealed = false
+	for mode in [ReadoutPolicy.Mode.OFF, ReadoutPolicy.Mode.AUTO, ReadoutPolicy.Mode.ON]:
+		_set_mode(mode)
+		assert_false(_bar.is_shown(), "fogged, mode %d → hidden" % mode)
+		assert_almost_eq(_bar.modulate.a, 0.0, 0.01, "fogged, mode %d → alpha 0" % mode)
+		assert_eq(_bound_bars(), 0, "fogged, mode %d → unsubscribed" % mode)
+
+
+## A gate never invents content: an unallocated node has no pool to show.
+func test_an_unallocated_bar_is_hidden_in_every_mode() -> void:
+	var free := _SKILL_NODE_SCENE.instantiate() as SkillNode
+	free.name = "N1"
+	_graph.skill_nodes_container.add_child(free)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var bar: HealthBar = free.get_node("Visuals/HealthBar")
+	bar.clock.manual = true
+	free.hover_changed.emit(true)
+	for mode in [ReadoutPolicy.Mode.OFF, ReadoutPolicy.Mode.AUTO, ReadoutPolicy.Mode.ON]:
+		_policy().set_mode(ReadoutPolicy.HEALTH_BAR, mode)
+		bar.clock.advance(1.0)
+		assert_false(bar.is_shown(), "unallocated, mode %d → hidden" % mode)
+		assert_false(bar.is_visible_in_tree() and bar.modulate.a > 0.01,
+				"unallocated, mode %d → nothing on screen" % mode)
+
+
+## STATUS_BLIPS rides the bar: OFF hides the blips, the bar stays.
+func test_status_blips_off_hides_the_blips_and_keeps_the_bar() -> void:
+	var blips: CanvasItem = _bar.get_node("StatusOverlay")
+	_set_mode(ReadoutPolicy.Mode.ON)
+	assert_almost_eq(blips.modulate.a, 1.0, 0.01, "AUTO blips ride a shown bar")
+	_policy().set_mode(ReadoutPolicy.STATUS_BLIPS, ReadoutPolicy.Mode.OFF)
+	_bar.clock.advance(1.0)
+	assert_almost_eq(blips.modulate.a, 0.0, 0.01, "STATUS_BLIPS OFF hides the blips")
+	assert_true(_bar.is_shown(), "the bar stays")
+	assert_almost_eq(_bar.modulate.a, 1.0, 0.01, "still on screen")
+	_policy().set_mode(ReadoutPolicy.STATUS_BLIPS, ReadoutPolicy.Mode.ON)
+	_bar.clock.advance(1.0)
+	assert_almost_eq(blips.modulate.a, 1.0, 0.01, "ON brings them back")
