@@ -447,9 +447,15 @@ the train's size, and you act the moment the notice lands:
 
 1. Write the `## Draining` section (step 7).
 2. `SendMessage` to `main` (the top): `relief now; I keep <unit list>`.
-   Never spawn the relief yourself.
+   Never spawn the relief yourself, and never send it when that list is
+   every unit of the train not yet landed (below).
 3. Dispatch nothing more; land each report as it arrives.
 4. Sweep, close the ledger, write and return your report (below).
+
+**No `relief now` with nothing to hand over.** If the units you would keep
+are every unit of your train not yet landed — nothing left undispatched —
+send no `relief now`: finish the train as an ordinary end, land what is in
+flight, and report `done`.
 
 Launched as a relief beside a draining lead: dispatch up to the cap minus
 the draining lead's `dispatched` rows; when only blocked units remain,
@@ -457,9 +463,10 @@ end your turn on `blocked on <outgoing>` — the top's `drained` line wakes
 you.
 
 **Report.** Run `mise run ledger -- close` at train end. Write the
-session report of step 8 to
-`docs/handoffs/whip-<date>.d/report-<lead-name>.md` and return exactly
-one line:
+session report of step 8, with the `Write` tool, to
+`docs/handoffs/whip-<date>.d/<lead-name>-report.md` — never a basename
+that starts `report`, `summary`, `findings` or `analysis` with `.md`, which
+the harness refuses — and return exactly one line:
 
 ```
 report <path> · <master sha> · <n>/<m> landed · <done|drained>

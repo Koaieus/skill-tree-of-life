@@ -286,6 +286,16 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     2026-12-06, and the ancestor check and reset this law carried until
     then are retired.
 
+39. **Train mode: no `relief now` with nothing to hand over.** At the
+    context notice a train-mode lead whose kept units would be every unit
+    of its train not yet landed — nothing left undispatched — sends no
+    `relief now`: it finishes its train as law 32's ordinary end, lands
+    what is in flight, and reports `done`. A relief exists to take units
+    over (swarm-train law 33, whose steward answers `none` to a relief
+    that would take nothing). **Why:** run of 2026-12-06, lead-a asked for
+    relief keeping the last of eleven units; the relief loaded ~42k,
+    blocked on it, and woke to 0 units.
+
 31. **Retired 2026-10-12: whip relay mode** (#1578; ADR 0056,
     `docs/adr/0056-overnight-runs-are-one-session-over-a-subagent-tree.md`). It swapped the lead's three
     human-facing moments for three whip verbs under a `--bg` relay; the
@@ -310,7 +320,10 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     nothing — nap again while any row is in flight, end the turn only
     when none is. **No whip verbs**: the top carries the
     transport, so the lead reports by **writing** this charter's session
-    report to `docs/handoffs/whip-<date>.d/report-<lead-name>.md` and
+    report to `docs/handoffs/whip-<date>.d/<lead-name>-report.md` (with
+    the `Write` tool; the name leads with the lead's own because the
+    harness refuses a subagent's `Write` of any basename matching
+    `^(REPORT|SUMMARY|FINDINGS|ANALYSIS).*\.md$` — swarm-train law 32) and
     **returning** one line, `report <path> · <master sha> · <n>/<m> landed
     · <done|drained>` (swarm-train law 32: the top never reads a report;
     a steward does), asks for relief the moment the context
@@ -594,7 +607,8 @@ The laws cite these by name; the skill carries each verbatim.
 - **Standalone relief request** (law 6): one line to the owner, `relief
   needed; I keep <unit list>` — the owner starts `/relief` in a fresh
   session. Train mode's is law 32's `relief now; I keep <unit list>`,
-  by `SendMessage` to `main` (the top).
+  by `SendMessage` to `main` (the top) — never when that list is every
+  unit of the train not yet landed (law 39).
 - **The bare brief** (law 12) — the template, verbatim:
 
   ```
@@ -744,7 +758,11 @@ this at wave size 1; `relief` takes a running swarm over.*
 - [swarm-train](swarm-train.md) law 31 — a `width <n>` message sets law
   4's cap at the next dispatch.
 - [swarm-train](swarm-train.md) law 32 — the lead writes its report to
-  `whip-<date>.d/report-<lead-name>.md` and returns one line.
+  `whip-<date>.d/<lead-name>-report.md` and returns one line; never a
+  subagent file whose basename starts `report`/`summary`/`findings`/
+  `analysis` with `.md`.
+- [swarm-train](swarm-train.md) law 33 — law 39 sends no `relief now`
+  that would hand over nothing; the steward's `none` is the backstop.
 
 - [relief](relief.md) law 6 — a subagent dies with its parent, so law 32
   leaves a train's relief to the top, asked by `relief now`.

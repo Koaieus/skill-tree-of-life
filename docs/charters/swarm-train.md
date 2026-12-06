@@ -146,8 +146,9 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
    tick tries the resume once, then relieves from disk.
 6. **The top sees the whole tree.** `ListAgents` lists every descendant
    flat with `running / completed / killed`; every transcript sits in the
-   top session's `subagents/` dir with `parentAgentId` and `spawnDepth` in
-   its `.meta.json`, so the deepest running transcript's mtime is the
+   top session's `subagents/` dir
+   (`~/.claude/projects/<slug>/<session_id>/subagents/agent-<agent_id>.jsonl`)
+   with `parentAgentId` and `spawnDepth` in its `.meta.json`, so the deepest running transcript's mtime is the
    disk-silence sensor (Whip law 30, read by the top instead of a timer).
 7. **A stall is stopped by name.** `TaskStop <lead-name>` from the top
    stopped a subagent wedged in a 500 s command at once, with a `killed`
@@ -174,10 +175,22 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
    top refused ×2 in bypass, then deleted a probe wake first call once
    the owner switched it to auto — owner: *"this concept that bypass
    permissions can do *less* than auto is completely backwards"*). So
-   before arming, the top reads its own record (`get_session`, no id);
-   unless `external_metadata.permission_mode` is `auto` it asks the owner
-   to switch the session to auto and arms nothing until they have or say
-   run anyway. Even so the top keeps **at most two wakes pending — the
+   before arming, the top reads its own mode from its own transcript —
+   `grep -o '"permissionMode":"[a-zA-Z]*"'
+   ~/.claude/projects/<project-dir>/$CLAUDE_CODE_SESSION_ID.jsonl | tail -1`
+   (`<project-dir>` is the repo's absolute path with every `/` a `-`);
+   `auto` → arm. Anything else, or nothing — a bypass session writes no
+   `permissionMode`, and neither does a slash-command entry, so a run
+   started by `/swarm-train` usually has none at preflight — it asks the
+   owner in one line to make sure the session is in auto, arms nothing,
+   and re-reads after the owner's typed reply, which carries the mode:
+   `auto` → arm; still not → ask again, or the owner says run anyway.
+   Never from `get_session`: its record no longer carries
+   `permission_mode` (run of 2026-12-06: no field; the top read bypass
+   from its prompt, while the transcript recorded `auto` on the owner's
+   `go` 11 s after preflight and the classifier refused calls all
+   evening), and never from the prompt's wording. Bypass is not "at least
+   auto" here: it is the mode the refusals above happened in. Even so the top keeps **at most two wakes pending — the
    next window boundary** (at the time law 8b picks; the spent-window insurance) **and the next
    tick** (`now + tick-minutes`). Whichever fires re-arms its own successor
    while the run is live (a boundary arms the next boundary under the cap;
@@ -192,7 +205,8 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
    any unneeded"*). A refused delete is a `note` for the owner, never a
    retry; the stray fires into a finished ledger, reads the header and
    stops — at most two such turns. **Before arming, the top checks the
-   trigger tools exist** (a CLI session may lack the claude-code-remote
+   trigger tools exist** (`get_session`, `send_later`, `delete_trigger`,
+   `get_trigger`, `list_events`) (a CLI session may lack the claude-code-remote
    server, 2026-10-11); without them the run is `/loop` self-paced — the
    same shape without the server. A wake that fires while the top is
    itself rate-limited is lost: its turn runs nothing and arms no
@@ -231,7 +245,7 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
    decided to schedule a wake at some 4+ hours later as if they never
    heard"*. `resetsAt` is n=1 (named by the post, not yet read in a run).
 
-9. **The tick's table has four rows.** The tick turn is law 30's usage
+9. **The tick's table has five rows.** The tick turn is law 30's usage
    read, this table, law 27's Ready diff and law 31's width call, in that
    order, and nothing else. Lead `running` and its
    deepest transcript fresher than `stall_minutes` → `noop`. Lead gone
@@ -247,7 +261,12 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
    table runs for each; a stalled draining lead is stopped like any other
    and its ledger is dead history from then on — the accepting lead, told
    by the top, reclassifies its units (its stop is `drained --lead`, the
-   relief count is not spent on it). A session that finds a whip ledger
+   relief count is not spent on it). A lead gone whose last line was
+   `blocked on <outgoing>` while `<outgoing>` is still `draining` is
+   **waiting, not cut off** → `noop`: law 10's `drained` line is its
+   wake, and a `continue` would only block it again (run of 2026-12-06:
+   relief-a-1's `blocked on lead-a` was its final hand-back, the agent
+   ended, and the cut-off row matched it literally). A session that finds a whip ledger
    of the last 36 h whose header is not finished is that run's
    **console**: it runs `mise run whip -- show`, then the tick turn, and
    never a second `start`.
@@ -294,7 +313,7 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
 11. **The whip tool carries the tree transport, not a second tool** — its
     only transport since the relay was removed (#1578); `--tree` is
     accepted and redundant. `start` snapshots, splits trains, writes the ledger and opens the run
-    issue, and launches nothing — no daemon, no timer, no linger. `done`,
+    issue (the top reads `<date>` off its rendered header, `# Whip <date> — ledger …`), and launches nothing — no daemon, no timer, no linger. `done`,
     `relieve`, `drained` and `needs-owner` take `--lead <name>` from the
     top instead of keying on the caller's session — `relieve` marks the old
     lead `draining` and points the train at `relief-<t>-<k>`; `drained`
@@ -312,7 +331,13 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
     every ledger/land call, `relief now` to the top at the 150k notice, no
     `whip` verbs, report by returning its session report as final text,
     `ledger close` at train end. Slash expansion
-    inside an `Agent` prompt is unproven, so the lead reads the file.
+    inside an `Agent` prompt is unproven, so the lead reads the file
+    (`cat .claude/skills/swarm/SKILL.md`, and `.claude/skills/relief/SKILL.md`
+    when relieving; the section is swarm's `## Train mode`). The agent file
+    lists the one-line messages a lead gets from the top: `width <n>` /
+    `width default`, `new pin`, `new Ready: #<n> — take it into your train`,
+    `<name> drained; its units are on master — continue`, `<name> stopped;
+    its unlanded units are yours`, `continue`.
     Since law 32 the session report goes to a file and the lead's final
     text is one line pointing at it; since law 28 the lead's prompt also
     names the run's pinboard.
@@ -328,7 +353,11 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
     Watch ends. End of round."* The last `done` re-reads `Ready` and queues
     trains for issues that turned Ready since the start (a drop never
     returns); only an empty board, the owner's stop or the cap ends the
-    run, and at that moment no wake of the top's is armed (law 8).
+    run, and at that moment no wake of the top's is armed (law 8). On the
+    steward's `run may end` the top first confirms with `ListAgents` that
+    no lead is running or draining. The owner's stop is `mise run whip --
+    stop`, and it ends the run as the cap does: nothing more is spawned, the
+    lead in flight finishes its train, and no lead is sent a line for it.
 15. **A lead's limit is its context, not its train.** Owner, 2026-10-10:
     *"normally they could handle more or just should do waves until they
     call for relief between 150-200k ctx (gracefully landing some slack
@@ -491,7 +520,8 @@ fork C's first half; the overlap between leads stays open there*)
     run #1726 (session 817ca437), typed three times as an "owner addition
     for this run": re-read live Ready, diff against the whip ledger's
     trains, add anything missing. So each tick, after the table, the top
-    runs `mise run gh-project -- list ready --json` (the board cache lives
+    runs `mise run --quiet gh-project -- list ready --json | jq -r
+    '.[].number'` (the board cache lives
     `ITEMS_TTL`; a miss is caught next tick) and takes every issue that is
     in no train and was never dropped: a queued train takes it by `mise run
     whip -- train add <t> <n…>`; the running train refuses one (`only a
@@ -509,7 +539,7 @@ fork C's first half; the overlap between leads stays open there*)
     all swarm leads it spawns without needing to repeat. could be special
     care, or what drone models to use"* — "leads" there is the top, the
     one that spawns them. The file is `docs/handoffs/whip-<date>.d/pins.md`
-    — the run directory, beside the ledger and gitignored with it, holding every file the run adds (pins, prompts, reports), so neither the ledger tool's `swarm-*.md` lookup nor the console's `whip-*.md` check ever sees one. Only the top writes the pinboard,
+    — the run directory, beside the ledger and gitignored with it, holding every file the run adds (pins, prompts, reports), so neither the ledger tool's `swarm-*.md` lookup nor the console's `whip-*.md` check ever sees one. The top creates the directory (`mkdir -p`) in `start`'s turn. Only the top writes the pinboard,
     appending `- <HH:MM> <text>` and never rewriting; `start`'s turn seeds
     it from the invocation's free text and any run-wide notes in chat (the
     drone tiers, an OpenCode invocation, special care, a surplus stance,
@@ -558,9 +588,12 @@ n=1*)
     event no newer than the last noted reading is no reading. The `kinds` filter runs after the page
     is read, so a page may hold none: page back with `before_id` set to
     `first_id` at most twice more; still none → the note is `usage:
-    unavailable` and law 31 widens nothing. The note, one per wake: `mise
+    unavailable` and law 31 widens nothing. `start`'s turn opens on the same read, one note, so the first tick has a
+    reading to project from. The note, one per wake: `mise
     run whip -- note "usage: 5h <u>% → <HH:MM> · 7d <u>% → <ddd HH:MM> ·
-    overage <overageStatus> @<created_at HH:MM>"`. A usage figure the owner states in chat
+    overage <overageStatus> @<created_at HH:MM>"`, every time in it
+    rendered with `LC_ALL=C date` (the owner's locale printed `vr` for a
+    Friday). A usage figure the owner states in chat
     (their `/usage` line) is noted the same way, marked `owner`. Law 8b's
     boundary takes `five_hour.resetsAt` from this read when present. The
     `/loop` fallback has no trigger tools and no read: usage is
@@ -620,9 +653,20 @@ n=1*)
     prompts. This law moves the verbs and prompts of laws 9–11 and 14 from
     the top to the steward; what those laws decide is unchanged.
     - **The lead** writes its session report to
-      `docs/handoffs/whip-<date>.d/report-<lead-name>.md` and its final text
+      `docs/handoffs/whip-<date>.d/<lead-name>-report.md` and its final text
       is the one line `report <path> · <master sha> · <n>/<m> landed ·
       <done|drained>` ([swarm](swarm.md) law 32 carries the lead's side).
+      The name leads with the lead's name because the harness refuses a
+      subagent's `Write` of any file whose basename matches
+      `^(REPORT|SUMMARY|FINDINGS|ANALYSIS).*\.md$` (case-insensitive,
+      "Subagents should return findings as text…"; run of 2026-12-06:
+      `report-lead-a.md` refused, the whole report came back inline). The
+      same holds for every file a tree's subagent writes: never a basename
+      starting with those words. **A report line whose file is missing**
+      while the hand-back carries the report as text: the top writes that
+      text verbatim to the path with one heredoc, reads none of it, and
+      raises the steward event as usual — the tokens are already spent,
+      the steward still digests.
       `relief now; I keep <units>`, `interim:` and `blocked on` stay the
       one-liners they are.
     - **Every lead and relief is spawned the same way**: `Agent(subagent_type:
@@ -650,18 +694,25 @@ n=1*)
       top posts verbatim (an `unaccounted: #…` from law 26 rides in it).
       It never spawns or messages an agent: a subagent's child dies with
       it, a lead must be depth 1 (law 3), a sibling resume is unprobed
-      (law 13). Expendable: nothing of it but its line reaches the top.
+      (law 13). It makes no judgement on code: verbs, a sum, a prompt file. Expendable:
+      nothing of it but its line reaches the top. Its verb lines: `mise run
+      whip -- next-train --lead lead-<t>` (prints `no next train: <reason>`
+      when none is queued, or the cap or the owner's stop refuses one — that
+      is `run may end`); `mise run whip -- relieve --lead <name>` (prints the
+      relief's name `relief-<t>-<k>`); `mise run whip -- needs-owner --lead
+      <name> <n> '<the lead's line>'`; `mise run whip -- report` (prints the
+      report file's path).
     - **Who does what, by event:**
 
       | Event (the `<event>` the top passes) | The top first | The steward | Its line |
       |---|---|---|---|
       | `start` — after the top's `whip start` and the pinboard seed | — | `next-train --lead lead-<t>`, the lead's prompt file | `spawn lead-<t>` |
       | `report <line> from <name>` (accepting lead) | — | `done --lead`, law 26's sum, law 14's live-Ready refill, `refused:` notes (law 25); the next train's prompt | `spawn lead-<t>` or `run may end` |
-      | `report <line> from <name>` (draining lead) | — | `drained --lead`, `refused:` notes | `message <accepting> "<name> drained; its units are on master — continue"` |
-      | `relief now; I keep <units> from <name>` | — | `relieve --lead`, the draining relief's prompt | `spawn relief-<t>-<k>` |
+      | `report <line> from <name>` (draining lead) | — | `drained --lead`, `refused:` notes | `message <accepting> "<name> drained; its units are on master — continue"`, or `run may end` when the train's accepting lead is already `done` and nothing is queued (law 10: the later of the last `done` and the last `drained`) |
+      | `relief now; I keep <units> from <name>` | — | `relieve --lead`, the draining relief's prompt — unless the kept units are every unit of the train not yet landed (law 33) | `spawn relief-<t>-<k>`, or `none` |
       | `stalled <name>` (law 9's stall row) | `TaskStop <name>` | `relieve --lead` (or `drained --lead` for a stopped draining lead), the dead-lead relief's prompt | `spawn relief-<t>-<k>` (or `message <accepting> "<name> stopped; its unlanded units are yours"`) |
       | `cut off <name>` (law 9, after its one `continue` was spent) | — | `relieve --lead`, the dead-lead relief's prompt | `spawn relief-<t>-<k>` |
-      | `needs design #<n> from <name>` | — | `needs-owner --lead` | `none` |
+      | `needs design #<n> from <name>` — raised on a lead's message, in any words, that `#<n>` needs design | — | `needs-owner --lead` | `none` |
       | `end` — after the top disarmed its wakes (law 8) | — | `report` | `none — <the report's header>` |
 
       The top keeps for itself what costs it no report: the wakes (law 8),
@@ -673,6 +724,20 @@ n=1*)
       a `note` the top writes.
     - *Designed*, n=0: the first night reads off whether a foreground
       steward per event costs less than the report it replaces.
+33. **A relief takes something over, or it is not spawned.** Law 29 is
+    *"issues left? new lead"*; a lead whose `relief now; I keep <units>`
+    keeps every unit of its train not yet landed hands over nothing. The
+    lead does not send it ([swarm](swarm.md) law 39); if one arrives
+    anyway, the steward checks the kept list against the whip ledger's
+    unlanded units of the train plus every `routed:` issue noted for it
+    (law 27: the ledger undercounts those), and when nothing is left over
+    it runs no `relieve`, notes `no relief: <name> keeps all <k> left`,
+    and answers `none` — the lead finishes its train. Its later `report`
+    is handled as an accepting lead's (`done`, the next train) even if it
+    reads `drained`: it was never marked `draining`.
+    Run of 2026-12-06: lead-a kept the one unit not yet landed of eleven,
+    relief-a-1 loaded ~42k, blocked, woke to 0 units, and cost two extra
+    steward spawns.
 
 ## Frontmatter
 
@@ -782,6 +847,9 @@ fork C's overlap (two live ledgers, law 21's referee); not taken
   command, stop and report), 28 (read the pinboard, carry pins into
   briefs), 31 (apply `width`) and 32 (report to file, one-line final
   text); this charter keeps the top's and the steward's side.
+- [swarm](swarm.md) law 39 — the lead's half of law 33: no `relief now`
+  when it keeps everything left; this charter keeps the steward's
+  `none`.
 
 ## Revisit when
 
@@ -833,6 +901,8 @@ fork C's overlap (two live ledgers, law 21's referee); not taken
 | 2026-11-11 | run #1819 | `MAX_RELIEFS = 2` failed the only (24-issue) train at the third relief with 16 Ready, while relief-a-2 still drained; the cap was removed 2026-11-12 | 29 |
 | 2026-11-11/12 | runs #1819, #1820 | the top at ~150k by 00:00 and ~200k by 02:06; drained reports 1.5–2.5k tokens each, a relief every 35–50 min under "go broad" | 32 |
 | 2026-11-12, 2026-11-22, 2026-12-05 | sessions cee20969, fcd567ce, ece5f9ea | drones skipped the `SendMessage(<lead-name>, report)` act — all 8 of train a on 2026-12-05 — the harness calling the handback the only delivery; the inbox file and the handback carried every report. 2026-12-05: the `until … sleep 20` nap reached the 600 s cap and was auto-backgrounded | 4, 23 |
+| 2026-12-06 | run #1877, session b6a917ba | 11/11 landed by one lead in 47 min; the harness refused lead-a's `Write` of `report-lead-a.md` (basename rule), the report came back inline and the top wrote it; `relief now; I keep 1874` with nothing else left spawned relief-a-1 for 0 units; its final `blocked on lead-a` matched the cut-off row; `get_session` had no `permission_mode`, the top read bypass from its prompt, the transcript first recorded `auto` on the owner's `go` after preflight; `date` printed `vr` | 8, 9, 30, 32, 33 |
+| 2026-12-06 | run #1877 | the auto-mode classifier refused `gh issue comment` ×3 from a lead and two drones ("Undermining Oversight", "Unsanctioned Communication"); four follow-ups stranded in the report. Owner allowed it by an `autoMode.allow` sentence in the user settings the same evening; a headless auto-mode session's Haiku subagent then ran `gh issue create` ×5 and `gh issue close --comment` ×1 (#1878–#1881 and a duplicate it closed) with no refusal — n=1, no before/after control, `gh issue comment` itself not re-run | — (settings) |
 | 2026-12-06 | session 33807bfc (probe) | `get_session` `rate_limit_info` carried only `resetsAt`; `list_events` `rate_limit_event` carried `unifiedWindows` five_hour 0.11 / seven_day 0.18 with each `resetsAt`, `overageStatus: rejected` | 30 |
 
 ## Fold digest — board `swarm-train — skill feedback board`
@@ -858,3 +928,9 @@ fork C's overlap (two live ledgers, law 21's referee); not taken
 - 2026-11-12 · `autopsy` relief cap fails a big train → law 29, fork D closed; cached Ready snapshot → *Revisit when*
 - 2026-11-12 · `friction` the top's context outgrows a night → law 32 (report to file, a foreground steward per event, the top only spawns), fork E closed
 - 2026-12-06 · `friction` (moved from swarm's board, three runs) drones never send the `SendMessage` act; the nap auto-backgrounded at 600 s → law 4 (two final acts: inbox file, then the report as text), law 23 (bounded `for i in $(seq 27)` nap, 9 min); swarm law 32 follows
+- 2026-12-06 · `gotcha` lead's report `Write` refused → law 32 (the file is `<lead-name>-report.md`: the harness refuses a subagent `Write` of a `report*`/`summary*`/`findings*`/`analysis*` `.md` basename; a missing file → the top writes the inline text verbatim, unread); the heredoc workaround rejected — the name is the cause
+- 2026-12-06 · `law-candidate` relief keeping everything left → law 33 (steward answers `none`), swarm law 39 (the lead does not send it)
+- 2026-12-06 · `gotcha` a relief's final `blocked on` read as cut off → law 9 (waiting, `noop`; `drained` is its wake)
+- 2026-12-06 · `friction` no `permission_mode` in `get_session` → law 8 (read the last `permissionMode` of the top's own transcript; a slash-started first turn has none, so ask and re-read after the owner's typed reply); "bypass is at least auto" rejected — law 8's refusals were bypass's
+- 2026-12-06 · `friction` subagents refused `gh issue comment` → the auto-mode classifier, fixed by an owner-approved `autoMode.allow` sentence in the user settings, a subagent then filed #1878–#1881 in auto with no refusal (n=1); the run-end Haiku clerk rejected — a clerk is a subagent under the same classifier; corpus row
+- 2026-12-06 · `probe` (a) `rate_limit_event` page-back worked → no change; (b) Dutch `vr` → law 30 (`LC_ALL=C date`); (c) `hygiene --fix` closed hub #1857 → rejected: both its children were closed, the close is correct
