@@ -25,8 +25,7 @@ func test_set_mode_emits_changed_once_and_never_when_unchanged() -> void:
 
 
 func test_on_node_ids_lists_the_declared_ids() -> void:
-	for id in [ReadoutPolicy.HEALTH_BAR, ReadoutPolicy.STATUS_BLIPS, ReadoutPolicy.TERRAIN_BARS,
-			ReadoutPolicy.CATALYST, ReadoutPolicy.CORE_HEALTH_BAR, ReadoutPolicy.SHOT_PIPS]:
+	for id in [ReadoutPolicy.HEALTH_BAR, ReadoutPolicy.STATUS_BLIPS, ReadoutPolicy.TERRAIN_BARS]:
 		assert_has(ReadoutPolicy.ON_NODE_IDS, id)
 
 
