@@ -197,6 +197,14 @@ func test_auto_shows_on_hover() -> void:
 	assert_true(_leaf.terrain_bars.is_shown(), "AUTO: hovered → shown")
 
 
+## A board authored at ON: a node that joins it has its bars born shown.
+func test_a_node_joining_an_on_board_is_born_shown() -> void:
+	_terrain_mode(ReadoutPolicy.Mode.ON)
+	var late := _w.add_node(&"Late")
+	await get_tree().process_frame
+	assert_true(late.terrain_bars.is_shown(), "born shown on an ON board")
+
+
 func test_unrevealed_bars_are_hidden_in_every_mode() -> void:
 	_leaf.hover_changed.emit(true)
 	_leaf.revealed = false

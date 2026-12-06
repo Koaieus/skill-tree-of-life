@@ -300,3 +300,24 @@ func test_status_blips_off_hides_the_blips_and_keeps_the_bar() -> void:
 	_policy().set_mode(ReadoutPolicy.STATUS_BLIPS, ReadoutPolicy.Mode.ON)
 	_bar.clock.advance(1.0)
 	assert_almost_eq(blips.modulate.a, 1.0, 0.01, "ON brings them back")
+
+
+## A board authored at ON: the gate is born shown, before the node has a pool.
+## The bar stays off screen until the pool exists, then paints live HP while
+## still invisible — it never tweens in from the baked fill in full view.
+func test_a_node_joining_an_on_board_paints_before_it_shows() -> void:
+	_policy().set_mode(ReadoutPolicy.HEALTH_BAR, ReadoutPolicy.Mode.ON)
+	var late := _SKILL_NODE_SCENE.instantiate() as SkillNode
+	late.name = "N2"
+	_graph.skill_nodes_container.add_child(late)
+	var bar: HealthBar = late.get_node("Visuals/HealthBar")
+	bar.clock.manual = true
+	await get_tree().process_frame
+	assert_false(bar.is_shown(), "no pool yet → hidden even at ON")
+	assert_false(bar.visible, "and off screen")
+	_alloc.force_allocate(_entity, late)
+	await get_tree().process_frame
+	var hp := late.node_board.get_stat(&"node_health") as PoolStat
+	assert_true(bar.is_shown(), "allocated at ON → shown")
+	assert_almost_eq(bar.max_value, hp.value, 0.001, "first paint snapped the cap")
+	assert_almost_eq(bar.value, float(hp.current), 0.001, "first paint snapped the fill")

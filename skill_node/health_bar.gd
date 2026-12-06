@@ -76,6 +76,8 @@ func _ready() -> void:
 		_blips_gate.set_wants(true)
 		# Born shown, not faded in: the overlay only ever rides this bar's fade.
 		_overlay.modulate.a = 1.0 if _blips_gate.is_shown() else 0.0
+	# No pool until the deferred owner pass: off screen even if born shown.
+	_sync()
 	_skill_node.owner_changed.connect(_on_owner_changed, CONNECT_DEFERRED)
 	# The sprout trigger, and the reason an undamaged node needs no pool
 	# subscription: node-LOCAL, one listener, no entity fan-out.
@@ -149,8 +151,8 @@ func _on_current_changed(_new_current: Variant = null) -> void:
 	if _pool == null:
 		return
 	var hp := float(_pool.current)
-	if is_zero_approx(modulate.a):
-		# The bar is invisible (a sprout's first paint): snap rather than
+	if not visible or is_zero_approx(modulate.a):
+		# The bar is off screen (a sprout's first paint): snap rather than
 		# tween. Tweening from a stale fill IS the visible pop.
 		_kill_value_tween()
 		value = hp
@@ -193,12 +195,13 @@ func _on_node_hp_event(_amount: float = 0.0, _source: HitInstance = null) -> voi
 func _sync() -> void:
 	if _gate == null:
 		return
-	visible = _pool != null
 	_gate.set_wants(_pool != null and float(_pool.current) < _pool.value)
 	if is_shown():
 		_bind_live()
 	else:
 		_release()
+	# After the bind: a born-shown bar's first paint lands while still hidden.
+	visible = _pool != null
 
 
 # ── Value tween ─────────────────────────────────────────────────────────────
