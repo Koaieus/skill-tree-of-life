@@ -225,12 +225,13 @@ run_step() {  # run_step <label> <cmd...>; prints the verdict lines on red
       *" test:"*) unhealthy=$(grep -E '! collected [0-9]+ scripts but [0-9]+ reported|Ignoring script ' "$log") ;;
     esac
     if [ -z "$unhealthy" ]; then
+      grep -E '^class cache stale' "$log" | sed 's/^/    /'
       grep -E '✓' "$log" | tail -1 | sed -E 's/^(\[[^]]*\] )?/    /'
       rm -f "$log"
       return 0
     fi
     echo "✗ $label skipped test script(s) on the rebased tree (a parse error, or a stale class cache):"
-    echo "$unhealthy" | head -10 | sed -E 's/^ */    /'
+    echo "$unhealthy" | head -10 | sed -E 's/\x1b\[[0-9;]*m//g; s/^ */    /'
     echo "    (full output: $log)"
     return 1
   fi
@@ -263,6 +264,7 @@ fi
 # declarations with the cache (~0.1 s) and refreshes only on drift. Nothing
 # drifted: nothing extra is paid.
 moved=$(git -C "$main" diff --name-status -M "$base" "$sha" | awk -F'\t' '
+  $NF ~ /\.md$/ || $NF ~ /^(docs|\.[^\/]*)\// { next }
   $1 ~ /^R/ || ($1 == "M" && $2 ~ /\.uid$/) || ($1 == "A" && $2 ~ /\.import$/) { print $NF }')
 if [ -n "$moved" ]; then
   echo "  $(echo "$moved" | wc -l) moved / re-keyed / newly imported asset(s) since $(git -C "$main" rev-parse --short "$base") (e.g. $(echo "$moved" | head -1)) — refreshing the cache in $wt"

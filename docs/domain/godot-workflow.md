@@ -202,7 +202,9 @@ Three things `refresh` does not say:
 - **A landed rename leaves a fresh worktree's uid cache stale**: the new
   worktree copies main's `.godot/` as it was, so `check-shaders` cites the old
   path (`referenced non-existent resource`) until `mise run refresh` runs in
-  that worktree (#1801's retag, 4062c6ff).
+  that worktree (#1801's retag, 4062c6ff). `land` does this itself after its
+  rebase — on a moved asset, re-keyed `.uid` or new `.import` in the rebase's
+  range, or class_name drift (`ensure-class-cache --stale`).
 
 ## The look-alike that is NOT a stale cache: `mise run check` can miss a parse error*
 
@@ -394,7 +396,9 @@ var t: MyType = stored if is_instance_valid(stored) else null
 ## Worktrees
 
 `mise run worktree:new -- <issue|name>` / `worktree:ls` / `worktree:rm -- <fuzzy>`
-give an isolated checkout under `.worktrees/<slug>/`; the `warp` and `swarm`
+give an isolated checkout under the main checkout's `.worktrees/<slug>/`,
+branched from `master` wherever it is run from (a lead's bridge worktree
+included); the `warp` and `swarm`
 skills drive the cycle on top (swarm drones make their own worktree as their
 first action). Each worktree has its own gitignored `.godot/`, born as a
 **copy** of main's import and class caches (`.worktreeinclude` — Claude Code
