@@ -4,8 +4,8 @@ extends StatusDef
 
 ## Greed: a defender-side reaction to a landed hit
 ## ([method _on_payload_taken]: slices — G Greed doubles up to G stacks of
-## each debuff a hit lands and spends as many as the biggest used), plus Avarice — every stack
-## still held plants [member avarice_increase_per_stack] percent of `INCREASE`
+## each debuff a hit lands and spends as many as the biggest used), plus
+## Avarice — every stack still held plants [member avarice_increase_per_stack] percent of `INCREASE`
 ## on the host's `bounty`, the stat [LootSystem] scales a removed node's kill
 ## XP by. A node host raises that node's payout; an entity host (a core's
 ## status, read entity-wide) plants on the entity board, which folds under

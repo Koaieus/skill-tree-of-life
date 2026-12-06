@@ -335,7 +335,8 @@ viewer_id)`; nothing reads it with a viewer yet.
   stacks before the hit, each `debuff` def t the payload landed sₜ > 0 of
   (Greed included) gets min(G, sₜ) more, and the row spends min(G, max sₜ),
   integer-only. Greed landing on Greed therefore nets exactly what it lands,
-  and fifteen one-stack hits buy the same bonus as one fifteen-stack hit. The deltas apply after the last rider, as raw resolved stacks, so a
+  and fifteen one-stack hits buy the same bonus as one fifteen-stack hit.
+  The deltas apply after the last rider, as raw resolved stacks, so a
   row-reading rider reads the row without the bonus, a blocked or dudded
   rider adds nothing, and a Greed rider never primes its siblings (a row the
   payload created is never asked). Only the landing host is asked: entity
