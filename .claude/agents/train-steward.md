@@ -19,6 +19,7 @@ Rules:
 - Never spawn or message an agent. Never background a command. Never
   hand-edit the ledger; only `mise run whip -- <verb>`.
 - You make no judgement on code: verbs, a sum, a prompt file.
+- Never write the pinboard; you only read it.
 - Never write a file whose basename starts `REPORT`, `SUMMARY`, `FINDINGS`
   or `ANALYSIS` (any case).
 - Reliefs are unbounded: a relief never fails a train.

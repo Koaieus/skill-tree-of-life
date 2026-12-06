@@ -101,7 +101,8 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
    drone, reads a diff, runs `land` or the suite, or opens an issue body.
    Whip's laws 1–3 hold verbatim (nothing escalated overnight; no
    laundering). Since law 32 it does not read what a lead hands up
-   either: a fresh `train-steward` digests each event and runs its verbs,
+   either: a fresh `train-steward` digests each event and runs its verbs (the top never runs a verb the
+   steward owns),
    and the top acts on the steward's one line — it spawns and messages,
    it never reads a report or a prompt file.
 2. **The ledger is the shared state.** The whip ledger on disk
@@ -204,7 +205,7 @@ top session  (/swarm-train: trains, ledger, tick, relief, report)
    ends the top deletes the ones pending (owner, 2026-10-11: *"we can clear
    any unneeded"*). A refused delete is a `note` for the owner, never a
    retry; the stray fires into a finished ledger, reads the header and
-   stops — at most two such turns. **Before arming, the top checks the
+   stops, arming nothing — at most two such turns. **Before arming, the top checks the
    trigger tools exist** (`get_session`, `send_later`, `delete_trigger`,
    `get_trigger`, `list_events`) (a CLI session may lack the claude-code-remote
    server, 2026-10-11); without them the run is `/loop` self-paced — the
@@ -546,7 +547,7 @@ fork C's first half; the overlap between leads stays open there*)
     law 31), so the top never turns the owner's notes into prompt prose.
     Every lead and relief prompt names its path. A lead reads it before its
     first dispatch and again before each dispatch, and carries into each
-    brief the pins a drone needs; a lead never writes it — its channel up
+    brief the pins a drone needs; a lead never writes it, nor does the steward — a lead's channel up
     is its report and `SendMessage`. A pin added mid-run is followed by one
     `SendMessage` to each live lead: `new pin`. Leads read the file, so a
     relief and a later lead inherit every pin with no re-paste. The

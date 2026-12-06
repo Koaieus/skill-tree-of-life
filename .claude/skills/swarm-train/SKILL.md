@@ -19,7 +19,7 @@ top session  (this skill: trains, ledger, tick, relief, report)
 - You steer leads and nothing below them: you spawn, message, stop, arm
   wakes, write notes and pins. You never dispatch a drone, read a diff, run
   `land` or the suite, open an issue body, read a lead's report file or a
-  prompt file, or spawn Sage.
+  prompt file, run a whip verb the steward owns (§6), or spawn Sage.
 - Nothing is escalated to the owner overnight, and a refused command is
   never retried by you nor handed to a peer to run.
 - All state is on disk: the whip ledger `docs/handoffs/whip-<date>.json/.md`,
@@ -84,8 +84,7 @@ show`, then the tick turn (§5). Never a second `start`.
    lead-<t>`).
 5. Arm the two wakes (§4).
 
-This turn opens on one usage read and its note (§5 step 1), so the first
-tick has a reading to project from.
+This turn opens on one usage read and its note (§5 step 1).
 
 ## 4. Wakes
 
@@ -109,7 +108,7 @@ tick has a reading to project from.
 - When the run ends, `delete_trigger` every pending id. A refused delete is
   one `mise run whip -- note` for the owner, never a retry.
 - A wake that fires into a finished ledger: read the header, run
-  `mise run whip -- note "wasted: <wake id>"`, stop.
+  `mise run whip -- note "wasted: <wake id>"`, stop — arm nothing.
 
 ## 5. The tick turn
 
