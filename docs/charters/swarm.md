@@ -95,6 +95,13 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
 
 **Sizing and the lead's budget**
 
+37. **A unit's size is re-measured before it is split.** Before the lead
+    splits a unit or counts it large, it re-runs the issue's own count or
+    grep once — the issue's estimate was written against an older `master`
+    and may be stale (a planned split of "~101 sites" was 26; Ready issues
+    had already landed). A drone's `stale spec` in `NOTES:` is the signal to
+    re-run the counts of the rest of the same hub before dispatching from
+    it. One command, not a judgement.
 4. **Workers: 2–5, never ten.** Prefer landing four issues to starting
    twelve. Cluster by shared context first (one drone, several units, hot
    context), partition by file second; fewer drones wins. **Train mode**
@@ -186,7 +193,10 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     only after `test:dir` is green; in the background, then END YOUR TURN
     (the harness resumes you on exit); report its verdict line* — else
     "never the full suite" (train mode swaps the middle clause for the
-    foreground run, law 32). Nothing the issue already says, nothing the
+    foreground run, law 32). The second brief of a collision pair — two
+    units touching the same file in sequence — names the first's landed
+    sha. The *Worktree* line (law 38) names the absolute repo root.
+    Nothing the issue already says, nothing the
     drone already carries — and **the skill itself holds the digest of
     what a drone carries plus the report shape it returns, so the lead
     never opens `.claude/agents/drone.md`** (owner, 2026-09-27: "if you
@@ -262,6 +272,19 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     targeted at different parts while most is the same". It saves the lead's
     output tokens and keeps the parts consistent; the drones' read cost is
     unchanged.
+
+38. **A drone's worktree is cut from the repo root, from `master`'s tip.**
+    `mise run worktree:new` branches from the HEAD of the checkout it runs
+    in and nests under that checkout's `.worktrees/`, and a lead's cwd — a
+    train's bridge worktree, pinned at the run's start — is not the repo
+    root; drones inherit it. So the brief names the absolute repo root to
+    run `worktree:new` from, and the drone confirms before its first edit
+    that the `master` tip the brief names is an ancestor of its branch
+    (`merge-base --is-ancestor`, so a sibling landing in between is no
+    false alarm), resetting its empty branch to `master` if not (the
+    brief's *Worktree* line). **Why:** 2026-11-12, three of six drones nested their
+    worktrees under the bridge, one branched a day behind `master`, one got
+    a doubled `wt-wt-` prefix.
 
 31. **Retired 2026-10-12: whip relay mode** (#1578; ADR 0056,
     `docs/adr/0056-overnight-runs-are-one-session-over-a-subagent-tree.md`). It swapped the lead's three
@@ -388,8 +411,13 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     agent (law 12): `BRANCH: <slug>` · `FILES: <paths touched>` · `TESTS:
     <what ran, what is green>` · `DID: <one line>` · `COST: ctx <k>, calls
     <n>, exchanges <n>` · `NOTES: <follow-ups, poison: lines, Sage approved
-    N exchanges, PULL>`. `COST:` (ctx, calls, exchanges) is the drone's own count, so the lead can judge resume vs retire and tier the next brief without waiting for `agent-cost` (owner, 2026-09-17: "drone must report ctx size or tool call count if known in report. Helps judge"); a wall of text is a
-    drone-contract violation, not something to summarise.
+    N exchanges, PULL>`. `COST:` (ctx, calls, exchanges) is the drone's own count, so the lead can judge resume vs retire without waiting for `agent-cost` (owner, 2026-09-17: "drone must report ctx size or tool call count if known in report. Helps judge"); a wall of text is a
+    drone-contract violation, not something to summarise. `COST:` runs 2–3×
+    under the priced count (three drones, 2026-11-12: ~41 / ~63 / ~57
+    self-reported against 133 / 120 / 118 priced), so it is a resume-vs-retire
+    hint only: sizing the next unit and setting a brief's HARD stop read the
+    ledger's priced `calls` / `ctx` columns (`ledger -- show`), never the
+    report's line.
 18. **Per report: fence, content, tests — then branch.** Land it; fix a
     one-liner yourself then land; resume the drone with a sharp diagnosis;
     pull it — a `PULL` or a fork, back to `Needs design` per law 8 (`mise
@@ -399,21 +427,58 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     <n> --body-file <file>` — and serve the rest of the swarm.
 19. **"Pre-existing failure" is a claim.** Check against a real `master` run
     (`mise run test:one -- <script>` in the main checkout) before landing
-    over it.
+    over it. The same check runs when the lead's own `land` goes red on a
+    test outside the unit's files: run that test on `master` first — it is
+    either master's own breakage (an earlier land, a host quirk) or a
+    reach the unit's `test:dir` did not cover, and the two are handled
+    differently (law 36).
 20. **`mise run land -- <branch> [--closes <n>]` is the only way onto
     master.** Serial by `flock`; rebases in the worktree; `check` +
     `test:dir`; `--closes` only on the final branch of a multi-unit issue.
     A non-zero is handed back to the drone once; twice is a stop. Its
     verdict is the exit code or a `LANDED` / `✗` line — a filter on its
-    output must match both (`grep -E 'LANDED|✗|ERROR'`), never success alone.
-21. **The full suite runs once per train**, after every branch of the batch
+    output must match both (`grep -E 'LANDED|✗|ERROR'`), never success
+    alone. A green `land` prints only each step's last `✓` line, so a test
+    file that failed to parse and was skipped is invisible in it; the
+    gate's run-health line catches it (law 22). **A red `check` on a stale class cache is not the
+    drone's strike.** When the rebase brought in a `class_name` or a
+    renamed asset a sibling landed — the red reads `Could not find type`,
+    `Could not find base class`, `Identifier "<X>" not declared`, `Could
+    not resolve external class member`, `Failed to load script` or
+    `non-existent resource` — the lead runs `mise run refresh` in the
+    drone's worktree (a red land leaves that worktree rebased; `refresh`
+    may print "nothing changed" and still fix it), run like the gate
+    (law 21: backgrounded standalone, foreground with `timeout: 600000` in
+    train mode), and lands again; only a second red after that refresh
+    counts.
+21. **The full suite runs once per train** (plus law 36's after-land run
+    for a contract-changing unit), after every branch of the batch
     is fast-forwarded, and only when the batch is runtime-observable
     (`.gd`/`.tscn` changed) — `check` for a scripts-only batch, nothing for
     docs. Red train → bisect by `test:dir` on merge points.
-22. **After a new `class_name` lands, compare script counts** across the
-    train's suite run — a missing or unstaged `.uid` is a test that silently
-    never ran, and no cache predicate sees it. The cache needs no hand
-    `refresh`: `mise run test*` refreshes it itself on `class_name` drift.
+22. **Every suite verdict is read with its run-health line**: `! collected
+    <N> scripts but <M> reported` is a red gate, always — a test file that
+    failed to parse (or a missing or unstaged `.uid`) is a test that
+    silently never ran, `check` does not see it, and no cache predicate
+    does. A unit that renames across the tree or lints it gets that line
+    asked for in its brief's suite clause (*report the collected and
+    reported script counts*), since a rename is what makes a local collide
+    with a member. The test cache needs no hand `refresh`: `mise run test*`
+    refreshes it itself on `class_name` drift (`land`'s `check` does not —
+    law 20).
+36. **A unit that changes a contract gets the full suite right after its
+    land**, before the next unit lands: a report whose `DID:` changes a
+    widely-called signature, a default or constant, an ordering, or an
+    eligibility or guard rule. `land`'s `test:dir` covers only the touched
+    directories, and the tests such a change breaks live elsewhere — found
+    later, they surface under the next unit's land as its failure. The
+    suite is the gate's command (law 21; foreground in train mode), run
+    once at that point; the train's gate still runs at the end. A red there
+    is the unit's: re-point the characterization tests, don't delete them.
+    **Why:** two trains (2026-10-17, 2026-11-05) landed a signature change
+    and a new guard green on `test:dir`; three and one tests outside broke,
+    one a silent parse skip, and two more units landed on top before the
+    train gate found them.
 23. **`Closes` fires on push** (`git -C <repo> push origin master`). Then
     `mise gh-project -- hygiene --fix` once,
     which derives every hub. A blocked unit goes back to `ready` with a
@@ -425,9 +490,11 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
 
 **Teardown and hygiene**
 
-25. **Tear down only a drone that has reported and will not be resumed**;
-    `worktree:rm` then `branch -d` (never `-D` until you know why `-d`
-    refused). A stray worktree found at orientation (`.claude/worktrees/`
+25. **Tear down only a drone that has reported and will not be resumed,
+    and never ahead of its land if it will land**; `worktree:rm` then
+    `branch -d` (never `-D` until you know why `-d` refused). A branch
+    whose worktree is gone lands from a cold detached tree that is red on
+    every class. A stray worktree found at orientation (`.claude/worktrees/`
     included) is deleted, not carried as an owner question, once its branch
     is merged or nothing in it is worth mining — owner, 2026-10-01:
     "worktrees if merged or nothing of value left to mine from -> always
@@ -435,7 +502,14 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
 26. **Always `git -C`**, never a bare `git` after a `cd`; explicit-path
     `git add`; `checkout -- .` a worktree that cold-imported before
     rebasing; re-read `master` before concluding a merge misbehaved — it
-    moves under you.
+    moves under you. A conflict the lead resolves by hand in a shared
+    `.tres` (a serial lane's pool) is checked block by block: each
+    `[sub_resource]` is whole after the resolve, since a hunk whose
+    trailing lines are common context drops them from one side when ours
+    and theirs are concatenated. A branch cut from another unit's unlanded
+    head is moved with `git -C <wt> rebase --onto master <old-base>` once
+    that unit lands, or `land` replays the other unit's commits and
+    conflicts.
 35. **The lead sweeps its run's worktrees before its final report.**
     `mise run worktree:ls`, then per worktree the law 24 check (`log
     master..HEAD` + `status --porcelain`). **Its own** — a branch one of
@@ -525,6 +599,9 @@ The laws cite these by name; the skill carries each verbatim.
 
   ```
   Unit: #<n> (hub #<h>). Branch from master tip <sha>.
+  Worktree: `(cd <absolute repo root> && mise run worktree:new -- <slug>)`, never from your cwd;
+    before your first edit `git -C <worktree> merge-base --is-ancestor <sha> HEAD` must
+    succeed — if not, `git -C <worktree> reset --hard master` (nothing committed yet).
   Fence (yours alone): <paths — including every scene / board that references the changed system>
   Seams this run: <who owns what, each seam's sha>
   Tier: <opus|sonnet>
@@ -542,18 +619,23 @@ The laws cite these by name; the skill carries each verbatim.
     | the full suite: once, only after `test:dir` is green; in the background, then
       END YOUR TURN (the harness resumes you on exit); report its verdict line.
       # train mode: the middle clause becomes "in the foreground, timeout 600000"
+    # a tree-wide rename or lint unit adds: "report the collected and reported script counts"
   Trap list: <peer's list verbatim, unverified items marked as questions>   # only if one was asked for
   ```
 
   Train mode appends law 32's three final acts after it.
 - **Report shape tail** (law 17): six lines; a `PULL` or a stuck stop
   rides in `NOTES:`.
-- **The gate** (law 21): `mise run test` with `run_in_background: true`,
-  then end the turn (train mode: foreground, `timeout: 600000`).
+- **The gate** (law 21, and law 36's after-land suite): `mise run test`
+  with `run_in_background: true`, then end the turn (train mode:
+  foreground, `timeout: 600000`); its verdict read with `grep -E 'failing
+  ·|! collected|ERROR task'`.
+- **Stale-cache land red** (law 20): `(cd <worktree> && mise run refresh)`,
+  then `mise run land -- <branch> [--closes <n>]` again.
 - **Worktrees** (laws 25, 35): list with `mise run worktree:ls`; check
   each with `git -C <path> log master..HEAD` + `status --porcelain`
   before removing it (a stray too); remove with `mise run worktree:rm --
-  <slug>` then `git branch -d <slug>`.
+  <slug>` then `git -C <repo> branch -d <slug>`.
 
 ## Frontmatter
 
@@ -608,6 +690,16 @@ this at wave size 1; `relief` takes a running swarm over.*
 | 2026-10-16 | train-mode lead, session 153e4757 | draining lead cut off by a session-limit 429, resumed by the top's bare `continue`, dispatched four units the relief already held rows for; two duplicate branches deleted, one relief drone duplicated landed work | 34 |
 | 2026-10-17 | owner | a lead at 106k with 4 drones in flight asked for relief under the old ceiling(model) − 15k × in-flight, relief 50k below; owner: "leads don't do *that* much, they should just stop adding new ones when over 150k. this one here flagged for relief nowhere near" → one 150k line, no deduction, no margin | 6, 32 |
 | 2026-10-16 | run end, ledger | DONE 19/21 with "8 worktree(s) still open"; six `.claude/worktrees/agent-*` and two `.worktrees/wt-*` still listed the next morning | 35 |
+| 2026-10-17 | train b | a signature + ordering change landed green on `test:dir`; three tests outside broke (one a silent parse skip), found by the train gate after two more lands | 36 |
+| 2026-10-17 | three runs | splits sized from a stale issue estimate: "~101 sites" was 26, a spec's grep proof was half-landed, five of seven Ready issues had already landed | 37 |
+| 2026-10-19 → 2026-11-19 | six runs | `land`'s `check` red on a stale worktree class cache after a sibling's new `class_name` or renamed asset (RollPass, StackTerm, FoldReducer ×4, HitQueue, TerrainSettle — 84 errors, EdgeGoOff ×2); `refresh` in the worktree then a re-land went green every time | 20 |
+| 2026-10-20 | serial addon lane | hand-resolved 3-way `.tres` hunks whose trailing lines were common context lost them from one side | 26 |
+| 2026-10-20 | lead | `worktree:rm` succeeded, `branch -d` refused, `land` fell back to a cold detached tree, red on every class | 25 |
+| 2026-10-21, 2026-11-22 | two trains | a test file with a parse error passed `check` and `land`'s `test:dir`; only the gate's `! collected … reported` line (841 vs 842; 918 vs 917) exposed it | 20, 22 |
+| 2026-11-05 | train c | a new guard broke an integration fixture outside the land's `test:dir`, surfacing as the next unit's failure; a host gamepad broke camera tests on master for two lands | 19, 36 |
+| 2026-11-12 | relief-a-2 | drones inherited the bridge worktree cwd: three nested worktrees, one branched a day behind `master`, a `wt-wt-` prefix | 38 |
+| 2026-11-12 | relief-a-2 | drone `COST:` lines ran 2–3× under priced (41/133, 63/120, 57/118) | 17 |
+| 2026-11-19 | train | a docs/look branch cut from an unlanded core's head replayed the core's commits on land | 26 |
 | 2026-10-08 | owner | 100+ parked issues filed by leads under the "not a one-liner → issue" bar → follow-ups ride one sweep drone, filing is the last resort | 28 |
 
 ## What the skill must not contain
@@ -649,9 +741,34 @@ this at wave size 1; `relief` takes a running swarm over.*
   file or the cap — then the nap moves to `Monitor`, a redesign through
   swarm-train's charter.
 
+- **`land` and `worktree:new` mechanise three laws' workarounds** (named
+  2026-12-06, not made in the fold pass): `land` refreshing the worktree's
+  class cache after its rebase when the rebase brought in a `class_name`
+  (as `test*` does) retires law 20's stale-cache clause; `land` failing on
+  `Ignoring script` or a `! collected … reported` mismatch lets a
+  parse-skipped test file stop at its own land instead of law 22's gate; `worktree:new` defaulting its base to `master`
+  and its directory to the main checkout's `.worktrees/` whatever the cwd
+  shrinks law 38 to nothing. Revisit each law when its tool change lands.
+
 ## Fold digest — board `swarm — skill feedback board`
 
 - 2026-10-03 · `gotcha` lead idle 5 h on dead drones → rejected as a lead-side disk check (a waiting lead has no turn); corpus row (law 24); the no-wake question → open follow-up
 - 2026-10-08 · `autopsy` 100+ parked issues → law 28 (a517124); corpus row
 - 2026-10-16 · `autopsy` draining lead dispatched after a cut-off-and-`continue` → law 34 (a `## Draining` ledger section written before `relief now`, read before any dispatch); corpus row
 - 2026-10-17 · `friction` 8 worktrees open at run end → law 35 (the lead sweeps its own rows' worktrees before its final report; the report counts what is left); corpus row
+- 2026-10-17 · `law-candidate` signature/ordering change broke tests outside `test:dir` → law 36 (full suite right after a contract-changing unit's land); corpus row
+- 2026-10-17 · `friction` splits sized from stale estimates → law 37 (re-run the issue's count before a split; `stale spec` re-sizes the hub); corpus row
+- 2026-10-19 · `gotcha` land red after renamed asset / new class_name → law 20 (refresh the rebased worktree, re-land, not the drone's strike); `land` fix → open follow-up
+- 2026-10-20 · `gotcha` stale class cache ×3 + hand-resolved `.tres` hunks → law 20; law 26 (check each `[sub_resource]` whole); corpus rows
+- 2026-10-20 · `gotcha` class_name red + native `.so` + cold detached tree → law 20; native half rejected (`land` now rebuilds the solver when native/ moved and copies `native/bin`); cold tree → law 25 (never tear down ahead of the land)
+- 2026-10-21 · `gotcha` parse error past `check`, caught by script counts → law 22 (every verdict's `! collected` line is red; rename/lint briefs ask for the counts)
+- 2026-11-05 · `gotcha` land red on an unrelated test → law 19 (run it on master first); law 36; corpus row
+- 2026-11-08 · `gotcha` FoldReducer ×4 stale cache → law 20; corpus row
+- 2026-11-11 · `friction` HitQueue stale cache → law 20
+- 2026-11-11 · `gotcha` TerrainSettle stale cache (84 errors) → law 20; corpus row
+- 2026-11-12 · `gotcha` drones inherit the bridge cwd → law 38 + the brief's *Worktree* line; `worktree:new` fix → open follow-up
+- 2026-11-12 · `friction` COST lines 2–3× under priced → law 17 (size and cap from the ledger); the skipped `SendMessage` final act → moved to swarm-train's board (its law 4)
+- 2026-11-12 · `gotcha` `worktree:new` branches from the caller's HEAD → law 38; tool fix → open follow-up
+- 2026-11-19 · `gotcha` EdgeGoOff stale cache + stacked branch replay → law 20; law 26 (`rebase --onto master <old-base>`)
+- 2026-11-22 · `friction` land passed a parse-error test file → law 22 (the gate's `! collected` line is red; a green `land` cannot show it, law 20); `land` fix → open follow-up; the dead `SendMessage` act → moved to swarm-train's board
+- 2026-12-05 · `friction` drones never send act (2); nap loop auto-backgrounded at 600 s → moved to swarm-train's board (laws 4, 23 own the final acts and the nap)
