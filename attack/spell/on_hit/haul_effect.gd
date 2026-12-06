@@ -11,7 +11,7 @@ extends SpellOnHitEffect
 ## [br]• for each cargo piece (P, d, n), clears n of d off P with one
 ## [CureInstance] per source (a core's entity pile first, as [CureEffect]);
 ## [br]• lands one [member StatusInstance.raw] [StatusInstance] per d on Q
-## with the summed n — one hit key, so one Greed payload ([method StatusDef._on_payload_taken]) doubles them all.
+## with the summed n — one hit key, so one Greed payload ([method StatusDef._on_payload_taken]) slices them all.
 ## Nothing moves twice: the counts are decided here and land verbatim.
 
 ## The [RetractFront] whose state this reads and writes.

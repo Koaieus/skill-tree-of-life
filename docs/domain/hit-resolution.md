@@ -522,7 +522,8 @@ as `FLAG_GATED`); picks the host (the entity iff the node is its owner's cracked
 attacker's `<id>_stacks_per_hit` over the authored power on the read node's
 slice, adds `stack_terms`, multiplies by `abs(crit_multiplier)` and
 `stack_scale`, rounds half-up to a whole count; zeroes it if the host blocks
-the status; doubles it if the host's Greed arms; then `apply_status`. All of
+the status; then `apply_status`. Greed's slices land after, once per payload
+(`StatusDef._on_payload_taken`). All of
 that is decided once on the authority (`power_resolved`), and a rebuilt hit
 lands the recorded power.
 
@@ -532,9 +533,9 @@ element's own terrain def diverts into
 `NodeCombat.add_terrain(element, round_half_up(power))` and never reaches
 `StatusHost` (no row, camp, applier or `_may_host`; unallocated nodes take
 it). Everything above the divert (the gate, the fold, crit and `stack_scale`) runs
-as for any status; `*_resistance` does not filter it. Greed neither doubles nor
-spends on it: `_greed_arms` asks for a `debuff` tag, and the Heat, Cold and
-Charge defs carry none, so it answers false before `greed_arm` is asked
+as for any status; `*_resistance` does not filter it. Greed neither slices nor
+spends on it: its payload hook reads only `debuff`-tagged defs, and the Heat,
+Cold and Charge defs carry none
 (`test_greed_landing.gd`). A head's own Heat, Cold or Charge rider lands in
 stage one, through this same `land_on`, and is `staged`. A gather copy's
 terrain never reaches `land_on`: the gather adds ceil(r × s) of the head's

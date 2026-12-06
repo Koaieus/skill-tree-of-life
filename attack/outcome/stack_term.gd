@@ -5,7 +5,7 @@ extends Resource
 
 ## An extra the stacks a status rider lands gain at land time, added to the
 ## folded `stacks_per_hit` before crit, `stack_scale`, and rounding
-## ([method StatusInstance.land_on]); Greed's ×2 arrives later as a payload
+## ([method StatusInstance.land_on]); Greed's slices arrive later as a payload
 ## delta ([method StatusDef._on_payload_taken]). Evaluated against the world the status
 ## lands in — a shadow mid-resolve, the live world on a real landing — and never
 ## again: a rebuilt [AttackRecord] hit is [member StatusInstance.power_resolved].
