@@ -120,3 +120,14 @@ func test_only_the_hover_owner_takes_a_click() -> void:
 	_b._on_pick_input_event(null, _press(at), 0)
 	assert_signal_emit_count(_a, "left_clicked", 1, "the owner takes the click")
 	assert_signal_emit_count(_b, "left_clicked", 0, "an overlapped non-owner does not")
+
+
+func test_set_pointer_hover_hands_over_and_leaves_exactly_one_owner() -> void:
+	watch_signals(_a)
+	_a.set_pointer_hover(true)
+	_b.set_pointer_hover(true)
+	assert_signal_emitted_with_parameters(_a, "hover_changed", [false])
+	assert_false(_a.is_mouse_hovered())
+	assert_true(_b.is_mouse_hovered())
+	_b.set_pointer_hover(false)
+	assert_false(_b.is_mouse_hovered())

@@ -29,6 +29,7 @@ var _hovered: SkillNode = null
 ## (Re)builds the fan under [param world_canvas_parent] — any node inside the
 ## world's SubViewport — bound to [param graph]. A previous mount is retired.
 func mount(world_canvas_parent: Node, graph: Graph) -> TooltipFan:
+	_release_node()
 	_hovered = null
 	if _layer != null and is_instance_valid(_layer):
 		_layer.queue_free()
@@ -54,7 +55,6 @@ func hover(node: SkillNode) -> void:
 		return
 	if node == _hovered or fan == null or not is_instance_valid(fan):
 		return
-	_release_node()
 	_hovered = node
 	node.set_pointer_hover(true)
 	fan.show_for(node)

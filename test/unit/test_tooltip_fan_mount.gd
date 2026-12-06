@@ -135,6 +135,7 @@ func test_remount_replaces_the_fan() -> void:
 	_mount.mount(_viewport, _graph)
 	assert_ne(_mount.fan, old, "a rebuild mounts a fresh fan")
 	assert_true(old.get_parent().is_queued_for_deletion(), "the old fan's layer is retired")
+	assert_false(_rich.is_mouse_hovered(), "a rebuild releases the node hover")
 
 
 func test_hover_takes_the_nodes_pointer_hover_and_unhover_releases_it() -> void:
@@ -151,15 +152,4 @@ func test_hover_takes_the_nodes_pointer_hover_and_unhover_releases_it() -> void:
 	assert_false(_rich.is_mouse_hovered(), "exactly one hovered node")
 	_mount.unhover()
 	assert_signal_emitted_with_parameters(_bare, "hover_changed", [false])
-	assert_false(_bare.is_mouse_hovered())
-
-
-func test_set_pointer_hover_hands_over_from_the_previous_owner() -> void:
-	if _mount == null:
-		return
-	_rich.set_pointer_hover(true)
-	_bare.set_pointer_hover(true)
-	assert_false(_rich.is_mouse_hovered())
-	assert_true(_bare.is_mouse_hovered())
-	_bare.set_pointer_hover(false)
 	assert_false(_bare.is_mouse_hovered())
