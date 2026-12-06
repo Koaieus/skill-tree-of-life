@@ -74,11 +74,29 @@ var _topology_dirty: bool = true
 		spatial_cell_px = value
 		_spatial_dirty = true
 
-@export var readout_policy: ReadoutPolicy
+## The board's on-node readout policy (docs/domain/node-readouts.md). May be
+## null: [method get_readout_policy] then hands out an all-AUTO fallback.
+## Assigning it emits [signal readout_policy_changed] so live gates rebind.
+@export var readout_policy: ReadoutPolicy:
+	set(value):
+		if readout_policy == value:
+			return
+		readout_policy = value
+		readout_policy_changed.emit()
+
+# The all-AUTO stand-in for a null export, created on first ask. Never written
+# into the export: Graph is @tool, so a saved graph scene would bake it in.
+var _fallback_readout_policy: ReadoutPolicy
 
 
+## The one policy every readout on this board reads — the authored export, or
+## the same lazily created all-AUTO fallback on every call.
 func get_readout_policy() -> ReadoutPolicy:
-	return ReadoutPolicy.new()
+	if readout_policy != null:
+		return readout_policy
+	if _fallback_readout_policy == null:
+		_fallback_readout_policy = ReadoutPolicy.new()
+	return _fallback_readout_policy
 
 # Spatial index over SkillNode centres, beside the adjacency cache and dirtied
 # by the same container hooks. Never rebuilds in play (allocation adds or

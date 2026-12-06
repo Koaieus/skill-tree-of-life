@@ -782,6 +782,13 @@ func _refresh_core_health_bar(_is_core: bool) -> void:
 	core_health_bar.visible = (revealed or lantern_lit) and _is_core
 
 
+## Whether this node wears its revealed look: [member revealed], or lit by a
+## lantern ([member lantern_lit]). The fog rule for readable detail — the core
+## bar, the Catalyst, every on-node readout ([ReadoutGate]) — reads this.
+func is_look_revealed() -> bool:
+	return revealed or lantern_lit
+
+
 ## Mirror the `sensed` flag onto the visual stack. Three things shift:
 ## NodeVisualsComposite switches to its archetype-only outline draw
 ## (SensedOutline), the SkillNode is promoted above the fog overlay's z
@@ -794,7 +801,7 @@ func _apply_sensed_state() -> void:
 		return
 	# A lantern-lit node wears its revealed look; the flags themselves stay put.
 	var look_sensed := sensed and not lantern_lit
-	var look_revealed := revealed or lantern_lit
+	var look_revealed := is_look_revealed()
 	if _node_visuals != null:
 		_node_visuals.sensed = look_sensed
 		# Half of the core look's gate. `sensed` hides the whole
