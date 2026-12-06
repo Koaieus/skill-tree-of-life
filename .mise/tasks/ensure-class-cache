@@ -1,12 +1,37 @@
 #!/usr/bin/env bash
-#MISE description="Run `godot --headless --import` once when .godot has no class cache (a fresh clone), so check/lint don't fail on \"Identifier not declared\"; a no-op otherwise. `mise run ensure-class-cache`"
+#MISE description="Run `godot --headless --import` once when .godot has no class cache (a fresh clone), so check/lint don't fail on \"Identifier not declared\"; a no-op otherwise. `--stale` also runs `mise run refresh` when the cache disagrees with the tree's class_name declarations. `mise run ensure-class-cache [-- --stale]`"
+#
+# Bare (as `lint`'s dependency): only the missing-cache case. `lint` runs its
+# dependencies in parallel, so a refresh here would race check-shaders — the
+# drift refresh is opt-in, for a caller that runs this serially before check.
+# Drift is `class_cache_drift` from the test task (the same predicate
+# `mise run test*` refreshes on): one tree walk, ~0.1 s, no godot.
 set -uo pipefail
 cd "${MISE_PROJECT_ROOT:-$(git rev-parse --show-toplevel)}"
-[ -f .godot/global_script_class_cache.cfg ] && exit 0
-echo "no class cache (fresh clone?) — running \`godot --headless --import\` first; this takes a while once…"
-godot --headless --import >/dev/null 2>&1
+stale=0
+[ "${1:-}" = "--stale" ] && stale=1
 if [ ! -f .godot/global_script_class_cache.cfg ]; then
-  echo "✗ godot --headless --import did not produce a class cache — \`mise run doctor\`" >&2
-  exit 1
+  echo "no class cache (fresh clone?) — running \`godot --headless --import\` first; this takes a while once…"
+  godot --headless --import >/dev/null 2>&1
+  if [ ! -f .godot/global_script_class_cache.cfg ]; then
+    echo "✗ godot --headless --import did not produce a class cache — \`mise run doctor\`" >&2
+    exit 1
+  fi
+  echo "✓ class cache built"
+  exit 0
 fi
-echo "✓ class cache built"
+[ "$stale" -eq 1 ] || exit 0
+drift=$(python3 - <<'EOF'
+import importlib.machinery, importlib.util
+loader = importlib.machinery.SourceFileLoader("test_task", ".mise/tasks/test")
+spec = importlib.util.spec_from_loader("test_task", loader)
+t = importlib.util.module_from_spec(spec); spec.loader.exec_module(t)
+print("\n".join(t.class_cache_drift(".")))
+EOF
+) || { echo "✗ could not compute class-cache drift" >&2; exit 1; }
+if [ -z "$drift" ]; then
+  echo "✓ class cache current"
+  exit 0
+fi
+echo "class cache stale ($(printf '%s\n' "$drift" | wc -l) class_name pair(s) differ, e.g. $(printf '%s\n' "$drift" | head -1)) — refreshing…"
+mise run refresh

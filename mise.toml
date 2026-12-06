@@ -300,7 +300,7 @@ exec "${MISE_PROJECT_ROOT:-.}/.mise/tasks/test-timings"
 '''
 
 [tasks."worktree:new"]
-description = "Create a worktree: `mise run worktree:new -- 86` (issue number, fetches title) or `mise run worktree:new -- my-topic` (free text). Warms the class cache and runs `check` after, so the worktree lands ready to edit; pass `--no-warm` (or set NO_WARM=1, anywhere after the issue/name arg) to skip both."
+description = "Create a worktree under the main checkout's .worktrees/, branched from master (from wherever it is run): `mise run worktree:new -- 86` (issue number, fetches title) or `mise run worktree:new -- my-topic` (free text). Warms the class cache and runs `check` after, so the worktree lands ready to edit; pass `--no-warm` (or set NO_WARM=1, anywhere after the issue/name arg) to skip both."
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
@@ -317,20 +317,28 @@ if [ -n "${NO_WARM:-}" ]; then
 fi
 slugify() { echo "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9]+/-/g; s/^-+|-+$//g' | cut -c1-40; }
 
+# Always under the MAIN checkout's .worktrees/ and cut from master's tip, even
+# when invoked from inside another worktree (a lead's bridge): the common git
+# dir's parent is the primary worktree. Every relative path below is main's.
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+main=$(dirname "$common")
+cd "$main"
+
 if [[ "$arg" =~ ^[0-9]+$ ]]; then
   title=$(gh issue view "$arg" --json title -q .title)
   slug="issue-${arg}-$(slugify "$title")"
 else
-  slug="wt-$(slugify "$arg")"
+  # A name passed back in with its prefix (`wt-foo`) keeps one prefix.
+  slug="wt-$(slugify "$arg" | sed -E 's/^(wt-)+//')"
 fi
 
-dir=".worktrees/${slug}"
+dir="$main/.worktrees/${slug}"
 if [ -e "$dir" ]; then
   echo "✗ worktree already exists: $dir"
   exit 1
 fi
 
-git worktree add "$dir" -b "$slug"
+git worktree add "$dir" -b "$slug" master
 
 # Seed the gitignored files a worktree needs — `.worktreeinclude`, the same
 # list Claude Code copies into the agent worktrees it makes itself. Chiefly

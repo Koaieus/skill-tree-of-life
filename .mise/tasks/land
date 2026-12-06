@@ -13,6 +13,8 @@
 #      in the main checkout;
 #   4. when native/ inputs differ between the branch point and the rebased tip,
 #      `mise run native:build` in that tree first (submodule inited if empty);
+#      then a class-cache refresh in that tree when the rebase brought in a
+#      moved asset or a class_name the cache lacks (zero cost otherwise);
 #      then `mise run check` always, plus `mise run test:dir` for every
 #      test/unit/<dir>/ the branch touches (test files directly, or by the
 #      top-level dir of a non-test file when test/unit/<dir>/ exists) — a
@@ -37,7 +39,8 @@
 # Non-zero, reason on stdout, on: main checkout dirty in a file the branch
 # also touches / off-master main checkout, missing
 # branch, rebase conflict (aborted, conflicting files listed), red check or
-# test:dir (verdict lines printed), a non-ff. Never runs the full suite, never
+# test:dir (verdict lines printed), a test step that skipped a script (its
+# `! collected N but M reported` / `Ignoring script` lines printed), a non-ff. Never runs the full suite, never
 # pushes — both stay with the lead at the train gate.
 set -uo pipefail
 
@@ -214,9 +217,22 @@ run_step() {  # run_step <label> <cmd...>; prints the verdict lines on red
   log=$(mktemp)
   echo "  $label …"
   if (cd "$wt" && "$@") >"$log" 2>&1; then
-    grep -E '✓' "$log" | tail -1 | sed -E 's/^(\[[^]]*\] )?/    /'
-    rm -f "$log"
-    return 0
+    # A test step can exit 0 with a script that never ran (a parse error makes
+    # GUT skip the file): its own health line, or an `Ignoring script` alarm,
+    # is red here.
+    local unhealthy=""
+    case "$label" in
+      *" test:"*) unhealthy=$(grep -E '! collected [0-9]+ scripts but [0-9]+ reported|Ignoring script ' "$log") ;;
+    esac
+    if [ -z "$unhealthy" ]; then
+      grep -E '✓' "$log" | tail -1 | sed -E 's/^(\[[^]]*\] )?/    /'
+      rm -f "$log"
+      return 0
+    fi
+    echo "✗ $label skipped test script(s) on the rebased tree (a parse error, or a stale class cache):"
+    echo "$unhealthy" | head -10 | sed -E 's/^ */    /'
+    echo "    (full output: $log)"
+    return 1
   fi
   echo "✗ $label is red on the rebased tree:"
   # The verdict + failure block the task printed, minus Godot's exit trailer.
@@ -237,6 +253,27 @@ if [ -n "$native_changed" ]; then
       || fail "could not init native/godot-cpp in $wt (git submodule update --init --reference $main/native/godot-cpp native/godot-cpp)"
   fi
   run_step "mise run native:build" mise run native:build || exit 1
+fi
+
+# --- 4d. a stale class/import cache is refreshed, not trusted --------------
+# The worktree's .godot/ was warmed at the branch point; the rebase can bring
+# in what it never saw. A moved asset (rename), a re-keyed .uid or a newly
+# imported asset is invisible to the class_name predicate, so the diff decides
+# those; otherwise `ensure-class-cache --stale` compares the tree's class_name
+# declarations with the cache (~0.1 s) and refreshes only on drift. Nothing
+# drifted: nothing extra is paid.
+moved=$(git -C "$main" diff --name-status -M "$base" "$sha" | awk -F'\t' '
+  $1 ~ /^R/ || ($1 == "M" && $2 ~ /\.uid$/) || ($1 == "A" && $2 ~ /\.import$/) { print $NF }')
+if [ -n "$moved" ]; then
+  echo "  $(echo "$moved" | wc -l) moved / re-keyed / newly imported asset(s) since $(git -C "$main" rev-parse --short "$base") (e.g. $(echo "$moved" | head -1)) — refreshing the cache in $wt"
+  run_step "mise run refresh" mise run refresh || exit 1
+else
+  run_step "mise run ensure-class-cache -- --stale" mise run ensure-class-cache -- --stale || exit 1
+fi
+reser=$(git -C "$wt" status --porcelain --untracked-files=no)
+if [ -n "$reser" ]; then
+  echo "  ⚠ the refresh re-serialised tracked file(s) in $wt — the ladder below tests them, not $(git -C "$main" rev-parse --short "$sha") as committed; discard or commit them before re-landing:"
+  echo "$reser" | head -10 | sed 's/^/      /'
 fi
 
 run_step "mise run check" mise run check || exit 1
