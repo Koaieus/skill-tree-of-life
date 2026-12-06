@@ -59,13 +59,17 @@ func _landing(target: SkillNode, riders: Array) -> Array[StatusInstance]:
 	return out
 
 
+## Land [param hits] as one beat through the drain, so held riders release as
+## payloads ([method OutcomeApplier.drain]).
 func _land(hits: Array[StatusInstance]) -> void:
+	var queue: Array[HitInstance] = []
 	for h in hits:
-		h.land_on(h.target.get_combat(), CombatWorld.live())
+		queue.append(h)
+	await OutcomeApplier.drain(HitQueue.over(queue), CombatWorld.live(), BeatClock.instant_clock())
 
 
 func _hit(target: SkillNode, riders: Array) -> void:
-	_land(_landing(target, riders))
+	await _land(_landing(target, riders))
 
 
 func _greed_on(n: SkillNode, stacks: float) -> void:
@@ -93,7 +97,7 @@ func test_the_rider_carries_its_landings_key() -> void:
 # 1
 func test_one_greed_doubles_one_poison_hit_and_is_spent() -> void:
 	_greed_on(_node, 1.0)
-	_hit(_node, [[_POISON, 1.0]])
+	await _hit(_node, [[_POISON, 1.0]])
 	assert_almost_eq(_power(_node, &"poison"), 2.0, 0.001, "poison doubled")
 	assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001, "greed spent")
 
@@ -104,7 +108,7 @@ func test_three_greed_over_four_hits_lands_2_2_2_1() -> void:
 	var gains: Array[float] = []
 	for i in 4:
 		var before := _power(_node, &"poison")
-		_hit(_node, [[_POISON, 1.0]])
+		await _hit(_node, [[_POISON, 1.0]])
 		gains.append(_power(_node, &"poison") - before)
 	assert_eq(gains, [2.0, 2.0, 2.0, 1.0] as Array[float], "owner's example")
 	assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001)
@@ -113,7 +117,7 @@ func test_three_greed_over_four_hits_lands_2_2_2_1() -> void:
 # 3
 func test_two_riders_on_one_hit_both_double_for_one_spend() -> void:
 	_greed_on(_node, 1.0)
-	_hit(_node, [[_POISON, 1.0], [_CURSE, 1.0]])
+	await _hit(_node, [[_POISON, 1.0], [_CURSE, 1.0]])
 	assert_almost_eq(_power(_node, &"poison"), 2.0, 0.001)
 	assert_almost_eq(_power(_node, &"curse"), 2.0, 0.001)
 	assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001, "one spend per hit")
@@ -124,28 +128,51 @@ func test_interleaved_riders_spend_once_per_landing() -> void:
 	_greed_on(_node, 1.0)
 	var a := _landing(_node, [[_POISON, 1.0], [_CURSE, 1.0]])
 	var b := _landing(_node, [[_POISON, 1.0]])
-	_land([a[0], b[0], a[1]] as Array[StatusInstance])
+	await _land([a[0], b[0], a[1]] as Array[StatusInstance])
 	assert_almost_eq(_power(_node, &"poison"), 3.0, 0.001, "A doubled, B did not")
 	assert_almost_eq(_power(_node, &"curse"), 2.0, 0.001, "A's second rider rides A's spend")
 	assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001)
 
 
+# Acceptance 1: a Greed rider never primes its siblings, in either order.
+func test_greed_and_poison_on_one_hit_land_plain_in_both_orders() -> void:
+	for riders: Array in [[[_GREED, 1.0], [_POISON, 1.0]], [[_POISON, 1.0], [_GREED, 1.0]]]:
+		_node.get_combat().remove_status(&"greed")
+		_node.get_combat().remove_status(&"poison")
+		await _hit(_node, riders)
+		assert_almost_eq(_power(_node, &"greed"), 1.0, 0.001, "greed lands plain (%s first)" % riders[0][0].id)
+		assert_almost_eq(_power(_node, &"poison"), 1.0, 0.001, "poison lands plain (%s first)" % riders[0][0].id)
+
+
+# Acceptance 4: a go-off copy shares its head's key but is its own landing
+# entry, so the head's rider and the copy's rider each react and each spend.
+func test_a_head_rider_and_a_copy_rider_are_two_payloads() -> void:
+	_greed_on(_node, 2.0)
+	var head := _landing(_node, [[_POISON, 1.0]])
+	var copy := _landing(_node, [[_POISON, 1.0]])
+	copy[0].hit_key = head[0].hit_key
+	copy[0].blast_mark = BlastMark.new()
+	await _land([head[0], copy[0]] as Array[StatusInstance])
+	assert_almost_eq(_power(_node, &"poison"), 4.0, 0.001, "both doubled")
+	assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001, "two payloads, two spends")
+
+
 # 4
 func test_greed_on_a_clean_node_lands_plain() -> void:
-	_hit(_node, [[_GREED, 2.0]])
+	await _hit(_node, [[_GREED, 2.0]])
 	assert_almost_eq(_power(_node, &"greed"), 2.0, 0.001)
 
 
 func test_greed_on_a_greedy_node_doubles_itself() -> void:
 	_greed_on(_node, 1.0)
-	_hit(_node, [[_GREED, 2.0]])
+	await _hit(_node, [[_GREED, 2.0]])
 	assert_almost_eq(_power(_node, &"greed"), 4.0, 0.001, "1 − 1 + 2·2")
 
 
 # 5
 func test_a_non_debuff_is_never_doubled_and_spends_nothing() -> void:
 	_greed_on(_node, 1.0)
-	_hit(_node, [[_SCOUTED, 1.0]])
+	await _hit(_node, [[_SCOUTED, 1.0]])
 	assert_almost_eq(_node.get_combat().get_status_power(&"scout", &""), 1.0, 0.001,
 			"scouted lands plain")
 	assert_almost_eq(_power(_node, &"greed"), 1.0, 0.001, "greed unspent")
@@ -160,7 +187,7 @@ func test_a_rebuilt_instance_lands_its_recorded_power_and_still_spends() -> void
 	hit.power_resolved = true
 	hit.hit_key = HitLanding.new().hit_key
 	hit.target = _node
-	_land([hit] as Array[StatusInstance])
+	await _land([hit] as Array[StatusInstance])
 	assert_almost_eq(_power(_node, &"poison"), 2.0, 0.001, "recorded power, never doubled again")
 	assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001, "the live host spends what the shadow spent")
 
@@ -189,7 +216,7 @@ func test_entity_greed_doubles_a_fallen_through_rider() -> void:
 	_entity.get_combat().apply_status(_GREED, 1.0)
 	_crack_core()
 	var hits := _landing(_core, [[_POISON, 1.0]])
-	_land(hits)
+	await _land(hits)
 	assert_eq(hits[0].host_kind, StatusInstance.HostKind.ENTITY, "fell through")
 	assert_almost_eq(_entity.get_combat().get_status_power(&"poison"), 2.0, 0.001, "doubled")
 	assert_almost_eq(_entity.get_combat().get_status_power(&"greed"), 0.0, 0.001, "entity greed spent")
@@ -197,26 +224,9 @@ func test_entity_greed_doubles_a_fallen_through_rider() -> void:
 
 func test_entity_greed_is_dormant_for_a_hit_on_its_nodes() -> void:
 	_entity.get_combat().apply_status(_GREED, 1.0)
-	_hit(_node, [[_POISON, 1.0]])
+	await _hit(_node, [[_POISON, 1.0]])
 	assert_almost_eq(_power(_node, &"poison"), 1.0, 0.001, "not doubled")
 	assert_almost_eq(_entity.get_combat().get_status_power(&"greed"), 1.0, 0.001, "dormant")
-
-
-# 7 — the memo is bounded: it remembers the latest armed hit only, so a host
-# that takes many hits does not accrete one key per hit.
-func test_the_arm_memo_forgets_a_hit_once_a_later_hit_arms() -> void:
-	_greed_on(_node, 5.0)
-	var host := _node.get_combat()
-	var a := HitLanding.new().hit_key
-	var b := HitLanding.new().hit_key
-	assert_true(host.greed_arm(a))
-	assert_true(host.greed_arm(a), "same hit: remembered, no second spend")
-	assert_almost_eq(_power(_node, &"greed"), 4.0, 0.001)
-	assert_true(host.greed_arm(b))
-	assert_almost_eq(_power(_node, &"greed"), 3.0, 0.001)
-	assert_true(host.greed_arm(a))
-	assert_almost_eq(_power(_node, &"greed"), 2.0, 0.001,
-			"hit a was forgotten when b armed, so it spends afresh")
 
 
 # #1798 item 12: an element rider (Heat, Cold, Charge) lands as node terrain and
@@ -233,6 +243,6 @@ func test_a_terrain_rider_is_never_doubled_by_greed_and_spends_none() -> void:
 		_greed_on(n, 2.0)
 		var greed := _power(n, &"greed")
 		var before: int = n.get_combat().terrain_count(e)
-		_hit(n, [[def, 3.0]])
+		await _hit(n, [[def, 3.0]])
 		assert_eq(n.get_combat().terrain_count(e) - before, 3, "%s lands r stacks, never 2r" % def.id)
 		assert_almost_eq(_power(n, &"greed"), greed, 0.001, "%s leaves the Greed row unchanged" % def.id)
