@@ -47,6 +47,10 @@ var _numbers: HpNumbers = null
 ## The numbers' own gate (`HP_NUMBERS`): rides the bar, never shows without it.
 var _numbers_gate: ReadoutGate = null
 var _policy_watched: ReadoutPolicy = null
+var _watched_graph: Graph = null
+## Bar shown AND the numbers' gate shown; the child rides the gate's fade by
+## alpha alone and is only repainted while this holds.
+var _numbers_on: bool = false
 var _pool: PoolStat = null
 var _skill_node: SkillNode = null
 ## The show rule ([ReadoutGate]); owns this bar's `modulate.a`.
@@ -85,12 +89,12 @@ func is_shown() -> bool:
 	return _pool != null and _gate != null and _gate.is_shown()
 
 
-## The integer pair the numbers read: both round UP (docs/domain/rounding.md,
-## the HP display rule), so a live node never reads 0 and current never
+## The integer pair the numbers read: both round UP through [HitPoints.whole]
+## (the HP-to-int door), so a live node never reads 0 and current never
 ## exceeds max.
 static func numbers_text(current: float, max_hp: float) -> String:
-	var top := ceili(max_hp - 0.0001)
-	var cur := mini(ceili(current - 0.0001), top)
+	var top := int(HitPoints.whole(max_hp))
+	var cur := mini(int(HitPoints.whole(current)), top)
 	return "%d / %d" % [maxi(cur, 0), top]
 
 
@@ -101,7 +105,6 @@ func _ready() -> void:
 	_numbers.name = "HpNumbers"
 	_numbers.mouse_filter = MOUSE_FILTER_IGNORE
 	_numbers.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_numbers.visible = false
 	add_child(_numbers, false, Node.INTERNAL_MODE_BACK)
 	_push_numbers_look()
 
@@ -265,9 +268,19 @@ func _sync_numbers() -> void:
 	var damaged: bool = _pool != null and float(_pool.current) < _pool.value
 	_numbers_gate.set_wants(bar_on or (numbers_when_damaged and damaged))
 	var on := is_shown() and _numbers_gate.is_shown()
-	_numbers.visible = on
+	_numbers_on = on
 	if on:
 		_paint_numbers()
+
+
+## Whether the numbers are on screen (bar shown and the numbers' gate shown).
+func numbers_shown() -> bool:
+	return _numbers_on
+
+
+## The string the numbers currently carry.
+func numbers_label() -> String:
+	return _numbers.text() if _numbers != null else ""
 
 
 func _watched_policy() -> ReadoutPolicy:
@@ -278,6 +291,13 @@ func _watched_policy() -> ReadoutPolicy:
 ## Follow the board's policy resource, so a mode flip re-reads the numbers'
 ## reason even when the bar's own show state did not move.
 func _watch_policy() -> void:
+	var graph := _skill_node.get_graph() if _skill_node != null else null
+	if graph != _watched_graph:
+		if _watched_graph != null and _watched_graph.readout_policy_changed.is_connected(_on_policy_swapped):
+			_watched_graph.readout_policy_changed.disconnect(_on_policy_swapped)
+		_watched_graph = graph
+		if _watched_graph != null:
+			_watched_graph.readout_policy_changed.connect(_on_policy_swapped)
 	var policy := _watched_policy()
 	if policy == _policy_watched:
 		return
@@ -288,8 +308,13 @@ func _watch_policy() -> void:
 		_policy_watched.changed.connect(_sync_numbers)
 
 
+func _on_policy_swapped() -> void:
+	_watch_policy()
+	_sync_numbers()
+
+
 func _paint_numbers() -> void:
-	if _numbers == null or _pool == null or not _numbers.visible:
+	if _numbers == null or _pool == null or not _numbers_on:
 		return
 	_numbers.set_text(numbers_text(float(_pool.current), _pool.value))
 
@@ -338,7 +363,7 @@ func _sync_overlay() -> void:
 
 
 ## The numbers' one small child: paints the string itself, so there is no
-## `Label` per bar, and queues a redraw only while it is visible.
+## `Label` per bar, and is repainted only while the bar and its numbers are shown.
 class HpNumbers extends Control:
 	var _text := ""
 	var _above := true
@@ -349,19 +374,16 @@ class HpNumbers extends Control:
 		if t == _text:
 			return
 		_text = t
-		if visible:
-			queue_redraw()
+		queue_redraw()
+
+	func text() -> String:
+		return _text
 
 	func set_look(above: bool, font_size: int, shift: Vector2) -> void:
 		_above = above
 		_size = font_size
 		_shift = shift
-		if visible:
-			queue_redraw()
-
-	func _notification(what: int) -> void:
-		if what == NOTIFICATION_VISIBILITY_CHANGED and visible:
-			queue_redraw()
+		queue_redraw()
 
 	func _draw() -> void:
 		if _text.is_empty():
