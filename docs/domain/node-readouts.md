@@ -59,9 +59,10 @@ shown = look revealed AND (mode == ON OR (mode == AUTO AND ((hover_counts AND ho
 
 | id | layer | auto rule (`wants`) | hover counts |
 |---|---|---|---|
-| `health_bar` | `skill_node/health_bar.gd` | pinned, or damaged (`hp < max`) | yes |
-| `status_blips` | status overlay | its adopting unit writes this row | — |
-| `terrain_bars` | `skill_node/terrain_bars.gd` | pinned, or mid spread cue | yes |
+| `health_bar` | `skill_node/health_bar.gd` | damaged (`hp < max`) | yes |
+| `status_blips` | drawn inside the health bar | its adopting unit writes this row | — |
+| `terrain_bars` | `skill_node/terrain_bars.gd` | mid flash after a terrain change | yes |
 
-Each layer's row is confirmed as it adopts the gate (#1870, #1872); until
-then the layers still run their own copies of this rule.
+From the hub's decisions; each layer confirms its row as it adopts the gate
+(#1870, #1872), and until then runs its own copy of this rule. The bench pin
+(`SkillNode.pin_health_bar`) is retired there: forcing a readout is `ON`.

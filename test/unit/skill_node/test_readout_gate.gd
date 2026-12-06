@@ -107,29 +107,41 @@ func test_fade_runs_through_the_clock() -> void:
 
 
 func test_policy_swap_rebinds_live_gates() -> void:
-	var gate := ReadoutGate.new(_layer_on(_node), ID, _node, _clock)
-	var log := _flips(gate)
+	var other: SkillNode = _SKILL_NODE_SCENE.instantiate()
+	_graph.add_skill_node(other)
+	var gates: Array[ReadoutGate] = [
+		ReadoutGate.new(_layer_on(_node), ID, _node, _clock),
+		ReadoutGate.new(_layer_on(other), ID, other, _clock),
+	]
+	var logs: Array = gates.map(func(g: ReadoutGate) -> Array: return _flips(g))
 	var fallback := _graph.get_readout_policy()
-	gate.set_wants(true)
-	assert_eq(log, [true], "AUTO + wants on the fallback")
+	for g in gates:
+		g.set_wants(true)
+	_assert_logs(logs, [true], "AUTO + wants on the fallback")
 
 	var first := ReadoutPolicy.new()
 	first.set_mode(ID, ReadoutPolicy.Mode.OFF)
 	_graph.readout_policy = first
-	assert_eq(log, [true, false], "assigning a policy re-evaluates the gate")
+	_assert_logs(logs, [true, false], "assigning a policy re-evaluates every gate")
 
 	fallback.set_mode(ID, ReadoutPolicy.Mode.ON)
-	assert_false(gate.is_shown(), "the dropped fallback no longer reaches it")
+	for g in gates:
+		assert_false(g.is_shown(), "the dropped fallback no longer reaches it")
 	first.set_mode(ID, ReadoutPolicy.Mode.ON)
-	assert_eq(log, [true, false, true], "the new policy does")
+	_assert_logs(logs, [true, false, true], "the new policy does")
 
 	var second := ReadoutPolicy.new()
 	second.set_mode(ID, ReadoutPolicy.Mode.OFF)
 	_graph.readout_policy = second
-	assert_eq(log, [true, false, true, false])
+	_assert_logs(logs, [true, false, true, false], "a second swap")
 	first.set_mode(ID, ReadoutPolicy.Mode.OFF)
 	first.set_mode(ID, ReadoutPolicy.Mode.ON)
-	assert_eq(log, [true, false, true, false], "the old authored policy is dropped too")
+	_assert_logs(logs, [true, false, true, false], "the old authored policy is dropped too")
+
+
+func _assert_logs(logs: Array, want: Array, why: String) -> void:
+	for i in logs.size():
+		assert_eq(logs[i], want, "gate %d: %s" % [i, why])
 
 
 func test_node_outside_a_graph_reads_auto_and_rebinds_on_entering_one() -> void:
