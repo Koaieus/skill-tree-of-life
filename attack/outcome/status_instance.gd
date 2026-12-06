@@ -69,7 +69,7 @@ var host_kind: HostKind = HostKind.NODE
 ## key]`, from [method StatusDef._on_payload_taken]'s pairs), on the payload's FIRST rider in
 ## queue order only — empty on every other rider. Written by
 ## [method OutcomeApplier.drain] on a fresh landing and shipped by [AttackRecord]
-## (`KEY_HIT_PAYLOAD_*`), so a rebuilt payload applies them as recorded and never
+## (`KEY_PAYLOAD_*`), so a rebuilt payload applies them as recorded and never
 ## asks the hook.
 var payload_deltas: Array = []
 
