@@ -61,9 +61,57 @@ func _ready() -> void:
 		add_theme_constant_override(side, 4)
 	# Mount first: the toolbar's breadcrumb reads the source path off the
 	# adopted panel itself.
+	_live_policy = _copy_policy(readout_policy)
 	_mount_panel()
 	_wire_chrome()
 	_wire_sidebar()
+	_wire_readouts()
+
+
+func _enter_tree() -> void:
+	if not get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.connect(_on_node_added)
+
+
+func _exit_tree() -> void:
+	if get_tree().node_added.is_connected(_on_node_added):
+		get_tree().node_added.disconnect(_on_node_added)
+
+
+## The tab is sandbox policy's one writer: every [Graph] under `%PanelHost` gets
+## the live policy — those there now, and (via [method _on_node_added]) any a
+## panel builds later, e.g. on its own reset. Panels never see the policy.
+func _wire_readouts() -> void:
+	if _readout_menu != null:
+		_readout_menu.bind(_live_policy)
+		_readout_menu.visible = false
+	if _panel_host == null:
+		return
+	for node in _panel_host.find_children("*", "", true, false):
+		if node is Graph:
+			_adopt_graph(node)
+
+
+func _on_node_added(node: Node) -> void:
+	if node is Graph and _live_policy != null and _panel_host != null \
+			and _panel_host.is_ancestor_of(node):
+		_adopt_graph(node)
+
+
+## Assigning fires `Graph.readout_policy_changed`: live gates and fans rebind.
+func _adopt_graph(graph: Graph) -> void:
+	graph.readout_policy = _live_policy
+	if _readout_menu != null:
+		_readout_menu.visible = true
+
+
+## A fresh policy holding [param authored]'s modes (null: every id AUTO).
+static func _copy_policy(authored: ReadoutPolicy) -> ReadoutPolicy:
+	var live := ReadoutPolicy.new()
+	if authored != null:
+		for id in authored.modes:
+			live.modes[id] = authored.modes[id]
+	return live
 
 
 ## Wires the base scene's toolbar to the back-ref actions and labels it.
