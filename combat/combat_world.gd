@@ -720,10 +720,12 @@ func feed_recorded(entries: Array[DeallocEntry]) -> void:
 ## A beat fed a record ([method feed_recorded], [method feed_settle]) RECEIVES
 ## instead: it lands exactly the recorded spill and settle and computes nothing.
 ## Removals with no [DeallocEntry] — a whole-entity death's strips, inside the
-## beat whose chip killed it — are never recorded. That is world-identical
-## under the only authored spill mask, Mine: the dying entity's whole territory
-## is in the beat's union, so every Mine transfer it could compute is burned.
-## A rule with a wider-than-Mine mask must get those strips recorded first.
+## beat whose chip killed it — carry no spill of their own. Their transfers
+## stay world-identical under the only authored spill mask, Mine: the dying
+## entity's whole territory is in the beat's union, so every Mine transfer is
+## burned (a rule with a wider-than-Mine mask must get those strips recorded
+## first). Their Catalyst converts rather than burns, so that conversion rides
+## the recording hit like any death's ([method _convert_removed]).
 ##
 ## Re-entrant calls (a landing inside the settle that flushes) return at once:
 ## the outer loop picks up whatever they noted.
@@ -778,6 +780,59 @@ func _spill_pending(record_ops: bool) -> void:
 				if record_ops:
 					_record_batch(def, transfers)
 				SpreadApplier.apply(def, transfers, self)
+				if def is CatalystStatus and def.spread is CatalystSpread \
+						and (def.spread as CatalystSpread).converts(cause):
+					for r in batch:
+						if r.cause == cause and r.power.has(rid):
+							_convert_removed(def as CatalystStatus, r.node, int(r.power[rid]))
+
+
+## A removed node's Catalyst [param store] (its strip's snapshot: the row is
+## released by now) converts into terrain on the same node: the whole store to
+## [method CatalystStatus.death_pick]'s element, seeded by
+## [method CatalystStatus.death_seed] over the node's stable id and its ints
+## now, traded through [method CatalystStatus.trade] and written in one
+## settle-seat commit. Live, the conversion cue fires. On a beat with a
+## recording hit ([method track_hit]) the take and the terrain it wrote ride
+## that hit as a [member HitInstance.row_ops] / [member HitInstance.terrain_ops]
+## pair, which a replay feeds as the beat opens (the row then empties before
+## the strip, so the replay's own flush finds nothing to convert). With none —
+## a turn-side death — every peer computes the same pure pick.
+func _convert_removed(def: CatalystStatus, node: NodeCombat, store: int) -> void:
+	var real := node.real() if node != null else null
+	if store <= 0 or real == null:
+		return
+	var t := node.terrain_t()
+	var c := node.charge()
+	var graph := real.get_graph()
+	var sid := graph.get_stable_id(real) if graph != null else real.stable_id
+	var pick := def.death_pick(t, c, CatalystStatus.death_seed(sid, store, t, c))
+	var axis: Terrain.Axis = [Terrain.Axis.HEAT, Terrain.Axis.COLD, Terrain.Axis.CHARGE][pick]
+	var e := TerrainSettle.element_on(axis)
+	if e == null:
+		return
+	var out := def.trade(store, {e.id(): 1})
+	var made: Dictionary = out[0]
+	var n := int(made.get(e.id(), 0))
+	if n <= 0:
+		return
+	var batch := TerrainSettle.Batch.new()
+	match axis:
+		Terrain.Axis.HEAT:
+			batch.add_net_t(node, n)
+		Terrain.Axis.COLD:
+			batch.add_net_t(node, -n)
+		Terrain.Axis.CHARGE:
+			batch.add_charge(node, n)
+	TerrainSettle.commit(batch)
+	if not _shadow:
+		var book := TerrainBook.new()
+		book.book_landing(t, c, node.terrain_t(), node.charge())
+		book_terrain(book.sums)
+		real.announce_catalyst_converted(made)
+	if _recording != null:
+		_recording.row_ops.append([real, StatusInstance.HostKind.NODE, def, -float(out[1]), made])
+		_recording.terrain_ops.append([real, node.terrain_t() - t, node.charge() - c])
 
 
 ## Writes [param transfers] onto their `from`'s tracked entry, re-pointed at

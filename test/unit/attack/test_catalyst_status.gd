@@ -56,27 +56,22 @@ func test_catalyst_keeps_at_turn_end_and_decays_per_tick_at_the_world_turn() -> 
 	assert_almost_eq(c.get_status_power(def.id), 2.0 - per_tick, 0.0001, "decays by per_tick at the world turn")
 
 
-# --- death burns the whole row at once ----------------------------------------
+# --- a death converts; the spread itself moves nothing ------------------------
+# The conversion is the flush's (test/unit/effects/test_catalyst_conversion.gd).
 
-func test_death_removal_burns_the_whole_row_in_one_transfer() -> void:
+func test_a_death_converts_and_spills_nothing() -> void:
 	var def := _def()
 	var c := _nodes[0].get_combat()
 	c.apply_status(def, 3.0)
 	var field := StackField.over_world(def, def.spread.ownership_mask, CombatWorld.live(), [_nodes[0]], _graph)
 	var removed: Array[NodeCombat] = [c]
-	var out := _spread().on_removed(field, removed, StatusSpread.CAUSE_DEATH)
-	assert_eq(out.size(), 1, "one spend, not one per stack")
-	assert_null(out[0].to, "the row burns, never spills onto a neighbour")
-	assert_eq(out[0].amount, 3.0, "every stack is spent")
+	assert_true(_spread().converts(StatusSpread.CAUSE_DEATH), "a kill converts the row")
+	assert_eq(_spread().on_removed(field, removed, StatusSpread.CAUSE_DEATH).size(), 0,
+			"no transfer: nothing passes to a neighbour")
 
 
-func test_dealloc_spends_nothing() -> void:
-	var def := _def()
-	var c := _nodes[0].get_combat()
-	c.apply_status(def, 3.0)
-	var field := StackField.over_world(def, def.spread.ownership_mask, CombatWorld.live(), [_nodes[0]], _graph)
-	var removed: Array[NodeCombat] = [c]
-	assert_eq(_spread().on_removed(field, removed, StatusSpread.CAUSE_DEALLOC).size(), 0, "only a kill booms")
+func test_dealloc_converts_nothing() -> void:
+	assert_false(_spread().converts(StatusSpread.CAUSE_DEALLOC), "only a kill converts")
 
 
 # --- Burning's disc on a primed node; Catalyst never goes off -----------------

@@ -27,6 +27,16 @@ extends StatusDef
 ## Caps the row at its node's k × T ([method NodeCombat.terrain_cap], #1794).
 ## Off: [member StatusDef.power_max] alone. Tentative.
 @export var cap_k_times_t: bool = true
+## The death pick's weights ([method death_pick]): how a tie among Heat, Cold
+## and Charge leans. Only the tied candidates' weights count; all of theirs 0
+## reads as uniform. Tentative (1 / 1 / 1, uniform), easy to change; editor
+## feedback: the status sandbox tab.
+@export_range(0, 10, 1, "or_greater") var pick_weight_heat: int = 1
+@export_range(0, 10, 1, "or_greater") var pick_weight_cold: int = 1
+@export_range(0, 10, 1, "or_greater") var pick_weight_charge: int = 1
+
+## What a dead node's leftover store converts into ([method death_pick]).
+enum DeathPick { HEAT, COLD, CHARGE }
 
 
 ## The split of [param store] Catalyst over [param landing] (element id →
@@ -110,16 +120,11 @@ func spent(part: int) -> int:
 ## take, as #1798's gather does through its row seat so a replay takes it too
 ## ([member HitInstance.row_ops]).
 func convert(host, landing: Dictionary, take := Callable()) -> Dictionary:
-	var out := {}
 	if host == null:
-		return out
-	var parts := converted(int(host.get_status_power(id)), landing)
-	var spend := 0
-	for e: Variant in parts:
-		var made := traded(int(parts[e]))
-		if made > 0:
-			out[e] = made
-			spend += spent(int(parts[e]))
+		return {}
+	var traded_out := trade(int(host.get_status_power(id)), landing)
+	var out: Dictionary = traded_out[0]
+	var spend: int = traded_out[1]
 	if spend > 0:
 		if take.is_valid():
 			take.call(spend, out)
@@ -128,17 +133,63 @@ func convert(host, landing: Dictionary, take := Callable()) -> Dictionary:
 	return out
 
 
-## STUB
-enum DeathPick { HEAT, COLD, CHARGE }
-@export_range(0, 10, 1, "or_greater") var pick_weight_heat: int = 1
-@export_range(0, 10, 1, "or_greater") var pick_weight_cold: int = 1
-@export_range(0, 10, 1, "or_greater") var pick_weight_charge: int = 1
+## [method convert]'s arithmetic over a [param store] it is handed: split
+## ([method converted]) over [param landing], trade each part ([method traded]).
+## Returns `[element id → stacks made, Catalyst spent]`; writes nothing. The
+## death conversion calls it on the store its strip snapshotted (the row is
+## released by then).
+func trade(store: int, landing: Dictionary) -> Array:
+	var out := {}
+	var spend := 0
+	var parts := converted(store, landing)
+	for e: Variant in parts:
+		var made := traded(int(parts[e]))
+		if made > 0:
+			out[e] = made
+			spend += spent(int(parts[e]))
+	return [out, spend]
 
-static func death_seed(_stable_id: int, _store: int, _t: int, _charge: int) -> int:
-	return 0
 
-func death_pick(_t: int, _charge: int, _seed: int) -> DeathPick:
-	return DeathPick.HEAT
+## The death pick's seed: a pure hash of a dead node's peer-identical state —
+## its [member SkillNode.stable_id], its store and its signed temperature and
+## Charge at the flush. Never a live RNG nor the run's seed: a turn-side death
+## is computed on every peer, so every peer must draw the same.
+static func death_seed(stable_id: int, store: int, t: int, charge: int) -> int:
+	return hash([stable_id, store, t, charge])
+
+
+## The element a dead node's whole leftover store goes to: the bigger of
+## |[param t]| (Heat when positive, Cold when negative: one slider) and
+## [param charge]. A tie picks among the tied by [param seed] over the pick
+## weights: a bare node (0 / 0) among all three, |t| = Charge > 0 between that
+## temperature and Charge.
+func death_pick(t: int, charge: int, seed: int) -> DeathPick:
+	var temp := absi(t)
+	if temp > charge:
+		return DeathPick.HEAT if t > 0 else DeathPick.COLD
+	if charge > temp:
+		return DeathPick.CHARGE
+	var tied: Array[DeathPick] = []
+	if t >= 0:
+		tied.append(DeathPick.HEAT)
+	if t <= 0:
+		tied.append(DeathPick.COLD)
+	tied.append(DeathPick.CHARGE)
+	var weights: Array[int] = []
+	var total := 0
+	for p in tied:
+		var w := maxi([pick_weight_heat, pick_weight_cold, pick_weight_charge][p], 0)
+		weights.append(w)
+		total += w
+	if total <= 0:
+		weights.fill(1)
+		total = tied.size()
+	var roll := posmod(seed, total)
+	for i in tied.size():
+		if roll < weights[i]:
+			return tied[i]
+		roll -= weights[i]
+	return tied[-1]
 
 
 ## The row's cap on [param host]: its k × T while [member cap_k_times_t] and the
