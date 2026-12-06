@@ -59,10 +59,11 @@ shown = look revealed AND (mode == ON OR (mode == AUTO AND ((hover_counts AND ho
 
 | id | layer | auto rule (`wants`) | hover counts |
 |---|---|---|---|
-| `health_bar` | `skill_node/health_bar.gd` | damaged (`hp < max`) | yes |
-| `status_blips` | drawn inside the health bar | its adopting unit writes this row | — |
-| `terrain_bars` | `skill_node/terrain_bars.gd` | mid flash after a terrain change | yes |
+| `health_bar` | `skill_node/health_bar.gd` | damaged (`hp < max`); no pool (unallocated) → hidden in every mode | yes |
+| `status_blips` | the `StatusOverlay` inside the health bar (own gate, fades the overlay alone) | always — it rides the bar, so `OFF` alone takes it off a shown bar | — |
+| `terrain_bars` | `skill_node/terrain_bars.gd` (fades 0.15 / 0.4 s) | mid flash after a terrain change | yes |
 
 From the hub's decisions; each layer confirms its row as it adopts the gate
-(#1870, #1872), and until then runs its own copy of this rule. The bench pin
-(`SkillNode.pin_health_bar`) is retired there: forcing a readout is `ON`.
+(#1870, #1872), and until then runs its own copy of this rule. A bench that
+forces a readout sets it `ON` on its graph's policy (the terrain tab's pin
+toggle, the status bench); there is no per-node pin.
