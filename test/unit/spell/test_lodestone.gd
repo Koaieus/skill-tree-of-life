@@ -1,7 +1,7 @@
 extends GutTest
 
-## Lodestone end to end: the haul's arithmetic (pass-all plus load, Greed's ×2
-## the only multiplier), conservation without Greed, the owner's diamond split,
+## Lodestone end to end: the haul's arithmetic (pass-all plus load, Greed's slices
+## the only bonus), conservation without Greed, the owner's diamond split,
 ## the rider gate, and a record replay landing the same stacks.
 
 const LODESTONE: SpellDef = preload("res://attack/spell/defs/lodestone.tres")
@@ -103,15 +103,16 @@ func test_lodestone_is_catalogued() -> void:
 	assert_has(TestSpells.CATALOG.spells, LODESTONE)
 
 
-func test_haul_arithmetic_with_greed_doubling_every_ring() -> void:
+func test_haul_arithmetic_with_greed_slices_every_ring() -> void:
 	var r := _cast(_fan2(), 1.0)
 	var poison := _column(r, _POISON)
 	var greed := _column(r, _GREED)
-	assert_eq(poison[0], 85, "the seed lands 84 on its 1 poison")
+	assert_eq(poison[0], 29, "the seed lands 26 + min(2, 26) on its 1 poison")
 	# At base stats the Greed rider folds through greed_stacks_per_hit (base 1),
 	# so OUT plants 2: every node passes its load (1) of its own and keeps one. The
-	# hauls themselves match the spec's trace (rim 1/1, ring 2 5/4, ring 1 21/16).
-	assert_eq(greed[0], 65, "the seed lands 64 Greed on its 2, one spent")
+	# hauls trace rim 1/1, ring 2 5/3, ring 1 13/7 (poison/Greed passed): each
+	# payload onto G = 2 adds min(2, sₜ) per type and spends min(2, max sₜ).
+	assert_eq(greed[0], 16, "the seed lands 14 Greed on its 2: + min(2, 14), − 2 spent")
 	assert_eq(poison.slice(1), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "every other node hauled clean")
 	assert_eq(greed.slice(1), [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 			"each keeps the planted stack the load floor (1) leaves behind")
@@ -180,5 +181,5 @@ func test_the_record_replays_to_the_same_stacks() -> void:
 	var live := CombatWorld.live()
 	assert_eq(_column(r, _POISON, live), _column(r, _POISON), "poison lands where the shadow said")
 	assert_eq(_column(r, _GREED, live), _column(r, _GREED), "Greed spends once per haul on replay too")
-	assert_eq(_column(r, _POISON, live)[0], 85)
+	assert_eq(_column(r, _POISON, live)[0], 29)
 	r.shadow.free_shadow()

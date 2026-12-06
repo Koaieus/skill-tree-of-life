@@ -3,8 +3,8 @@ class_name GreedStatus
 extends StatusDef
 
 ## Greed: a defender-side reaction to a landed hit
-## ([method _on_payload_taken]: a debuff hit lands doubled and spends one
-## stack), plus Avarice — every stack
+## ([method _on_payload_taken]: slices — G Greed doubles up to G stacks of
+## each debuff a hit lands and spends as many as the biggest used), plus Avarice — every stack
 ## still held plants [member avarice_increase_per_stack] percent of `INCREASE`
 ## on the host's `bounty`, the stat [LootSystem] scales a removed node's kill
 ## XP by. A node host raises that node's payout; an entity host (a core's
@@ -27,19 +27,23 @@ const AvariceModifier := preload("res://effects/status/modifiers/avarice_modifie
 const _MODIFIER_TEMPLATE := preload("res://effects/status/modifiers/avarice_modifier.tres")
 
 
-## With a whole stack before the hit (G ≥ 1), every `debuff`-tagged def the
-## hit landed gets its landed stacks again (Greed included), and the row
-## spends one iff anything was doubled. One spend per landing entry, however
-## many riders it carried and in whatever order.
+## Slices. With G whole stacks before the hit, every `debuff`-tagged def t the
+## payload landed sₜ > 0 of (Greed included) gets min(G, sₜ) more, and the row
+## spends min(G, max sₜ) — its own last entry, after Greed's bonus. Integer-only;
+## nothing landed that is a debuff answers nothing, not a zero spend.
 func _on_payload_taken(_host, power: float, landed: Dictionary) -> Array:
-	if power < 1.0:
+	var g := int(power)
+	if g < 1:
 		return []
 	var out: Array = []
+	var biggest := 0
 	for d: StatusDef in landed:
-		if d != null and d.tags.has(&"debuff") and int(landed[d]) > 0:
-			out.append([d, float(landed[d])])
+		var s := int(landed[d])
+		if d != null and d.tags.has(&"debuff") and s > 0:
+			out.append([d, float(mini(g, s))])
+			biggest = maxi(biggest, s)
 	if not out.is_empty():
-		out.append([self, -1.0])
+		out.append([self, -float(mini(g, biggest))])
 	return out
 
 

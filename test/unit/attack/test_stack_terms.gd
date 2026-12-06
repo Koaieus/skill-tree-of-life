@@ -129,14 +129,14 @@ func test_a_crit_doubles_the_whole_sum() -> void:
 	assert_eq(_land(s), 10.0, "(2 + 3) × 2")
 
 
-func test_greed_doubles_the_whole_sum() -> void:
+func test_greed_slices_the_whole_sum() -> void:
 	_set_armor(12.0)
 	_target.get_combat().apply_status(_GREED, 1.0)
 	var s := _poison([_share()] as Array[StackTerm])
 	var queue: Array[HitInstance] = [s]
 	await OutcomeApplier.drain(HitQueue.over(queue), CombatWorld.live(), BeatClock.instant_clock())
 	var combat := _target.get_combat()
-	assert_eq(combat.get_status_power(&"poison"), 10.0, "(2 + 3) × 2")
+	assert_eq(combat.get_status_power(&"poison"), 6.0, "(2 + 3) + min(1, 5)")
 	assert_eq(combat.get_status_power(&"greed"), 0.0, "greed spent")
 
 
