@@ -4,8 +4,9 @@ class_name StackTerm
 extends Resource
 
 ## An extra the stacks a status rider lands gain at land time, added to the
-## folded `stacks_per_hit` before crit, `stack_scale`, rounding and Greed
-## ([method StatusInstance.land_on]). Evaluated against the world the status
+## folded `stacks_per_hit` before crit, `stack_scale`, and rounding
+## ([method StatusInstance.land_on]); Greed's ×2 arrives later as a payload
+## delta ([method StatusDef._on_payload_taken]). Evaluated against the world the status
 ## lands in — a shadow mid-resolve, the live world on a real landing — and never
 ## again: a rebuilt [AttackRecord] hit is [member StatusInstance.power_resolved].
 ## Authored on [member ApplyStatusEffect.stack_terms]; read-only at land, so a

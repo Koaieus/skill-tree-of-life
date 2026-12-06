@@ -14,7 +14,7 @@ extends OnHitEffect
 ## [member HitLanding.target_mask]: a splash hits what its hit may hit.
 ##
 ## Each extra landing is a copy of the original retargeted at the gathered
-## node: same [member HitLanding.hit_key] (one hit, so Greed spends once),
+## node: same [member HitLanding.hit_key] (one hit, so Greed's payload spends once),
 ## same [member HitLanding.paired] (a gated arrow duds every splash), same raw
 ## amount and mask, same structural key, and the same [member HitLanding.hits]
 ## sink and [member HitLanding.gather_cache] by reference.

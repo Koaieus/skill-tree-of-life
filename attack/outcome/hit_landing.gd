@@ -51,7 +51,7 @@ var lead: int = -1
 ## equality is the only thing anyone reads, never order. Every rider the
 ## landing emits carries it as [member HitInstance.hit_key], so a host can
 ## tell "another rider of a hit I already answered" from "a new hit" (Greed's
-## one spend per hit, [method StatusHost.greed_arm]).
+## one spend per hit, [method StatusDef._on_payload_taken]).
 var hit_key: int = 0
 ## Finder gathers already swept for this landing's compile, keyed
 ## `[target, finder, reach]` to the gather result BEFORE any ownership mask —

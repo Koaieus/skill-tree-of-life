@@ -571,5 +571,5 @@ spend, no copies, its vertex's copied terrain unspent, and its riders land as
 duds. The cost: the gate is decided as the beat opens, so two heads of one beat
 both read the pre-beat world, and one whose target an earlier hit of the same
 beat kills is judged at the beat's start (its damage then finds no owner and
-lands nothing, `NodeCombat.take_damage`). The trade, both triggers and the
+lands nothing, `NodeCombat.take_damage`). The trade, its triggers (land, settle, threshold drop, death) and the
 knobs: [catalyst.md](catalyst.md).

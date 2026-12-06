@@ -262,7 +262,7 @@ var paired: HitInstance = null
 
 ## The landing this hit belongs to ([member HitLanding.hit_key]): an arrow
 ## and every rider it emitted share one key, so "the riders of arrow i" are
-## the hits sharing its key, and [method StatusHost.greed_arm] spends
+## the hits sharing its key, and [method StatusDef._on_payload_taken] spends
 ## once per landing. Shipped by [AttackRecord] on every hit. `0` is "no
 ## landing behind it" (a bare arrow, a hand-built hit) and never matches.
 var hit_key: int = 0
