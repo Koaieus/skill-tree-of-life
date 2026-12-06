@@ -3,7 +3,8 @@ extends GutTest
 ## Greed's defender-side reaction: a hit's riders land as one payload per
 ## landing entry ([method OutcomeApplier.drain]), and a host holding a whole
 ## Greed stack before the payload answers it ([method GreedStatus._on_payload_taken]):
-## each landed debuff again, one spend per payload. The entry is the
+## slices — G Greed before the hit gives each landed debuff t min(G, sₜ) more
+## (Greed included) and spends min(G, max sₜ). The entry is the
 ## [HitLanding]'s [member HitLanding.hit_key] on its target (a go-off copy is
 ## its own). A status on a cracked core falls through to the entity, so the
 ## entity's Greed is asked only then.
@@ -165,10 +166,13 @@ func test_greed_on_a_clean_node_lands_plain() -> void:
 	assert_almost_eq(_power(_node, &"greed"), 2.0, 0.001)
 
 
-func test_greed_on_a_greedy_node_doubles_itself() -> void:
-	_greed_on(_node, 1.0)
-	await _hit(_node, [[_GREED, 2.0]])
-	assert_almost_eq(_power(_node, &"greed"), 4.0, 0.001, "1 − 1 + 2·2")
+func test_greed_on_a_greedy_node_nets_what_it_lands() -> void:
+	for n: float in [1.0, 3.0, 10.0]:
+		_node.get_combat().remove_status(&"greed")
+		_greed_on(_node, 5.0)
+		await _hit(_node, [[_GREED, n]])
+		assert_almost_eq(_power(_node, &"greed"), 5.0 + n, 0.001,
+				"G=5, n=%d: 5 + n + min(5, n) − min(5, n)" % n)
 
 
 # 5
@@ -178,6 +182,63 @@ func test_a_non_debuff_is_never_doubled_and_spends_nothing() -> void:
 	assert_almost_eq(_node.get_combat().get_status_power(&"scout", &""), 1.0, 0.001,
 			"scouted lands plain")
 	assert_almost_eq(_power(_node, &"greed"), 1.0, 0.001, "greed unspent")
+
+
+# Slices, the pure rule: the hook's deltas for a payload onto G.
+func test_the_owners_example_pure_rule() -> void:
+	var out: Array = _GREED._on_payload_taken(null, 5.0, {_GREED: 10, _POISON: 3, _CURSE: 1})
+	assert_eq(out.size(), 4, "three bonuses, one spend")
+	assert_eq(out[0][0], _GREED)
+	assert_almost_eq(float(out[0][1]), 5.0, 0.001, "Greed bonus min(5, 10)")
+	assert_eq(out[1][0], _POISON)
+	assert_almost_eq(float(out[1][1]), 3.0, 0.001, "Poison bonus min(5, 3)")
+	assert_eq(out[2][0], _CURSE)
+	assert_almost_eq(float(out[2][1]), 1.0, 0.001, "Curse bonus min(5, 1)")
+	assert_eq(out[3][0], _GREED)
+	assert_almost_eq(float(out[3][1]), -5.0, 0.001, "spend min(5, max 10)")
+
+
+func test_no_debuff_landed_reacts_with_nothing() -> void:
+	assert_eq(_GREED._on_payload_taken(null, 5.0, {_POISON: 0}), [], "blocked: no bonus, no spend")
+	assert_eq(_GREED._on_payload_taken(null, 5.0, {_SCOUTED: 2}), [], "non-debuff: no bonus, no spend")
+	assert_eq(_GREED._on_payload_taken(null, 0.0, {_POISON: 3}), [], "no Greed held")
+
+
+func test_the_owners_example_through_a_landing() -> void:
+	_greed_on(_node, 5.0)
+	await _hit(_node, [[_GREED, 10.0], [_POISON, 3.0], [_CURSE, 1.0]])
+	assert_almost_eq(_power(_node, &"greed"), 15.0, 0.001, "5 − 5 + 10 + 5")
+	assert_almost_eq(_power(_node, &"poison"), 6.0, 0.001, "3 + 3")
+	assert_almost_eq(_power(_node, &"curse"), 2.0, 0.001, "1 + 1")
+
+
+func test_a_crit_sized_hit_takes_only_g_slices() -> void:
+	_greed_on(_node, 5.0)
+	await _hit(_node, [[_POISON, 10.0]])
+	assert_almost_eq(_power(_node, &"poison"), 15.0, 0.001, "10 + min(5, 10)")
+	assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001, "spent min(5, 10)")
+
+
+# A stream of one-stack hits and one big hit buy the same bonus, against a
+# Greedless control landing the same stacks.
+func test_many_small_hits_and_one_big_hit_buy_the_same_slices() -> void:
+	for greed: float in [0.0, 5.0]:
+		for big: bool in [false, true]:
+			_node.get_combat().remove_status(&"greed")
+			_node.get_combat().remove_status(&"poison")
+			_node.get_combat().remove_status(&"curse")
+			if greed > 0.0:
+				_greed_on(_node, greed)
+			if big:
+				await _hit(_node, [[_POISON, 15.0], [_CURSE, 15.0]])
+			else:
+				for i in 15:
+					await _hit(_node, [[_POISON, 1.0], [_CURSE, 1.0]])
+			assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001, "G=%d big=%s: spent out" % [greed, big])
+			assert_almost_eq(_power(_node, &"poison"), 15.0 + greed, 0.001,
+					"G=%d big=%s: +%d Poison over the plain landing" % [greed, big, greed])
+			assert_almost_eq(_power(_node, &"curse"), 15.0 + greed, 0.001,
+					"G=%d big=%s: +%d Curse over the plain landing" % [greed, big, greed])
 
 
 ## Land [param hits] as one outcome on the live world and return its record,
@@ -267,8 +328,8 @@ func test_a_row_multiply_reads_the_row_before_the_greed_bonus() -> void:
 			hits.append(h as StatusInstance)
 		await _land(hits)
 		assert_almost_eq(hits[1].power, 1.0, 0.001, "G=%d: the multiply read the row at 1" % greed)
-		assert_almost_eq(_power(_node, &"poison"), 2.0 + 2.0 * greed, 0.001,
-				"G=%d: add 1, double to 2, then Greed's bonus of the landed 2" % greed)
+		assert_almost_eq(_power(_node, &"poison"), 2.0 + minf(greed, 2.0), 0.001,
+				"G=%d: add 1, double to 2, then Greed's bonus min(G, 2)" % greed)
 
 
 # Acceptance 5: a payload on a node its beat depleted lands nothing and reacts
