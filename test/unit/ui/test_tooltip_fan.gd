@@ -733,12 +733,28 @@ func test_show_for_another_node_moves_a_stuck_fan() -> void:
 	assert_ne(_fan._current_fan, first, "the fan moved")
 
 
+func test_a_freed_subject_retires_a_stuck_fan() -> void:
+	_bind_a_graph()
+	_policy().set_mode(&"tooltip.NodeStats", ReadoutPolicy.Mode.ON)
+	var subject := _SKILL_NODE_SCENE.instantiate() as SkillNode
+	add_child(subject)
+	_fan.show_for(subject)
+	_fan.hide_fan()
+	assert_not_null(_fan._current_fan, "precondition: stuck")
+	subject.free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_null(_fan._current_fan, "a freed subject takes its stuck fan with it")
+	await _settle_retiring()
+
+
 func test_with_nothing_on_unhover_retires_the_fan() -> void:
 	_bind_a_graph()
 	_fan.show_for(_node)
 	_fan.hide_fan()
 	assert_null(_fan._current_fan, "no ON member: today's unhover")
 	assert_null(_fan._hovered_node)
+	await _settle_retiring()
 
 
 func test_held_drops_a_stuck_fan() -> void:
@@ -750,6 +766,7 @@ func test_held_drops_a_stuck_fan() -> void:
 	_fan.held = true
 	assert_null(_fan._current_fan, "held wins over ON")
 	_fan.held = false
+	await _settle_retiring()
 
 
 func test_an_unrevealed_node_opens_no_fan_under_on() -> void:
@@ -797,6 +814,15 @@ func test_readout_ids_are_the_roots_plus_the_fan_units() -> void:
 		actual.append(String(id))
 	actual.sort()
 	assert_eq(actual, expected)
+
+
+## Lets every retiring fan finish its play-out, so its coroutine does not
+## resume into the next test after this fan is freed.
+func _settle_retiring() -> void:
+	var frames := 0
+	while _fan.get_child_count() > 0 and frames < 240:
+		await get_tree().process_frame
+		frames += 1
 
 
 func _bind_a_graph() -> void:

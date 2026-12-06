@@ -181,7 +181,8 @@ the mouse, so the fan is two independently animated groups:
 - **Always on hover — the Roots.** `GrantedModifiersRoot`'s slab stack is the
   node's primary readout (never panel-shaped, never clock-pinned, never
   `has_content`-gated — the common hover's content by design), and that is now
-  *all* a plain hover shows.
+  *all* a plain hover shows. (Under `AUTO`; the board's policy below can turn
+  it `OFF` or `ON`.)
 - **Held `ui_more_info` (Shift) — the FanUnit ring.** Traces + panels are bonus
   info. They stay HIDDEN until the action is held; holding it fans them in with
   the normal per-index stagger, releasing it retracts them in parallel.
@@ -195,8 +196,9 @@ Rebinding is a project-settings edit, no code.
 `FanUnit.participating` still means exactly "has content" (the driver shares the
 clock face out among it, so the spread is identical whether or not the ring is
 showing — this is also why the pins are already in their slots the instant Shift
-lands). The gate is applied in one place, `TooltipFan._should_up(unit) =
-participating and _more_info_held`, and every play decision (`_play_in_all`,
+lands). The gate is applied in one place, `TooltipFan._member_should_up(member)` (for a
+unit, `_should_up`: `participating` and, under `AUTO`, `_more_info_held` with
+the pointer on the subject — the policy table below), and every play decision (`_play_in_all`,
 `_reconcile`, `_play_in_one`'s re-check) goes through it. Two questions ("has
 content", "may show") stay separate.
 

@@ -160,7 +160,8 @@ func hide_fan() -> void:
 func _process(_delta: float) -> void:
 	if VfxEditorScene.is_edited(self):
 		return
-	if _hovered_node != null and not is_instance_valid(_hovered_node):
+	# A freed Object reads `== null`: key on the fan, not on the subject.
+	if _current_fan != null and not is_instance_valid(_hovered_node):
 		_retire_current()
 		return
 	if _hovered_node != null:
@@ -288,8 +289,9 @@ func _feed_keep_in(fan_instance: Node) -> void:
 ## Two bind shapes, matched by type rather than duck-typed on `has_method`,
 ## because they genuinely differ: a [FanUnit] forwards `(node, graph)` to its
 ## panel, while [GrantedModifiersRoot] is not panel-shaped at all (no containing
-## box, unbounded height) and takes the node alone. The root is also never
-## gated — it renders an explicit empty row instead of vanishing.
+## box, unbounded height) and takes the node alone. The root is never
+## content-gated — it renders an explicit empty row instead of vanishing; only
+## its policy mode can keep it down.
 func _bind_content(fan_instance: Node, node: SkillNode) -> void:
 	var nodes := fan_instance.find_children("*", "", true, false)
 	for n in nodes:
@@ -319,7 +321,7 @@ func _on_unhovered() -> void:
 ## subject, or an unhover with nothing ON.
 func _retire_current() -> void:
 	_pointer_on = false
-	var previous_node := _hovered_node
+	var previous_node: SkillNode = _hovered_node if is_instance_valid(_hovered_node) else null
 	_unwatch_node()
 	_hovered_node = null
 	if _current_fan != null:
@@ -430,9 +432,9 @@ func _refresh_content() -> void:
 	_reconcile(_current_fan)
 
 
-## Diffs each unit's freshly-written `participating` (AND the [member
-## _more_info_held] gate, via [method _should_up]) against the state its
-## machine is actually in, and plays only the difference. Idempotent: a unit
+## Diffs each member's [method _member_should_up] (content, policy mode, the
+## pointer and the [member _more_info_held] gate) against the state it is
+## actually in — a unit's machine, a root's last commanded state — and plays only the difference. Idempotent: a unit
 ## whose eligibility didn't change is left strictly alone, which is what makes
 ## "the panels already open stay open" true rather than aspirational.
 ##
@@ -467,10 +469,10 @@ func _reconcile(fan_instance: Node) -> void:
 # --- entry ---------------------------------------------------------------------
 
 ## The single decision point for whether a [FanUnit] should be UP right now:
-## it must have content AND the [member _more_info_held] gate must be open.
-## Roots ([GrantedModifiersRoot]) is deliberately NOT a FanUnit and never goes
-## through this check — the mod-slab stack is the hover's primary readout and
-## shows unconditionally; only the bonus trace+panel units are gated.
+## it must have content, and its policy mode decides the rest — ON shows it,
+## OFF never does, AUTO needs the pointer on the subject AND the [member
+## _more_info_held] gate open. Roots ([GrantedModifiersRoot]) is not a FanUnit
+## and goes through [method _member_should_up] instead (AUTO = on hover).
 ##
 ## `participating` stays content-only (the driver shares the clock face out
 ## among it), so the gate lives here, at every play decision, rather than in
@@ -521,9 +523,9 @@ func _has_sticky_member(fan_instance: Node) -> bool:
 ## `fan_instance.is_queued_for_deletion()` rather than a generation counter,
 ## since each fan instance is its own scope (no shared fan-wide state to guard).
 ##
-## The stagger indexes over the UP-EVER members only — participating AND gate
-## open — so the sweep has no dead slots and no hidden ones: without the
-## `ui_more_info` action this loop fans in just the Roots, and holding it mid-
+## The stagger indexes over the members [method _member_should_up] passes
+## only, so the sweep has no dead slots and no hidden ones: all-AUTO without
+## the `ui_more_info` action this loop fans in just the Roots, and holding it mid-
 ## hover lets [method _reconcile] fire the units instead. Pre-#314 a suppressed
 ## member kept its index (and its clock pin) on the theory that absence should
 ## leave the fan balanced rather than reshuffled. #314 reverses that: pins now
