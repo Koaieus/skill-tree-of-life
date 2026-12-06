@@ -14,11 +14,39 @@ extends ProgressBar
 const _DMG_DURATION  := 0.18
 const _HEAL_DURATION := 0.45
 
+enum NumbersPlacement { INSIDE, ABOVE }
+
 const _COLOR_FULL := Color(0.18, 0.79, 0.17, 1.0)
 const _COLOR_MID  := Color(1.0, 0.65, 0.0,  1.0)
 const _COLOR_LOW  := Color(1.0, 0.22, 0.22, 1.0)
 
+## Whether an unhovered, damaged bar also carries its numbers under AUTO.
+## Tentative, easy to change.
+@export var numbers_when_damaged: bool = false:
+	set(v):
+		numbers_when_damaged = v
+		_sync()
+## Where the numbers sit. Tentative, easy to change.
+@export var numbers_placement: NumbersPlacement = NumbersPlacement.ABOVE:
+	set(v):
+		numbers_placement = v
+		_push_numbers_look()
+@export_range(6, 24, 1) var numbers_font_size: int = 9:
+	set(v):
+		numbers_font_size = v
+		_push_numbers_look()
+## Fine placement, on top of [member numbers_placement].
+@export var numbers_offset: Vector2 = Vector2.ZERO:
+	set(v):
+		numbers_offset = v
+		_push_numbers_look()
+
 var _fill_style: StyleBoxFlat = null
+## The `current / max` text child; drawn only while the numbers are shown.
+var _numbers: HpNumbers = null
+## The numbers' own gate (`HP_NUMBERS`): rides the bar, never shows without it.
+var _numbers_gate: ReadoutGate = null
+var _policy_watched: ReadoutPolicy = null
 var _pool: PoolStat = null
 var _skill_node: SkillNode = null
 ## The show rule ([ReadoutGate]); owns this bar's `modulate.a`.
@@ -57,9 +85,25 @@ func is_shown() -> bool:
 	return _pool != null and _gate != null and _gate.is_shown()
 
 
+## The integer pair the numbers read: both round UP (docs/domain/rounding.md,
+## the HP display rule), so a live node never reads 0 and current never
+## exceeds max.
+static func numbers_text(current: float, max_hp: float) -> String:
+	var top := ceili(max_hp - 0.0001)
+	var cur := mini(ceili(current - 0.0001), top)
+	return "%d / %d" % [maxi(cur, 0), top]
+
+
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	modulate.a = 0.0
+	_numbers = HpNumbers.new()
+	_numbers.name = "HpNumbers"
+	_numbers.mouse_filter = MOUSE_FILTER_IGNORE
+	_numbers.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_numbers.visible = false
+	add_child(_numbers, false, Node.INTERNAL_MODE_BACK)
+	_push_numbers_look()
 
 	var existing := get_theme_stylebox("fill")
 	_fill_style = existing.duplicate() if existing is StyleBoxFlat else StyleBoxFlat.new()
@@ -71,6 +115,8 @@ func _ready() -> void:
 
 	_gate = ReadoutGate.new(self, ReadoutPolicy.HEALTH_BAR, _skill_node, clock)
 	_gate.shown_changed.connect(_sync.unbind(1))
+	_numbers_gate = ReadoutGate.new(_numbers, ReadoutPolicy.HP_NUMBERS, _skill_node, clock)
+	_numbers_gate.shown_changed.connect(_sync.unbind(1))
 	if _overlay != null:
 		_blips_gate = ReadoutGate.new(_overlay, ReadoutPolicy.STATUS_BLIPS, _skill_node, clock)
 		_blips_gate.set_wants(true)
@@ -97,6 +143,7 @@ func _on_owner_changed() -> void:
 	if _skill_node == null:
 		return
 	_release()
+	_watch_policy()
 	if _overlay != null:
 		_overlay.bind(_skill_node.get_combat(), _skill_node.statuses_changed)
 	if catalyst_layer != null:
@@ -161,6 +208,7 @@ func _on_current_changed(_new_current: Variant = null) -> void:
 	else:
 		_tween_value(hp, _HEAL_DURATION, Tween.EASE_IN_OUT, Tween.TRANS_CUBIC)
 	_sync()
+	_paint_numbers()
 
 
 ## The cap moved — from a node-local modifier (the pool's own `value_changed`)
@@ -175,6 +223,7 @@ func _on_max_changed() -> void:
 	max_value = _pool.value
 	_sync_overlay()
 	_on_current_changed()
+	_paint_numbers()
 
 
 # ── Visibility ──────────────────────────────────────────────────────────────
@@ -202,6 +251,52 @@ func _sync() -> void:
 		_release()
 	# After the bind: a born-shown bar's first paint lands while still hidden.
 	visible = _pool != null
+	_sync_numbers()
+
+
+## Numbers show iff the bar shows AND the numbers' own gate does. Its AUTO
+## reason: the health bar forced `ON`, or a damaged bar with
+## [member numbers_when_damaged]; hover is the gate's own.
+func _sync_numbers() -> void:
+	if _numbers == null or _numbers_gate == null:
+		return
+	var policy := _watched_policy()
+	var bar_on := policy != null and policy.mode_of(ReadoutPolicy.HEALTH_BAR) == ReadoutPolicy.Mode.ON
+	var damaged: bool = _pool != null and float(_pool.current) < _pool.value
+	_numbers_gate.set_wants(bar_on or (numbers_when_damaged and damaged))
+	var on := is_shown() and _numbers_gate.is_shown()
+	_numbers.visible = on
+	if on:
+		_paint_numbers()
+
+
+func _watched_policy() -> ReadoutPolicy:
+	var graph := _skill_node.get_graph() if _skill_node != null else null
+	return graph.get_readout_policy() if graph != null else null
+
+
+## Follow the board's policy resource, so a mode flip re-reads the numbers'
+## reason even when the bar's own show state did not move.
+func _watch_policy() -> void:
+	var policy := _watched_policy()
+	if policy == _policy_watched:
+		return
+	if _policy_watched != null and _policy_watched.changed.is_connected(_sync_numbers):
+		_policy_watched.changed.disconnect(_sync_numbers)
+	_policy_watched = policy
+	if _policy_watched != null:
+		_policy_watched.changed.connect(_sync_numbers)
+
+
+func _paint_numbers() -> void:
+	if _numbers == null or _pool == null or not _numbers.visible:
+		return
+	_numbers.set_text(numbers_text(float(_pool.current), _pool.value))
+
+
+func _push_numbers_look() -> void:
+	if _numbers != null:
+		_numbers.set_look(numbers_placement == NumbersPlacement.ABOVE, numbers_font_size, numbers_offset)
 
 
 # ── Value tween ─────────────────────────────────────────────────────────────
@@ -240,3 +335,41 @@ func _on_value_changed(new_value: float) -> void:
 func _sync_overlay() -> void:
 	if _overlay != null:
 		_overlay.set_fill(value, max_value)
+
+
+## The numbers' one small child: paints the string itself, so there is no
+## `Label` per bar, and queues a redraw only while it is visible.
+class HpNumbers extends Control:
+	var _text := ""
+	var _above := true
+	var _size := 9
+	var _shift := Vector2.ZERO
+
+	func set_text(t: String) -> void:
+		if t == _text:
+			return
+		_text = t
+		if visible:
+			queue_redraw()
+
+	func set_look(above: bool, font_size: int, shift: Vector2) -> void:
+		_above = above
+		_size = font_size
+		_shift = shift
+		if visible:
+			queue_redraw()
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_VISIBILITY_CHANGED and visible:
+			queue_redraw()
+
+	func _draw() -> void:
+		if _text.is_empty():
+			return
+		var font := ThemeDB.fallback_font
+		var w := font.get_string_size(_text, HORIZONTAL_ALIGNMENT_CENTER, -1, _size)
+		var y := -3.0 if _above else (size.y + font.get_ascent(_size) - font.get_descent(_size)) * 0.5
+		var pos := Vector2((size.x - w.x) * 0.5, y) + _shift
+		# Plain text, no HDR lift: a shadow keeps it legible over the bar.
+		draw_string(font, pos + Vector2(1, 1), _text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size, Color(0, 0, 0, 0.8))
+		draw_string(font, pos, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size, Color.WHITE)

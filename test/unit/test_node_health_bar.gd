@@ -321,3 +321,48 @@ func test_a_node_joining_an_on_board_paints_before_it_shows() -> void:
 	assert_true(bar.is_shown(), "allocated at ON → shown")
 	assert_almost_eq(bar.max_value, hp.value, 0.001, "first paint snapped the cap")
 	assert_almost_eq(bar.value, float(hp.current), 0.001, "first paint snapped the fill")
+
+
+# ── HP numbers (hp_numbers) ─────────────────────────────────────────────────
+
+func _numbers() -> Control:
+	return _bar.get_node("HpNumbers")
+
+
+func test_numbers_text_reads_current_over_max() -> void:
+	assert_eq(HealthBar.numbers_text(42.0, 60.0), "42 / 60")
+	assert_eq(HealthBar.numbers_text(60.0, 60.0), "60 / 60")
+	assert_eq(HealthBar.numbers_text(59.3, 59.6), "60 / 60", "fractions round up")
+	assert_eq(HealthBar.numbers_text(61.0, 60.0), "60 / 60", "never above max")
+
+
+func test_numbers_hover_on_full_hp_and_not_when_damaged_unhovered() -> void:
+	assert_false(_numbers().visible, "full HP unhovered: none")
+	_node.hover_changed.emit(true)
+	assert_true(_bar.is_shown() and _numbers().visible, "hover shows bar and numbers")
+	_node.hover_changed.emit(false)
+	_bar.clock.advance(1.0)
+	_node.take_damage(3.0, null)
+	assert_true(_bar.is_shown(), "damaged bar shows")
+	assert_false(_numbers().visible, "damaged unhovered: no numbers by default")
+	_bar.numbers_when_damaged = true
+	assert_true(_numbers().visible, "with numbers_when_damaged: numbers")
+
+
+func test_numbers_policy_modes() -> void:
+	_set_mode(ReadoutPolicy.Mode.ON)
+	assert_true(_numbers().visible, "health_bar ON + hp_numbers AUTO: numbers")
+	_policy().set_mode(ReadoutPolicy.HP_NUMBERS, ReadoutPolicy.Mode.OFF)
+	_node.hover_changed.emit(true)
+	assert_false(_numbers().visible, "hp_numbers OFF: none, hovered or not")
+	_policy().set_mode(ReadoutPolicy.HP_NUMBERS, ReadoutPolicy.Mode.ON)
+	_set_mode(ReadoutPolicy.Mode.OFF)
+	assert_false(_numbers().visible, "hp_numbers ON with health_bar OFF: none")
+
+
+func test_numbers_follow_damage_while_shown() -> void:
+	_node.hover_changed.emit(true)
+	_node.take_damage(3.0, null)
+	var cur := ceili(_hp().current)
+	assert_eq(_numbers()._text, HealthBar.numbers_text(_hp().current, _hp().value))
+	assert_true(cur < ceili(_hp().value), "damage reads below max")

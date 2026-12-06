@@ -61,6 +61,7 @@ shown = look revealed AND (mode == ON OR (mode == AUTO AND ((hover_counts AND ho
 |---|---|---|---|
 | `health_bar` | `skill_node/health_bar.gd` | damaged (`hp < max`); no pool (unallocated) → hidden in every mode | yes |
 | `status_blips` | the `StatusOverlay` inside the health bar (own gate, fades the overlay alone) | always — it rides the bar, so `OFF` alone takes it off a shown bar | — |
+| `hp_numbers` | `current / max` drawn by a child of `health_bar.gd`; shows only while the bar does (`ON` with `health_bar` `OFF` shows nothing); integers round up, current never above max | `health_bar` forced `ON`, or a damaged bar with `HealthBar.numbers_when_damaged` | yes |
 | `terrain_bars` | `skill_node/terrain_bars.gd` (fades 0.15 / 0.4 s) | shortly after any terrain change (`terrain_changed`, `flash_hold_s` past the last) | yes |
 | `catalyst` | `StatusOverlay`, `layer = CATALYST` (`Visuals/CatalystLayer`) | crystals present or a conversion pulse running | no |
 | `core_health_bar` | `skill_node/core_health_bar.gd` | this node is its owner's core and a pool is bound | no |
