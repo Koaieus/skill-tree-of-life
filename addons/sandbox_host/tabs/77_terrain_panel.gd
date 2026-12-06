@@ -16,7 +16,6 @@ const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
 @onready var _apply_button: Button = %Apply
 @onready var _steps: SpinBox = %Steps
 @onready var _step_turn: Button = %StepTurn
-@onready var _pin_bars: CheckBox = %PinBars
 @onready var _flicker: HSlider = %Flicker
 @onready var _flash: HSlider = %Flash
 @onready var _zoom: HSlider = %Zoom
@@ -46,7 +45,6 @@ func _ready() -> void:
 	_centre()
 	_on_knob()
 	await get_tree().process_frame
-	_apply_pin()
 	_apply()
 
 
@@ -55,7 +53,6 @@ func _connect_knobs() -> void:
 		slider.value_changed.connect(_on_knob.unbind(1))
 	_apply_button.pressed.connect(_apply)
 	_step_turn.pressed.connect(_step_world_turn)
-	_pin_bars.toggled.connect(_apply_pin.unbind(1))
 	_reset_button.pressed.connect(_reset)
 
 
@@ -91,14 +88,6 @@ func _on_knob() -> void:
 	for node in _nodes:
 		node.terrain_bars.flicker_period = _flicker.value
 		node.terrain_bars.flash_hold_s = _flash.value
-
-
-## The pin is the board's readout policy: ON forces both bars, AUTO restores them.
-func _apply_pin() -> void:
-	var mode := ReadoutPolicy.Mode.ON if _pin_bars.button_pressed else ReadoutPolicy.Mode.AUTO
-	var policy := _graph.get_readout_policy()
-	policy.set_mode(ReadoutPolicy.HEALTH_BAR, mode)
-	policy.set_mode(ReadoutPolicy.TERRAIN_BARS, mode)
 
 
 func _selected_node() -> SkillNode:

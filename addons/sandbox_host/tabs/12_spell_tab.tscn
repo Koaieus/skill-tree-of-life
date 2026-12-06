@@ -1,13 +1,28 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="PackedScene" path="res://addons/sandbox_host/sandbox_live_tab.tscn" id="1_base"]
 [ext_resource type="PackedScene" path="res://addons/spell_playground/playground_panel.tscn" id="2_panel"]
 [ext_resource type="PackedScene" path="res://addons/sandbox_host/components/directory_card_list.tscn" id="3_cards"]
+[ext_resource type="Script" path="res://skill_node/readouts/readout_policy.gd" id="9_readouts"]
+
+[sub_resource type="Resource" id="Resource_readouts"]
+script = ExtResource("9_readouts")
+modes = Dictionary[StringName, int]({
+&"tooltip.Roots": 2,
+&"tooltip.NodeStats": 2,
+&"tooltip.EffectReadout": 2,
+&"tooltip.Owner": 0,
+&"tooltip.Core": 0,
+&"tooltip.ProcgenDebug": 0,
+&"tooltip.IdChip": 0,
+&"tooltip.Addons": 0
+})
 
 [node name="Spell" instance=ExtResource("1_base")]
 tab_title = "Spell"
 tab_id = &"spell"
 loader_method = &"load_spell"
+readout_policy = SubResource("Resource_readouts")
 
 [node name="Sidebar" parent="Layout/Split" index="0"]
 visible = true

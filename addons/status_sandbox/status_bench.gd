@@ -56,8 +56,6 @@ func _enter_tree() -> void:
 ## then the systems, then the ownership the scene authored, then the authored
 ## node HP, then the first turn.
 func arm() -> void:
-	# The bench pins its node's HP bar: on screen at full HP too.
-	graph.get_readout_policy().set_mode(ReadoutPolicy.HEALTH_BAR, ReadoutPolicy.Mode.ON)
 	bearer.initialize()
 	var world = _SANDBOX_WORLD.new()
 	world.name = "SandboxWorld"

@@ -191,10 +191,18 @@ func fire(type_index: int, preset: Preset, n: int, target_name: String = "d_targ
 		return null
 	plan.ammo = [{"type": ammo.id, "count": volley}] as Array[Dictionary]
 	await _battle.launch_attack(plan)
+	_show_what_landed(_nodes[target_name])
 	_verdict = _describe(_last_outcome, ammo, preset)
 	_busy = false
 	_refresh_status()
 	return _last_outcome
+
+
+## With the pointer off the nodes, the volley's target becomes the fan's
+## subject, so the stuck tooltip and the bars show what landed unhovered.
+func _show_what_landed(target: SkillNode) -> void:
+	if not tooltip_mount.is_pointer_over_node() and is_instance_valid(target):
+		tooltip_mount.hover(target)
 
 
 ## Rebuild the board under [param preset] / [param target_name]: fresh nodes,

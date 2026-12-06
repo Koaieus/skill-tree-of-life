@@ -1,13 +1,16 @@
 extends GutTest
 
 ## The sandbox tooltip mount: the real TooltipFan inside a world SubViewport,
-## driven by explicit hover calls (never the global Events); the pinned units
-## and the roots ON in the graph's policy (no Shift, sticky), the rest OFF.
+## driven by explicit hover calls (never the global Events). Which units show
+## is the board's policy — the tab's to write; here the rows the sandbox tabs
+## author (roots, NodeStats, EffectReadout ON: no Shift, sticky; the rest OFF).
 
 const _MOUNT_PATH := "res://addons/sandbox_host/components/tooltip_fan_mount.tscn"
 const _GRAPH_SCENE := preload("res://graph/graph.tscn")
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
 const _BOARD := preload("res://entity/default_entity_board.tres")
+
+const _SHOWN: Array[StringName] = [&"tooltip.Roots", &"tooltip.NodeStats", &"tooltip.EffectReadout"]
 
 var _mount
 var _viewport: SubViewport
@@ -49,6 +52,9 @@ func before_each() -> void:
 	mod.operation = StatModifier.Operation.ADD_BASE
 	mod.value = 3.0
 	_entity.grant_effect(effect).context.grant(mod, _rich)
+	var policy := _graph.get_readout_policy()
+	for id in TooltipFan.READOUT_IDS:
+		policy.set_mode(id, ReadoutPolicy.Mode.ON if id in _SHOWN else ReadoutPolicy.Mode.OFF)
 	_mount.mount(_viewport, _graph)
 
 
@@ -81,7 +87,7 @@ func test_mount_puts_a_bound_fan_inside_the_world_viewport() -> void:
 	assert_false(_mount.fan.listen_to_events, "driven by the mount, deaf to every other tab's hovers")
 
 
-func test_hover_fans_out_exactly_the_pinned_units() -> void:
+func test_hover_fans_out_exactly_the_units_the_policy_turns_on() -> void:
 	if _mount == null:
 		return
 	_mount.hover(_rich)
@@ -160,13 +166,28 @@ func test_hover_takes_the_nodes_pointer_hover_and_unhover_releases_it() -> void:
 	assert_false(_bare.is_mouse_hovered())
 
 
-func test_mount_writes_the_pins_into_the_graphs_policy() -> void:
+func test_mount_never_writes_the_graphs_policy() -> void:
 	if _mount == null:
 		return
-	var policy := _graph.get_readout_policy()
-	assert_eq(policy.mode_of(&"tooltip.NodeStats"), ReadoutPolicy.Mode.ON)
-	assert_eq(policy.mode_of(&"tooltip.EffectReadout"), ReadoutPolicy.Mode.ON)
-	assert_eq(policy.mode_of(&"tooltip.Roots"), ReadoutPolicy.Mode.ON)
-	assert_eq(policy.mode_of(&"tooltip.Owner"), ReadoutPolicy.Mode.OFF)
-	assert_eq(policy.mode_of(ReadoutPolicy.HEALTH_BAR), ReadoutPolicy.Mode.AUTO,
-		"only the tooltip ids are written")
+	var fresh := _GRAPH_SCENE.instantiate() as Graph
+	_viewport.add_child(fresh)
+	_mount.mount(_viewport, fresh)
+	assert_eq(fresh.get_readout_policy().modes, {}, "the policy is the tab's, not the mount's")
+	fresh.queue_free()
+
+
+func test_a_code_hover_is_not_the_pointer() -> void:
+	if _mount == null:
+		return
+	var container := Control.new()
+	add_child_autofree(container)
+	_mount.attach_motion(container, func(pos: Vector2) -> SkillNode:
+		return _rich if pos.x < 300.0 else null)
+	_mount.hover(_bare)
+	assert_false(_mount.is_pointer_over_node(), "a code-driven hover leaves the pointer off the nodes")
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(100, 100)
+	container.gui_input.emit(motion)
+	assert_true(_mount.is_pointer_over_node(), "the pick found a node")
+	container.mouse_exited.emit()
+	assert_false(_mount.is_pointer_over_node(), "leaving the container clears it")
