@@ -76,7 +76,7 @@ is a graph in a SubViewport instances the mount in its panel scene, calls
 hit-test is `func(local_pos: Vector2) -> SkillNode` (null = empty space), the
 same one the tab already uses for clicks. `hover`/`unhover` also call `SkillNode.set_pointer_hover` on the node, so its health bar, terrain bars and ring react as in the game (physics picking stays off).
 
-Three things differ from the HUD's fan:
+How it differs from the HUD's fan:
 
 - **Screen-space layer.** The fan anchors at the node's canvas position, so it
   sits in a `CanvasLayer` inside the world viewport — the nodes' viewport, not

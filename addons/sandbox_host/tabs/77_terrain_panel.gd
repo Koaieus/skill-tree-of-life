@@ -5,7 +5,8 @@ extends PanelContainer
 ## [Graph], showing the hub's heat spreading to the leaves on a world turn and
 ## the terrain bars' flash and overflow flicker. The knobs write terrain through
 ## [method NodeCombat.add_terrain], step [method CombatWorld.flow_temperature],
-## pin the bars, and tune their timing and the view's zoom.
+## and tune the bars' timing and the view's zoom; whether the bars show is the
+## tab's readout policy (its toolbar menu).
 
 const _GRAPH_SCENE := preload("res://graph/graph.tscn")
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")

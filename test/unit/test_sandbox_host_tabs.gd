@@ -267,12 +267,30 @@ func test_the_readout_menu_edits_the_tabs_policy() -> void:
 	live.set_mode(&"tooltip.Owner", _ON)
 	var owner_row := menu.option_for(&"tooltip.Owner")
 	assert_eq(owner_row.get_selected_id(), _ON, "a row follows the policy")
+	menu.pressed.emit()
+	assert_true((menu.get_node("%Popup") as PopupPanel).visible, "the button opens the rows")
 	(menu.get_node("%AllOn") as Button).pressed.emit()
 	for id in expected:
 		assert_eq(live.mode_of(id), _ON, "All on: %s" % id)
 	(menu.get_node("%Game") as Button).pressed.emit()
 	for id in expected:
 		assert_eq(live.mode_of(id), _AUTO, "Game: %s" % id)
+
+
+## The tabs whose panels used to pin their own bars: the authored policy is
+## what now reaches the board those panels build.
+func test_the_bar_pinning_tabs_hand_their_policy_to_their_board(
+		p = use_parameters(["55_status_tab.tscn", "77_terrain_tab.tscn"])) -> void:
+	var tab := (load(_TABS_DIR + p) as PackedScene).instantiate() as SandboxLiveTab
+	add_child_autofree(tab)
+	await wait_physics_frames(2)
+	var live := tab.get_live_readout_policy()
+	var graphs := tab.get_node("Layout/Split/PanelHost").find_children("*", "", true, false) \
+			.filter(func(n: Node) -> bool: return n is Graph)
+	assert_gt(graphs.size(), 0, "%s builds a board under %%PanelHost" % p)
+	for graph: Graph in graphs:
+		assert_same(graph.get_readout_policy(), live, "%s: the board reads the tab's policy" % p)
+	assert_eq(live.mode_of(ReadoutPolicy.HEALTH_BAR), _ON, "%s: health bar pinned" % p)
 
 
 func test_the_readout_menu_hides_on_a_tab_with_no_graph() -> void:
