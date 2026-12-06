@@ -144,6 +144,15 @@ store inside the world-turn settle and is never hooked on
 states). A payload with two or more element riders splits the store pro rata,
 as above; only a payload with none converts nothing.
 
+**A death converts the leftover** (owner, 2026-12-06, #1604): *"death blast
+should still occur when a node with Catalyst stacks on it dies"*, clarified
+as *"leftover catalyst get triggered into becoming terrain stacks"*. The
+store goes whole to the larger of |temperature| and Charge; a tie, the bare
+node (0 / 0) included, picks at random (*"volatile vibe: RNGesus TAKE THE
+WHEEL!"*). No go-off of its own: past T the corpse is primed and the next hit
+sets it off. An elemental killing hit already converted at landing, so the
+rule never reads the hit.
+
 ## Cooling and reading the terrain (owner, 2026-11-08/09)
 
 **Cooling.** Heat is terrain, so it rests on unallocated ground as Cold does;
