@@ -94,5 +94,5 @@ so a repo grep still finds the substance without the board.
 A skill or agent with no charter yet (`manage-stats`)
 gets its first one the first time `/charter` is asked to change it, written
 from the file's own imperatives ([charter.md](charter.md) law 9). The
-`adr-librarian` agent is covered by the `adr` charter, `swarm-lead` by
-`swarm-train`.
+`adr-librarian` agent is covered by the `adr` charter, `swarm-lead` and
+`train-steward` by `swarm-train`.

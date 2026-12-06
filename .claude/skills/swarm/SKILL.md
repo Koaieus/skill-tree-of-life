@@ -50,7 +50,10 @@ mise run ledger -- show; mise gh-project -- list; git -C <repo> worktree list; l
 
 4. **Workers: 2–5, never ten.** Prefer landing four issues to starting
    twelve. Cluster by shared context first (one drone, several units, hot
-   context), partition by file second; fewer drones wins.
+   context), partition by file second; fewer drones wins. **Train mode** is
+   the one exception: a `width <n>` message from the top sets the cap for
+   your next dispatch, up to 8, and 10 only when the owner pressed for it;
+   without one, 2–5 stands.
 5. **Per-unit cost is the ledger's number.** Ask the owner for the remaining
    window as one figure; price the wave from the last run's `mise run
    agent-cost` `priced` column per landed unit, tier-adjusted. No fixed
@@ -337,8 +340,23 @@ mise run ledger -- show; mise gh-project -- list; git -C <repo> worktree list; l
     - **Sage is out**; drones' advisor is the `advisor` tool.
     - The owner's stop arrives as a message from the top and drains when
       your nap returns, ten minutes at most.
-    - **Report** by returning the session report as your final text, after
-      `mise run ledger -- close`.
+    - **A refused command is stop-and-report.** A drone whose call the
+      permission classifier refuses stops, and its report names the exact
+      refused command and the branch/sha state it is sure of. Run that
+      command yourself (land, or tear the worktree down); if it is refused
+      too, your session report carries one `refused: <command>` line per
+      command, verbatim and pasteable — never ask a peer to run it.
+    - **The pinboard.** The launch prompt names
+      `docs/handoffs/whip-<date>.d/pins.md`; read it before your first
+      dispatch and before each dispatch, carry into each brief the pins a
+      drone needs (tiers, an OpenCode invocation, special care), never write
+      it, and treat a `new pin` message from the top as "re-read it".
+    - **Width.** A `width <n>` message from the top sets step 4's cap at the
+      next dispatch.
+    - **Report** after `mise run ledger -- close`: write the session report
+      to `docs/handoffs/whip-<date>.d/report-<lead-name>.md` and return one
+      line, `report <path> · <master sha> · <n>/<m> landed · <done|drained>`.
+      No whip verbs: the top carries the transport.
 34. **A draining lead knows it is draining, across any resume.** Before
     sending the relief request, write a `## Draining` section into your own
     swarm ledger's prose — `relief asked <HH:MM>; I keep <unit list>` — so

@@ -1,233 +1,184 @@
 ---
 name: swarm-train
-description: >-
-  Run the `Ready` queue unattended as a tree of subagents — `/swarm-train` from
-  a session that stays up all night (a terminal, Remote Control, the web app)
-  snapshots the board, puts `Ready` in one train (or `--size <n>` of them), and
-  spawns one background `swarm-lead` per train, one at a time; the session
-  itself is the top: it ticks on a scheduled wake, relieves a stalled or cut-off
-  lead with a fresh one, records every outcome in the whip ledger, and the last
-  `done` renders the morning report. Nothing runs outside the session. Use when
-  the user says "swarm-train", "run the Ready queue overnight as a tree", "train
-  the swarms"; a live `whip-<date>.md` ledger on disk makes the session its
-  console, never a second start.
+description: 'Run the `Ready` queue unattended as a tree of subagents — `/swarm-train` from a session that stays up all night (a terminal, Remote Control, the web app) snapshots the board, puts `Ready` in one train (or `--size <n>` of them), and spawns one background `swarm-lead` per train, one at a time; the session itself is the top: it ticks on a scheduled wake, relieves a stalled or cut-off lead with a fresh one, records every outcome in the whip ledger, and the last `done` renders the morning report. Nothing runs outside the session. Use when the user says "swarm-train", "run the Ready queue overnight as a tree", "train the swarms"; a live `whip-<date>.md` ledger on disk makes the session its console, never a second start.'
 ---
 
 # Swarm-train
 
-You are the **top** of a tree: you steer leads and nothing below them. Leads
-steer swarms. The why behind every step: `docs/charters/swarm-train.md`.
+Why each step reads as it does: `docs/charters/swarm-train.md`.
+
+You are the **top**: one session that runs a night of trains through a tree of subagents.
 
 ```
-top session   — this skill: trains, ledger, tick, relief, report
- └─ swarm-lead  one per train, BACKGROUND subagent, name lead-<t> / relief-<t>-<k>
-     └─ drone × n  background, dispatched by the lead, never by you
-         └─ Explore   haiku leaf
+top (you: wakes, usage, tick, pins, spawn, message)
+ ├─ swarm-lead     one per train or relief, BACKGROUND, depth 1
+ │   └─ drone × n  background, dispatched by the lead
+ └─ train-steward  fresh and FOREGROUND per event, discarded after its one line
 ```
 
-Two things hold the whole run together:
+## 0. What the top does and never does
 
-- **The ledger on disk is the shared state.** `docs/handoffs/whip-<date>.json`
-  + `.md` (trains, lead table, events, cap), written only through
-  `mise run whip -- <verb>`; beside it, one swarm ledger per lead,
-  `docs/handoffs/swarm-<date>-<lead-name>.md`, written only by that lead. No
-  message carries state; a relief orients from disk.
-- **A tick is one cheap turn.** A turn that finds nothing says `noop` and
-  ends. One line per event in the chat, never a re-summary.
+- You spawn leads, message leads, arm wakes, read usage, tick, keep the pinboard, and post one chat line per event. Nothing else.
+- Never dispatch a drone, read a diff, run `land` or the suite, open an issue body, read a lead's report file or a prompt file, or run a whip verb the steward owns (§5).
+- Nothing is escalated to the owner overnight. Never retry a refused command and never ask a peer to run it for you.
+- All shared state is on disk: the whip ledger `docs/handoffs/whip-<date>.json` / `.md`, written only by `mise run whip -- <verb>`; each lead's swarm ledger `docs/handoffs/swarm-<date>-<lead-name>.md`, written only by that lead; the run directory `docs/handoffs/whip-<date>.d/` (`pins.md`, `prompt-<name>.md`, `report-<lead-name>.md`). No message carries state.
+- Nothing in the tree backgrounds a command. The only background things are your lead spawns and a lead's drone dispatch.
+- One accepting lead at a time. During a relief a train may hold a second, `draining` lead; it counts as live until its `drained`.
+- Leads are never told to use Sage; a drone's advisor is the `advisor` tool.
+- The chat gets one line per event — the steward's line, verbatim. Never summarise a report.
 
-## 0. Console or start?
+## 1. Console or start
 
-1. `ls docs/handoffs/whip-*.md` — a ledger from the last 36 h whose header is
-   not finished → `mise run whip -- show`. **This session is now that run's
-   console**: go to §4 and run the tick table; never a second `start`.
-2. No live ledger → §1.
+A whip ledger of the last 36 h on disk whose header is not finished (it ends `live`, not `DONE`) means a run exists: this session is its **console**, never a second `start`. Run `mise run whip -- show`, then the tick turn (§7), and carry the run on from there.
 
-## 1. Preflight (nothing is armed or started until it passes)
+Otherwise continue with §2.
 
-1. **Trigger tools.** `ToolSearch` for `mcp__claude-code-remote__create_trigger`,
-   `get_trigger`, `delete_trigger`, `get_session`. Absent → the run is
-   **`/loop` self-paced**: the same steps, the tick turn driven by `/loop`
-   at `tick-minutes`, no wakes; for the model check read the configured-model
-   line of your own system prompt, or tell the owner you cannot tell.
-2. **Own record.** `get_session` with no id. Read three fields:
-   - `external_metadata.permission_mode` — must be `auto`. Otherwise one
-     line to the owner: *this session is in `<mode>`; switch it to auto, or
-     say run anyway* — and arm nothing until they have or say so.
-   - `session_context.model` (the configured model, not
-     `last_served_model`) — an id starting `claude-opus` or `claude-sonnet`
-     proceeds; anything else is one line to the owner before `start`, and
-     `start` waits for their word exactly as the mode check does.
-   - `external_metadata.rate_limit_info.resetsAt` (epoch seconds) — keep it
-     for §3's boundary.
-3. **Owner-stated reset.** If the owner has said when the window resets
-   ("resets in 1 h 05", a time in chat), anchor it to the moment they said
-   it and keep it for §3 — it is never dropped.
-4. Scope you hold all night: you never dispatch a drone, read a diff, run
-   `land` or the suite, or open an issue body; nothing is escalated to the
-   owner overnight; no laundering.
+## 2. Preflight — before `start`
 
-## 2. Start
+1. **Trigger tools.** Check the `claude-code-remote` tools exist in this session (`get_session`, `send_later`, `delete_trigger`, `get_trigger`, `list_events`). Without them the run is `/loop` self-paced — the same shape with no server: no wakes, no usage read (every usage note is `usage: unavailable`, §8 widens nothing), and the model check below reads the configured-model line of your own system prompt, or you tell the owner you cannot tell.
+2. **Your own record.** `get_session` with no id.
+   - `external_metadata.permission_mode` must be `auto`. If it is not, ask the owner in one line to switch the session to auto; arm nothing until they have, or say run anyway.
+   - `session_context.model` (the configured model, not `last_served_model`) must start `claude-opus` or `claude-sonnet`. Anything else: tell the owner in one line and wait for their word before `start`.
+   - Keep `ccr.id` (your session id, for §6) and `external_metadata.rate_limit_info.resetsAt` if present (for §4).
 
-```
-mise run whip -- start --cap 15 --stall-minutes 45 --tick-minutes 45 [--size <n>]
-```
+## 3. Start
 
-- `start` snapshots `Ready` and master, writes the ledger, opens the run
-  issue, and launches nothing.
-- `--size` defaults to `all`: every Ready issue in **one train**, no chain
-  or milestone cut. `--size <n>` (issues per train) is a trial override only;
-  you never split a train to fit a window.
-- `--tick-minutes` is bounded `[15, 55]`; `--cap` and `--stall-minutes` are
-  the run's hour cap and the disk-silence threshold.
-- One chat line: `started <run issue> · <n> issues · train(s) <list>`.
-
-## 3. Spawn the lead and arm the wakes
-
-**One accepting lead at a time.** The next train starts only after the
-lead's `done`.
-
-1. `mise run whip -- next-train --lead lead-<t>` — marks the train running
-   under that name and prints its issues (an empty train is skipped).
-2. Spawn the lead, **background, depth 1**:
+1. `mise run whip -- start --cap 15 --stall-minutes 45 --tick-minutes 45` — add `--size <n>` only when the owner asks for it as a trial; the default is every Ready issue in one train. `--tick-minutes` is bounded `[15, 55]`. `start` snapshots the board, splits the trains, writes the ledger, opens the run issue and launches nothing. Read `<date>` off the rendered header.
+2. **Seed the pinboard.** `mkdir -p docs/handoffs/whip-<date>.d`, then append one line per run-wide note from the invocation's free text and the chat (drone tiers, an OpenCode invocation, special care, a surplus stance) — the owner's words, not your prose:
 
    ```
-   Agent(subagent_type: "swarm-lead", name: "lead-<t>", run_in_background: true,
-         prompt: "train mode, train <t>: #a, #b, #c — ledger docs/handoffs/whip-<date>.md — swarm ledger docs/handoffs/swarm-<date>-lead-<t>.md")
+   cat >> docs/handoffs/whip-<date>.d/pins.md <<'EOF'
+   - <HH:MM> <text>
+   EOF
    ```
 
-   The lead reads the swarm skill itself and applies its train-mode section;
-   its final text is its session report. You spawn no Sage; drones' advisor
-   is the `advisor` tool. The swarm-ledger path is the lead's key: you own
-   the whip JSON and the names, the lead derives nothing.
-3. Arm **at most two pending wakes**, both one-shot `create_trigger` with
-   `run_once_at`, each prompt naming its kind:
-   - **boundary** — the spent-window insurance. Its time, in this order:
-     `resetsAt` from §1 → the owner-stated reset from §1 → run start + 5 h 05
-     as the fallback; the boundary is that time **+ 5 min**. Prompt:
-     `swarm-train boundary wake: run §5 of the skill`.
-   - **tick** — `now + tick-minutes`. Prompt:
-     `swarm-train tick wake: run §4 of the skill`.
-4. Record each id at once:
-   `mise run whip -- note "wakes: boundary <id> at <chosen time> (resetsAt <t|none> · owner <t|none> · fallback <t>)"`
-   and `mise run whip -- note "wakes: tick <id> at <time>"`. The boundary
-   note echoes the time chosen next to every time given.
-5. Never a cron, never a recurring Routine, never a poll. Whichever wake
-   fires re-arms its own successor while the run is live — a boundary the
-   next boundary (under the cap), a tick the next tick — and notes the new id.
-6. End the turn. One chat line: `lead-<t> spawned · wakes armed`.
+3. **Arm the wakes** (§4).
+4. **Open on usage** (§6): one usage note.
+5. **Steward event `start`** (§5); act on its line — it is `spawn lead-<t>`.
 
-## 4. The tick turn — the table, nothing else
+## 4. Wakes
 
-Inputs: `ListAgents` (every descendant flat, `running / completed / killed`)
-and the mtime of the deepest running transcript under
-`~/.claude/projects/<project>/$CLAUDE_CODE_SESSION_ID/subagents/`
-(`spawnDepth` and `parentAgentId` in each `.meta.json`). Run the table for
-**each live lead of the train** — the accepting one and any `draining` one.
+- A wake is one-shot (`send_later`), never a cron, never polled. At most **two** are pending: the next **tick** and the next **boundary**.
+- A wake's message names its kind (`tick` or `boundary`) and says the turn opens on the usage read of §6.
+- **Tick**: now + `tick-minutes` (default 45; never 60 or more). In usage overage the only lever is fewer ticks.
+- **Boundary**: the first of these that exists, + 5 min — the 5 h `resetsAt` from the usage read or from `get_session` (epoch seconds, read fresh at arming); a reset time the owner stated, anchored to the moment they said it; only when neither exists, run start + 5 h 05.
+- Each armed wake is one note, naming its kind, its id, the time chosen and every time given:
+  - `mise run whip -- note "wakes: tick <id> at <HH:MM>"`
+  - `mise run whip -- note "wakes: boundary <id> at <HH:MM> (resetsAt <HH:MM|none> · owner <HH:MM|none> · fallback <HH:MM>)"`
+- The wake that fires arms its own successor while the run is live: a tick the next tick; a boundary the next boundary, if that falls under the cap.
+- **Run end** (§10): delete every pending wake by its id from the `wakes:` notes (`delete_trigger`). A refused delete is one `note` for the owner naming the id — never a retry.
+- **A wake that fires into a finished run** (the header says `DONE`): `mise run whip -- note "wasted: <wake id>"`, then stop. Arm nothing. A noop tick of a live run is not waste.
 
-| Lead | Transcripts | Do |
+## 5. Events and the steward
+
+Whenever an event below arrives, spawn a fresh steward **in the foreground, in that same turn**:
+
+```
+Agent(subagent_type: "train-steward", run_in_background: false,
+      prompt: "steward: <event> — ledger docs/handoffs/whip-<date>.md — pins docs/handoffs/whip-<date>.d/pins.md")
+```
+
+| What arrives | You first | `<event>` |
 |---|---|---|
-| `running` | deepest fresher than `stall_minutes` | `noop` |
-| `completed`, report already acted on | — | nothing: the report woke you |
-| gone, train unfinished (a window cut it off), no `resumed <name>` note | — | `SendMessage(<name>, "continue")` · `mise run whip -- note "resumed <name>"` |
-| gone, train unfinished, `resumed <name>` note already in the ledger | — | `mise run whip -- relieve --lead <name>` · spawn relief (§6) |
-| `running` | every one older than `stall_minutes` | `TaskStop <name>` · `mise run whip -- relieve --lead <name>` · spawn relief (§6) |
+| your own `whip start` and pinboard seed are done | — | `start` |
+| a lead's final text `report <path> · <master sha> · <n>/<m> landed · <done\|drained>` | — | `report <line> from <name>` |
+| a lead's message `relief now; I keep <units>` | — | `relief now; I keep <units> from <name>` |
+| the tick finds a lead stalled (§7) | `TaskStop <name>` | `stalled <name>` |
+| a lead cut off, its one `continue` spent (§7) | — | `cut off <name>` |
+| a lead says an issue needs design | — | `needs design #<n> from <name>` |
+| the run ends and its wakes are disarmed (§10) | — | `end` |
 
-- A `TaskStop`ped **draining** lead is not relieved again: its ledger is
-  dead history from then on; tell the accepting lead by one `SendMessage`
-  (`<name> stopped; its unlanded units are yours`) and record
-  `mise run whip -- drained --lead <name>`.
-- **Cap** (`--cap`, hours) is read every tick: past it nothing is spawned,
-  the lead in flight finishes its train and its `done` ends the run.
-  `CAPPED` in the header is a live run with a lead to watch, not a finished
-  one.
-- A lead napping in a ten-minute foreground command is not a stall.
-- Never poll a drone's transcript; a silent drone is the lead's to
-  reclassify, and the stall row is your net.
-- If the run is live, arm the next tick (`now + tick-minutes`) and note its
-  id. Chat: `noop` or the one line of what the table did. End the turn.
-- **A wake that fires into a finished run** (header reads done / stopped /
-  retired): `mise run whip -- note "wasted: <wake id>"`, say nothing else,
-  stop. At most two such turns can exist.
+The steward returns one line: up to two actions joined by ` ; `, then ` — `, then the chat line. Do each action, then post the chat line verbatim (an `unaccounted: #…` rides in it):
 
-## 5. The boundary turn
+- `spawn <name>` — its prompt file is already written; you never read it:
 
-1. Run §4's table first — a lead cut off by the limit gets its one
-   `SendMessage(<name>, "continue")` and its `resumed` note.
-2. **Check the tick.** Read the newest `tick` id in the `wakes:` notes with
-   `get_trigger`. Fired or ended, with no newer `tick` note after it, means
-   that tick fired while you were rate-limited, ran nothing and armed
-   nothing: arm a fresh tick now and note it.
-3. **Re-arm the boundary**: `get_session` again, re-read
-   `rate_limit_info.resetsAt`; fall back as §3 does; arm the next boundary
-   at +5 min, under the cap; note chosen-vs-given.
-4. End the turn on one line.
+  ```
+  Agent(subagent_type: "swarm-lead", name: "<name>", run_in_background: true,
+        prompt: "your prompt is at docs/handoffs/whip-<date>.d/prompt-<name>.md")
+  ```
 
-## 6. Relief — a fresh `swarm-lead` with the relief prompt
+  Every lead and every relief is spawned exactly this way, by you and nobody else.
+- `message <name> "<line>"` — one `SendMessage` to `<name>` with that line.
+- `none` — nothing.
+- `run may end` — go to §10.
 
-Only you launch a relief. The relief's name is the one `relieve` points the
-train at: `relief-<t>-<k>`. Never `ledger adopt`, never a bare
-`ledger show`; everything is by file name.
+**Lines that are not events** — no steward, no verb, no chat line, end the turn:
 
-**Of a dead lead** (stopped, or cut off and not resumed):
+- `interim: <n>/<m> landed, <k> in flight` from a lead.
+- `blocked on <outgoing>` from an accepting lead — write it as one `mise run whip -- note`, nothing else; the steward's later `message <accepting> "<outgoing> drained; its units are on master — continue"` is that lead's wake.
+- A second report from a lead the ledger shows `done` or `relieved`.
+- Any task notification from below a lead, a drone's completion report included.
+
+## 6. The usage read — the first step of every wake
+
+1. `list_events` on your own session id (`ccr.id`) with `kinds: ["rate_limit_event"]`, `limit: 100`. Take only the newest event; its `rate_limit_event.internal_anthropic_catchall.rate_limit_info` holds `unifiedWindows.five_hour` and `unifiedWindows.seven_day`, each `{utilization (0–1), resetsAt (epoch s), status}`, plus `isUsingOverage` and `overageStatus`.
+2. A page with no such event: page back with `before_id` set to `first_id`, at most twice more. Still none: `mise run whip -- note "usage: unavailable"`, and §8 widens nothing.
+3. The reading's time is the event's `created_at`, never the tick's. A newest event no newer than the last noted reading is no reading.
+4. One note per wake:
+
+   ```
+   mise run whip -- note "usage: 5h <u>% → <HH:MM> · 7d <u>% → <ddd HH:MM> · overage <overageStatus> @<created_at HH:MM>"
+   ```
+
+5. A usage figure the owner states in chat is noted the same way, marked `owner`.
+
+## 7. The tick turn
+
+A tick turn is exactly: the usage read (§6), this table, the Ready diff, the width call (§8), arm the next tick (§4). Nothing else.
+
+**Sensors.** `ListAgents` lists every descendant flat with `running / completed / killed`. Every transcript of the tree is in your session's `subagents/` directory (`~/.claude/projects/<slug>/<session_id>/subagents/agent-<agent_id>.jsonl`); the freshest mtime among a lead's running subtree is its disk-silence reading.
+
+**The table** — run it for each live lead, accepting and draining alike:
+
+| Lead | Do |
+|---|---|
+| `running`, a transcript fresher than `stall_minutes` | `noop` |
+| gone, its report already acted on | nothing |
+| gone, its train unfinished (a window cut it off), no `resumed <name>` note in the ledger | `SendMessage(<name>, "continue")`, then `mise run whip -- note "resumed <name>"` |
+| gone, its train unfinished, a `resumed <name>` note already there | steward event `cut off <name>` |
+| `running`, every transcript older than `stall_minutes` | `TaskStop <name>`, then steward event `stalled <name>` |
+
+- A lead's ten-minute foreground nap is under the stall threshold and never reads as a stall. Never poll a drone's transcript for its report.
+- **The cap** (15 h) is read at every tick. Past it nothing is spawned; the lead in flight finishes its train and its `done` ends the run. `CAPPED` in the header is a live run with a lead to watch.
+- **The owner's stop** ends the run the same way: `mise run whip -- stop`.
+
+**The Ready diff** — after the table:
 
 ```
-Agent(subagent_type: "swarm-lead", name: "relief-<t>-<k>", run_in_background: true,
-      prompt: "relief, train <t>: #… — ledger docs/handoffs/whip-<date>.md — outgoing lead-<t> is DEAD: read docs/handoffs/swarm-<date>-lead-<t>.md and its inbox docs/handoffs/swarm-<date>-lead-<t>.inbox/ (a report file there for a unit the ledger shows unlanded is a finished drone — land that branch, never redo it); its rows are history, not claims — re-dispatch its partials with rows in your own file — swarm ledger docs/handoffs/swarm-<date>-relief-<t>-<k>.md")
+mise run --quiet gh-project -- list ready --json | jq -r '.[].number'
 ```
 
-A second relief also names every file its predecessor read: the chain of
-dead ledgers, each by name, is the train's lead history in the whip JSON.
+For every issue that is in no train and was never dropped:
 
-**Of a `draining` lead** (it sent `relief now; I keep <units>`):
+- a queued train exists: `mise run whip -- train add <t> <n…>`. A `<t>` not yet in the ledger creates a new queued train; `--head` puts it first. Never hand-edit the ledger.
+- only the running train: `SendMessage(<accepting lead>, "new Ready: #<n> — take it into your train")`, then `mise run whip -- note "routed: #<n> → <lead-name>"`.
 
-```
-Agent(subagent_type: "swarm-lead", name: "relief-<t>-<k>", run_in_background: true,
-      prompt: "relief, train <t>: #… — ledger docs/handoffs/whip-<date>.md — outgoing lead-<t> is DRAINING and still writes docs/handoffs/swarm-<date>-lead-<t>.md: read it by name, its rows are live claims — dispatch only units with no row there and not blocked by an outgoing unit not yet landed, up to the cap minus the outgoing's rows in state dispatched (no reported@, no landed), re-read before each dispatch; never message the outgoing, never land its units — swarm ledger docs/handoffs/swarm-<date>-relief-<t>-<k>.md")
-```
+A tick that finds nothing says `noop` and ends.
 
-The relief count is not spent on a draining lead you had to `TaskStop`.
+## 8. Width — each tick, after the Ready diff
 
-## 7. What arrives from below, and the one verb each gets
+A lead picks its own 2–5 drones in flight unless you send a width. Work from the `usage:` notes.
 
-| Arrives | Verb | Then |
-|---|---|---|
-| a lead's **session report** (final text) for a train it was accepting | `mise run whip -- done --lead <name> <master sha> <landed n/m>` | §8 if the run may end, else §3 for the next train |
-| `relief now; I keep <unit list>` | `mise run whip -- relieve --lead <name>` (→ `draining`) | spawn the draining relief (§6) |
-| the **draining** lead's session report | `mise run whip -- drained --lead <name>` (→ `relieved`), never `done` | `SendMessage(<accepting>, "<name> drained; its units are on master — continue")` — the outgoing never messages it |
-| `blocked on <outgoing>` from the accepting lead | `mise run whip -- note "<name> blocked on <outgoing>"` | nothing; the `drained` line above is its wake |
-| `interim: <n>/<m> landed, <k> in flight` | none | nothing — not a report |
-| a lead moved an issue to Needs design | `mise run whip -- needs-owner --lead <name> <n> "<line>"` | one chat line |
-| a **second** report from a lead the ledger shows `done` or `relieved`; any task notification from **below** a lead (a drone's completion report) | none | end the turn — no verb, no chat line |
+1. **Projection**, per window: rate = Δu / Δt over the last two readings with the same `resetsAt` and distinct `created_at`; projected at reset = u + rate × (reset − now). One reading: no projection, no widening. A window is **at risk** when its projection is ≥ 85 % or its `status` is not `allowed`.
+2. **Share**: Δ7d / Δ5h across readings inside one 5 h window; when it changes, `mise run whip -- note "share: <x>"`. It is an estimate.
+3. **Narrow first.** Projected 5 h at reset ≥ 95 %, or `overageStatus` `rejected` with 5 h ≥ 85 %: send `width default`.
+4. **Widen** only when neither window is at risk:
+   - **5 h surplus** — the pinboard carries the owner's surplus stance (go HAM, fast, wide, token surplus — any wording), the 5 h reset is ≤ 90 min away and its projection is ≤ 60 %: straight to `width 8`.
+   - **Weekly lean** (no stance needed) — the 7 d reset is ≤ 48 h away and its projection at reset is ≤ 75 %: +2 from the width last sent (5 before any), capped at 8.
+   - `width 10` only when the owner presses for it in words; pin that.
+5. **The lever**: one `SendMessage(<accepting lead>, "width <n>")` — or `"width default"` — plus the pin `- <HH:MM> width <n> — <the reading that moved it>`; a `width default` is pinned the same way, so a relief inherits the current width. Never a second concurrent lead.
+6. A 5 h-surplus width expires at the 5 h reset: the boundary turn sends `width default`, and the next tick decides afresh.
 
-One chat line per event, never the report re-summarised. A draining lead
-counts as live with drones in flight, never as finished.
+## 9. The boundary turn
 
-## 8. Run end
+1. The usage read (§6).
+2. Arm the next boundary from the fresh `five_hour.resetsAt` + 5 min, if it falls under the cap; note it (§4).
+3. Run §7's table: a lead cut off by the limit gets its one `SendMessage(<name>, "continue")`.
+4. Check the tick: `get_trigger` on the newest `tick` id in the `wakes:` notes. Fired or ended with no newer `tick` note after it → that tick was lost; arm a fresh tick and note it.
+5. If a 5 h-surplus width is in force, send `width default`.
 
-1. The last `done` re-reads the **live** `Ready` column (`gh`), not the
-   snapshot. Issues that turned Ready since the start → `mise run whip --
-   train add <t> <n…> [--head]` — a `<t>` not yet in the ledger creates a
-   queued train, and only a queued train takes issues — then §3. A dropped
-   issue never returns. Never a hand edit of the ledger.
-2. The run ends only on an empty `Ready`, the owner's `mise run whip --
-   stop [--now]`, or the cap — at the later of the last `done` and the last
-   `drained`.
-3. **Disarm**: `delete_trigger` every id still pending in the `wakes:`
-   notes. A refused delete is `mise run whip -- note "wake <id> not deleted:
-   <refusal>"` for the owner — never a retry; the stray will fire, read the
-   header, note itself `wasted:` and stop.
-4. `mise run whip -- report` renders the morning report; `wasted:` notes are
-   counted in it. One chat line with the header.
+## 10. Pins mid-run, and the end
 
-## Never
-
-- Dispatch a drone, read a diff, run `land` or the suite, open an issue body.
-- Background a command. Only drone dispatch — inside a lead — is background.
-- A cron, a recurring Routine, a third pending wake, a poll of any transcript.
-- `ledger adopt`, a bare `ledger show`, a bare `land` — every lead call
-  carries `SWARM_LEDGER`; that is the lead's rule, yours is never to look a
-  ledger up by session.
-- Treat a dead lead's rows as claims, or a live lead's rows as free.
-- Run `done` on an `interim:` or `blocked on` line.
-- Split a train to fit a window; edit the ledger by hand; import the tool.
-- Re-summarise a report, or take a turn on a notification that needs none.
+- **A pin added mid-run**: append `- <HH:MM> <text>` to `pins.md` with the heredoc of §3 (append only, never rewrite; only you write this file), then one `SendMessage` to each live lead: `new pin`.
+- **The watch ends** only on an empty live `Ready` board, the owner's stop, or the cap — and at the later of the last `done` and the last `drained`. Reliefs are unbounded: issues left, new lead; a relief never fails a train.
+- **On `run may end`**: confirm with `ListAgents` that no lead is running or draining; delete every pending wake (§4); spawn the steward with event `end`; post its line — the morning report's header, with the count of `refused:` commands for the owner to paste. After this no wake of yours is armed.

@@ -97,7 +97,13 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
 
 4. **Workers: 2–5, never ten.** Prefer landing four issues to starting
    twelve. Cluster by shared context first (one drone, several units, hot
-   context), partition by file second; fewer drones wins.
+   context), partition by file second; fewer drones wins. **Train mode**
+   is the one exception: a `width <n>` message from the top
+   ([swarm-train](swarm-train.md) law 31 — the top projects the usage
+   windows and widens only into a surplus) sets the cap for the lead's
+   next dispatch, up to 8, and 10 only when the owner pressed for it;
+   without one, 2–5 stands (owner, 2026-12-06: *"up to 8 except maybe 10
+   even if user really presses"*).
 5. **Per-unit cost is the ledger's number.** Ask the owner for the remaining
    window as one figure; price the wave from the last run's `agent-cost`
    `priced` per landed unit, tier-adjusted. No fixed percentage.
@@ -281,8 +287,11 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     second wake for a unit already handled (the drone's ordinary report)
     is nothing — nap again while any row is in flight, end the turn only
     when none is. **No whip verbs**: the top carries the
-    transport, so the lead reports by **returning** this charter's session
-    report as its final text, asks for relief the moment the context
+    transport, so the lead reports by **writing** this charter's session
+    report to `docs/handoffs/whip-<date>.d/report-<lead-name>.md` and
+    **returning** one line, `report <path> · <master sha> · <n>/<m> landed
+    · <done|drained>` (swarm-train law 32: the top never reads a report;
+    a steward does), asks for relief the moment the context
     notice lands by `SendMessage` to the top — `relief now; I keep <unit
     list>` — then dispatches nothing more, lands each report as it arrives,
     closes its ledger and returns its report (the top launches the relief —
@@ -332,8 +341,22 @@ disk at `scratchpad/land/land-<n>.log` (#920), so filling the ledger is a
     **The relief threshold is the lead's own context** — law 6's 150k —
     never the train's size (swarm-train law 15: a
     lead's limit is its context, not its train); what train mode changes is
-    the moment, the notice itself rather than the next boundary. Every
-    other law holds.
+    the moment, the notice itself rather than the next boundary. Three
+    more train-mode duties (swarm-train laws 25, 28, 31, 2026-12-06):
+    **a refused command is stop-and-report** — a drone whose call the
+    permission classifier refuses stops, and its report names the exact
+    refused command and the branch/sha state it is sure of; the lead runs
+    that command itself (lands or tears the worktree down), and if it is
+    refused too, its session report carries one `refused: <command>` line
+    per command, verbatim and pasteable — never a peer asked to run it
+    (three runs, 2026-10-14/16, left a fix and eight worktrees stranded).
+    **The pinboard** — the launch prompt names
+    `docs/handoffs/whip-<date>.d/pins.md`; the lead reads it before its
+    first dispatch and before each dispatch, carries into each brief the
+    pins a drone needs (tiers, an OpenCode invocation, special care), never
+    writes it, and treats a `new pin` message from the top as "re-read
+    it". **Width** — a `width <n>` message from the top sets law 4's cap at
+    the next dispatch. Every other law holds.
 
 34. **A draining lead knows it is draining, across any resume.** Before it
     sends `relief now; I keep <unit list>` (law 32), the lead writes a
