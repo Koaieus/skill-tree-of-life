@@ -34,6 +34,11 @@ extends SandboxTab
 @export var tab_id: StringName
 ## Panel method that loads the currently-inspected resource (load_spell / …).
 @export var loader_method: StringName
+## The board readouts this tab starts with — the authored default, never
+## written at runtime (a `.tscn` sub-resource is shared by every instance, so
+## Reload brings it back). Null reads as every id AUTO. The live copy is
+## [method get_live_readout_policy].
+@export var readout_policy: ReadoutPolicy
 
 ## Chrome from the base scene (`sandbox_live_tab.tscn`).
 @onready var _panel_host: Control = get_node_or_null(^"%PanelHost")
@@ -44,9 +49,11 @@ extends SandboxTab
 ## browser drops a `DirectoryCardList`-shaped node in here and flips it visible;
 ## `_wire_sidebar` self-connects its `selected_resource` to `load_object`.
 @onready var _sidebar: Control = get_node_or_null(^"%Sidebar")
+@onready var _readout_menu: SandboxReadoutMenu = get_node_or_null(^"%ReadoutMenu")
 
 var _panel: Control
 var _last_loaded_object: Object
+var _live_policy: ReadoutPolicy = null
 
 
 func _ready() -> void:
@@ -186,6 +193,12 @@ func _find_host() -> SandboxHost:
 			return node
 		node = node.get_parent()
 	return null
+
+
+## The policy every [Graph] under `%PanelHost` reads and the toolbar menu
+## edits: a copy of [member readout_policy], made at `_ready`.
+func get_live_readout_policy() -> ReadoutPolicy:
+	return _live_policy
 
 
 ## The last resource routed in from the Inspector, so a tab rebuild can re-deliver

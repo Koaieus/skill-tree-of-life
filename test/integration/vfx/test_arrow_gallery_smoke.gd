@@ -12,6 +12,7 @@ const _PANEL_PATH := "res://addons/arrow_gallery/arrow_gallery_panel.tscn"
 const _ROSTER_PATH := "res://attack/ammo/ammo_type_roster.tres"
 const _BUDGET_SECONDS := 10.0
 const _VOLLEY := 4
+const _RANGED_TAB_PATH := "res://addons/sandbox_host/tabs/11_ranged_tab.tscn"
 
 var _panel: Node
 
@@ -152,3 +153,33 @@ func _type_index(id: StringName) -> int:
 		if _panel.type_at(i).id == id:
 			return i
 	return -1
+
+
+## The Ranged TAB (not the bare panel: the tab is what authors the readouts):
+## after a volley, with the pointer elsewhere, what landed is shown unhovered —
+## the bars on the target, the stuck fan on it with its effects up — and the
+## next volley's target takes the subject over.
+func test_the_ranged_tab_shows_what_a_volley_landed_on() -> void:
+	var tab := (load(_RANGED_TAB_PATH) as PackedScene).instantiate() as SandboxLiveTab
+	var panel = tab.get_node("Layout/Split/PanelHost/ArrowGalleryPanel")
+	panel.instant = true
+	add_child_autofree(tab)
+	await wait_physics_frames(1)
+	var fire := -1
+	for i in panel.type_count():
+		if panel.type_at(i).id == &"fire":
+			fire = i
+	var outcome: AttackOutcome = await panel.fire(fire, panel.Preset.NORMAL, 3, "d_target")
+	assert_not_null(outcome, "fired")
+	var target: SkillNode = panel._nodes["d_target"]
+	assert_true(target.is_look_revealed(), "the target is in view")
+	assert_true(target.terrain_bars.is_shown(), "Heat bars up with no hover")
+	assert_true(target.get_node("Visuals/HealthBar").is_shown(), "health bar up with no hover")
+	var mount: SandboxTooltipFanMount = panel.tooltip_mount
+	assert_eq(mount.fan._hovered_node, target, "the fan's subject is what the volley landed on")
+	var effects: FanUnit = null
+	if mount.fan._current_fan != null:
+		effects = mount.fan._current_fan.find_child("EffectReadout", true, false)
+	assert_true(effects != null and mount.fan._should_up(effects), "the effects unit is up")
+	await panel.fire(fire, panel.Preset.NORMAL, 1, "d_left")
+	assert_eq(mount.fan._hovered_node, panel._nodes["d_left"], "the next volley's target takes the subject")

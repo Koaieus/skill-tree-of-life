@@ -1,0 +1,35 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://addons/sandbox_host/components/readout_menu.gd" id="1_script"]
+
+[node name="ReadoutMenu" type="Button"]
+size_flags_vertical = 4
+tooltip_text = "Which node readouts this board shows: off / auto (as in game) / on"
+text = "Readouts"
+script = ExtResource("1_script")
+
+[node name="Popup" type="PopupPanel" parent="."]
+unique_name_in_owner = true
+
+[node name="Box" type="VBoxContainer" parent="Popup"]
+theme_override_constants/separation = 6
+
+[node name="Presets" type="HBoxContainer" parent="Popup/Box"]
+layout_mode = 2
+
+[node name="Game" type="Button" parent="Popup/Box/Presets"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Every readout AUTO — what the game shows"
+text = "Game"
+
+[node name="AllOn" type="Button" parent="Popup/Box/Presets"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Every readout ON"
+text = "All on"
+
+[node name="Rows" type="GridContainer" parent="Popup/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 2

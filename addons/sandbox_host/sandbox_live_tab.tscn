@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" uid="uid://blcyvcrm6o4og" path="res://addons/sandbox_host/sandbox_live_tab.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://addons/sandbox_host/components/readout_menu.tscn" id="2_readouts"]
 
 [node name="SandboxLiveTab" type="MarginContainer"]
 anchors_preset = 15
@@ -47,6 +48,11 @@ theme_override_constants/separation = 0
 [node name="Spacer" type="Control" parent="Layout/Toolbar"]
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="ReadoutMenu" parent="Layout/Toolbar" instance=ExtResource("2_readouts")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
 
 [node name="ReloadButton" type="Button" parent="Layout/Toolbar"]
 unique_name_in_owner = true

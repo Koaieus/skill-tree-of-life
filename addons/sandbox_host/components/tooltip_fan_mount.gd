@@ -75,6 +75,12 @@ func hover(node: SkillNode) -> void:
 	fan.show_for(node)
 
 
+## Whether the pointer's own hit-test is over a node right now — never what a
+## code-driven [method hover] set.
+func is_pointer_over_node() -> bool:
+	return false
+
+
 func unhover() -> void:
 	if _hovered == null:
 		return

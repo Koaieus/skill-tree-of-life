@@ -96,6 +96,11 @@ func test_host_scene_loads() -> void:
 ## `docs/domain/sandbox-framework.md`.
 const _SANDBOX_WORLD_PATH := "res://scenes/dev/sandbox_world.gd"
 
+const _TAB_CHROME_SCRIPTS := [
+	"res://addons/sandbox_host/sandbox_live_tab.gd",
+	"res://addons/sandbox_host/components/readout_menu.gd",
+]
+
 var _world_scripts := _scripts_a_live_tab_instantiates()
 
 
@@ -106,6 +111,8 @@ static func _scripts_a_live_tab_instantiates() -> Array:
 	var re := RegEx.create_from_string('preload\\("(res://[^"]+\\.gd)"\\)')
 	for m in re.search_all(FileAccess.get_file_as_string(_SANDBOX_WORLD_PATH)):
 		out.append(m.get_string(1))
+	# The base tab's own chrome runs in every live tab too.
+	out.append_array(_TAB_CHROME_SCRIPTS)
 	out.sort()
 	return out
 
@@ -131,3 +138,144 @@ func test_no_live_tab_system_blanket_guards_ready_on_the_editor_hint(
 			+ "gets an object that answers calls with none of its subscriptions — "
 			+ "guard the OS-facing lines instead (docs/domain/sandbox-framework.md)")
 			% p)
+
+
+# ── Board readouts: the tab's policy and the toolbar menu ────────────────────
+
+const _BASE_TAB_PATH := "res://addons/sandbox_host/sandbox_live_tab.tscn"
+const _GRAPH_SCENE := preload("res://graph/graph.tscn")
+const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
+const _OFF := ReadoutPolicy.Mode.OFF
+const _AUTO := ReadoutPolicy.Mode.AUTO
+const _ON := ReadoutPolicy.Mode.ON
+const _FAN_ROWS := {
+	&"tooltip.Roots": _ON, &"tooltip.NodeStats": _ON, &"tooltip.EffectReadout": _ON,
+	&"tooltip.Owner": _OFF, &"tooltip.Core": _OFF, &"tooltip.ProcgenDebug": _OFF,
+	&"tooltip.IdChip": _OFF, &"tooltip.Addons": _OFF,
+}
+## The modes each tab scene authors; an id absent here must read AUTO.
+static var _authored := {
+	"10_melee_tab.tscn": _FAN_ROWS,
+	"11_ranged_tab.tscn": _FAN_ROWS.merged({&"health_bar": _ON, &"terrain_bars": _ON}),
+	"12_spell_tab.tscn": _FAN_ROWS,
+	"55_status_tab.tscn": {&"health_bar": _ON},
+	"77_terrain_tab.tscn": {&"health_bar": _ON, &"terrain_bars": _ON},
+}
+
+
+## The bare base tab with an empty panel under `%PanelHost` (and, optionally, a
+## graph already in it), not yet in the tree.
+func _bare_tab(policy: ReadoutPolicy, with_graph := false) -> SandboxLiveTab:
+	var tab := (load(_BASE_TAB_PATH) as PackedScene).instantiate() as SandboxLiveTab
+	tab.readout_policy = policy
+	var panel := Control.new()
+	panel.name = "Panel"
+	tab.get_node("Layout/Split/PanelHost").add_child(panel)
+	if with_graph:
+		panel.add_child(_graph_with_node()[0])
+	return tab
+
+
+## [graph, its one node] — the node already in the graph, the graph detached.
+func _graph_with_node() -> Array:
+	var graph := _GRAPH_SCENE.instantiate() as Graph
+	var node := _SKILL_NODE_SCENE.instantiate() as SkillNode
+	graph.get_node("Nodes").add_child(node)
+	return [graph, node]
+
+
+func test_the_tab_hands_its_policy_to_every_graph_its_panel_adds() -> void:
+	var authored := ReadoutPolicy.new()
+	authored.set_mode(ReadoutPolicy.HEALTH_BAR, _ON)
+	var tab := _bare_tab(authored)
+	add_child_autofree(tab)
+	var live := tab.get_live_readout_policy()
+	assert_not_null(live, "the tab holds a live policy")
+	if live == null:
+		return
+	assert_ne(live, authored, "the live policy is a copy: the authored one is never written")
+	assert_eq(live.mode_of(ReadoutPolicy.HEALTH_BAR), _ON, "the copy starts at the authored modes")
+	var panel := tab.get_node("Layout/Split/PanelHost/Panel")
+	var first := _graph_with_node()
+	panel.add_child(first[0])
+	var node: SkillNode = first[1]
+	node.revealed = true
+	assert_same((first[0] as Graph).get_readout_policy(), live, "a graph added after mount reads the tab's policy")
+	assert_false(node.terrain_bars.is_shown(), "AUTO, unhovered, nothing to say: down")
+	live.set_mode(ReadoutPolicy.TERRAIN_BARS, _ON)
+	assert_true(node.terrain_bars.is_shown(), "set_mode on the tab's policy reaches a bar on that board")
+	var second := _graph_with_node()
+	panel.add_child(second[0])
+	assert_same((second[0] as Graph).get_readout_policy(), live, "and so does a second, later graph")
+
+
+func test_a_graph_the_panel_holds_at_mount_reads_the_tabs_policy() -> void:
+	var tab := _bare_tab(null, true)
+	add_child_autofree(tab)
+	var graph: Graph = tab.find_children("*", "Graph", true, false).front()
+	assert_not_null(tab.get_live_readout_policy(), "a null export still gives a live (all-AUTO) policy")
+	assert_same(graph.get_readout_policy(), tab.get_live_readout_policy())
+
+
+func test_each_tab_authors_its_default_readouts(p = use_parameters(_authored.keys())) -> void:
+	var tab := (load(_TABS_DIR + p) as PackedScene).instantiate() as SandboxLiveTab
+	var policy := tab.readout_policy
+	tab.free()
+	assert_not_null(policy, "%s authors a readout_policy" % p)
+	if policy == null:
+		return
+	var want: Dictionary = _authored[p]
+	for id in SandboxReadoutMenu.readout_ids():
+		assert_eq(policy.mode_of(id), want.get(id, _AUTO), "%s: %s" % [p, id])
+
+
+func test_reload_brings_the_authored_readouts_back() -> void:
+	var scene := load(_TABS_DIR + "11_ranged_tab.tscn") as PackedScene
+	var tab := scene.instantiate() as SandboxLiveTab
+	add_child(tab)
+	var live := tab.get_live_readout_policy()
+	assert_not_null(live)
+	if live != null:
+		live.set_mode(ReadoutPolicy.HEALTH_BAR, _OFF)
+	tab.free()
+	var fresh := scene.instantiate() as SandboxLiveTab
+	add_child_autofree(fresh)
+	assert_eq(fresh.readout_policy.mode_of(ReadoutPolicy.HEALTH_BAR), _ON, "the authored default is untouched")
+	if fresh.get_live_readout_policy() != null:
+		assert_eq(fresh.get_live_readout_policy().mode_of(ReadoutPolicy.HEALTH_BAR), _ON,
+				"a rebuilt tab starts from the authored default")
+
+
+func test_the_readout_menu_edits_the_tabs_policy() -> void:
+	var tab := _bare_tab(null, true)
+	add_child_autofree(tab)
+	var menu: SandboxReadoutMenu = tab.get_node("%ReadoutMenu")
+	var live := tab.get_live_readout_policy()
+	assert_true(menu.visible, "a tab with a graph shows the menu")
+	assert_eq(menu.row_ids(), SandboxReadoutMenu.readout_ids())
+	var expected: Array[StringName] = []
+	expected.append_array(ReadoutPolicy.ON_NODE_IDS)
+	expected.append_array(TooltipFan.READOUT_IDS)
+	assert_eq(SandboxReadoutMenu.readout_ids(), expected, "rows = on-node ids + the tooltip's ids")
+	if live == null:
+		assert_not_null(live, "the tab holds a live policy")
+		return
+	var option := menu.option_for(ReadoutPolicy.TERRAIN_BARS)
+	option.select(option.get_item_index(_OFF))
+	option.item_selected.emit(option.selected)
+	assert_eq(live.mode_of(ReadoutPolicy.TERRAIN_BARS), _OFF, "a row's choice is set_mode on the tab's policy")
+	live.set_mode(&"tooltip.Owner", _ON)
+	var owner_row := menu.option_for(&"tooltip.Owner")
+	assert_eq(owner_row.get_selected_id(), _ON, "a row follows the policy")
+	(menu.get_node("%AllOn") as Button).pressed.emit()
+	for id in expected:
+		assert_eq(live.mode_of(id), _ON, "All on: %s" % id)
+	(menu.get_node("%Game") as Button).pressed.emit()
+	for id in expected:
+		assert_eq(live.mode_of(id), _AUTO, "Game: %s" % id)
+
+
+func test_the_readout_menu_hides_on_a_tab_with_no_graph() -> void:
+	var tab := _bare_tab(null)
+	add_child_autofree(tab)
+	assert_false((tab.get_node("%ReadoutMenu") as Control).visible)
