@@ -2,7 +2,7 @@ extends GutTest
 
 ## The terrain bars (#1796): the block layout, the one label per element, the
 ## show gate, the live-only change signal, the band glow and the world-turn
-## spread cue. Every expected number is computed from [TerrainRules] and the
+## change flash. Every expected number is computed from [TerrainRules] and the
 ## node's own T and cap — never a default.
 
 var _w: TestWorld
@@ -285,7 +285,7 @@ func test_two_bands_at_once_hold_both_glows() -> void:
 			"both glows compose into the one modulate")
 
 
-# ── 7's mechanism: the world-turn signal and the spread cue ──────────────
+# ── 7's mechanism: the world-turn signal and the change flash (through terrain_changed) ──
 
 func test_a_world_turn_emits_terrain_settled_once_with_each_changed_node_once() -> void:
 	var c := _hub.get_combat()

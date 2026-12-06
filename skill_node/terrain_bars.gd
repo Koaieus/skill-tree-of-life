@@ -11,9 +11,9 @@ extends Node2D
 ## read; the tooltip row calls it too, and nothing re-derives it).
 ##
 ## Its show rule is a [ReadoutGate] (id `TERRAIN_BARS`, hover counts): under
-## AUTO shown while hovered, on owned and unowned nodes alike, and briefly when
+## AUTO shown while hovered, on owned and unowned nodes alike, and briefly after
 ## any change to this node's terrain ([method flash]: a hit's deposit, a world turn's spread).
-## Subscribed to [signal SkillNode.terrain_changed] only while shown ([SubBag]:
+## Repaints on [signal SkillNode.terrain_changed] only while shown ([SubBag]:
 ## [method SubBag.now] paints first, [method SubBag.clear] on hide). Draws
 ## everything itself in [method _draw]; never joins [StatusOverlay], only
 ## places the node's Catalyst layer under its rows ([member stack_below]).
@@ -96,7 +96,7 @@ const _EMPTY_PRIMED := Color(0.12, 0.12, 0.14, 0.7)
 		queue_redraw()
 ## One flicker of the overflow tail, seconds. Tentative; tune in the sandbox tab.
 @export_range(0.05, 4.0, 0.01) var flicker_period: float = 0.4
-## How long the spread cue holds the bars up after fading in, seconds. Tentative.
+## How long a terrain change holds the bars up after fading in, seconds. Tentative.
 @export_range(0.0, 5.0, 0.05) var flash_hold_s: float = 0.8
 
 ## What sits under the bars (the node's Catalyst layer): its top edge is kept
@@ -294,7 +294,7 @@ static func bars_for(node: SkillNode, max_overflow: int) -> Array[Bar]:
 
 # ── Show gate ───────────────────────────────────────────────────────────────
 
-## The gate's verdict: the policy's mode, hover, the spread cue and fog.
+## The gate's verdict: the policy's mode, hover, a recent change and fog.
 func is_shown() -> bool:
 	return _gate != null and _gate.is_shown()
 
