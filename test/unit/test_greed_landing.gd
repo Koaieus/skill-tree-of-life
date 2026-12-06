@@ -178,18 +178,36 @@ func test_a_non_debuff_is_never_doubled_and_spends_nothing() -> void:
 	assert_almost_eq(_power(_node, &"greed"), 1.0, 0.001, "greed unspent")
 
 
-# 6
-func test_a_rebuilt_instance_lands_its_recorded_power_and_still_spends() -> void:
+## Land [param hits] as one outcome on the live world and return its record,
+## wired through bytes as a peer receives it.
+func _record(hits: Array[StatusInstance]) -> Dictionary:
+	var outcome := AttackOutcome.new()
+	for h in hits:
+		outcome.hits.append(h)
+	await OutcomeApplier.apply(outcome, CombatWorld.live())
+	return bytes_to_var(var_to_bytes(AttackRecord.capture(outcome, _graph)))
+
+
+# Acceptance 6: a rebuilt payload lands its recorded powers and applies its
+# recorded deltas — never asking the hook, whatever Greed the host holds now.
+func test_a_rebuilt_payload_applies_its_recorded_deltas_onto_a_greedless_host() -> void:
 	_greed_on(_node, 1.0)
-	var hit := StatusInstance.new()
-	hit.def = _POISON
-	hit.power = 2.0
-	hit.power_resolved = true
-	hit.hit_key = HitLanding.new().hit_key
-	hit.target = _node
-	await _land([hit] as Array[StatusInstance])
-	assert_almost_eq(_power(_node, &"poison"), 2.0, 0.001, "recorded power, never doubled again")
-	assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001, "the live host spends what the shadow spent")
+	var wired: Dictionary = await _record(_landing(_node, [[_POISON, 1.0]]))
+	assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001, "fixture: the authority spent")
+	_node.get_combat().remove_status(&"poison")
+	await OutcomeApplier.apply(AttackRecord.rebuild(wired, _graph), CombatWorld.live())
+	assert_almost_eq(_power(_node, &"poison"), 2.0, 0.001,
+			"recorded power 1 + recorded bonus 1, though this host holds no Greed")
+	assert_almost_eq(_power(_node, &"greed"), 0.0, 0.001, "a spend on an absent row moves nothing")
+
+
+func test_a_rebuilt_payload_with_no_deltas_never_reacts_to_the_hosts_greed() -> void:
+	var wired: Dictionary = await _record(_landing(_node, [[_POISON, 1.0]]))
+	_node.get_combat().remove_status(&"poison")
+	_greed_on(_node, 3.0)
+	await OutcomeApplier.apply(AttackRecord.rebuild(wired, _graph), CombatWorld.live())
+	assert_almost_eq(_power(_node, &"poison"), 1.0, 0.001, "recorded power, never doubled")
+	assert_almost_eq(_power(_node, &"greed"), 3.0, 0.001, "nothing recorded, nothing spent")
 
 
 func test_the_record_round_trip_keeps_the_hit_key() -> void:
@@ -201,6 +219,77 @@ func test_the_record_round_trip_keeps_the_hit_key() -> void:
 	var wired: Dictionary = bytes_to_var(var_to_bytes(AttackRecord.capture(outcome, _graph)))
 	var rebuilt := AttackRecord.rebuild(wired, _graph)
 	assert_eq((rebuilt.hits[0] as StatusInstance).hit_key, key, "the key rides the record")
+
+
+# Acceptance 7: the payload's row deltas survive encode and decode, on its
+# first rider only.
+func test_the_record_round_trip_keeps_the_payload_deltas() -> void:
+	_greed_on(_node, 1.0)
+	var wired: Dictionary = await _record(_landing(_node, [[_POISON, 1.0], [_CURSE, 1.0]]))
+	var rebuilt := AttackRecord.rebuild(wired, _graph)
+	var first := rebuilt.hits[0] as StatusInstance
+	var deltas := first.payload_deltas
+	assert_eq(deltas.size(), 3, "poison bonus, curse bonus, greed spend")
+	assert_eq(deltas[0][0], _POISON)
+	assert_almost_eq(float(deltas[0][1]), 1.0, 0.001)
+	assert_eq(deltas[1][0], _CURSE)
+	assert_eq(deltas[2][0], _GREED)
+	assert_almost_eq(float(deltas[2][1]), -1.0, 0.001)
+	assert_eq(deltas[2][2], true, "greed's shared row key")
+	assert_true((rebuilt.hits[1] as StatusInstance).payload_deltas.is_empty(), "first rider only")
+
+
+func test_a_record_with_no_reaction_carries_no_payload_field() -> void:
+	var wired: Dictionary = await _record(_landing(_node, [[_POISON, 1.0]]))
+	assert_false(wired.has(AttackRecord.KEY_PAYLOAD_COUNT), "omitted at default")
+
+
+# Acceptance 4b: a row-reading rider (Gloomflux: add, then double) reads the row
+# its predecessors left, before the payload's Greed bonus lands.
+func test_a_row_multiply_reads_the_row_before_the_greed_bonus() -> void:
+	for greed: float in [0.0, 1.0]:
+		_node.get_combat().remove_status(&"poison")
+		if greed > 0.0:
+			_greed_on(_node, greed)
+		var landing := HitLanding.new()
+		landing.target = _node
+		var add := ApplyStatusEffect.new()
+		add.def = _POISON
+		add.power = 1.0
+		add.apply(landing)
+		var mul := MultiplyRowEffect.new()
+		mul.def = _POISON
+		mul.apply(landing)
+		var hits: Array[StatusInstance] = []
+		for h in landing.hits:
+			hits.append(h as StatusInstance)
+		await _land(hits)
+		assert_almost_eq(hits[1].power, 1.0, 0.001, "G=%d: the multiply read the row at 1" % greed)
+		assert_almost_eq(_power(_node, &"poison"), 2.0 + 2.0 * greed, 0.001,
+				"G=%d: add 1, double to 2, then Greed's bonus of the landed 2" % greed)
+
+
+# Acceptance 5: a payload on a node its beat depleted lands nothing and reacts
+# with nothing.
+func test_a_payload_on_a_depleted_node_is_a_dud_and_spends_nothing() -> void:
+	_greed_on(_node, 1.0)
+	var kill := DamageInstance.new()
+	kill.type = DamageInstance.Type.TRUE
+	kill.amount = _node.get_combat().get_max_hp()
+	kill.target = _node
+	var outcome := AttackOutcome.new()
+	outcome.hits.append(kill)
+	var effect := ApplyStatusEffect.new()
+	effect.def = _POISON
+	effect.power = 1.0
+	effect.apply(HitLanding.riding(kill, outcome.hits))
+	var world := CombatWorld.shadow()
+	await OutcomeApplier.apply(outcome, world)
+	var poison := outcome.hits[1] as StatusInstance
+	assert_true(poison.gated, "fixture: the depleted node's rider is a dud")
+	assert_true(poison.payload_deltas.is_empty(), "no reaction")
+	assert_eq(world.combat_for(_node).get_status_power(&"poison"), 0.0, "no poison")
+	world.free_shadow()
 
 
 # 7
