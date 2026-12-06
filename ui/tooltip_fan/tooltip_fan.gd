@@ -6,26 +6,19 @@ extends Node2D
 ## which duck-types `play_in()`/`play_out() -> Tween`), anchors to the hovered
 ## node's on-screen position, and fires the members with a per-index start delay
 ## (a `SceneTreeTimer`, no Tween). One `fan.tscn`; each unit gates itself through
-## [method FanPanel.has_content]. Hover shows only the ROOTS; the units wait for
-## `ui_more_info` (Shift), applied in [method _should_up]. Members found by group
-## `fan_unit`. See `.claude/rules/tooltip-fan.md`, docs/domain/tooltip-fan-units.md.
+## [method FanPanel.has_content]. Each member also answers to the bound graph's
+## [ReadoutPolicy] under its id in [constant READOUT_IDS]: under AUTO, hover
+## shows only the ROOTS and the units wait for `ui_more_info` (Shift); ON shows a
+## member without Shift and keeps it up on the subject after the pointer leaves;
+## OFF never shows it — all applied in [method _member_should_up]. Members found
+## by group `fan_unit`. See `.claude/rules/tooltip-fan.md`,
+## docs/domain/tooltip-fan.md § "Two-tier gate".
 
 @export var fan_scene: PackedScene = preload("res://ui/tooltip_fan/fan.tscn")
 
 ## Per-index delay before each member starts its IN sequence. The
 ## coordinator's only timing knob — see the class doc.
 @export var stagger_delay: float = 0.05
-
-## Holds the [member _MORE_INFO_ACTION] gate open without the action — for a
-## host with no keyboard intent to read (an editor-embedded sandbox tab, where
-## the action may not even be in the InputMap). Hover then shows the full fan.
-@export var force_more_info := false
-
-## The [FanUnit]s (by node name) allowed to participate; empty = every unit.
-## Applied where `participating` is written ([method _bind_content]), so a live
-## rebind can never resurrect a filtered-out unit. Roots are not FanUnits and
-## always show.
-@export var unit_filter: Array[StringName] = []
 
 ## Subscribe to the global `Events.skill_node_hovered/unhovered`. Off for a
 ## host that drives the fan itself through [method show_for] / [method
@@ -35,8 +28,17 @@ extends Node2D
 
 const _GROUP := &"fan_unit"
 
-## The readout ids this fan answers to in the board's [ReadoutPolicy].
-const READOUT_IDS: Array[StringName] = []
+## The readout ids this fan answers to in the board's [ReadoutPolicy]: the
+## prefix plus each `fan_unit` member's node name in `fan.tscn` (pinned by a
+## test). Not in [constant ReadoutPolicy.ON_NODE_IDS]: no on-node layer.
+const READOUT_IDS: Array[StringName] = [
+	&"tooltip.Roots", &"tooltip.IdChip", &"tooltip.NodeStats", &"tooltip.Addons",
+	&"tooltip.Owner", &"tooltip.Core", &"tooltip.ProcgenDebug", &"tooltip.EffectReadout",
+]
+const _ID_PREFIX := "tooltip."
+## Per-member meta: the coordinator last commanded this ROOT up. Roots have no
+## state machine, and `visible` stays true through a play-out.
+const _UP_META := &"fan_commanded_up"
 
 ## The "more info" input action (project.godot: Shift). Held while hovering
 ## a node, the [FanUnit] members fan out alongside the always-on Roots —
@@ -67,7 +69,14 @@ var usable_rect_source: Callable = Callable()
 var held := false:
 	set = _set_held
 
+## The SUBJECT: the node the fan was last shown for ([method show_for], from
+## the pointer or from code). Outlives the pointer while a member is ON.
 var _hovered_node: SkillNode = null
+## Whether the pointer (or a host's [method show_for]) is on the subject now.
+## AUTO members need it; ON members do not.
+var _pointer_on := false
+## The bound graph's current policy; null (no graph) reads all-AUTO.
+var _policy: ReadoutPolicy = null
 ## The hovered node's live signals; cleared on unhover / re-hover.
 var _node_subs := SubBag.new()
 var _current_fan: Node = null
@@ -95,8 +104,30 @@ var allocation_system: AllocationSystem = null
 ## [method HudRoot.compose]; safe to leave unbound in a sandbox, where degree
 ## readouts simply render 0 and the allocation slab carries no turn count.
 func bind(level_graph: Graph, level_allocation_system: AllocationSystem = null) -> void:
-	graph = level_graph
+	if level_graph != graph:
+		if graph != null and graph.readout_policy_changed.is_connected(_on_policy_swapped):
+			graph.readout_policy_changed.disconnect(_on_policy_swapped)
+		graph = level_graph
+		if graph != null:
+			graph.readout_policy_changed.connect(_on_policy_swapped)
 	allocation_system = level_allocation_system
+	_bind_policy()
+
+
+func _on_policy_swapped() -> void:
+	_bind_policy()
+	_refresh_content()
+
+
+func _bind_policy() -> void:
+	var policy := graph.get_readout_policy() if graph != null else null
+	if policy == _policy:
+		return
+	if _policy != null and _policy.changed.is_connected(_refresh_content):
+		_policy.changed.disconnect(_refresh_content)
+	_policy = policy
+	if _policy != null:
+		_policy.changed.connect(_refresh_content)
 
 
 func _ready() -> void:
@@ -120,7 +151,8 @@ func show_for(node: SkillNode) -> void:
 	_on_hovered(node)
 
 
-## Retires the current fan exactly as an unhover would.
+## Takes the pointer off the subject exactly as an unhover would: the fan
+## retires unless a member is ON, which keeps it up on the subject.
 func hide_fan() -> void:
 	_on_unhovered()
 
@@ -128,7 +160,10 @@ func hide_fan() -> void:
 func _process(_delta: float) -> void:
 	if VfxEditorScene.is_edited(self):
 		return
-	if _hovered_node != null and is_instance_valid(_hovered_node):
+	if _hovered_node != null and not is_instance_valid(_hovered_node):
+		_retire_current()
+		return
+	if _hovered_node != null:
 		global_position = _hovered_node.get_global_transform_with_canvas().origin
 		_feed_pin_radius(_current_fan, _hovered_node)
 		_feed_keep_in(_current_fan)
@@ -149,13 +184,13 @@ func _poll_more_info() -> void:
 
 
 func _more_info_pressed() -> bool:
-	return force_more_info or Input.is_action_pressed(_MORE_INFO_ACTION)
+	return Input.is_action_pressed(_MORE_INFO_ACTION)
 
 
 func _set_held(value: bool) -> void:
 	held = value
 	if held:
-		_on_unhovered()
+		_retire_current()
 		visible = false
 
 
@@ -169,6 +204,11 @@ func _on_hovered(node: SkillNode) -> void:
 		_on_unhovered()
 		return
 	if node == _hovered_node and _current_fan != null:
+		# Back on a stuck subject: the AUTO members may show again.
+		if not _pointer_on:
+			_pointer_on = true
+			_more_info_held = _more_info_pressed()
+			_refresh_content()
 		return
 	# Capture the OLD node before `_hovered_node` is reassigned — `_retire`
 	# needs it to keep the outgoing fan tracking where it actually was, not
@@ -176,6 +216,7 @@ func _on_hovered(node: SkillNode) -> void:
 	var previous_node := _hovered_node
 	_unwatch_node()
 	_hovered_node = node
+	_pointer_on = true
 	if _current_fan != null:
 		_retire(_current_fan, previous_node)
 		_current_fan = null
@@ -255,15 +296,29 @@ func _bind_content(fan_instance: Node, node: SkillNode) -> void:
 		if n is FanUnit:
 			var unit := n as FanUnit
 			unit.bind(node, graph)
-			unit.participating = unit.has_content() \
-					and (unit_filter.is_empty() or unit.name in unit_filter)
+			unit.participating = unit.has_content()
 		elif n is GrantedModifiersRoot:
 			var roots := n as GrantedModifiersRoot
 			roots.allocation_system = allocation_system
 			roots.bind(node)
 
 
+## The pointer left the subject. With a member that stays up unpointed (ON,
+## with content) the fan stays on the subject and the AUTO members play out;
+## otherwise the fan retires exactly as before the policy existed.
 func _on_unhovered() -> void:
+	_pointer_on = false
+	if _current_fan != null and not _current_fan.get_meta(&"retiring", false) \
+			and _has_sticky_member(_current_fan):
+		_reconcile(_current_fan)
+		return
+	_retire_current()
+
+
+## Drops the fan and the subject unconditionally — [member held], a freed
+## subject, or an unhover with nothing ON.
+func _retire_current() -> void:
+	_pointer_on = false
 	var previous_node := _hovered_node
 	_unwatch_node()
 	_hovered_node = null
@@ -369,6 +424,9 @@ func _refresh_content() -> void:
 	if _current_fan.get_meta(&"retiring", false):
 		return
 	_bind_content(_current_fan, _hovered_node)
+	if not _pointer_on and not _has_sticky_member(_current_fan):
+		_retire_current()
+		return
 	_reconcile(_current_fan)
 
 
@@ -391,15 +449,19 @@ func _refresh_content() -> void:
 func _reconcile(fan_instance: Node) -> void:
 	var igniting := 0
 	for member in _collect_members(fan_instance):
-		if not (member is FanUnit):
-			continue
-		var unit := member as FanUnit
-		var is_up: bool = unit.state == FanUnit.State.IN or unit.state == FanUnit.State.LOOP
-		if _should_up(unit) and not is_up:
-			_play_in_one(fan_instance, unit, igniting * stagger_delay)
+		var is_up: bool
+		if member is FanUnit:
+			var unit := member as FanUnit
+			is_up = unit.state == FanUnit.State.IN or unit.state == FanUnit.State.LOOP
+		else:
+			is_up = member.get_meta(_UP_META, false)
+		var want := _member_should_up(member)
+		if want and not is_up:
+			_play_in_one(fan_instance, member, igniting * stagger_delay)
 			igniting += 1
-		elif not _should_up(unit) and is_up:
-			unit.play_out()
+		elif not want and is_up:
+			member.set_meta(_UP_META, false)
+			member.play_out()
 
 
 # --- entry ---------------------------------------------------------------------
@@ -415,7 +477,41 @@ func _reconcile(fan_instance: Node) -> void:
 ## the flag itself — keeping the two questions ("has content", "may show")
 ## separate in the same way #314 kept binding and classifying separate.
 func _should_up(unit: FanUnit) -> bool:
-	return unit.participating and _more_info_held
+	match _mode_of(unit):
+		ReadoutPolicy.Mode.ON:
+			return unit.participating
+		ReadoutPolicy.Mode.AUTO:
+			return unit.participating and _more_info_held and _pointer_on
+	return false
+
+
+## [method _should_up] for any member: the roots' AUTO rule is the hover alone.
+func _member_should_up(member: Node) -> bool:
+	if member is FanUnit:
+		return _should_up(member as FanUnit)
+	match _mode_of(member):
+		ReadoutPolicy.Mode.ON:
+			return true
+		ReadoutPolicy.Mode.AUTO:
+			return _pointer_on
+	return false
+
+
+func _mode_of(member: Node) -> ReadoutPolicy.Mode:
+	if _policy == null:
+		return ReadoutPolicy.Mode.AUTO
+	return _policy.mode_of(StringName(_ID_PREFIX + String(member.name)))
+
+
+## Whether a member of `fan_instance` stays up with the pointer off — an ON
+## root, or an ON unit with content. Keeps the fan on its subject.
+func _has_sticky_member(fan_instance: Node) -> bool:
+	for member in _collect_members(fan_instance):
+		if _mode_of(member) != ReadoutPolicy.Mode.ON:
+			continue
+		if not (member is FanUnit) or (member as FanUnit).participating:
+			return true
+	return false
 
 
 ## Fires every participating member with an increasing per-index delay —
@@ -438,7 +534,7 @@ func _should_up(unit: FanUnit) -> bool:
 func _play_in_all(fan_instance: Node) -> void:
 	var index := 0
 	for member in _collect_members(fan_instance):
-		if member is FanUnit and not _should_up(member as FanUnit):
+		if not _member_should_up(member):
 			continue
 		_play_in_one(fan_instance, member, index * stagger_delay)
 		index += 1
@@ -465,8 +561,10 @@ func _play_in_one(fan_instance: Node, member: Node, delay: float) -> void:
 	# still waiting on its timer, and playing in a panel that has since emptied
 	# (or been gated out) would show the very empty box `has_content` exists to
 	# prevent.
-	if member is FanUnit and not _should_up(member as FanUnit):
+	if not _member_should_up(member):
 		return
+	if not (member is FanUnit):
+		member.set_meta(_UP_META, true)
 	member.play_in()
 
 
