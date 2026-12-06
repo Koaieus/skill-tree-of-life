@@ -134,7 +134,7 @@ zeroes healing, further stacks hurt · Sunder: each landing shaves 1 armor
 from the two nearest neighbours · Scout: a camp's vision disc lingers 2 turns
 after the stack · Blindness: flare reach extends to second-hop hostiles ·
 Corruption: the Compromiser's flat rider is 2 stacks, no ladder · Greed: a
-spent Greed stack also pays Avarice XP, refunded if the doubled hit kills.
+spent Greed stack also pays Avarice XP, refunded if the Greed-boosted hit kills.
 
 ### AI and persistence
 

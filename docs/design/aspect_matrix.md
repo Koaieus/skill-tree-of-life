@@ -726,14 +726,10 @@ and the same never-scales rule holds for an element's school.
   to apply it to are wayyy back, hence impossible to reliably target"*. A
   spell-hop cost *"might be worth something, but thematically doesn't feel
   like "fatigue" and could be put elsewhere maybe"*.
-- **Greed doubles the final landed count** of every negative status, spending
-  one Greed stack. Owner: *"all negative statuses should count"*; *"final
-  landed count doubling sounds good. then the only defender stat we need to
-  finalize the computation of "how many stacks are added" is whether there is
-  a greed stack"*. The owner's worked example: 3 Greed stacks, four 1-stack
-  poison landings → +2 +2 +2 +1. Doubling the final count makes the
-  attacker's `stacks_per_hit` BASE/BONUS split irrelevant to Greed. Greed
-  favours big hits: a +10 landing gains 10 for one Greed stack.
+- **Greed counts every negative status** (owner: *"all negative statuses
+  should count"*) and reads the final landed count, so the attacker's
+  `stacks_per_hit` BASE/BONUS split is irrelevant to Greed. The rule itself is
+  slices (§ Greed: slices, below).
 - **Avarice rides Greed** (owner: *"could also be added in here as extra
   bonus, sounds excellent"*): bonus XP per Greed stack still on a node when an
   attack removes it, on top of the per-node kill XP the loot system already
