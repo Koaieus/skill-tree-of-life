@@ -331,9 +331,11 @@ viewer_id)`; nothing reads it with a viewer yet.
   copy is its own entry). Each rider lands alone, in queue order, as above;
   then the landing host's rows as they stood when the payload opened are asked
   `StatusDef._on_payload_taken(host, power, landed)` (`landed`: `{def: int}`,
-  the summed landed stacks). `GreedStatus` answers: with G ≥ 1 before the hit,
-  each landed `debuff` def gets +landed (Greed included) and the row spends
-  one. The deltas apply after the last rider, as raw resolved stacks, so a
+  the summed landed stacks). `GreedStatus` answers with slices: holding G whole
+  stacks before the hit, each `debuff` def t the payload landed sₜ > 0 of
+  (Greed included) gets min(G, sₜ) more, and the row spends min(G, max sₜ),
+  integer-only. Greed landing on Greed therefore nets exactly what it lands,
+  and fifteen one-stack hits buy the same bonus as one fifteen-stack hit. The deltas apply after the last rider, as raw resolved stacks, so a
   row-reading rider reads the row without the bonus, a blocked or dudded
   rider adds nothing, and a Greed rider never primes its siblings (a row the
   payload created is never asked). Only the landing host is asked: entity
