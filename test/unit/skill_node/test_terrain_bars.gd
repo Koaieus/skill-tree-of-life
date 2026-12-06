@@ -312,3 +312,50 @@ func test_the_spread_cue_flashes_changed_nodes_and_fades() -> void:
 	assert_false(far.terrain_bars.is_shown(), "an unchanged node's do not")
 	_leaf.terrain_bars.clock.advance(30.0)
 	assert_false(_leaf.terrain_bars.is_shown(), "the flash fades out")
+
+
+func _live_flash_leaf() -> TerrainBars:
+	var bars := _leaf.terrain_bars
+	bars.clock.manual = true
+	return bars
+
+
+func test_a_hit_deposit_flashes_then_fades() -> void:
+	var bars := _live_flash_leaf()
+	_leaf.get_combat().add_terrain(_fire, 1)
+	assert_true(bars.is_shown(), "a deposit flashes the bars")
+	bars.clock.advance(0.15 + bars.flash_hold_s + 0.01)
+	bars.clock.advance(1.0)
+	assert_false(bars.is_shown(), "hold elapsed, faded")
+
+
+func test_a_second_change_mid_hold_extends_it() -> void:
+	var bars := _live_flash_leaf()
+	var c := _leaf.get_combat()
+	c.add_terrain(_fire, 1)
+	bars.clock.advance(0.5)
+	c.add_terrain(_fire, 1)
+	bars.clock.advance(0.15 + bars.flash_hold_s - 0.5 + 0.05)
+	assert_true(bars.is_shown(), "still up past the first deadline")
+	bars.clock.advance(0.6)
+	bars.clock.advance(1.0)
+	assert_false(bars.is_shown(), "hides one hold after the second change")
+
+
+func test_a_change_on_a_fogged_or_off_node_shows_nothing() -> void:
+	var bars := _live_flash_leaf()
+	_leaf.revealed = false
+	_leaf.get_combat().add_terrain(_fire, 1)
+	assert_false(bars.is_shown(), "fogged")
+	_leaf.revealed = true
+	_terrain_mode(ReadoutPolicy.Mode.OFF)
+	_leaf.get_combat().add_terrain(_fire, 1)
+	assert_false(bars.is_shown(), "OFF")
+
+
+func test_a_shadow_deposit_flashes_nothing() -> void:
+	var bars := _live_flash_leaf()
+	var world := CombatWorld.shadow()
+	_worlds.append(world)
+	_leaf.get_combat().snapshot(world).add_terrain(_fire, 5)
+	assert_false(bars.is_shown(), "a shadow never emits terrain_changed")

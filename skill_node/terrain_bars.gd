@@ -12,7 +12,7 @@ extends Node2D
 ##
 ## Its show rule is a [ReadoutGate] (id `TERRAIN_BARS`, hover counts): under
 ## AUTO shown while hovered, on owned and unowned nodes alike, and briefly when
-## a world turn moved this node's terrain ([method flash], the spread cue).
+## any change to this node's terrain ([method flash]: a hit's deposit, a world turn's spread).
 ## Subscribed to [signal SkillNode.terrain_changed] only while shown ([SubBag]:
 ## [method SubBag.now] paints first, [method SubBag.clear] on hide). Draws
 ## everything itself in [method _draw]; never joins [StatusOverlay], only
@@ -110,7 +110,6 @@ var clock := TweenClock.new()
 var _node: SkillNode = null
 ## The show rule ([ReadoutGate]); owns this layer's `modulate.a`.
 var _gate: ReadoutGate = null
-var _flashing: bool = false
 var _subs := SubBag.new()
 var _bound: bool = false
 var _bars: Array[Bar] = []
@@ -128,30 +127,8 @@ func _ready() -> void:
 		return
 	_gate = ReadoutGate.new(self, ReadoutPolicy.TERRAIN_BARS, _node, clock, _FADE_IN_S, _FADE_OUT_S)
 	_gate.shown_changed.connect(_on_shown_changed)
-	_listen_settled()
+	_node.terrain_changed.connect(flash)
 	_on_shown_changed(_gate.is_shown())
-
-
-func _enter_tree() -> void:
-	if is_node_ready():
-		_listen_settled()
-
-
-## The spread cue's one listener on the CURRENT live world (re-checked on every
-## ready/enter, since tests reset the live world): a static dispatcher, so a
-## world turn costs O(changed), never a scan of every node's bars.
-static func _listen_settled() -> void:
-	var w := CombatWorld.live()
-	var fn := Callable(TerrainBars, &"_on_terrain_settled")
-	if not w.terrain_settled.is_connected(fn):
-		w.terrain_settled.connect(fn)
-
-
-static func _on_terrain_settled(changed: Array[NodeCombat]) -> void:
-	for c in changed:
-		var n := c.real() if c != null else null
-		if n != null and is_instance_valid(n) and n.terrain_bars != null:
-			n.terrain_bars.flash()
 
 
 # ── Reads (static, pure over the node's accessors) ──────────────────────────
@@ -322,12 +299,12 @@ func is_shown() -> bool:
 	return _gate != null and _gate.is_shown()
 
 
-## The spread cue: fade in, hold [member flash_hold_s], fade out — AUTO's one
-## reason besides hover. Bars already shown for another reason do not flash.
+## The change cue, the gate's `wants`: up from a terrain change until
+## [member flash_hold_s] after the last one (fade-in included). A change during
+## a flash restarts the hold, never stacks a tween. Fog and `OFF` still win.
 func flash() -> void:
-	if _gate == null or (_gate.is_shown() and not _flashing):
+	if _gate == null:
 		return
-	_flashing = true
 	_gate.set_wants(true)
 	if _flash_tween:
 		_flash_tween.kill()
@@ -337,7 +314,6 @@ func flash() -> void:
 
 
 func _end_flash() -> void:
-	_flashing = false
 	_gate.set_wants(false)
 
 
