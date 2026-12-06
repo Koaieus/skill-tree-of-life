@@ -192,7 +192,7 @@ and weakness each carry a parentless `<id>_stacks_per_hit` and sit outside it.
 Sunder and scout author no `StatusDef.stacks_stat_id()` (a flat landing count).
 A rider's crit is its hit's crit: [hit-resolution.md](hit-resolution.md) § "CritRoll: the one crit implementation".
 A `StatusInstance.raw` landing (Lodestone's haul, [spell-propagation.md](spell-propagation.md)) skips this
-fold, `stack_terms`, crit and `stack_scale`; only the block gate and Greed ×2 still apply.
+fold, `stack_terms`, crit and `stack_scale`; only the block gate still applies (Greed reacts to its payload as to any).
 
 **Resistance** (`poison_resistance`, …, default 0, a fraction) is read on the
 **host** and filters the accumulated row at effect time, never the incoming hit
@@ -325,11 +325,19 @@ viewer_id)`; nothing reads it with a viewer yet.
   draws. The folded stacks land times `abs(crit_multiplier)`, a non-crit
   times 1. A rebuilt hit arrives resolved, so a peer never multiplies
   twice.
-- **Greed** (defender-side): a landed, positive, `debuff`-tagged power doubles
-  iff the receiving host `StatusHost.greed_arm`s the hit, after the fold and the
-  block gate, so a blocked rider never spends. A rebuilt hit's recorded power is
-  already doubled but still arms, so the live host spends the stack the shadow
-  spent. Entity Greed is read only on a fall-through, node Greed otherwise.
-  Heat, Cold and Charge carry no `debuff` tag, so Greed neither doubles nor
-  spends on them: `_greed_arms` answers false before `greed_arm` is asked
-  (`test_greed_landing.gd`).
+- **Greed** (defender-side) is a reaction to a landed hit, not a landing
+  term. `OutcomeApplier.drain` releases a beat's held aspect riders as
+  payloads, one per landing entry `(hit_key, target, blast_mark)` (a go-off
+  copy is its own entry). Each rider lands alone, in queue order, as above;
+  then the landing host's rows as they stood when the payload opened are asked
+  `StatusDef._on_payload_taken(host, power, landed)` (`landed`: `{def: int}`,
+  the summed landed stacks). `GreedStatus` answers: with G ≥ 1 before the hit,
+  each landed `debuff` def gets +landed (Greed included) and the row spends
+  one. The deltas apply after the last rider, as raw resolved stacks, so a
+  row-reading rider reads the row without the bonus, a blocked or dudded
+  rider adds nothing, and a Greed rider never primes its siblings (a row the
+  payload created is never asked). Only the landing host is asked: entity
+  Greed reacts only on a fall-through. The deltas ride the payload's first
+  rider (`StatusInstance.payload_deltas`, `AttackRecord` `pd_*`); a rebuilt
+  payload applies them and never asks the hook. Heat, Cold and Charge are
+  not aspect riders, so they never form a payload (`test_greed_landing.gd`).

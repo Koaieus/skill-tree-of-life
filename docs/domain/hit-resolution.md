@@ -298,6 +298,11 @@ before its hit and lift it).
   cracked core is not depleted (it is never stripped, `was_core` entries are
   skipped); its status falls through to the entity
   ([Statuses landing](#statuses-landing)). A terrain rider is never dudded.
+- **Held riders release as payloads.** One per landing entry `(hit_key,
+  target, blast_mark)`: the release lands an entry's held riders back to back
+  in queue order, then the defender's reaction
+  (`StatusDef._on_payload_taken`, recorded on the first rider), see
+  [status-effects.md](status-effects.md) § Greed.
 - **The gate is memoized.** `resolve_gate(world)` decides a hit's veto once;
   the first asker decides it — on a fresh resolve, `HitGather.stage_one` as
   a gather head's beat opens ([Catalyst at the land step](#catalyst-at-the-land-step));

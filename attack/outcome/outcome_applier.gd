@@ -326,7 +326,7 @@ static func in_arrival_order(hits: Array[HitInstance]) -> Array[HitInstance]:
 ## ([method StatusDef._on_payload_taken], asked of the landing host's rows as
 ## they stood when the payload opened) and applies it — or, rebuilt, applies the
 ## recorded [member StatusInstance.payload_deltas] and never asks. See
-## docs/domain/hit-resolution.md "Rider payloads".
+## docs/domain/status-effects.md § Greed.
 class _RiderPayload:
 	var hit_key: int
 	var target: SkillNode
