@@ -67,8 +67,7 @@ shown = look revealed AND (mode == ON OR (mode == AUTO AND ((hover_counts AND ho
 | `core_health_bar` | `skill_node/core_health_bar.gd` | this node is its owner's core and a pool is bound | no |
 | `shot_pips` | `skill_node/shots_pips.gd` | a ranged plan is armed and this node is one of its leaves; `ON` shows the unlit row of `max_shots_per_leaf` | no |
 
-From the hub's decisions; each layer confirms its row as it adopts the gate
-(#1870, #1872), and until then runs its own copy of this rule. A bench that
+Every layer above shows through its own `ReadoutGate`. A bench that
 forces a readout sets it `ON` on its graph's policy (the terrain tab's pin
 toggle, the status bench); there is no per-node pin.
 

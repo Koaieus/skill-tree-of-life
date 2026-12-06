@@ -188,7 +188,9 @@ func get_local_value_with(stat_id: StringName, overlays: Array[ModifierBins]) ->
 	if o != null and o.board() != null:
 		var es := o.board().get_stat(stat_id)
 		if es != null:
-			var sources: Array[ModifierBins] = board().bins_for(stat_id) if board() != null else []
+			var sources: Array[ModifierBins] = []
+			if board() != null:
+				sources = board().bins_for(stat_id)
 			sources.append_array(overlays)
 			return es.get_value_with(sources)
 	if ns != null:
@@ -208,7 +210,9 @@ func get_local_terms(stat_id: StringName, overlays: Array[ModifierBins] = []) ->
 	if o != null and o.board() != null:
 		var es := o.board().get_stat(stat_id)
 		if es != null:
-			var sources: Array[ModifierBins] = board().bins_for(stat_id) if board() != null else []
+			var sources: Array[ModifierBins] = []
+			if board() != null:
+				sources = board().bins_for(stat_id)
 			sources.append_array(overlays)
 			return es.resolve_with(sources)
 	var ns: Stat = board().get_stat(stat_id) if board() != null else null

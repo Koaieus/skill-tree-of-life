@@ -107,8 +107,8 @@ in the highlight / plan flow; it just can't take meaningful damage, and
 ## HealthBar: subscribe only while shown
 
 `HealthBar` (`skill_node/health_bar.gd`) shows the SkillNode's per-node HP pool
-(max vs current) via `SkillNode.node_board`. Visibility is automatic: hidden when
-unallocated or at full HP, fading in on hover or damage.
+(max vs current) via `SkillNode.node_board`. When it shows is the `health_bar`
+row of docs/domain/node-readouts.md (the board's policy and the shared gate).
 
 - **Query + subscription while shown.** The live subscriptions (the pool's
   `current_changed` / `value_changed` and the owner's
