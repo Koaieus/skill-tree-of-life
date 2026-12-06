@@ -36,6 +36,18 @@ const MAX_CHANNEL := 0.92
 ## [method configure].
 @export var row_offset_r: float = -1.7
 
+## Seconds the show-gate fades the row in / out. Tentative, easy to change.
+@export_range(0.0, 2.0, 0.01) var fade_in: float = ReadoutGate.DEFAULT_FADE_IN
+@export_range(0.0, 2.0, 0.01) var fade_out: float = ReadoutGate.DEFAULT_FADE_OUT
+
+## The one door the gate's fades come through; a test sets `clock.manual`.
+var clock := TweenClock.new()
+## The row's show-gate ([ReadoutGate], id [constant ReadoutPolicy.SHOT_PIPS],
+## hover never counts): `wants` is the armed-ranged-leaf rule the caller passes
+## to [method refresh]; the gate owns fog, mode and `modulate.a`. The owner
+## tint is therefore [member CanvasItem.self_modulate].
+var _gate: ReadoutGate = null
+
 ## Lit pips currently shown (== `shots_left()` while shown).
 var lit: int = 0
 ## Pips in the row (== node-local `max_shots_per_leaf` while shown).
@@ -68,6 +80,14 @@ func _ready() -> void:
 	texture = _shared_strip()
 	region_enabled = true
 	centered = true
+	if owner is SkillNode:
+		_gate = ReadoutGate.new(self, ReadoutPolicy.SHOT_PIPS, owner as SkillNode, clock,
+				fade_in, fade_out, false)
+
+
+## Whether the row is up: it has pips and its show-gate passes.
+func is_shown() -> bool:
+	return visible and (_gate == null or _gate.is_shown())
 
 
 ## Positions the row for a node of [param radius] (SkillNode.radius, which
@@ -76,13 +96,15 @@ func configure(radius: float) -> void:
 	position = Vector2(0.0, radius * row_offset_r)
 
 
-## [param lit_count] of [param total_count] pips, or hidden when
-## [param shown] is false. Pure state + one `region_rect` write; no redraw
-## of our own, so calling it every time nothing changed is cheap.
-func refresh(lit_count: int, total_count: int, shown: bool, tint: Color = Color.WHITE) -> void:
+## [param lit_count] of [param total_count] pips; [param wants] is the AUTO
+## reason to show them (the gate decides). Pure state + one `region_rect`
+## write; no redraw of our own, so calling it every time nothing changed is cheap.
+func refresh(lit_count: int, total_count: int, wants: bool, tint: Color = Color.WHITE) -> void:
 	total = clampi(total_count, 0, CAPACITY)
 	lit = clampi(lit_count, 0, total)
-	visible = shown and total > 0
+	visible = total > 0
+	if _gate != null:
+		_gate.set_wants(wants)
 	if not visible:
 		return
 	# The strip is [CAPACITY lit][CAPACITY unlit]; a window of `total` cells
@@ -94,9 +116,4 @@ func refresh(lit_count: int, total_count: int, shown: bool, tint: Color = Color.
 	c.g = minf(c.g, MAX_CHANNEL)
 	c.b = minf(c.b, MAX_CHANNEL)
 	c.a = 1.0
-	modulate = c
-
-
-## Stub: whether this readout is up (red step).
-func is_shown() -> bool:
-	return visible
+	self_modulate = c

@@ -299,7 +299,6 @@ var self_loops: Array[Edge] = []
 @onready var visuals: Node2D = $Visuals
 @onready var hover_ring: Node2D = $Visuals/HoverRing
 @onready var core_health_bar: CoreHealthBar = $Visuals/CoreHealthBar
-@onready var _catalyst_layer: StatusOverlay = get_node_or_null(^"Visuals/CatalystLayer")
 @onready var _node_visuals: Node2D = $Visuals/NodeVisualsComposite
 @onready var terrain_bars: TerrainBars = $Visuals/TerrainBars
 
@@ -765,8 +764,6 @@ func _refresh_core_health_bar(_is_core: bool) -> void:
 	if _is_core and owned_by != null and owned_by.stat_board != null:
 		pool = owned_by.stat_board.health
 	core_health_bar.bind_health(pool)
-	# Fog-gated: only a revealed core reads its HP (not a fogged/sensed one).
-	core_health_bar.visible = (revealed or lantern_lit) and _is_core
 
 
 ## Whether this node wears its revealed look: [member revealed], or lit by a
@@ -799,11 +796,6 @@ func _apply_sensed_state() -> void:
 	z_index = ZLayers.GRAPH_DEFAULT + ZLayers.SENSED if look_sensed else 0
 	# CorePresence needs no explicit hide here — it's nested under ShaderStack,
 	# which `_node_visuals.sensed` above already hid wholesale.
-	var _is_core := owned_by != null and owned_by.core_location == self
-	core_health_bar.visible = look_revealed and _is_core
-	# Catalyst is readable detail: fog gates it like the core bar.
-	if _catalyst_layer != null:
-		_catalyst_layer.concealed = not look_revealed
 	for a in _addons:
 		a.visible = not look_sensed
 	sensed_changed.emit()
@@ -912,7 +904,10 @@ func _sync_shot_pips() -> void:
 		return
 	var plan := _ranged_plan_of_owner()
 	if plan == null:
-		shot_pips.refresh(0, 0, false)
+		# The unlit row: shown only when the board's policy forces it (ON).
+		# Mid-allocation the board is not ready yet; the next sync reads it.
+		var cap := int(get_local_value(&"max_shots_per_leaf")) if _node_board_ready else 0
+		shot_pips.refresh(0, cap, false)
 		return
 	shot_pips.refresh(shots_left(), int(get_local_value(&"max_shots_per_leaf")), true,
 			owned_by.color)

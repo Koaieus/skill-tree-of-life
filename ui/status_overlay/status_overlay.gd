@@ -79,6 +79,9 @@ enum Layer { STATUS, CATALYST }
 	set(v):
 		crystal_cap = v
 		refresh()
+## CATALYST layer: seconds the show-gate fades it in / out. Tentative, easy to change.
+@export_range(0.0, 2.0, 0.01) var catalyst_fade_in: float = ReadoutGate.DEFAULT_FADE_IN
+@export_range(0.0, 2.0, 0.01) var catalyst_fade_out: float = ReadoutGate.DEFAULT_FADE_OUT
 ## Seconds a conversion pulse takes to fade. Tentative, easy to change.
 @export_range(0.05, 2.0, 0.05) var conversion_pulse_seconds: float = 0.5
 ## How much a pulsing crystal swells at the pulse's start (1 = not at all).
@@ -107,14 +110,13 @@ var blips: Array[Rect2] = []
 ## The Catalyst layer (node hosts, [enum Layer] CATALYST only): one crystal
 ## per stack, and the tint its conversion pulse flashes in.
 var crystals: Array[Rect2] = []
-## Fog (CATALYST layer): a node not [member SkillNode.revealed] (nor lantern-lit)
-## shows no crystals and no pulse. Written by [method SkillNode._apply_sensed_state].
-var concealed: bool = false:
-	set(v):
-		if concealed == v:
-			return
-		concealed = v
-		refresh()
+## The CATALYST layer's show-gate on its [SkillNode] ([ReadoutGate], id
+## [constant ReadoutPolicy.CATALYST], hover never counts): `wants` is crystals
+## present or a pulse running; the gate owns fog and the board's mode. Null on
+## a STATUS overlay and outside a skill node. Steps through [member clock].
+var _gate: ReadoutGate = null
+## The one door the gate's fades come through; a test sets `clock.manual`.
+var clock := TweenClock.new()
 ## The last non-empty crystal row: a take spends the row before its cue lands,
 ## so the pulse flashes these.
 var _last_crystals: Array[Rect2] = []
@@ -135,6 +137,19 @@ var _subs := SubBag.new()
 ## Degree listeners, live only while a corruption pile stands on the node.
 var _degree_subs := SubBag.new()
 var _corruption_tint: Color = Color.WHITE
+
+
+func _ready() -> void:
+	if layer == Layer.CATALYST and owner is SkillNode:
+		_gate = ReadoutGate.new(self, ReadoutPolicy.CATALYST, owner as SkillNode, clock,
+				catalyst_fade_in, catalyst_fade_out, false)
+		refresh()
+
+
+## Whether this overlay is up: has content and, on the CATALYST layer, its
+## show-gate passes.
+func is_shown() -> bool:
+	return visible and (_gate == null or _gate.is_shown())
 
 
 func _notification(what: int) -> void:
@@ -178,7 +193,9 @@ func refresh() -> void:
 	var rows := _rows()
 	if layer == Layer.CATALYST:
 		_build_crystals(rows)
-		visible = not concealed and (not crystals.is_empty() or is_pulsing())
+		visible = not crystals.is_empty() or is_pulsing()
+		if _gate != null:
+			_gate.set_wants(visible)
 		set_process(is_pulsing())
 		queue_redraw()
 		return
@@ -206,14 +223,14 @@ func _process(delta: float) -> void:
 ## spent in [method pulse_tint] of [param converted] (a running pulse's tint,
 ## else the crystal tint, when it names no element).
 func _on_catalyst_converted(converted: Dictionary = {}) -> void:
-	if concealed:
-		return
 	_pulse_tint = pulse_tint(converted, _pulse_tint if is_pulsing() else _crystal_tint)
 	pulse_crystals = crystals.duplicate() if not crystals.is_empty() else _last_crystals.duplicate()
 	if pulse_crystals.is_empty():
 		pulse_crystals.append(Rect2(0.0, 0.0, crystal_size, crystal_size * 1.6))
 	_pulse_left = conversion_pulse_seconds
 	visible = true
+	if _gate != null:
+		_gate.set_wants(true)
 	set_process(true)
 	queue_redraw()
 
@@ -439,8 +456,3 @@ func _draw_crystal(r: Rect2, tint: Color) -> void:
 	draw_colored_polygon(PackedVector2Array([apex, left, Vector2(r.position.x, r.end.y - r.size.y * 0.2), base]),
 			tint)
 
-
-
-## Stub: whether this readout is up (red step).
-func is_shown() -> bool:
-	return visible
