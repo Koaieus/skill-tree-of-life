@@ -141,8 +141,9 @@ primed for the next hit there. Live, the conversion cue fires. Inside an
 attack the conversion rides the beat's recording hit as a row op plus a
 terrain op, which a replay feeds as the beat opens (the row empties before
 the strip, so nothing converts twice); a turn-side death has no record and
-every peer computes the same pick. A whole-entity death's strips are
-computed by the peer's own flush, to the same pick. Pinned by
+every peer computes the same pick. A whole-entity death's strips have no
+dealloc entry, but their conversion rides the same recording hit, so the
+peer's later strip finds the row already empty. Pinned by
 `test/unit/effects/test_catalyst_conversion.gd` (the pick, the flush) and
 `test/integration/attack/test_catalyst_death_replay.gd` (replay, cascade,
 whole-entity, tick).

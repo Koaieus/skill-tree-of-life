@@ -114,14 +114,57 @@ func test_a_replayed_death_past_t_leaves_the_corpse_primed_alike() -> void:
 	var n: SkillNode = await _alone()
 	var live := _slice(n, CombatWorld.live())
 	var t := live.terrain_threshold()
-	live.add_terrain(_fire, t)
-	live.apply_status(_CATALYST, 1.0)
+	var lightning := ElementRoster.shared().by_id(&"lightning")
+	var ice := ElementRoster.shared().by_id(&"ice")
+	# Each axis at T: the bigger count takes the store and crosses it.
+	var cases := [[_fire, [t + 1, 0, 0]], [ice, [-t - 1, 0, 0]], [lightning, [0, t + 1, 0]]]
+	for case: Array in cases:
+		var e: Element = case[0]
+		if live.terrain_count(_fire) > 0 or live.terrain_count(ice) > 0:
+			live.add_terrain(_fire, -live.terrain_t())
+		live.add_terrain(lightning, -live.charge())
+		live.add_terrain(e, t)
+		if not n.is_allocated():
+			_w.allocate(_red, [n])
+			await get_tree().process_frame
+		live.apply_status(_CATALYST, 1.0)
+		var outcome := _kill(n)
+		await _drain(outcome, _shadow)
+		assert_eq(_ints(n, _shadow), case[1], "%s: the shadow primes the corpse" % e.id())
+		await _replay(outcome)
+		assert_false(n.is_allocated(), "%s: the replay still kills N" % e.id())
+		assert_eq(_ints(n, CombatWorld.live()), case[1], "%s: the replay primes it alike" % e.id())
+		assert_not_null(live.terrain_band(e), "%s: primed, and nothing went off" % e.id())
+		_shadow.free_shadow()
+		_shadow = CombatWorld.shadow()
+
+
+func test_an_elemental_killing_hit_converts_at_land_and_the_death_adds_nothing() -> void:
+	var n: SkillNode = await _alone()
+	var live := _slice(n, CombatWorld.live())
+	live.apply_status(_CATALYST, 3.0)
+	var cues: Array = []
+	n.catalyst_converted.connect(func(d: Dictionary) -> void: cues.append(d))
 	var outcome := _kill(n)
+	var heat := StatusInstance.new()
+	heat.def = _fire.terrain
+	heat.power = 2.0
+	heat.raw = true
+	heat.target = n
+	heat.attacker = _blue
+	heat.schedule_index = 0
+	heat.structural_key = 0.0
+	outcome.hits.append(heat)
 	await _drain(outcome, _shadow)
-	assert_eq(_ints(n, _shadow), [t + 1, 0, 0], "the shadow primes the corpse")
+	assert_eq(_ints(n, _shadow), [5, 0, 0], "2 Heat plus the 3 converted at land")
+	var takes := []
+	for hit in outcome.hits:
+		takes.append_array(hit.row_ops.filter(func(op: Array) -> bool: return op[2] == _CATALYST))
+	assert_eq(takes.size(), 1, "the land take only: the death found an empty row")
 	await _replay(outcome)
-	assert_eq(_ints(n, CombatWorld.live()), [t + 1, 0, 0], "the replay primes it alike")
-	assert_not_null(live.terrain_band(_fire), "primed, and nothing went off")
+	assert_false(n.is_allocated(), "fixture: the replay kills N")
+	assert_eq(_ints(n, CombatWorld.live()), [5, 0, 0], "the replay matches")
+	assert_eq(cues.size(), 1, "one cue")
 
 
 func test_a_whole_entity_death_converts_every_catalyst_node_alike_on_replay() -> void:
@@ -129,10 +172,13 @@ func test_a_whole_entity_death_converts_every_catalyst_node_alike_on_replay() ->
 	var live := _slice(n, CombatWorld.live())
 	live.add_terrain(_fire, 1)
 	live.apply_status(_CATALYST, 2.0)
+	var cues: Array = []
+	n.catalyst_converted.connect(func(d: Dictionary) -> void: cues.append(d))
 	var outcome := _kill(_anchors[0])
 	await _drain(outcome, _shadow)
 	assert_eq(_ints(n, _shadow), [3, 0, 0], "the core's kill strips N, which converts")
 	await _replay(outcome)
+	assert_eq(cues, [{_fire.id(): 2}], "one cue, on the live world")
 	assert_null(n.owned_by, "fixture: the replay strips N with its entity")
 	assert_eq(_ints(n, CombatWorld.live()), [3, 0, 0], "the replay converts N alike")
 
