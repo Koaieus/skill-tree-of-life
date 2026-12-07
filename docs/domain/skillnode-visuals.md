@@ -48,6 +48,35 @@ potentially an instance-uniform slot on every one
 
 ## Identity contract
 
+**The look is the composite's input.** A `NodeLook` resource
+(`skill_node/visuals/node_look.gd`) carries `radius` (the rim's outer radius),
+`inner_radius`, `crest_r`, both tints, `stake_level` and `allocation_level`. The
+composite has two slots: its own exported `look` (authored in
+`node_visuals_composite.tscn`, or a bespoke look in a standalone scene such as
+the visuals panel; null draws with `NodeLook`'s defaults) and an unsaved plain
+`driven_look` a host hands over once and then mutates field by field. The
+effective look is the driven one if set, else its own, and the host's look wins
+whole: no per-field merge, so a host fills every field. Each `NodeLook` setter
+returns early on an unchanged value and otherwise emits `changed`, which re-runs
+the composite's one fan-out (`_apply_look`); the composite never writes either
+look. Hosts: `SkillNode` (`_sync_visuals` writes its private `_look`) and
+`MenuNodeView`. ADR 0101 records the shape.
+
+**A board node's look is authored on the SkillNode root** (`base_type_color`,
+`base_radius`, `base_inner_radius`), never on its embedded composite: the
+root's colour is also read by edges, gates, the spike ring and the graph
+snapshot. A keystone that needs a look field with no root export gets a root
+export first. `test_node_look_guard.gd` fails any scene that stores a look or
+an identity field on an embedded `NodeVisualsComposite`.
+
+This is the house rule "never write a derived value into an `@export`",
+implemented: on the composite the inherited `radius`, `entity_tint`,
+`archetype_tint` and `allocated` carry the effective look's value but are
+stripped of storage and inspector usage (`_validate_property`), so a host
+scene's editor save stores none of what its preview pushes. `owner_level`,
+`node_seed`, `sensed` and the carve stay outside the look, as plain unsaved
+inputs.
+
 `SkillNodeVisual` provides `radius`, `entity_tint`, `archetype_tint`, `allocated`
 (plus `owner_level` and `node_seed`) to every component. The composite is the sole
 authority and loop-sets them over `_children` in `_sync_shared()`; it never pokes
@@ -62,7 +91,7 @@ private. The contract guarantees both identities are reachable and in sync, so
 switching a component from one to the other is a one-line edit.
 
 The composite is also the only layer that knows both `InnerDisk` and `RimRing`
-exist: `geom_inner_r` is handed to both so the disk's edge and the ring's floor
+exist: the look's `inner_radius` is handed to both so the disk's edge and the ring's floor
 line up, and `RimRing` carries no disk knowledge. Never merge the two tints back
 into one.
 
@@ -83,9 +112,9 @@ unbroken ring at 1/1. Tune it in `skill_node/visuals/rim_fill_dial_matrix.tscn`.
 
 `entity_tint` says "this is MINE" (the disk, the core look); `archetype_tint` says
 "this is what I AM" (every rim) and stays legible whether or not the node is
-owned. `allocation_level` (0 unowned, 1 baseline, 2+ staked, capped by
-`stake_level`) is the single source of `allocated`: the composite's
-`allocation_level` setter derives it and nothing else assigns it.
+owned. The look's `allocation_level` (0 unowned, 1 baseline, 2+ staked, capped
+by `stake_level`) is the single source of `allocated`: the composite's fan-out
+derives it and nothing else assigns it.
 `test_node_visuals_contract.gd`'s identity test walks every `SkillNodeVisual`
 descendant, not a hand-listed few.
 
@@ -199,7 +228,7 @@ ring-stacking stake mode.
 
 ## RimRing stake dial
 
-`fill_current` / `fill_max` are forwarded from the composite's `allocation_level`
+`fill_current` / `fill_max` are forwarded from the effective look's `allocation_level`
 / `stake_level` in `_sync_stake()` and folded into `rim_ring.gdshader` as an
 additive term; RimRing draws the dial itself, no separate CanvasItem.
 `SkillNode.radius` also grows with `stake_level` (`stake_radius_delta`), so size
