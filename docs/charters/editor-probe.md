@@ -57,13 +57,24 @@ script does) is the skill.
    takes about 30 s (2026-12-07).
 8. **State and layout, never final colour.** opengl3 under Xvfb proves state,
    visibility and layout. It never proves final colour or glow.
-9. **A re-save saves the only open scene, by path.** The editor opens the
-   main scene on start. `save_scene()` writes nothing for a scene the editor
-   thinks is clean, and `save_scene_as` with two scenes open wrote MetaRoot's
-   tree into `skill_node.tscn` (measured 2026-12-07). Quitting with a scene
-   open crashed the editor's teardown (signal 11, exit 134). So a probe that
-   saves closes every scene, opens its target alone, calls
-   `save_scene_as(path)`, and closes again before `run` returns.
+9. **A re-save saves the only open scene, by path; a probe closes what it
+   opened.** The editor opens the main scene on start. With it also open,
+   `save_scene()` wrote nothing to the target and `save_scene_as` wrote
+   MetaRoot's tree into `skill_node.tscn` (observed 2026-12-07, not isolated
+   further). Quitting with a probe-opened scene still open crashed the
+   editor's teardown (signal 11, exit 134). So a saving probe closes every
+   scene, opens its target alone, calls `save_scene_as(path)`; and any probe
+   closes the scenes it opened before `run` returns.
+10. **Drive the editor as a user would, through the Sandbox host.** The host is
+   `EditorInterface.get_editor_main_screen().get_node("Sandbox")` after
+   `set_main_screen_editor("Sandbox")`, a tab is raised by `reveal_tab(id)`, a
+   control is driven by emitting its own signal (`item_selected`, `pressed`),
+   never synthetic input, and a screenshot is taken after
+   `await RenderingServer.frame_post_draw`. This is the API the harness proved.
+
+## Knobs
+
+- `--timeout` = 300 s per phase (import, editor): tentative, easy to change.
 
 ## What the skill must not contain
 

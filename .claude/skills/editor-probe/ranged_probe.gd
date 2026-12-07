@@ -1,8 +1,9 @@
 @tool
 extends RefCounted
 ## Worked example: on the Sandbox host's Arrow Gallery tab, fire a Fire volley
-## at the target and flip its terrain-bars readout OFF; state lines + a world and
-## a whole-editor screenshot at each step.
+## at the target (its terrain bars + the tooltip fan's Effects), then flip the
+## terrain-bars readout OFF; state lines + a world and a whole-editor screenshot
+## at each step.
 
 var plugin: EditorPlugin
 var out := OS.get_environment("PROBE_OUT")
@@ -68,6 +69,15 @@ func run(p: EditorPlugin) -> void:
 	await _wait(6.0)
 	target = (gal.get("_nodes") as Dictionary)["d_target"]
 	_state("R1 after Fire volley", [target])
+	var fan_info := []
+	for n in tab.find_children("*", "TooltipFan", true, false):
+		fan_info.append("%s vis=%s" % [n.name, n.is_visible_in_tree()])
+		for c in n.find_children("*", "Control", true, false):
+			if c.is_visible_in_tree() and (String(c.name).contains("Effect") or c is RichTextLabel or c is Label):
+				var txt: String = str(c.get("text")) if c.get("text") != null else ""
+				if txt != "" or String(c.name).contains("Effect"):
+					fan_info.append("  %s(%s) a=%.2f '%s'" % [c.name, c.get_class(), c.modulate.a, txt.substr(0, 70)])
+	print("PROBE R1 fan:\n", "\n".join(fan_info.slice(0, 40)))
 	print("PROBE R1 status: ", (gal.get_node("%StatusLabel") as RichTextLabel).get_parsed_text().substr(0, 300))
 	await _shot("ranged_1_fired", world)
 	_flip(menu, &"terrain_bars", ReadoutPolicy.Mode.OFF)

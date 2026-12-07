@@ -40,6 +40,9 @@ func run(p: EditorPlugin) -> void:
 - `PROBE_OUT` is the out dir (`OS.get_environment("PROBE_OUT")`).
   `PROBE_ARGS` holds the args after the second `--`, one per line.
 - Wait with `await p.get_tree().create_timer(s).timeout`.
+- **Close every scene you opened before `run` returns**
+  (`EditorInterface.close_scene()`); one left open can crash the editor on quit
+  and fail the run.
 
 ## Driving the Sandbox host
 
@@ -64,7 +67,7 @@ func run(p: EditorPlugin) -> void:
 - `resave_probe.gd` opens each scene in `PROBE_ARGS` as the only open scene and
   saves it. Read `scenes.diff` to see what an editor save bakes:
   `mise run editor:probe -- .claude/skills/editor-probe/resave_probe.gd -- res://skill_node/skill_node.tscn`.
-  `save_scene()` writes nothing for a clean scene, so use `save_scene_as(path)`
-  with one scene open, and close every scene before `run` returns.
+  Save with `save_scene_as(path)` and one scene open: with the main scene also
+  open, a save wrote the wrong tree.
 
 `ui_more_info` InputMap errors in `editor.log` are known noise.

@@ -139,7 +139,10 @@ def run_logged(cmd, log_path, timeout, env=None, watch=None):
                     why = watch(line, recent)
                     if why:
                         state["why"] = why
-                        os.killpg(proc.pid, signal.SIGTERM)
+                        try:
+                            os.killpg(proc.pid, signal.SIGTERM)
+                        except ProcessLookupError:
+                            pass
 
     t = threading.Thread(target=pump, daemon=True)
     t.start()
@@ -234,7 +237,8 @@ def main():
         elif not seen["done"]:
             print("✗ no `PROBE done` in the log")
         elif erc != 0:
-            print(f"✗ editor exited {erc}")
+            print(f"✗ editor exited {erc} after `PROBE done` — a scene left open "
+                  f"when run() returns can crash the editor's teardown; close it")
         else:
             rc = 0
             print(f"✓ probe done in {time.monotonic() - t0:.0f}s — {out}")
