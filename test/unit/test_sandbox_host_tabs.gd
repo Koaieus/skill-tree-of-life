@@ -293,6 +293,34 @@ func test_the_bar_pinning_tabs_hand_their_policy_to_their_board(
 	assert_eq(live.mode_of(ReadoutPolicy.HEALTH_BAR), _ON, "%s: health bar pinned" % p)
 
 
+## The terrain tab's board is owned, so its health bars stand beside the
+## terrain bars — and still do after Reset rebuilds the board.
+func test_the_terrain_tab_board_is_owned_and_shows_health_bars() -> void:
+	var tab := (load(_TABS_DIR + "77_terrain_tab.tscn") as PackedScene).instantiate() as SandboxLiveTab
+	add_child_autofree(tab)
+	await wait_physics_frames(2)
+	_assert_owned_with_health_bars(tab, "at mount")
+	var reset: Button = tab.find_child("Reset", true, false)
+	reset.pressed.emit()
+	await wait_physics_frames(2)
+	_assert_owned_with_health_bars(tab, "after Reset")
+
+
+func _assert_owned_with_health_bars(tab: Node, when: String) -> void:
+	var nodes := tab.get_node("Layout/Split/PanelHost").find_children("*", "SkillNode", true, false) \
+			.filter(func(n: Node) -> bool: return not n.is_queued_for_deletion())
+	assert_eq(nodes.size(), 4, "%s: hub + three leaves" % when)
+	if nodes.is_empty():
+		return
+	var tenant: Entity = (nodes[0] as SkillNode).owned_by
+	assert_not_null(tenant, "%s: the board's nodes are allocated" % when)
+	for node: SkillNode in nodes:
+		assert_same(node.owned_by, tenant, "%s: %s owned by the one entity" % [when, node.name])
+		var bar := node.get_node("Visuals/HealthBar") as HealthBar
+		assert_true(bar.is_shown(), "%s: %s shows its health bar" % [when, node.name])
+		assert_gt(bar.max_value, 0.0, "%s: %s's bar has a pool" % [when, node.name])
+
+
 func test_the_readout_menu_hides_on_a_tab_with_no_graph() -> void:
 	var tab := _bare_tab(null)
 	add_child_autofree(tab)
