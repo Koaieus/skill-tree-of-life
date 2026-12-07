@@ -26,8 +26,8 @@ strands live tabs (`docs/domain/sandbox-framework.md`).
 **How to apply:** guard each write site that touches a stored property
 (`modulate`, `visible`, `texture`, `region_*`, `self_modulate`, a theme
 override) with the edited-scene question, or route it through the gate, which
-already skips. Values SkillNode's preview pushes into sub-scene exports
-(`radius`, tints, levels, the pip `position`) are deterministic and stay stored
-by design. To prove a change, re-save the host scenes with the resave probe of
+already skips. Values SkillNode's preview pushes into a leaf part's exports (the pip
+`position`) are deterministic and stay stored by design; the composite's look
+rides an unsaved `driven_look` (`docs/domain/skillnode-visuals.md`). To prove a change, re-save the host scenes with the resave probe of
 `mise run editor:probe` (`.claude/skills/editor-probe/SKILL.md`), before and
 after, then diff `scenes.diff`.

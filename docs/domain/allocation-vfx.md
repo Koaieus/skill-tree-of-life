@@ -135,7 +135,7 @@ the bridge to the core.
 All disk-shaped effects (lift, shatter, alloc-spike base) read
 `SkillNode.inner_radius` rather than computing `radius - some_inset`.
 SkillNode owns the value as a designer-exposed `@export var` and pushes it
-down to `NodeVisualsComposite.geom_inner_r` in `_sync_visuals`. The
+down as its `NodeLook.inner_radius` in `_sync_visuals`. The
 coordinator has no inset policy of its own — change `inner_radius` on a
 node and every effect resizes in lockstep.
 

@@ -212,7 +212,7 @@ var modifiers: Array[StatModifier]:
 @export_tool_button('Load color from Archetype', 'ColorPickerButton') var _color_load_button = _load_type_color_from_archetype
 
 ## Constant pixel inset from [member radius] to the rim's interior bevel
-## control point (geom_crest_r). Kept small and constant so the rim width
+## control point ([member NodeLook.crest_r]). Kept small and constant so the rim width
 ## doesn't balloon when radius grows via stake.
 const RIM_CREST_INSET := 4.0
 
@@ -236,7 +236,7 @@ const RIM_CREST_INSET := 4.0
 ## Authored radius of the inner fill disk at `stake_level == 1` — what reads as
 ## "ownership" when allocated, and what VFX sizes effects against. Authored per
 ## node so future archetypes can run flush (inner == outer) or extra-recessed;
-## pushed down to NodeVisualsComposite.geom_inner_r in _sync_visuals. Same
+## pushed down as [member NodeLook.inner_radius] in _sync_visuals. Same
 ## authored/derived split as [member base_radius] → [member radius].
 @export var base_inner_radius: float = 24.0:
 	set(value):
