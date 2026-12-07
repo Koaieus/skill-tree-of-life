@@ -154,20 +154,23 @@ def run_logged(cmd, log_path, timeout, env=None, watch=None):
 
 
 def make_watch(job_res):
+    """A SCRIPT ERROR fails the run only when a frame of its block (the indented
+    `at:` / backtrace lines under it) names the probe or the plugin."""
     seen = {"done": False}
-    # Godot names a frame `res://…` in an `at:` line or a backtrace entry.
-    ours = (job_res, "res://addons/zprobe/")
+    block = {"head": None}
+    ours = tuple(f"({p}" for p in (job_res, "res://addons/zprobe/"))
 
-    def watch(line, recent):
+    def watch(line, _recent):
         if line.startswith("PROBE done"):
             seen["done"] = True
         if line.startswith("PROBE fail"):
             return line.strip()
-        if any(o in line for o in ours) and any(
-                r.lstrip().startswith("SCRIPT ERROR") for r in recent):
-            err = next(r for r in reversed(recent)
-                       if r.lstrip().startswith("SCRIPT ERROR"))
-            return f"probe raised {err.strip()}"
+        if line.startswith("SCRIPT ERROR"):
+            block["head"] = line.strip()
+        elif not line[:1].isspace():
+            block["head"] = None
+        elif block["head"] and any(o in line for o in ours):
+            return f"probe raised {block['head']}"
         return None
 
     return watch, seen
