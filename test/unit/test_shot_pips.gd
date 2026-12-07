@@ -80,7 +80,8 @@ func test_melee_mode_hides_pips() -> void:
 func test_no_plan_hides_pips() -> void:
 	_leaf.mark_shot_fired(1)
 	assert_false(_pips(_leaf).is_shown(), "no attack plan armed: no pips")
-	assert_false(_pips(_leaf).visible, "a hidden row is no canvas item to draw (render budget)")
+	assert_almost_eq(_pips(_leaf).modulate.a, 0.0, 0.001,
+		"a hidden row is alpha 0, which the canvas cull draws in 0 calls (render budget)")
 
 
 func test_firer_turn_end_reset_relights_all() -> void:
