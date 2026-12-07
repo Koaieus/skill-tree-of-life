@@ -9,6 +9,9 @@ extends SkillNodeVisual
 
 const MAX_STAKE_CAP := 4
 
+@export var look: NodeLook
+var driven_look: NodeLook
+
 ## The disk is sized this many px LARGER than geom_inner_r so its faded outer
 ## edge tucks UNDER the rim (drawn above it), instead of leaving a ~1px
 ## transparent seam where the disk has faded out but the rim's inner AA hasn't
