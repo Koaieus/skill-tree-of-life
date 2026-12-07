@@ -4,8 +4,13 @@ extends RefCounted
 
 ## The one show rule every on-node readout composes, one gate per layer:
 ##
-##   shown = look revealed AND (mode == ON OR (mode == AUTO AND
-##           ((hover_counts AND hovered) OR wants)))
+##   shown = live AND has content AND look revealed AND (mode == ON OR
+##           (mode == AUTO AND ((hover_counts AND hovered) OR wants)))
+##
+## The gate is the layer's only show/hide owner, and hide is alpha 0 only: the
+## layer's `visible` is never written. "Live" is false in the scene open for
+## editing ([method Node.is_part_of_edited_scene]), where the gate writes no
+## alpha at all — an editor save must store nothing from live state.
 ##
 ## "Look revealed" is [method SkillNode.is_look_revealed]; the mode is the
 ## board's [ReadoutPolicy] for this gate's id ([method Graph.get_readout_policy];
@@ -37,6 +42,10 @@ var _tween: Tween
 # Bound so the old ones can be disconnected on a rebind.
 var _graph: Graph
 var _policy: ReadoutPolicy
+var _has_content: bool = true
+## False for a layer in the scene open for editing: a `@tool` readout there
+## writes nothing a save would store, so it never shows and never touches alpha.
+var _live: bool = true
 
 
 func _init(layer: CanvasItem, id: StringName, node: SkillNode, clock: TweenClock,
@@ -54,8 +63,10 @@ func _init(layer: CanvasItem, id: StringName, node: SkillNode, clock: TweenClock
 	node.sensed_changed.connect(_evaluate)
 	node.tree_entered.connect(_on_node_entered_tree)
 	_bind_graph()
+	_live = not layer.is_part_of_edited_scene()
 	_shown = _compute()
-	_layer.modulate.a = 1.0 if _shown else 0.0
+	if _live:
+		_layer.modulate.a = 1.0 if _shown else 0.0
 
 
 ## The layer's own contextual reason to show under AUTO.
@@ -67,8 +78,20 @@ func set_wants(wants: bool) -> void:
 
 
 ## The layer's content veto, beside the fog veto: no content, never shown.
-func set_has_content(_has: bool) -> void:
-	pass
+## Losing content snaps to alpha 0 (no fade-out ghost of a bar with nothing to
+## show); regaining it fades in as usual.
+func set_has_content(has: bool) -> void:
+	if _has_content == has:
+		return
+	_has_content = has
+	if has or not _shown:
+		_evaluate()
+		return
+	_kill_tween()
+	_shown = false
+	if _live:
+		_layer.modulate.a = 0.0
+	shown_changed.emit(false)
 
 
 func is_shown() -> bool:
@@ -76,7 +99,7 @@ func is_shown() -> bool:
 
 
 func _compute() -> bool:
-	if not _node.is_look_revealed():
+	if not _live or not _has_content or not _node.is_look_revealed():
 		return false
 	var mode := _policy.mode_of(_id) if _policy != null else ReadoutPolicy.Mode.AUTO
 	match mode:
@@ -96,10 +119,14 @@ func _evaluate() -> void:
 	shown_changed.emit(shown)
 
 
-func _fade_to(alpha: float) -> void:
+func _kill_tween() -> void:
 	if _tween != null:
 		_tween.kill()
 		_tween = null
+
+
+func _fade_to(alpha: float) -> void:
+	_kill_tween()
 	# Entering the tree, the node's tree_entered fires before its children
 	# join: a layer outside the tree cannot tween, so it snaps.
 	if not _layer.is_inside_tree():

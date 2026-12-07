@@ -41,9 +41,12 @@ func _ready() -> void:
 	if owner is SkillNode:
 		_gate = ReadoutGate.new(self, ReadoutPolicy.CORE_HEALTH_BAR, owner as SkillNode, clock,
 				_FADE_IN_DURATION, _FADE_OUT_DURATION, false)
+	# In the scene open for editing the paint goes to a detached box: the
+	# override would be saved as a fresh sub-resource.
 	var existing := get_theme_stylebox("fill")
 	_fill_style = existing.duplicate() if existing is StyleBoxFlat else StyleBoxFlat.new()
-	add_theme_stylebox_override("fill", _fill_style)
+	if not is_part_of_edited_scene():
+		add_theme_stylebox_override("fill", _fill_style)
 
 
 ## Bind to an entity's health [PoolStat] (pass [code]null[/code] to detach).

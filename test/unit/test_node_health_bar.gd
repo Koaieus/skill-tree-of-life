@@ -331,7 +331,7 @@ func test_a_node_joining_an_on_board_paints_before_it_shows() -> void:
 	bar.clock.manual = true
 	await get_tree().process_frame
 	assert_false(bar.is_shown(), "no pool yet → hidden even at ON")
-	assert_false(bar.visible, "and off screen")
+	assert_almost_eq(bar.modulate.a, 0.0, 0.01, "and off screen")
 	_alloc.force_allocate(_entity, late)
 	await get_tree().process_frame
 	var hp := late.node_board.get_stat(&"node_health") as PoolStat

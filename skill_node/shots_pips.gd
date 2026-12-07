@@ -37,7 +37,7 @@ const MAX_CHANNEL := 0.92
 @export var row_offset_r: float = -1.7
 
 ## Seconds the show-gate fades the row in. Tentative, easy to change. The hide
-## snaps: a hidden row leaves the canvas ([member CanvasItem.visible]).
+## snaps: alpha 0 draws nothing, so a hidden row costs no draw call.
 @export_range(0.0, 2.0, 0.01) var fade_in: float = ReadoutGate.DEFAULT_FADE_IN
 
 ## The one door the gate's fades come through; a test sets `clock.manual`.
@@ -45,8 +45,8 @@ var clock := TweenClock.new()
 ## The row's show-gate ([ReadoutGate], id [constant ReadoutPolicy.SHOT_PIPS],
 ## hover never counts): `wants` is the armed-ranged-leaf rule the caller passes
 ## to [method refresh]; the gate owns fog, mode and `modulate.a`. The owner
-## tint is therefore [member CanvasItem.self_modulate]. `visible` follows the
-## gate (render budget: hundreds of nodes, few rows up).
+## tint is therefore [member CanvasItem.self_modulate]. No pips is the gate's
+## content veto; `visible` is never written (hide is the gate's alpha 0).
 var _gate: ReadoutGate = null
 var _wants: bool = false
 
@@ -56,6 +56,7 @@ var lit: int = 0
 var total: int = 0
 
 static var _strip: ImageTexture
+var _live: bool = true
 
 
 static func _shared_strip() -> ImageTexture:
@@ -79,19 +80,26 @@ static func _shared_strip() -> ImageTexture:
 
 
 func _ready() -> void:
-	texture = _shared_strip()
-	region_enabled = true
+	# In the scene open for editing the row paints nothing: the strip, region
+	# and tint would all be saved into the host scene.
+	_live = not is_part_of_edited_scene()
+	if _live:
+		texture = _shared_strip()
+		region_enabled = true
+		# The scene authors the row hidden so an open scene draws nothing; live,
+		# the gate's alpha is the one hide.
+		visible = true
 	centered = true
 	if owner is SkillNode:
 		_gate = ReadoutGate.new(self, ReadoutPolicy.SHOT_PIPS, owner as SkillNode, clock,
 				fade_in, 0.0, false)
-		_gate.shown_changed.connect(_sync_visible.unbind(1))
-	_sync_visible()
+		_gate.set_has_content(total > 0)
 
 
-## Whether the row is up: it has pips and its show-gate passes.
+## Whether the row is up: its show-gate passes (no pips is the gate's content
+## veto). Gateless (no SkillNode owner): it has pips and is wanted.
 func is_shown() -> bool:
-	return visible and (_gate == null or _gate.is_shown())
+	return _gate.is_shown() if _gate != null else (total > 0 and _wants)
 
 
 ## Positions the row for a node of [param radius] (SkillNode.radius, which
@@ -108,10 +116,10 @@ func refresh(lit_count: int, total_count: int, wants: bool, tint: Color = Color.
 	lit = clampi(lit_count, 0, total)
 	_wants = wants
 	if _gate != null:
+		_gate.set_has_content(total > 0)
 		_gate.set_wants(wants)
-	_sync_visible()
 	# Painted even while hidden: a policy flip to ON shows it without a refresh.
-	if total == 0:
+	if total == 0 or not _live:
 		return
 	# The strip is [CAPACITY lit][CAPACITY unlit]; a window of `total` cells
 	# ending `lit` cells into the unlit half shows exactly `lit` lit dots
@@ -124,6 +132,3 @@ func refresh(lit_count: int, total_count: int, wants: bool, tint: Color = Color.
 	c.a = 1.0
 	self_modulate = c
 
-
-func _sync_visible() -> void:
-	visible = total > 0 and (_gate.is_shown() if _gate != null else _wants)

@@ -81,7 +81,12 @@ func _exit_tree() -> void:
 ## The tab is sandbox policy's one writer: every [Graph] under `%PanelHost` gets
 ## the live policy — those there now, and (via [method _on_node_added]) any a
 ## panel builds later, e.g. on its own reset. Panels never see the policy.
+##
+## Never in the scene open for editing: the menu's `visible` and each graph's
+## policy would be saved into the tab scene.
 func _wire_readouts() -> void:
+	if is_part_of_edited_scene():
+		return
 	if _readout_menu != null:
 		_readout_menu.bind(_live_policy)
 		_readout_menu.visible = false
@@ -93,6 +98,8 @@ func _wire_readouts() -> void:
 
 
 func _on_node_added(node: Node) -> void:
+	if is_part_of_edited_scene():
+		return
 	if node is Graph and _live_policy != null and _panel_host != null \
 			and _panel_host.is_ancestor_of(node):
 		_adopt_graph(node)

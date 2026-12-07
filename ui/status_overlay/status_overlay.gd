@@ -193,13 +193,14 @@ func refresh() -> void:
 	var rows := _rows()
 	if layer == Layer.CATALYST:
 		_build_crystals(rows)
-		visible = not crystals.is_empty() or is_pulsing()
+		var has := not crystals.is_empty() or is_pulsing()
+		_set_has_content(has)
 		if _gate != null:
-			_gate.set_wants(visible)
+			_gate.set_wants(has)
 		set_process(is_pulsing())
 		queue_redraw()
 		return
-	visible = not rows.is_empty()
+	_set_has_content(not rows.is_empty())
 	if rows.is_empty():
 		set_process(false)
 		queue_redraw()
@@ -208,6 +209,13 @@ func refresh() -> void:
 	_build_icons(rows)
 	set_process(not blips.is_empty())
 	queue_redraw()
+
+
+## No content leaves the canvas. In the scene open for editing nothing is
+## written: the editor would save the flag into the host scene.
+func _set_has_content(has: bool) -> void:
+	if not is_part_of_edited_scene():
+		visible = has
 
 
 func _process(delta: float) -> void:
@@ -228,7 +236,7 @@ func _on_catalyst_converted(converted: Dictionary = {}) -> void:
 	if pulse_crystals.is_empty():
 		pulse_crystals.append(Rect2(0.0, 0.0, crystal_size, crystal_size * 1.6))
 	_pulse_left = conversion_pulse_seconds
-	visible = true
+	_set_has_content(true)
 	if _gate != null:
 		_gate.set_wants(true)
 	set_process(true)

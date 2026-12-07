@@ -87,7 +87,7 @@ var _bound: bool = false
 
 ## Whether the bar is on screen: its gate shows it and it has a pool to show.
 func is_shown() -> bool:
-	return _pool != null and _gate != null and _gate.is_shown()
+	return _gate != null and _gate.is_shown()
 
 
 ## The integer pair the numbers read: both round UP through [HitPoints.whole]
@@ -104,9 +104,12 @@ func _ready() -> void:
 	modulate.a = 0.0
 	_push_numbers_look()
 
+	# In the scene open for editing the paint goes to a detached box: the
+	# override would be saved as a fresh sub-resource.
 	var existing := get_theme_stylebox("fill")
 	_fill_style = existing.duplicate() if existing is StyleBoxFlat else StyleBoxFlat.new()
-	add_theme_stylebox_override("fill", _fill_style)
+	if not is_part_of_edited_scene():
+		add_theme_stylebox_override("fill", _fill_style)
 
 	_skill_node = owner as SkillNode
 	if _skill_node == null:
@@ -120,7 +123,8 @@ func _ready() -> void:
 		_blips_gate = ReadoutGate.new(_overlay, ReadoutPolicy.STATUS_BLIPS, _skill_node, clock)
 		_blips_gate.set_wants(true)
 		# Born shown, not faded in: the overlay only ever rides this bar's fade.
-		_overlay.modulate.a = 1.0 if _blips_gate.is_shown() else 0.0
+		if not _overlay.is_part_of_edited_scene():
+			_overlay.modulate.a = 1.0 if _blips_gate.is_shown() else 0.0
 	# No pool until the deferred owner pass: off screen even if born shown.
 	_sync()
 	_skill_node.owner_changed.connect(_on_owner_changed, CONNECT_DEFERRED)
@@ -197,7 +201,7 @@ func _on_current_changed(_new_current: Variant = null) -> void:
 	if _pool == null:
 		return
 	var hp := float(_pool.current)
-	if not visible or is_zero_approx(modulate.a):
+	if is_zero_approx(modulate.a):
 		# The bar is off screen (a sprout's first paint): snap rather than
 		# tween. Tweening from a stale fill IS the visible pop.
 		_kill_value_tween()
@@ -239,17 +243,17 @@ func _on_node_hp_event(_amount: float = 0.0, _source: HitInstance = null) -> voi
 ## a depleted node reads as an empty bar, not no bar), then binds while shown
 ## and releases while hidden. Runs again on every [signal ReadoutGate.shown_changed].
 ##
-## No pool is no content: `visible` goes false, so even ON shows nothing.
+## No pool is no content, the gate's veto: even ON shows nothing. Hide is the
+## gate's alpha; `visible` is never written.
 func _sync() -> void:
 	if _gate == null:
 		return
+	_gate.set_has_content(_pool != null)
 	_gate.set_wants(_pool != null and float(_pool.current) < _pool.value)
 	if is_shown():
 		_bind_live()
 	else:
 		_release()
-	# After the bind: a born-shown bar's first paint lands while still hidden.
-	visible = _pool != null
 	_sync_numbers()
 
 
