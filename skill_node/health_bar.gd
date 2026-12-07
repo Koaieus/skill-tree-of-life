@@ -360,4 +360,3 @@ func _on_value_changed(new_value: float) -> void:
 func _sync_overlay() -> void:
 	if _overlay != null:
 		_overlay.set_fill(value, max_value)
-
