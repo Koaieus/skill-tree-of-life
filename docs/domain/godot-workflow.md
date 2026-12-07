@@ -6,6 +6,8 @@ description: Godot project workflow and engine gotchas — .tscn/.tres authoring
 
 > A `*` at the end of a heading marks a silent-failure gotcha: apply the fix, no need to tell the user.
 
+> Proving an "in the editor…" acceptance line (code that runs only under `Engine.is_editor_hint()`) or what an editor save bakes: `mise run editor:probe`, skill `.claude/skills/editor-probe/SKILL.md`. Never open the editor on a real checkout.
+
 ## `.tscn` root node: `script = ExtResource(...)` MUST come before any `@export` override*
 
 Godot 4 deserializes node properties in file order. If `script = ExtResource(...)`
