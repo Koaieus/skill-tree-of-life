@@ -82,7 +82,7 @@ above).
 
 | id | surface |
 |---|---|
-| `stake_level` | `skill_node/visuals/node_visuals_composite.gd` (`_rim_ring.fill_max = stake_level`); the N of the roots' allocation slab, `ui/tooltip_fan/panels/granted_modifiers_root.gd` (`Allocation M/N`, first row; excluded from `NodeStatsPanel`) |
+| `stake_level` | `skill_node/visuals/node_visuals_composite.gd` (`_rim_ring.fill_max = stake_level`); the N of the roots' allocation slab, `ui/tooltip_fan/panels/granted_modifiers_root.gd` (a bare `M/N` chip, first row; excluded from `NodeStatsPanel`) |
 | `stake_ceiling` | no row (excluded from `NodeStatsPanel`); read at the stake gate (`systems/allocation_system.gd`, effective cap against `SkillNode.stake_ceiling`) |
 | `ring_points` | `ui/ring/ring_body.gd` (the pool behind the ring's spend cells) and `ui/hud/hero_sigil_card/hero_sigil_card.gd` (unspent-points badge) |
 | `addon_slots` | `ui/tooltip_fan/panels/node_stats_panel.gd`, dynamic — baked on every node board (#332); the row is omitted only when the node carries no addons |

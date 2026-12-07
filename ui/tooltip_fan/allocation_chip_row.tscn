@@ -1,0 +1,8 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" uid="uid://cq8lbrs0slbr0" path="res://ui/tooltip_fan/slab_row.tscn" id="1_base"]
+
+[node name="AllocationChipRow" instance=ExtResource("1_base")]
+custom_minimum_size = Vector2(0, 0)
+size_flags_horizontal = 4
+padding = Vector2(6, 1)

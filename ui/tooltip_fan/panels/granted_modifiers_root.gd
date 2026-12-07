@@ -7,7 +7,8 @@ extends Node2D
 ## derivation — but still driven by [TooltipFan] through the duck-typed
 ## `play_in()`/`play_out()` contract. [method bind] renders one [ModSlabRow] per
 ## flattened modifier leaf plus a "Grants <spell>" slab above them, all under
-## the allocation slab (M/N, see [method allocation_text]) that always leads. EXEMPT from
+## the allocation chip (a bare M/N, see [method allocation_text], tinted by
+## [method allocation_tier]) that always leads. EXEMPT from
 ## `has_content()` suppression: do not add it here. See docs/domain/tooltip-fan-units.md
 
 @export_range(0.5, 1.0, 0.01) var start_scale: float = 0.9
@@ -17,15 +18,32 @@ extends Node2D
 ## [SlabRow]/[ModSlabRow] instance and so doesn't get that knob for free.
 @export_range(0.5, 1.0, 0.01) var row_start_scale: float = 0.92
 
-## The word before M/N on the allocation slab — the first row of every bound
-## node (`Allocation 2/3`). Player-facing: never "stake".
-@export var allocation_label: String = "Allocation":
+## How loud the allocation chip reads. [constant MAXED]: full at a cap that has
+## reached the node's ceiling — nothing left to raise. [constant LEGENDARY]: a
+## cap past what an ordinary node can reach, at any fill.
+enum AllocationTier { PLAIN, MAXED, LEGENDARY }
+
+## The lowest cap N that reads [constant AllocationTier.LEGENDARY] — one past
+## the ordinary `stake_ceiling`.
+@export_range(2, 9, 1) var legendary_cap: int = 4:
 	set(value):
-		allocation_label = value
-		if _bound_node == null:
-			return
-		_rebuild_rows()
-		_apply_progress()
+		legendary_cap = value
+		_rebind()
+
+## Chip tint per [enum AllocationTier]. Plain is deliberately as quiet as the
+## empty-state row: a node fact, not a boon.
+@export var plain_tint: Color = Color(0.55, 0.58, 0.65):
+	set(value):
+		plain_tint = value
+		_rebind()
+@export var maxed_tint: Color = Color(0.4, 0.95, 1.0):
+	set(value):
+		maxed_tint = value
+		_rebind()
+@export var legendary_tint: Color = Color(1.0, 0.5, 0.2):
+	set(value):
+		legendary_tint = value
+		_rebind()
 
 ## The source of the channel turn count K in the slab's channel form. Null →
 ## the slab reads "M/N → T" without the turn counter rather than guess K.
@@ -43,6 +61,17 @@ static func allocation_text(alloc: int, cap: int, target: int, progress: int, tu
 	if turns > 0:
 		text += ", %d/%d turns" % [progress, turns]
 	return text
+
+
+## The chip's tier from fill [param alloc], cap [param cap], the node's
+## [param ceiling] and the [param legendary_from] cap. A cap of 1 is never
+## MAXED: there was nothing to raise.
+static func allocation_tier(alloc: int, cap: int, ceiling: int, legendary_from: int) -> AllocationTier:
+	if cap >= legendary_from:
+		return AllocationTier.LEGENDARY
+	if cap > 1 and alloc >= cap and cap >= ceiling:
+		return AllocationTier.MAXED
+	return AllocationTier.PLAIN
 
 
 ## 0 = fully hidden (used to gate visibility only; individual rows fade via
@@ -63,6 +92,7 @@ var _row_setters: Array[Callable] = []
 
 const _MOD_SLAB_SCENE: PackedScene = preload("res://ui/tooltip_fan/mod_slab_row.tscn")
 const _SLAB_ROW_SCENE: PackedScene = preload("res://ui/tooltip_fan/slab_row.tscn")
+const _ALLOCATION_CHIP_SCENE: PackedScene = preload("res://ui/tooltip_fan/allocation_chip_row.tscn")
 
 ## Landmark gold — matches [CorePanel]'s "deliberate gold skin" tone. Granted
 ## spells read as a landmark-tier fact, never as an ordinary stat operator.
@@ -71,8 +101,7 @@ const _KEYSTONE_GOLD := Color(0.98, 0.767, 0.127, 1.0)
 ## Muted tone for the "no modifiers" empty-state row — deliberately lower
 ## contrast than every other row here (spell grants are gold, modifier slabs
 ## carry their stat's tint): this line reports an absence, not a boon, and
-## must read as quieter than the content it stands in for. The allocation slab
-## shares it: a node fact, not a boon.
+## must read as quieter than the content it stands in for.
 const _EMPTY_MUTED := Color(0.55, 0.58, 0.65)
 
 ## Wording for the empty state (#227 follow-up). Lowercase, sentence-register,
@@ -119,6 +148,13 @@ func bind(node: SkillNode) -> void:
 	_apply_progress()
 
 
+func _rebind() -> void:
+	if _bound_node == null:
+		return
+	_rebuild_rows()
+	_apply_progress()
+
+
 func _rebuild_rows() -> void:
 	if _rows == null:
 		return
@@ -149,9 +185,15 @@ func _add_allocation_slab() -> void:
 				else allocation_system.extract_channel_turns
 	var text := allocation_text(node.allocation_level, node.stake_level,
 			node.channel_target, node.channel_progress, turns)
-	var row := _SLAB_ROW_SCENE.instantiate() as SlabRow
+	var tint := plain_tint
+	match allocation_tier(node.allocation_level, node.stake_level, node.stake_ceiling, legendary_cap):
+		AllocationTier.MAXED:
+			tint = maxed_tint
+		AllocationTier.LEGENDARY:
+			tint = legendary_tint
+	var row := _ALLOCATION_CHIP_SCENE.instantiate() as SlabRow
 	_rows.add_child(row)
-	row.bind_text("%s %s" % [allocation_label, text], _EMPTY_MUTED)
+	row.bind_text(text, tint)
 	_row_setters.append(row.set_progress)
 
 

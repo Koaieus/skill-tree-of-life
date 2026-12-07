@@ -214,7 +214,7 @@ func test_an_unallocated_node_opens_with_a_0_of_1_slab() -> void:
 
 	var rows := root._rows.get_children()
 	assert_true(rows[0] is SlabRow and not rows[0] is ModSlabRow, "the allocation slab is a bare SlabRow")
-	assert_eq((rows[0] as SlabRow)._label.text, "%s 0/1" % root.allocation_label)
+	assert_eq((rows[0] as SlabRow)._label.text, "0/1")
 	assert_eq(rows.size(), 2, "the empty row counts modifiers, not the slab")
 
 
@@ -229,7 +229,7 @@ func test_the_allocation_slab_leads_the_modifier_slabs() -> void:
 	root.bind(_node)
 
 	var rows := root._rows.get_children()
-	assert_eq((rows[0] as SlabRow)._label.text, "Allocation 2/3")
+	assert_eq((rows[0] as SlabRow)._label.text, "2/3")
 	var mods := _mod_slab_rows(root).map(func(r): return r._label.text)
 	assert_eq(mods, [a.format(), b.format()], "modifier slabs follow in their old order")
 	assert_eq(rows.find(_mod_slab_rows(root)[0]), 1)
@@ -247,20 +247,47 @@ func test_a_channelling_node_reads_the_channel_form() -> void:
 	add_child_autofree(root)
 	root.allocation_system = alloc
 	root.bind(_node)
-	assert_eq(root._rows.get_child(0)._label.text, "Allocation 2/3 → 4, 1/2 turns")
+	assert_eq(root._rows.get_child(0)._label.text, "2/3 → 4, 1/2 turns")
 
 	root.allocation_system = null
 	root.bind(_node)
-	assert_eq(root._rows.get_child(0)._label.text, "Allocation 2/3 → 4",
+	assert_eq(root._rows.get_child(0)._label.text, "2/3 → 4",
 			"no AllocationSystem → no turn counter")
 
 
-func test_the_label_knob_rebuilds_the_slab() -> void:
+func test_the_allocation_tier_reads_fill_cap_and_ceiling() -> void:
+	var tier := GrantedModifiersRoot.allocation_tier
+	var T := GrantedModifiersRoot.AllocationTier
+	assert_eq(tier.call(0, 1, 3, 4), T.PLAIN)
+	assert_eq(tier.call(1, 1, 3, 4), T.PLAIN, "a full 1/1 has room left to raise")
+	assert_eq(tier.call(1, 1, 1, 4), T.PLAIN, "a node that cannot be staked is never 'maxed'")
+	assert_eq(tier.call(2, 3, 3, 4), T.PLAIN, "at the ceiling but not full")
+	assert_eq(tier.call(3, 3, 3, 4), T.MAXED)
+	assert_eq(tier.call(1, 4, 4, 4), T.LEGENDARY, "a cap past the ordinary ceiling, at any fill")
+	assert_eq(tier.call(4, 4, 4, 4), T.LEGENDARY)
+
+
+func test_the_allocation_chip_wears_its_tier() -> void:
 	var root := _ROOT_SCENE.instantiate() as GrantedModifiersRoot
 	add_child_autofree(root)
 	root.bind(_node)
-	root.allocation_label = "Alloc"
-	assert_eq(root._rows.get_child(0)._label.text, "Alloc 0/1")
+	assert_eq((root._rows.get_child(0) as SlabRow)._slab.tint_color, root.plain_tint)
+	_node.stake_level = 3
+	_node.allocation_level = 3
+	root.bind(_node)
+	assert_eq((root._rows.get_child(0) as SlabRow)._slab.tint_color, root.maxed_tint)
+
+
+func test_the_allocation_chip_hugs_its_text() -> void:
+	_node.authored_modifiers = [_make_modifier(StatModifier.Operation.ADD_BASE, 4.0, &"strength")]
+	var root := _ROOT_SCENE.instantiate() as GrantedModifiersRoot
+	add_child_autofree(root)
+	root.bind(_node)
+	await _shown(root)
+	var chip := root._rows.get_child(0) as SlabRow
+	assert_lt(chip.size.x, root._rows.size.x, "narrower than the stack, not stretched across it")
+	assert_almost_eq(chip.position.x + root._rows.position.x + chip.size.x * 0.5, 0.0, 0.5,
+			"centred on the origin")
 
 
 ## A Container does not sort its children while hidden, and the root rests

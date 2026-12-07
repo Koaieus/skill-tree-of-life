@@ -290,23 +290,23 @@ func test_the_allocation_slab_follows_the_hovered_node_live() -> void:
 	Events.skill_node_hovered.emit(_node)
 	await get_tree().process_frame
 	_node.allocation_level = 1
-	assert_eq(_allocation_slab_text(), "Allocation 1/1", "a fill change re-reads the slab")
+	assert_eq(_allocation_slab_text(), "1/1", "a fill change re-reads the slab")
 	_node.stake_level = 3
-	assert_eq(_allocation_slab_text(), "Allocation 1/3", "a cap change re-reads the slab")
+	assert_eq(_allocation_slab_text(), "1/3", "a cap change re-reads the slab")
 	_node.channel_target = 4
-	assert_eq(_allocation_slab_text(), "Allocation 1/3 → 4", "opening a channel re-reads the slab")
+	assert_eq(_allocation_slab_text(), "1/3 → 4", "opening a channel re-reads the slab")
 	_node.channel_progress = 1
-	assert_eq(_allocation_slab_text(), "Allocation 1/3 → 4", "a channel step re-reads (no K unbound)")
+	assert_eq(_allocation_slab_text(), "1/3 → 4", "a channel step re-reads (no K unbound)")
 	_node.channel_target = 0
 	_node.channel_progress = 0
-	assert_eq(_allocation_slab_text(), "Allocation 1/3", "closing it does too")
+	assert_eq(_allocation_slab_text(), "1/3", "closing it does too")
 	var lift := StatModifier.new()
 	lift.stat_id = &"stake_level"
 	lift.operation = StatModifier.Operation.ADD_BASE
 	lift.value = 1.0
 	_node.add_local_modifier(lift)
 	assert_eq(_node.stake_level, 4, "the local grant lifts the cap (else the case is untested)")
-	assert_eq(_allocation_slab_text(), "Allocation 1/4", "a modifier-driven cap change re-reads the slab")
+	assert_eq(_allocation_slab_text(), "1/4", "a modifier-driven cap change re-reads the slab")
 
 
 func _allocation_slab_text() -> String:

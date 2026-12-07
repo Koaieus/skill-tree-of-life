@@ -40,9 +40,12 @@ var slab_style: SlabStyle = SlabStyle.PLAIN
 		text_glow_stops = v
 		_refresh_label_color()
 
-## Vertical label inset in pixels — must match the Label node's authored
-## top/bottom offsets so [method _get_minimum_size] reports the true height.
-const _V_INSET := 4.0
+## Label inset in pixels, x = left/right and y = top/bottom — the margin around
+## the text, and the vertical half is what [method _get_minimum_size] adds.
+@export var padding: Vector2 = Vector2(8.0, 4.0):
+	set(v):
+		padding = v
+		_apply_padding()
 
 @onready var _slab: SlabPanel = %Slab
 ## Test-compat alias onto the same node: `test_mod_slab_row.gd` reads
@@ -51,9 +54,11 @@ const _V_INSET := 4.0
 ## a ShaderMaterial — the shader is what renders).
 @onready var _background: ColorRect = %Slab
 @onready var _label: Label = %Label
+@onready var _margin: MarginContainer = %MarginContainer
 
 
 func _ready() -> void:
+	_apply_padding()
 	if _slab:
 		_refresh_label_color()
 		# Not about wrapping (this label never wraps — see the class doc):
@@ -94,6 +99,16 @@ func bind_text(text: String, tint: Color, style: SlabStyle = SlabStyle.PLAIN) ->
 	update_minimum_size()
 
 
+func _apply_padding() -> void:
+	if _margin == null:
+		return
+	_margin.add_theme_constant_override(&"margin_left", int(padding.x))
+	_margin.add_theme_constant_override(&"margin_right", int(padding.x))
+	_margin.add_theme_constant_override(&"margin_top", int(padding.y))
+	_margin.add_theme_constant_override(&"margin_bottom", int(padding.y))
+	update_minimum_size()
+
+
 ## Text colour = tint mixed [member text_tint_mix] toward pure white.
 func _refresh_label_color() -> void:
 	if _label == null or _slab == null:
@@ -109,7 +124,7 @@ func _refresh_label_color() -> void:
 func _get_minimum_size() -> Vector2:
 	if _label == null:
 		return Vector2.ZERO
-	return Vector2(0.0, _label.get_minimum_size().y + _V_INSET * 2.0)
+	return Vector2(0.0, _label.get_minimum_size().y + padding.y * 2.0)
 
 
 ## Applies the fan reveal at clock position `t` (0..1): cubic ease-out driving
