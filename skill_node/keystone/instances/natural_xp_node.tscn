@@ -21,18 +21,6 @@ metadata/_custom_type_script = "uid://che6xhl6srqh3"
 resource_local_to_scene = true
 radius = 40.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5r003"]
-content_margin_left = 2.0
-content_margin_top = 2.0
-content_margin_right = 2.0
-content_margin_bottom = 2.0
-bg_color = Color(0.17630166, 0.79, 0.16589999, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-corner_detail = 6
-
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_576wn"]
 content_margin_left = 2.0
 content_margin_top = 2.0
@@ -71,9 +59,6 @@ geom_crest_r = 36.0
 geom_outer_r = 40.0
 radius = 40.0
 archetype_tint = Color(0.2, 0.85, 0.35, 1)
-
-[node name="HealthBar" parent="Visuals" parent_id_path=PackedInt32Array(1803819214) index="2" unique_id=1764922168]
-theme_override_styles/fill = SubResource("StyleBoxFlat_5r003")
 
 [node name="CoreHealthBar" parent="Visuals" parent_id_path=PackedInt32Array(1803819214) index="3" unique_id=1764922170]
 theme_override_styles/fill = SubResource("StyleBoxFlat_576wn")

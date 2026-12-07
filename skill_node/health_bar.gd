@@ -42,8 +42,9 @@ const _COLOR_LOW  := Color(1.0, 0.22, 0.22, 1.0)
 		_push_numbers_look()
 
 var _fill_style: StyleBoxFlat = null
-## The `current / max` text child; drawn only while the numbers are shown.
-var _numbers: HpNumbers = null
+## The `current / max` text child (authored in `health_bar.tscn`); drawn only
+## while the numbers are shown.
+@onready var _numbers: HpNumbers = %HpNumbers
 ## The numbers' own gate (`HP_NUMBERS`): rides the bar, never shows without it.
 var _numbers_gate: ReadoutGate = null
 var _policy_watched: ReadoutPolicy = null
@@ -101,11 +102,6 @@ static func numbers_text(current: float, max_hp: float) -> String:
 func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	modulate.a = 0.0
-	_numbers = HpNumbers.new()
-	_numbers.name = "HpNumbers"
-	_numbers.mouse_filter = MOUSE_FILTER_IGNORE
-	_numbers.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_numbers, false, Node.INTERNAL_MODE_BACK)
 	_push_numbers_look()
 
 	var existing := get_theme_stylebox("fill")
@@ -361,37 +357,3 @@ func _sync_overlay() -> void:
 	if _overlay != null:
 		_overlay.set_fill(value, max_value)
 
-
-## The numbers' one small child: paints the string itself, so there is no
-## `Label` per bar, and is repainted only while the bar and its numbers are shown.
-class HpNumbers extends Control:
-	var _text := ""
-	var _above := true
-	var _size := 9
-	var _shift := Vector2.ZERO
-
-	func set_text(t: String) -> void:
-		if t == _text:
-			return
-		_text = t
-		queue_redraw()
-
-	func text() -> String:
-		return _text
-
-	func set_look(above: bool, font_size: int, shift: Vector2) -> void:
-		_above = above
-		_size = font_size
-		_shift = shift
-		queue_redraw()
-
-	func _draw() -> void:
-		if _text.is_empty():
-			return
-		var font := ThemeDB.fallback_font
-		var w := font.get_string_size(_text, HORIZONTAL_ALIGNMENT_CENTER, -1, _size)
-		var y := -3.0 if _above else (size.y + font.get_ascent(_size) - font.get_descent(_size)) * 0.5
-		var pos := Vector2((size.x - w.x) * 0.5, y) + _shift
-		# Plain text, no HDR lift: a shadow keeps it legible over the bar.
-		draw_string(font, pos + Vector2(1, 1), _text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size, Color(0, 0, 0, 0.8))
-		draw_string(font, pos, _text, HORIZONTAL_ALIGNMENT_LEFT, -1, _size, Color.WHITE)

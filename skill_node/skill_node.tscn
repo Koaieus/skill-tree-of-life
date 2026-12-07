@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" uid="uid://bqle6g2ebct0n" path="res://skill_node/visuals/node_visuals_composite.tscn" id="2_58fw3"]
 [ext_resource type="Script" uid="uid://cifhhiowuwsic" path="res://skill_node/hover_ring.gd" id="4_hover"]
 [ext_resource type="Resource" uid="uid://ccftdiknrotmh" path="res://skill_node/default_hover_glow.tres" id="5_glow"]
-[ext_resource type="Script" uid="uid://drufglnla4da3" path="res://skill_node/health_bar.gd" id="6_r2qlo"]
+[ext_resource type="PackedScene" path="res://skill_node/health_bar.tscn" id="6_r2qlo"]
 [ext_resource type="Script" uid="uid://drxjp5sanc7cf" path="res://skill_node/core_health_bar.gd" id="7_corehb"]
 [ext_resource type="PackedScene" path="res://skill_node/shots_pips.tscn" id="8_pips"]
 [ext_resource type="PackedScene" path="res://ui/status_overlay/status_overlay.tscn" id="9_overlay"]
@@ -32,18 +32,6 @@ corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 corner_detail = 6
 shadow_size = 4
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3po0j"]
-content_margin_left = 2.0
-content_margin_top = 2.0
-content_margin_right = 2.0
-content_margin_bottom = 2.0
-bg_color = Color(0.17630166, 0.79, 0.16589999, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-corner_detail = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_58fw3"]
 content_margin_left = 2.0
@@ -91,22 +79,8 @@ visible = false
 script = ExtResource("4_hover")
 style = ExtResource("5_glow")
 
-[node name="HealthBar" type="ProgressBar" parent="Visuals" unique_id=1764922168 node_paths=PackedStringArray("catalyst_layer")]
-modulate = Color(1, 1, 1, 0)
-z_index = 10
-offset_left = -31.0
-offset_top = -59.0
-offset_right = 31.0
-offset_bottom = -46.0
-mouse_filter = 2
-theme_override_styles/background = SubResource("StyleBoxFlat_r2qlo")
-theme_override_styles/fill = SubResource("StyleBoxFlat_3po0j")
-show_percentage = false
-script = ExtResource("6_r2qlo")
+[node name="HealthBar" parent="Visuals" unique_id=1764922168 node_paths=PackedStringArray("catalyst_layer") instance=ExtResource("6_r2qlo")]
 catalyst_layer = NodePath("../CatalystLayer")
-
-[node name="StatusOverlay" parent="Visuals/HealthBar" instance=ExtResource("9_overlay")]
-layout_mode = 1
 
 [node name="CoreHealthBar" type="ProgressBar" parent="Visuals" unique_id=1764922170]
 visible = false
@@ -161,5 +135,4 @@ position = Vector2(0, -50)
 [connection signal="input_event" from="PickArea" to="." method="_on_pick_input_event"]
 [connection signal="mouse_entered" from="PickArea" to="." method="_on_pick_mouse_entered"]
 [connection signal="mouse_exited" from="PickArea" to="." method="_on_pick_mouse_exited"]
-[connection signal="value_changed" from="Visuals/HealthBar" to="Visuals/HealthBar" method="_on_value_changed"]
 [connection signal="value_changed" from="Visuals/CoreHealthBar" to="Visuals/CoreHealthBar" method="_on_value_changed"]

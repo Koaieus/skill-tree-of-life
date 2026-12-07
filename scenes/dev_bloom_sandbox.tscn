@@ -216,18 +216,6 @@ intrinsic_modifiers = Array[ExtResource("15_0n80t")]([SubResource("Resource_1nxd
 resource_local_to_scene = true
 radius = 32.0
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_jgy4j"]
-content_margin_left = 2.0
-content_margin_top = 2.0
-content_margin_right = 2.0
-content_margin_bottom = 2.0
-bg_color = Color(0.18, 0.79, 0.17, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-corner_detail = 6
-
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_48vjy"]
 content_margin_left = 2.0
 content_margin_top = 2.0
@@ -620,11 +608,6 @@ shape = SubResource("CircleShape2D_n8kh4")
 [node name="NodeVisualsComposite" parent="Graph/Nodes/Down_Out/Visuals" parent_id_path=PackedInt32Array(8800201, 1803819214) index="0" unique_id=1855738635]
 entity_tint = Color(0.9, 0.2, 0.2, 1)
 archetype_tint = Color(0.9019608, 0.73333335, 0.27450982, 1)
-
-[node name="HealthBar" parent="Graph/Nodes/Down_Out/Visuals" parent_id_path=PackedInt32Array(8800201, 1803819214) index="2" unique_id=1764922168]
-theme_override_styles/fill = SubResource("StyleBoxFlat_jgy4j")
-max_value = 10.0
-value = 10.0
 
 [node name="CoreHealthBar" parent="Graph/Nodes/Down_Out/Visuals" parent_id_path=PackedInt32Array(8800201, 1803819214) index="3" unique_id=1764922170]
 theme_override_styles/fill = SubResource("StyleBoxFlat_48vjy")
