@@ -66,6 +66,11 @@ func set_wants(wants: bool) -> void:
 	_evaluate()
 
 
+## The layer's content veto, beside the fog veto: no content, never shown.
+func set_has_content(_has: bool) -> void:
+	pass
+
+
 func is_shown() -> bool:
 	return _shown
 

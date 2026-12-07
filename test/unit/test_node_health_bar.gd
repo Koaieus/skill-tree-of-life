@@ -287,6 +287,23 @@ func test_an_unallocated_bar_is_hidden_in_every_mode() -> void:
 				"unallocated, mode %d → nothing on screen" % mode)
 
 
+## No pool is a content veto in the gate, never a `visible` write: born under
+## ON with no pool, the bar is not shown, stays `visible` (a saved property),
+## and sits at alpha 0 at once — no fade-out ghost before the clock runs.
+func test_a_poolless_bar_born_under_on_is_hidden_by_alpha_not_visible() -> void:
+	_policy().set_mode(ReadoutPolicy.HEALTH_BAR, ReadoutPolicy.Mode.ON)
+	var free := _SKILL_NODE_SCENE.instantiate() as SkillNode
+	free.name = "N1"
+	_graph.skill_nodes_container.add_child(free)
+	var bar: HealthBar = free.get_node("Visuals/HealthBar")
+	bar.clock.manual = true
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_false(bar.is_shown(), "no pool → not shown, even under ON")
+	assert_true(bar.visible, "hide is alpha only: `visible` is never written")
+	assert_almost_eq(bar.modulate.a, 0.0, 0.01, "no pool → alpha 0 with no clock advance")
+
+
 ## STATUS_BLIPS rides the bar: OFF hides the blips, the bar stays.
 func test_status_blips_off_hides_the_blips_and_keeps_the_bar() -> void:
 	var blips: CanvasItem = _bar.get_node("StatusOverlay")

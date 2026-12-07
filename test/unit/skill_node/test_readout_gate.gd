@@ -77,6 +77,25 @@ func test_lantern_lit_counts_as_revealed() -> void:
 	assert_true(gate.is_shown(), "a lantern-lit node wears its revealed look")
 
 
+## No content vetoes even ON, like fog; losing it snaps to alpha 0 (no fade-out
+## ghost), regaining it shows again.
+func test_no_content_vetoes_on_and_snaps_hidden() -> void:
+	_node.revealed = true
+	_graph.get_readout_policy().set_mode(ID, ReadoutPolicy.Mode.ON)
+	var layer := _layer_on(_node)
+	var gate := ReadoutGate.new(layer, ID, _node, _clock)
+	assert_true(gate.is_shown(), "fixture: ON + revealed shows")
+	var log := _flips(gate)
+	gate.set_has_content(false)
+	assert_false(gate.is_shown(), "no content → not shown under ON")
+	assert_almost_eq(layer.modulate.a, 0.0, 0.001, "no content → alpha 0 at once, no clock advance")
+	gate.set_has_content(true)
+	_clock.advance(SETTLE)
+	assert_true(gate.is_shown(), "content back → shown")
+	assert_almost_eq(layer.modulate.a, 1.0, 0.001, "content back → faded in")
+	assert_eq(log, [false, true], "one flip each way")
+
+
 func test_shown_changed_fires_once_per_flip() -> void:
 	var gate := ReadoutGate.new(_layer_on(_node), ID, _node, _clock)
 	var log := _flips(gate)
