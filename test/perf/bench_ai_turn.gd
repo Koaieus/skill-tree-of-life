@@ -153,7 +153,7 @@ class ProbeAI:
 		# override never calls super(), so it has to thread it through by
 		# hand to stay a sequencing copy of the shipped path (#823), not a
 		# second RNG stream.
-		var out := ProbeAI.gather_melee_decomposed(entity, ve, ai_tier, self, rng, _loot_system())
+		var out := ProbeAI.gather_melee_decomposed(entity, ve, ai_tier, self, rng, loot_system)
 		bump(&"melee_total", Time.get_ticks_usec() - t_all)
 		melee_gathers += 1
 		return out
