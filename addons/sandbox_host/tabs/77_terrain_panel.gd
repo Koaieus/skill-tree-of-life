@@ -1,15 +1,17 @@
 @tool
 extends PanelContainer
 
-## Live tab panel for terrain (#1796): a hub and three leaves wired into a real
-## [Graph], showing the hub's heat spreading to the leaves on a world turn and
+## Live tab panel for terrain (#1796): the authored board
+## `scenes/dev/terrain_sandbox_graph.tscn` — a hub and three leaves, owned by one
+## entity so each node's health bar stands beside its terrain bars — showing the hub's heat spreading to the leaves on a world turn and
 ## the terrain bars' flash and overflow flicker. The knobs write terrain through
 ## [method NodeCombat.add_terrain], step [method CombatWorld.flow_temperature],
 ## and tune the bars' timing and the view's zoom; whether the bars show is the
 ## tab's readout policy (its toolbar menu).
 
-const _GRAPH_SCENE := preload("res://graph/graph.tscn")
-const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
+const _BOARD_SCENE: PackedScene = preload("res://scenes/dev/terrain_sandbox_graph.tscn")
+## The OptionButton's item order, by node name on the board.
+const _NODE_NAMES: Array[StringName] = [&"Hub", &"Leaf 1", &"Leaf 2", &"Leaf 3"]
 
 @onready var _node: OptionButton = %Node
 @onready var _t: HSlider = %T
@@ -37,9 +39,6 @@ func noop(_obj: Object) -> void:
 
 
 func _ready() -> void:
-	CombatWorld.reset_live()
-	_combat = CombatWorld.live()
-	_combat.terrain_settled.connect(_on_terrain_settled)
 	_build_world()
 	_connect_knobs()
 	_world.size_changed.connect(_centre)
@@ -57,27 +56,32 @@ func _connect_knobs() -> void:
 	_reset_button.pressed.connect(_reset)
 
 
+## Fresh live combat world, then the authored board under `%Stage`: the board's
+## nodes register their combat with the live world as they enter the tree.
 func _build_world() -> void:
-	_graph = _GRAPH_SCENE.instantiate() as Graph
+	CombatWorld.reset_live()
+	_combat = CombatWorld.live()
+	_combat.terrain_settled.connect(_on_terrain_settled)
+	_graph = _BOARD_SCENE.instantiate() as Graph
 	_stage.add_child(_graph)
-	_hub = _spawn_node(&"Hub", Vector2.ZERO)
-	var leaves: Array[SkillNode] = [
-		_spawn_node(&"Leaf 1", Vector2(-130, -70)),
-		_spawn_node(&"Leaf 2", Vector2(130, -70)),
-		_spawn_node(&"Leaf 3", Vector2(0, 120)),
-	]
-	for leaf in leaves:
-		_graph.add_edge(_hub, leaf)
+	_nodes.clear()
+	for node_name in _NODE_NAMES:
+		_nodes.append(_graph.get_node("Nodes/" + String(node_name)) as SkillNode)
+	_hub = _nodes[0]
 
 
-## Name, add to the graph, then place: the graph lays out in its own space.
-func _spawn_node(node_name: StringName, pos: Vector2) -> SkillNode:
-	var node := _SKILL_NODE_SCENE.instantiate() as SkillNode
-	node.name = node_name
-	_graph.add_skill_node(node)
-	node.position = pos
-	_nodes.append(node)
-	return node
+func _teardown_world() -> void:
+	if _combat != null:
+		if _combat.terrain_settled.is_connected(_on_terrain_settled):
+			_combat.terrain_settled.disconnect(_on_terrain_settled)
+		_combat = null
+	if _graph != null:
+		_stage.remove_child(_graph)
+		_graph.queue_free()
+		_graph = null
+	_nodes.clear()
+	_hub = null
+	CombatWorld.reset_live()
 
 
 func _centre() -> void:
@@ -113,13 +117,11 @@ func _step_world_turn() -> void:
 	_refresh_readout()
 
 
+## Re-instance the authored board: terrain, HP and ownership all back to as authored.
 func _reset() -> void:
-	for node in _nodes:
-		var c := node.get_combat()
-		var fire := ElementRoster.shared().by_id(&"fire")
-		var lightning := ElementRoster.shared().by_id(&"lightning")
-		c.add_terrain(fire, -c.terrain_t())
-		c.add_terrain(lightning, -c.charge())
+	_teardown_world()
+	_build_world()
+	_on_knob()
 	_refresh_readout()
 
 
@@ -136,8 +138,4 @@ func _on_terrain_settled(_changed: Array[NodeCombat]) -> void:
 
 
 func _exit_tree() -> void:
-	if _combat != null:
-		if _combat.terrain_settled.is_connected(_on_terrain_settled):
-			_combat.terrain_settled.disconnect(_on_terrain_settled)
-		_combat = null
-	CombatWorld.reset_live()
+	_teardown_world()

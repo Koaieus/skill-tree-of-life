@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://graph/graph.tscn" id="1_graph"]
+[ext_resource type="PackedScene" path="res://skill_node/skill_node.tscn" id="2_skill"]
+[ext_resource type="PackedScene" path="res://graph/edge.tscn" id="3_edge"]
+[ext_resource type="PackedScene" path="res://entity/entity.tscn" id="4_entity"]
+[ext_resource type="Resource" path="res://entity/factions/player.tres" id="5_player_faction"]
+[ext_resource type="Resource" path="res://entity/default_entity_board.tres" id="6_default_board"]
+
+[node name="TerrainSandboxGraph" instance=ExtResource("1_graph")]
+
+[node name="Tenant" parent="Entities" instance=ExtResource("4_entity")]
+display_name = "Tenant"
+color = Color(0.945, 0.269, 0.245, 1)
+faction = ExtResource("5_player_faction")
+stat_board = ExtResource("6_default_board")
+
+[node name="Hub" parent="Nodes" node_paths=PackedStringArray("owned_by") instance=ExtResource("2_skill")]
+owned_by = NodePath("../../Entities/Tenant")
+
+[node name="Leaf 1" parent="Nodes" node_paths=PackedStringArray("owned_by") instance=ExtResource("2_skill")]
+position = Vector2(-130, -70)
+owned_by = NodePath("../../Entities/Tenant")
+
+[node name="Leaf 2" parent="Nodes" node_paths=PackedStringArray("owned_by") instance=ExtResource("2_skill")]
+position = Vector2(130, -70)
+owned_by = NodePath("../../Entities/Tenant")
+
+[node name="Leaf 3" parent="Nodes" node_paths=PackedStringArray("owned_by") instance=ExtResource("2_skill")]
+position = Vector2(0, 120)
+owned_by = NodePath("../../Entities/Tenant")
+
+[node name="Edge_Hub_Leaf1" parent="Edges" node_paths=PackedStringArray("from", "to") instance=ExtResource("3_edge")]
+from = NodePath("../../Nodes/Hub")
+to = NodePath("../../Nodes/Leaf 1")
+
+[node name="Edge_Hub_Leaf2" parent="Edges" node_paths=PackedStringArray("from", "to") instance=ExtResource("3_edge")]
+from = NodePath("../../Nodes/Hub")
+to = NodePath("../../Nodes/Leaf 2")
+
+[node name="Edge_Hub_Leaf3" parent="Edges" node_paths=PackedStringArray("from", "to") instance=ExtResource("3_edge")]
+from = NodePath("../../Nodes/Hub")
+to = NodePath("../../Nodes/Leaf 3")
