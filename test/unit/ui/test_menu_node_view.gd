@@ -152,14 +152,15 @@ func test_a_node_view_pushes_its_archetype_into_the_real_composite() -> void:
 
 
 func test_allocation_is_the_focus_path_and_the_composite_derives_it() -> void:
-	# `allocation_level` is the composite's sole source of truth for `allocated`
-	# — assigning `allocated` on it directly would be assigning a derived value.
+	# The look's `allocation_level` is the composite's sole source of truth for
+	# `allocated` — assigning `allocated` on it directly would be assigning a
+	# derived value.
 	var focused := _make_node_view(&"dexterity", true)
-	assert_eq(_visuals_of(focused).allocation_level, 1)
+	assert_eq(_visuals_of(focused).effective_look().allocation_level, 1)
 	assert_true(_visuals_of(focused).allocated)
 
 	var sibling := _make_node_view(&"dexterity", false)
-	assert_eq(_visuals_of(sibling).allocation_level, 0)
+	assert_eq(_visuals_of(sibling).effective_look().allocation_level, 0)
 	assert_false(_visuals_of(sibling).allocated, "unallocated siblings render unallocated")
 
 
@@ -171,8 +172,9 @@ func test_radius_reaches_the_children_rather_than_only_redrawing() -> void:
 	view.radius = 48.0
 	var visuals := _visuals_of(view)
 	assert_almost_eq(visuals.radius, 48.0, 0.001)
-	assert_almost_eq(visuals.geom_outer_r, 48.0, 0.001)
-	assert_almost_eq(visuals.geom_inner_r, 36.0, 0.001, "the rim keeps its 24:32 proportion")
+	assert_almost_eq(visuals.effective_look().radius, 48.0, 0.001)
+	assert_almost_eq(visuals.effective_look().inner_radius, 36.0, 0.001,
+		"the rim keeps its 24:32 proportion")
 	var pushed := 0
 	for child in visuals.get_node("%InnerDisk").get_parent().get_children():
 		if not (child is SkillNodeVisual):

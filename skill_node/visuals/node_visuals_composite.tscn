@@ -6,9 +6,15 @@
 [ext_resource type="Script" uid="uid://6ard2i6vb4br" path="res://skill_node/visuals/sensed_outline.gd" id="8_sensed"]
 [ext_resource type="PackedScene" path="res://skill_node/visuals/core_presence.tscn" id="9_presence"]
 [ext_resource type="PackedScene" path="res://skill_node/visuals/frost_crust.tscn" id="10_frost"]
+[ext_resource type="Script" uid="uid://7lwb0f6fp0kr" path="res://skill_node/visuals/node_look.gd" id="11_look"]
+
+[sub_resource type="Resource" id="NodeLook_own"]
+script = ExtResource("11_look")
+metadata/_custom_type_script = "uid://7lwb0f6fp0kr"
 
 [node name="NodeVisualsComposite" type="Node2D" unique_id=1855738635]
 script = ExtResource("1_comp")
+look = SubResource("NodeLook_own")
 metadata/_edit_vertical_guides_ = [24.0, 32.0, 28.0]
 
 [node name="ShaderStack" type="Node2D" parent="." unique_id=463232490]

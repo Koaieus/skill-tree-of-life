@@ -606,8 +606,6 @@ node_board = SubResource("Resource_nkra5")
 shape = SubResource("CircleShape2D_n8kh4")
 
 [node name="NodeVisualsComposite" parent="Graph/Nodes/Down_Out/Visuals" parent_id_path=PackedInt32Array(8800201, 1803819214) index="0" unique_id=1855738635]
-entity_tint = Color(0.9, 0.2, 0.2, 1)
-archetype_tint = Color(0.9019608, 0.73333335, 0.27450982, 1)
 
 [node name="CoreHealthBar" parent="Graph/Nodes/Down_Out/Visuals" parent_id_path=PackedInt32Array(8800201, 1803819214) index="3" unique_id=1764922170]
 theme_override_styles/fill = SubResource("StyleBoxFlat_48vjy")

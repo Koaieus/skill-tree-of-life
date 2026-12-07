@@ -71,8 +71,6 @@ metadata/_edit_lock_ = true
 metadata/_edit_lock_ = true
 
 [node name="NodeVisualsComposite" parent="Visuals" unique_id=1855738635 instance=ExtResource("2_58fw3")]
-entity_tint = Color(1, 1, 1, 1)
-archetype_tint = Color(0.4117647, 0.4117647, 0.4117647, 1)
 
 [node name="HoverRing" type="Node2D" parent="Visuals" unique_id=670952446]
 visible = false

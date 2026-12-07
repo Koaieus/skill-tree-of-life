@@ -2,21 +2,18 @@
 extends SkillNodeVisual
 ## Orchestration scene composing all SkillNode-visual components (children are
 ## scene-composed in node_visuals_composite.tscn). Forwards the knobs that must
-## stay in sync across children (identity tints, allocation_level, rim radii,
-## stake) and is the sole authority on the node's identity. The shelved
+## stay in sync across children — all read off one [NodeLook] (identity tints,
+## allocation, rim radii, stake) and is the sole authority on the node's identity. The shelved
 ## RuneRing encoder is not instanced here.
 ## See docs/domain/skillnode-visuals.md "Identity contract".
 
 const MAX_STAKE_CAP := 4
 
-@export var look: NodeLook
-var driven_look: NodeLook
-
-## The disk is sized this many px LARGER than geom_inner_r so its faded outer
+## The disk is sized this many px LARGER than the look's inner_radius so its faded outer
 ## edge tucks UNDER the rim (drawn above it), instead of leaving a ~1px
 ## transparent seam where the disk has faded out but the rim's inner AA hasn't
 ## filled in yet — the dark background was peeking through that ring. The rim
-## hides the overlap, so the disk still reads as ending at geom_inner_r.
+## hides the overlap, so the disk still reads as ending at inner_radius.
 const DISK_RIM_OVERLAP := 1.5
 
 ## Rim [member RimRing.tint_mix] by allocation: an allocated node's rim reads as
@@ -40,45 +37,42 @@ const DISK_RIM_OVERLAP := 1.5
 const FILLED_TINT_MIX := 0.9
 const UNFILLED_TINT_MIX := 0.8
 
-## Max allocation slots for this node — 1 for the ~99% common case;
-## staked nodes go up to [const MAX_STAKE_CAP].
-@export_range(1, MAX_STAKE_CAP, 1) var stake_level: int = 1:
+## The composite's OWN look — authored in node_visuals_composite.tscn, or a
+## bespoke look in a standalone scene (the visuals panel). Null draws with
+## [NodeLook]'s defaults. Ignored whole while [member driven_look] is set.
+## Never mutated here: the scene's look is one object shared by every instance.
+@export var look: NodeLook:
 	set(value):
-		stake_level = value
-		_sync_stake()
-## Current fill count (0..stake_level), and the ONE source of truth for the
-## inherited [member SkillNodeVisual.allocated] — which this setter derives
-## rather than anyone assigning it directly.
-@export_range(0, MAX_STAKE_CAP, 1) var allocation_level: int = 0:
-	set(value):
-		allocation_level = value
-		allocated = allocation_level > 0
-		_sync_stake()
-		_sync_shared()
+		if look == value:
+			return
+		look = value
+		_rebind_look()
 
-## Pit/disc edge — shared by InnerDisk.disk_radius (the carve glyph scales its
-## own circumradius relative to this same radius) and RimRing.inner_radius.
-@export_range(0.0, 128.0, 0.5) var geom_inner_r: float = 24.0:
+## A host's live look (SkillNode, MenuNodeView), handed over once and then
+## mutated field by field; its `changed` re-syncs every child. Unsaved by
+## construction — a plain var — so no host scene stores what it pushes. It wins
+## whole over [member look]: no per-field merge.
+var driven_look: NodeLook:
 	set(value):
-		geom_inner_r = value
-		_sync_stake()
-## Interior bevel control point — see rim_ring.gd.
-##
-## Defaults to 0.0, NOT to rim_ring.gd's own 28.0, and that is deliberate: this
-## export was inert until 2026-08-14 (`_sync_stake` never forwarded it), so
-## every rim the game has ever drawn ran at rim_ring.tscn's authored 0.0 —
-## including the one #341's legibility sweep was judged against. Wiring the
-## forward at 28.0 would have silently retuned every node on the board on the
-## strength of a value that had never been rendered. What crest_r SHOULD be is
-## an owner call: see triage item B9.
-@export_range(0.0, 128.0, 0.5) var geom_crest_r: float = 0.0:
-	set(value):
-		geom_crest_r = value
-		_sync_stake()
-@export_range(0.0, 128.0, 0.5) var geom_outer_r: float = 32.0:
-	set(value):
-		geom_outer_r = value
-		_sync_stake()
+		if driven_look == value:
+			return
+		driven_look = value
+		_rebind_look()
+
+## Drawn when both slots are null; private, never written into [member look].
+var _fallback_look := NodeLook.new()
+## The look whose `changed` is connected right now.
+var _bound_look: NodeLook = null
+## True while the fan-out writes the inherited identity fields, whose base
+## setters re-enter [method _on_identity_changed].
+var _writing_look: bool = false
+
+## On the composite the inherited part fields carry the effective look's value:
+## written by the fan-out, never stored nor shown in the inspector.
+const _LOOK_DRIVEN_PROPS: Array[StringName] = [
+	&"radius", &"entity_tint", &"archetype_tint", &"allocated",
+]
+
 
 ## The central-emblem shape this composite carves — the ONE knob for previewing
 ## a shape, on the node you'd expect to find it on. Authoring this in
@@ -286,7 +280,51 @@ var _lighting := LightingStyle.new()
 ## The composite's own identity inputs fan out to its children rather than
 ## being drawn with.
 func _on_identity_changed() -> void:
+	if _writing_look:
+		return
 	_sync_shared()
+
+
+func _validate_property(property: Dictionary) -> void:
+	super._validate_property(property)
+	if StringName(property.name) in _LOOK_DRIVEN_PROPS:
+		property.usage = PROPERTY_USAGE_NONE
+
+
+## The look this composite draws: the driven one, else its own, else defaults.
+func effective_look() -> NodeLook:
+	if driven_look != null:
+		return driven_look
+	return look if look != null else _fallback_look
+
+
+func _rebind_look() -> void:
+	var next := effective_look()
+	if _bound_look != next:
+		if _bound_look != null and _bound_look.changed.is_connected(_apply_look):
+			_bound_look.changed.disconnect(_apply_look)
+		_bound_look = next
+		_bound_look.changed.connect(_apply_look)
+	_apply_look()
+
+
+## The one fan-out of the effective look: the inherited identity fields, every
+## child's radius, then the shared identity and the rim/disk geometry.
+func _apply_look() -> void:
+	var l := effective_look()
+	_writing_look = true
+	radius = l.radius
+	entity_tint = l.entity_tint
+	archetype_tint = l.archetype_tint
+	allocated = l.allocation_level > 0
+	_writing_look = false
+	if not is_node_ready():
+		return
+	for child in _children:
+		if child != null:
+			child.configure(l.radius)
+	_sync_shared()
+	_sync_stake()
 
 
 ## The single writer of `modulate` — [member feedback_tint] (hit-flash /
@@ -347,8 +385,7 @@ func set_status_tint(tint: Color, normalised_power: float) -> void:
 
 
 func _ready() -> void:
-	_sync_shared()
-	_sync_stake()
+	_rebind_look()
 	_apply_carve_shape()
 	_apply_sensed()
 	_apply_core_active()
@@ -460,13 +497,6 @@ func glide_core_presence(local_offset: Vector2, duration: float) -> void:
 	_core_presence.glide_from(local_offset, duration)
 
 
-func configure(new_radius: float) -> void:
-	super.configure(new_radius)
-	for child in _children:
-		if child != null:
-			child.configure(new_radius)
-
-
 ## Pushes the node's identity — both tints and `allocated` — into EVERY child
 ## uniformly, then hands the shaded ones the one shared light. Which of the two
 ## tints a child actually reads is the child's own business (see
@@ -492,21 +522,19 @@ func _sync_shared() -> void:
 
 ## Lines the base rim up with the disk edge, activates its tint on allocation,
 ## and drives its current/max dial fill: RimRing's own `fill_current`/`fill_max`,
-## forwarded straight from this node's `allocation_level`/`stake_level` below.
+## forwarded straight from the effective look's `allocation_level`/`stake_level`.
 func _sync_stake() -> void:
 	if not is_node_ready():
 		return
+	var l := effective_look()
 	# Disk tucks under the rim (see DISK_RIM_OVERLAP).
-	_inner_disk.disk_radius = geom_inner_r + DISK_RIM_OVERLAP
-	_rim_ring.inner_radius = geom_inner_r
-	# geom_crest_r was stored and never forwarded — the export did nothing. The
-	# forward is the fix; the VALUE is untouched on purpose (see the export's
-	# doc comment and triage B9), so this lands pixel-neutral.
-	_rim_ring.crest_r = geom_crest_r
-	_rim_ring.outer_radius = geom_outer_r
+	_inner_disk.disk_radius = l.inner_radius + DISK_RIM_OVERLAP
+	_rim_ring.inner_radius = l.inner_radius
+	_rim_ring.crest_r = l.crest_r
+	_rim_ring.outer_radius = l.radius
 	var crust := get_node_or_null(^"%FrostCrust") as FrostCrust
 	if crust != null:
-		crust.radius = geom_outer_r
-	_rim_ring.tint_mix = FILLED_TINT_MIX if allocation_level > 0 else UNFILLED_TINT_MIX
-	_rim_ring.fill_max = stake_level
-	_rim_ring.fill_current = allocation_level
+		crust.radius = l.radius
+	_rim_ring.tint_mix = FILLED_TINT_MIX if l.allocation_level > 0 else UNFILLED_TINT_MIX
+	_rim_ring.fill_max = l.stake_level
+	_rim_ring.fill_current = l.allocation_level

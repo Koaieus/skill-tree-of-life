@@ -75,12 +75,6 @@ stake_level = 3
 shape = SubResource("CircleShape2D_pefj3")
 
 [node name="NodeVisualsComposite" parent="Visuals" parent_id_path=PackedInt32Array(1803819214) index="0" unique_id=1855738635]
-stake_level = 3
-geom_inner_r = 36.0
-geom_crest_r = 40.0
-geom_outer_r = 44.0
-radius = 44.0
-archetype_tint = Color(0.36, 0.9, 0.585, 1)
 
 [node name="InnerDisk" parent="Visuals/NodeVisualsComposite/ShaderStack" parent_id_path=PackedInt32Array(1855738635, 463232490) index="0" unique_id=1575818134]
 instance_shader_parameters/allocated = false

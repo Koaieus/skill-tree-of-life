@@ -56,9 +56,11 @@ func test_composite_pushes_identity_to_every_child() -> void:
 	var comp = add_child_autofree(CompositeScene.instantiate())
 	await get_tree().process_frame
 
-	comp.entity_tint = Color(0.1, 0.7, 0.3)
-	comp.archetype_tint = Color(0.8, 0.2, 0.2)
-	comp.allocation_level = 1
+	var look := NodeLook.new()
+	look.entity_tint = Color(0.1, 0.7, 0.3)
+	look.archetype_tint = Color(0.8, 0.2, 0.2)
+	look.allocation_level = 1
+	comp.driven_look = look
 
 	for child in comp.find_children("*", "", true, false):
 		if not (child is SkillNodeVisual):
@@ -109,7 +111,9 @@ func test_disk_renders_the_entity_identity_through_its_shader() -> void:
 	var comp = add_child_autofree(CompositeScene.instantiate())
 	await get_tree().process_frame
 
-	comp.entity_tint = Color(0.1, 0.7, 0.3)
+	var look := NodeLook.new()
+	look.entity_tint = Color(0.1, 0.7, 0.3)
+	comp.driven_look = look
 	var disk = comp.get_node("%InnerDisk")
 	assert_eq(
 		disk.get_instance_shader_parameter("tint_color"), Color(0.1, 0.7, 0.3),
@@ -199,10 +203,12 @@ func test_rim_tint_mix_tracks_allocation() -> void:
 	var comp = add_child_autofree(CompositeScene.instantiate())
 	await get_tree().process_frame
 	var rim = comp.get_node("%RimRing")
-	comp.allocation_level = 0
+	var look := NodeLook.new()
+	comp.driven_look = look
+	look.allocation_level = 0
 	assert_almost_eq(rim.tint_mix, CompositeScript.UNFILLED_TINT_MIX, 0.0001,
 		"unallocated rim sits at the unfilled tint ratio")
-	comp.allocation_level = 1
+	look.allocation_level = 1
 	assert_almost_eq(rim.tint_mix, CompositeScript.FILLED_TINT_MIX, 0.0001,
 		"allocated rim sits at the filled tint ratio")
 	assert_gt(CompositeScript.FILLED_TINT_MIX, CompositeScript.UNFILLED_TINT_MIX,

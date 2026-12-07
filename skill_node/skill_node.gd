@@ -300,6 +300,10 @@ var self_loops: Array[Edge] = []
 @onready var hover_ring: Node2D = $Visuals/HoverRing
 @onready var core_health_bar: CoreHealthBar = $Visuals/CoreHealthBar
 @onready var _node_visuals: Node2D = $Visuals/NodeVisualsComposite
+## The look this node's composite draws, written by [method _sync_visuals] from
+## the root's authored `base_type_color` / `base_radius` / `base_inner_radius`.
+## A plain var, never an export nor a scene sub-resource: one per instance.
+var _look := NodeLook.new()
 @onready var terrain_bars: TerrainBars = $Visuals/TerrainBars
 
 
@@ -698,6 +702,7 @@ func _ready() -> void:
 	# Refresh the derived allocation_level explicitly so the first
 	# _sync_visuals below doesn't push a stale 0 into NodeVisualsComposite.
 	_refresh_alloc_count()
+	_node_visuals.driven_look = _look
 	_sync_visuals()
 	_sync_subtype_tint()
 	radius_changed.connect(_sync_visuals)
@@ -858,20 +863,22 @@ func _sync_visuals() -> void:
 	hover_ring.configure(radius)
 	for a in _addons:
 		a.configure_visual(radius)
-	_node_visuals.configure(radius)
-	_node_visuals.geom_inner_r = inner_radius
-	_node_visuals.geom_crest_r = radius - RIM_CREST_INSET
-	_node_visuals.geom_outer_r = radius
+	# The composite draws [member _look] — handed over once in _ready, unsaved
+	# on its side — so every field below re-syncs it and none is stored in a
+	# host scene. Fill every field: the driven look wins whole.
+	_look.radius = radius
+	_look.inner_radius = inner_radius
+	_look.crest_r = radius - RIM_CREST_INSET
 	# Entity tint / allocation fill are drawn off `owned_by` — the model.
 	# There is no `shown_owner` to lag behind it: an attack's ownership loss now
 	# happens at the landing's own `arrival_time` (see [BeatClock]), so the
 	# repaint this triggers already IS the reveal.
-	_node_visuals.entity_tint = owned_by.color if owned_by != null else Color.WHITE
-	_node_visuals.archetype_tint = base_type_color
+	_look.entity_tint = owned_by.color if owned_by != null else Color.WHITE
+	_look.archetype_tint = base_type_color
+	_look.stake_level = stake_level
+	_look.allocation_level = allocation_level if owned_by != null else 0
 	_node_visuals.owner_level = owned_by.level if owned_by != null else 1
 	_node_visuals.node_seed = stable_id
-	_node_visuals.stake_level = stake_level
-	_node_visuals.allocation_level = allocation_level if owned_by != null else 0
 	_node_visuals.sensed = sensed
 	var resolution := EmblemResolver.resolve(get_emblem_contributions())
 	_node_visuals.set_carve(resolution.carve, resolution.carve_ties)

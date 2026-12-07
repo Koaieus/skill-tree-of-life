@@ -41,8 +41,8 @@ const ARCHETYPES := {
 	&"constitution": preload("res://archetypes/constitution.tres"),
 }
 
-## `node_visuals_composite.tscn` authors `geom_inner_r = 24` against
-## `geom_outer_r = 32`. [member radius] scales both by that ratio so the disk
+## [NodeLook]'s defaults draw an `inner_radius` of 24 against a `radius` of
+## 32. [member radius] scales both by that ratio so the disk
 ## edge and the rim floor keep their proportions at any size, instead of a
 ## bigger node growing a rim that still ends where a 32px one did.
 const _INNER_RADIUS_RATIO := 24.0 / 32.0
@@ -84,9 +84,9 @@ const _CAPTION_SUPERSAMPLE := 3.0
 		_sync_identity()
 		_sync_label()
 
-## Node size in world units. [b]Pushed through [method SkillNodeVisual.configure][/b] —
-## assigning `radius` on the composite only calls `queue_redraw()` and does NOT
-## reach its children, so a plain assignment silently changes nothing.
+## Node size in world units, pushed through the view's [NodeLook] — the
+## composite's own `radius` is driven from its look and does not reach its
+## children when assigned directly.
 @export_range(4.0, 128.0, 0.5) var radius: float = 32.0:
 	set(value):
 		radius = value
@@ -103,11 +103,16 @@ signal hover_exited
 signal activated
 
 @onready var _visuals: Node2D = %Visuals
+## The look this view's composite draws — handed over once in _ready, unsaved
+## on the composite's side. Stake and crest are never set, and the tints only
+## when an archetype brands the node: those keep [NodeLook]'s defaults.
+var _look := NodeLook.new()
 @onready var _label: Label = %Title
 @onready var _pick: MenuNodePickRegion = %PickRegion
 
 
 func _ready() -> void:
+	_visuals.driven_look = _look
 	_sync_identity()
 	_sync_radius()
 	_sync_label()
@@ -154,24 +159,23 @@ func display_color() -> Color:
 func _sync_identity() -> void:
 	if not is_node_ready():
 		return
-	_visuals.allocation_level = 1 if allocated else 0
+	_look.allocation_level = 1 if allocated else 0
 	if archetype == null:
 		return
 	var tint := archetype.color
 	# The menu has no entities, so "this is MINE" and "this is what I AM"
 	# collapse onto one colour — the same thing `node_visuals_panel.tscn` does
 	# when it previews a composite with no [SkillNode] over it.
-	_visuals.archetype_tint = tint
-	_visuals.entity_tint = tint
+	_look.archetype_tint = tint
+	_look.entity_tint = tint
 	_visuals.carve_shape = archetype.carve_shape
 
 
 func _sync_radius() -> void:
 	if not is_node_ready():
 		return
-	_visuals.configure(radius)
-	_visuals.geom_outer_r = radius
-	_visuals.geom_inner_r = radius * _INNER_RADIUS_RATIO
+	_look.radius = radius
+	_look.inner_radius = radius * _INNER_RADIUS_RATIO
 	# The hit area is the disk, so it is sized from the same number rather than
 	# authored alongside it — a rim that grew past its pick region would be
 	# clickable only in the middle.
