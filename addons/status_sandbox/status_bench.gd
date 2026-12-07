@@ -13,8 +13,9 @@ extends Node2D
 ## It is built in code, not authored in the `.tscn`: `turn_manager.gd` is not
 ## `@tool`, so an authored one is a placeholder instance in the editor.
 ##
-## Statuses land through the real hit path ([method apply_status]), so potency
-## and resistance scaling and the drained-core fall-through all apply.
+## Statuses land through the drain ([method apply_status]) as a one-hit beat, so
+## potency and resistance scaling, the drained-core fall-through and defender
+## hooks (Greed, ADR 0099) all react as in a run.
 
 const _SANDBOX_WORLD: Script = preload("res://scenes/dev/sandbox_world.gd")
 const _FAN_GROUP := &"fan_unit"
@@ -88,8 +89,8 @@ func disarm() -> void:
 		turn_manager.abandon_turn(bearer)
 
 
-## Land [param def] at [param power] on the node through [method StatusInstance.land_on]
-## — no attacker, so potency is ×1; resistance is read on the receiving host,
+## Land [param def] at [param power] on the node as a one-hit beat through
+## [method OutcomeApplier.drain] — no attacker, so potency is ×1; resistance is read on the receiving host,
 ## and a cracked core hands the row to the Bearer. Returns the landed instance
 ## (its `host_kind` and `power` say where and how much), or null when the node
 ## is unowned and nothing can land.
@@ -101,7 +102,8 @@ func apply_status(def: StatusDef, power: float) -> StatusInstance:
 	si.power = power
 	si.attacker = null
 	si.target = node
-	si.land_on(node.get_combat(), CombatWorld.live())
+	# Un-awaited: an instant clock never parks, so the drain runs to the end here.
+	OutcomeApplier.drain(HitQueue.over([si]), CombatWorld.live(), BeatClock.instant_clock())
 	return si
 
 
