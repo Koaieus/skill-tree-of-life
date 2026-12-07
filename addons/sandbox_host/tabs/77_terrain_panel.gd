@@ -3,8 +3,9 @@ extends PanelContainer
 
 ## Live tab panel for terrain (#1796): the authored board
 ## `scenes/dev/terrain_sandbox_graph.tscn` — a hub and three leaves, owned by one
-## entity so each node's health bar stands beside its terrain bars — showing the hub's heat spreading to the leaves on a world turn and
-## the terrain bars' flash and overflow flicker. The knobs write terrain through
+## entity so each node's health bar stands beside its terrain bars — showing the
+## hub's heat spreading to the leaves on a world turn and the terrain bars' flash
+## and overflow flicker. The knobs write terrain through
 ## [method NodeCombat.add_terrain], step [method CombatWorld.flow_temperature],
 ## and tune the bars' timing and the view's zoom; whether the bars show is the
 ## tab's readout policy (its toolbar menu).
@@ -70,18 +71,24 @@ func _build_world() -> void:
 	_hub = _nodes[0]
 
 
-func _teardown_world() -> void:
+func _release_combat() -> void:
 	if _combat != null:
 		if _combat.terrain_settled.is_connected(_on_terrain_settled):
 			_combat.terrain_settled.disconnect(_on_terrain_settled)
 		_combat = null
+	CombatWorld.reset_live()
+
+
+## The board leaves the tree before the live world is dropped, so its nodes
+## unregister from the world they joined.
+func _teardown_world() -> void:
 	if _graph != null:
 		_stage.remove_child(_graph)
 		_graph.queue_free()
 		_graph = null
 	_nodes.clear()
 	_hub = null
-	CombatWorld.reset_live()
+	_release_combat()
 
 
 func _centre() -> void:
@@ -138,4 +145,4 @@ func _on_terrain_settled(_changed: Array[NodeCombat]) -> void:
 
 
 func _exit_tree() -> void:
-	_teardown_world()
+	_release_combat()
