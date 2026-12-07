@@ -31,6 +31,7 @@ second rounding downstream.
 | Catalyst split and trade (`store × w / W`, then `part × ratio_out / ratio_in`) | stacks, int | **down**: each share `⌊store × w / W⌋`, then the leftover goes one per element to the largest remainders, a whole tied group at a time, a tied group the leftover cannot cover staying Catalyst; the trade floors, and the part a spent trade does not use stays Catalyst | `CatalystStatus.converted` (split), through `CatalystStatus.traded` / `CatalystStatus.spent` (trade) | #1801 |
 | Repeat landing count (`repeat_landings_by`) | count, int | round half away from zero (`roundi`), floored at 0 | `SpellResolver._repeated_arrivals` | #1720 |
 | Retract haul, per debuff | stacks, int | `roundi` of the spot row, then largest-remainder split over parents by trail count (`Apportion`) | `RetractSpread._returns` | #1424 |
+| HP display (a node health bar's `current / max` numbers) | HP, int | **up** for both, then current clamped to max — a live node never reads 0, never more than full; display only, never fed back | `HealthBar.numbers_text` (`HitPoints.whole`) | #1876 |
 | Status row store | stacks, int | none — whole in, whole stored (a cap clamps to `⌊power_max⌋`); a fraction reaching it is a minting site's bug (debug `assert`) | `StatusHost._settle`, `StatusHost.tick_statuses` | ADR 0032, #1310 |
 
 ## Consequences worth knowing
