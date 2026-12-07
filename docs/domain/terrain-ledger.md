@@ -27,6 +27,7 @@ earlier reader added (a Catalyst conversion) books as `PRODUCED`.
 | diffusion | Heat that met Cold → Heat onto_opposite | `CombatWorld.diffuse_temperature` |
 | decay | decayed | `CombatWorld.decay_terrain` |
 | a degree drop's prime read | produced | `CombatWorld.prime_threshold_drops` |
+| a death's Catalyst conversion | produced; inside an attack, merged into the recording hit's `terrain_sums` | `CombatWorld._convert_removed` |
 | an unstaged terrain rider's `land_on` | `book_landing`, produced | `OutcomeApplier.land_one` (live only) |
 
 The gather's beat sum rides the beat's first head as `HitInstance.terrain_sums`

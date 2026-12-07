@@ -110,6 +110,20 @@ func test_a_replay_lands_the_authoritys_death_conversion_with_one_cue() -> void:
 	assert_eq(cues, [{_fire.id(): 3}], "one cue, on the live world, tinted by Heat")
 
 
+func test_a_replayed_death_conversion_books_its_terrain_once_on_the_live_world() -> void:
+	var n: SkillNode = await _alone()
+	var live := _slice(n, CombatWorld.live())
+	live.add_terrain(_fire, 2)
+	live.apply_status(_CATALYST, 3.0)
+	var outcome := _kill(n)
+	await _drain(outcome, _shadow)
+	var booked := TerrainBook.new()
+	CombatWorld.live().terrain_booked.connect(func(s: PackedInt32Array) -> void: booked.merge(s))
+	await _replay(outcome)
+	assert_eq(booked.at(TerrainBook.HEAT, TerrainBook.Field.PRODUCED), 3,
+			"the 3 Heat the death made book as produced, once")
+
+
 func test_a_replayed_death_past_t_leaves_the_corpse_primed_alike() -> void:
 	var n: SkillNode = await _alone()
 	var live := _slice(n, CombatWorld.live())

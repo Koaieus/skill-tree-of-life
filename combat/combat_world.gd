@@ -825,14 +825,19 @@ func _convert_removed(def: CatalystStatus, node: NodeCombat, store: int) -> void
 		Terrain.Axis.CHARGE:
 			batch.add_charge(node, n)
 	TerrainSettle.commit(batch)
+	var book := TerrainBook.new()
+	book.book_landing(t, c, node.terrain_t(), node.charge())
 	if not _shadow:
-		var book := TerrainBook.new()
-		book.book_landing(t, c, node.terrain_t(), node.charge())
 		book_terrain(book.sums)
 		real.announce_catalyst_converted(made)
 	if _recording != null:
 		_recording.row_ops.append([real, StatusInstance.HostKind.NODE, def, -float(out[1]), made])
 		_recording.terrain_ops.append([real, node.terrain_t() - t, node.charge() - c])
+		# The replay books the record's sums as the hit lands, the authority's
+		# own live replay included; a live recording beat booked above already.
+		if _shadow:
+			book.merge(_recording.terrain_sums)
+			_recording.terrain_sums = book.sums
 
 
 ## Writes [param transfers] onto their `from`'s tracked entry, re-pointed at

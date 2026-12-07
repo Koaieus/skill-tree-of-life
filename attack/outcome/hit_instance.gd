@@ -295,10 +295,12 @@ var staged: bool = false
 ## replay lands the same terrain without gathering.
 var terrain_ops: Array = []
 
-## Stage one's applied terrain amounts for this hit's beat, in
-## [TerrainBook] layout (per element: produced, effect, voided,
-## voided incoming, decayed, onto opposite); empty when nothing moved. On the
-## beat's first gathered head beside [member terrain_ops], never on a copy.
+## The terrain amounts this hit's record applies, in [TerrainBook] layout
+## (per element: produced, effect, voided, voided incoming, decayed, onto
+## opposite); empty when nothing moved. Stage one's beat sum on the beat's
+## first gathered head beside [member terrain_ops], never on a copy; a death's
+## Catalyst conversion on the flush's recording hit
+## ([method CombatWorld.track_hit]).
 ## Read-only telemetry ([TerrainLedger] counts it at
 ## [method OutcomeApplier.land_one] on the live world); never fed.
 var terrain_sums := PackedInt32Array()
