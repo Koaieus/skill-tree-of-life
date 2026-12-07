@@ -12,8 +12,10 @@ StatusOverlay, a sandbox tab's ReadoutMenu) makes no saved write from live
 state while it is part of the scene open for editing. It may still draw. The
 one spelling of that question is `Node.is_part_of_edited_scene()`; it is false
 inside live sandbox tabs, which must keep running. Show/hide belongs to
-`ReadoutGate` alone: hide is alpha 0, a readout never writes its own `visible`,
-and "nothing to show" is the gate's `set_has_content(false)`.
+`ReadoutGate`: hide is alpha 0 and "nothing to show" is the gate's
+`set_has_content(false)`, so HealthBar and ShotsPips never hide via `visible`;
+any `visible` write left (ShotsPips' one-time live show, StatusOverlay's
+content flag) sits behind the edited-scene question.
 
 **Why:** the editor stores whatever a tool script wrote into the `.tscn` on
 save: a `visible`, a gate's alpha, a duplicated fill StyleBox, an inline pip
