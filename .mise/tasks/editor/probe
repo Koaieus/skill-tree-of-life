@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+#MISE description="Run a probe script inside the real editor (Xvfb, scratch worktree): `mise run editor:probe -- <probe.gd> [--out <dir>] [--timeout <s>] [-- <probe args>]`"
+"""
+Prove an "in the editor…" acceptance line from the CLI.
+
+Cuts a detached scratch worktree from HEAD of the checkout it runs in (never
+opens the editor on a real checkout: an editor pass rewrites resources), seeds
+it with the `.worktreeinclude` files, copies `addons/zprobe/` and the probe in,
+imports headless, enables the probe plugin in the scratch `project.godot` only,
+and opens the editor under Xvfb with PROBE_JOB / PROBE_OUT / PROBE_ARGS.
+
+Writes to <out>: import.log, editor.log, whatever the probe saves (PNGs), and
+scenes.diff (`git diff -- '*.tscn'` of the scratch worktree). The scratch
+worktree is removed in every case. Exit 0 iff the editor exited 0, the log has
+`PROBE done`, and no `PROBE fail` / probe-raised SCRIPT ERROR appeared.
+
+Unique per invocation (timestamp + pid), so sibling worktrees can probe at
+once. Contract and usage: .claude/skills/editor-probe/SKILL.md.
+"""
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+TASK_ROOT = Path(__file__).resolve().parents[3]
+PLUGIN_CFG = "res://addons/zprobe/plugin.cfg"
+JOB_DIR = "addons/zprobe/job"
+# A SCRIPT ERROR counts against the probe only when its frames name the probe
+# or the plugin; the editor's own log noise never fails a run.
+ERROR_LOOKAHEAD = 12
+
+
+def usage(msg):
+    print(f"✗ {msg}\nusage: mise run editor:probe -- <probe.gd> [--out <dir>] "
+          f"[--timeout <s>] [-- <args for the probe>]")
+    sys.exit(2)
+
+
+def parse(argv):
+    probe, out, timeout, extra = None, None, 300.0, []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--":
+            extra = argv[i + 1:]
+            break
+        if a == "--out":
+            out = argv[i + 1]
+            i += 2
+        elif a == "--timeout":
+            timeout = float(argv[i + 1])
+            i += 2
+        elif probe is None:
+            probe = a
+            i += 1
+        else:
+            extra.append(a)
+            i += 1
+    if probe is None:
+        usage("no probe script given")
+    return probe, out, timeout, extra
+
+
+def git(*args, cwd, check=True):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True,
+                          text=True, check=check).stdout.strip()
+
+
+def resolve_probe(arg, src):
+    if arg.startswith("res://"):
+        arg = arg[len("res://"):]
+    for base in (Path(os.environ.get("PWD", os.getcwd())), Path.cwd(), src):
+        p = (base / arg).resolve()
+        if p.is_file():
+            return p
+    usage(f"probe not found: {arg}")
+
+
+def seed(src, wt):
+    """Copy the gitignored files a worktree needs (native/bin, import cache)."""
+    files = git("ls-files", "--others", "--ignored",
+                "--exclude-from=.worktreeinclude", cwd=src).splitlines()
+    for f in files:
+        dst = wt / f
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src / f, dst)
+    return len(files)
+
+
+def enable_plugin(wt):
+    proj = wt / "project.godot"
+    text = proj.read_text()
+    m = re.search(r'^enabled=PackedStringArray\((.*)\)$', text, re.M)
+    if m:
+        inner = m.group(1).strip()
+        entries = f'{inner}, "{PLUGIN_CFG}"' if inner else f'"{PLUGIN_CFG}"'
+        text = text[:m.start()] + f"enabled=PackedStringArray({entries})" + text[m.end():]
+    else:
+        text += f'\n[editor_plugins]\n\nenabled=PackedStringArray("{PLUGIN_CFG}")\n'
+    proj.write_text(text)
+
+
+def kill_group(proc):
+    if proc.poll() is None:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+            proc.wait(timeout=10)
+        except (ProcessLookupError, subprocess.TimeoutExpired):
+            pass
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    proc.wait()
+
+
+def run_logged(cmd, log_path, timeout, env=None, watch=None):
+    """Run cmd in its own process group, stream to log_path. Returns
+    (rc, verdict) where verdict is None, 'timeout' or a watch() reason."""
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            env=env, start_new_session=True, text=True,
+                            errors="replace")
+    state = {"why": None}
+
+    def pump():
+        with open(log_path, "w") as log:
+            recent = []
+            for line in proc.stdout:
+                log.write(line)
+                log.flush()
+                if watch and state["why"] is None:
+                    recent = (recent + [line])[-ERROR_LOOKAHEAD:]
+                    why = watch(line, recent)
+                    if why:
+                        state["why"] = why
+                        os.killpg(proc.pid, signal.SIGTERM)
+
+    t = threading.Thread(target=pump, daemon=True)
+    t.start()
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        state["why"] = state["why"] or f"timeout after {timeout:.0f}s"
+    finally:
+        kill_group(proc)
+        t.join(timeout=10)
+    return proc.returncode, state["why"]
+
+
+def make_watch(job_res):
+    seen = {"done": False}
+    # Godot names a frame `res://…` in an `at:` line or a backtrace entry.
+    ours = (job_res, "res://addons/zprobe/")
+
+    def watch(line, recent):
+        if line.startswith("PROBE done"):
+            seen["done"] = True
+        if line.startswith("PROBE fail"):
+            return line.strip()
+        if any(o in line for o in ours) and any(
+                r.lstrip().startswith("SCRIPT ERROR") for r in recent):
+            err = next(r for r in reversed(recent)
+                       if r.lstrip().startswith("SCRIPT ERROR"))
+            return f"probe raised {err.strip()}"
+        return None
+
+    return watch, seen
+
+
+def main():
+    probe_arg, out_arg, timeout, extra = parse(sys.argv[1:])
+    src = Path(git("rev-parse", "--show-toplevel", cwd=os.environ.get("PWD", os.getcwd())))
+    probe = resolve_probe(probe_arg, src)
+    stamp = f"{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
+    out = Path(out_arg).resolve() if out_arg else Path(
+        tempfile.mkdtemp(prefix=f"editor-probe-out-{stamp}-"))
+    out.mkdir(parents=True, exist_ok=True)
+    wt = Path(tempfile.mkdtemp(prefix=f"editor-probe-{stamp}-"))
+    head = git("rev-parse", "--short", "HEAD", cwd=src)
+    print(f"editor:probe {probe.name} @ {head} → {out}")
+
+    admin = None
+    rc = 1
+    t0 = time.monotonic()
+    try:
+        git("worktree", "add", "--detach", str(wt), "HEAD", cwd=src)
+        admin = Path(git("rev-parse", "--path-format=absolute", "--git-dir", cwd=wt))
+        n = seed(src, wt)
+        shutil.copytree(TASK_ROOT / "addons/zprobe", wt / "addons/zprobe",
+                        dirs_exist_ok=True)
+        (wt / JOB_DIR).mkdir(parents=True, exist_ok=True)
+        shutil.copy2(probe, wt / JOB_DIR / probe.name)
+        job_res = f"res://{JOB_DIR}/{probe.name}"
+        print(f"  scratch {wt} (detached, {n} seeded file(s))")
+
+        t1 = time.monotonic()
+        irc, why = run_logged(["godot", "--headless", "--import", "--path", str(wt)],
+                              out / "import.log", timeout)
+        print(f"  import  {time.monotonic() - t1:.0f}s rc={irc}")
+        if why:
+            print(f"✗ import: {why} — see {out / 'import.log'}")
+            return 1
+
+        enable_plugin(wt)
+        env = dict(os.environ, PROBE_JOB=job_res, PROBE_OUT=str(out),
+                   PROBE_ARGS="\n".join(extra))
+        watch, seen = make_watch(job_res)
+        t2 = time.monotonic()
+        erc, why = run_logged(
+            ["xvfb-run", "-a", "godot", "--editor", "--path", str(wt),
+             "--rendering-driver", "opengl3"],
+            out / "editor.log", timeout, env=env, watch=watch)
+        print(f"  editor  {time.monotonic() - t2:.0f}s rc={erc}")
+
+        diff = git("diff", "--", "*.tscn", cwd=wt, check=False)
+        (out / "scenes.diff").write_text(diff + ("\n" if diff else ""))
+        changed = git("diff", "--name-only", "--", "*.tscn", cwd=wt, check=False)
+        print(f"  scenes.diff: {len(changed.splitlines())} scene(s) changed")
+
+        for line in (out / "editor.log").read_text(errors="replace").splitlines():
+            if line.startswith("PROBE"):
+                print("  " + line[:200])
+        if why:
+            print(f"✗ {why}")
+        elif not seen["done"]:
+            print("✗ no `PROBE done` in the log")
+        elif erc != 0:
+            print(f"✗ editor exited {erc}")
+        else:
+            rc = 0
+            print(f"✓ probe done in {time.monotonic() - t0:.0f}s — {out}")
+        return rc
+    finally:
+        remove = subprocess.run(["git", "worktree", "remove", "--force", str(wt)],
+                                cwd=src, capture_output=True, text=True)
+        if remove.returncode != 0:
+            shutil.rmtree(wt, ignore_errors=True)
+            if admin is not None:
+                shutil.rmtree(admin, ignore_errors=True)
+        shutil.rmtree(wt, ignore_errors=True)
+
+
+def _as_exit(signum, _frame):
+    raise SystemExit(128 + signum)
+
+
+if __name__ == "__main__":
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, _as_exit)
+    sys.exit(main())
