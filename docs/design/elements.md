@@ -6,10 +6,10 @@ status: settling
 
 > The design set for **elements**, the second axis beside the aspects of
 > [aspect_matrix.md](aspect_matrix.md): what an element *is* and *is not*,
-> and the **target model** the #1716 drop builds. Nothing elemental exists in
-> code yet; what is built (hit resolution as it stands today) is in
-> [../domain/hit-resolution.md](../domain/hit-resolution.md) and the domain
-> docs it links. Owner calls are dated and quoted; a pass reading says so, and
+> and the **target model** the #1716 drop builds. What is built is in
+> [../domain/elements.md](../domain/elements.md) and
+> [../domain/hit-resolution.md](../domain/hit-resolution.md), with the domain
+> docs they link. Owner calls are dated and quoted; a pass reading says so, and
 > a reading a child issue carries without the owner's word is marked
 > *tentative*. A `Ready` child of #1716 cites the file and lines it builds
 > against; when the whole drop has landed this set is archived as one
@@ -48,6 +48,7 @@ Poison status, never a second one. Fuel left Fire and is **Catalyst**
 | [elements/hit-resolution.md](elements/hit-resolution.md) | The hit: damage and riders; landing resolution: two stages, generations, the resolver's build calls, dual reach, the whole hit | [0073](../adr/0073-a-hit-is-damage-one-rider-map-one-reach-entry-and-an-intake-row-has-a-use.md), [0074](../adr/0074-a-hit-lands-in-three-phases-cold-absorbs-reach-frozen-is-a-glass-ceiling.md), [0082](../adr/0082-a-hit-resolves-in-two-stages-terrain-gathers-the-target-set-then-payload-lands-per-target.md), [0083](../adr/0083-a-hit-lands-its-terrain-riders-first-then-primed-ness-and-power-are-read-from-the-result.md), [0086](../adr/0086-every-landing-is-a-whole-hit-a-go-off-shares-at-1-and-lands-on-its-own-node-too.md), [0092](../adr/0092-within-a-beat-all-damage-lands-before-any-aspect-rider-so-the-ice-reads-the-floater-and-a-depleted-node-takes-no-aspect-riders.md) | #1797, #1798, #1818 |
 | [elements/forge.md](elements/forge.md) | The forge: one intake row type, its uses, the slots, the cap and the trim | [0085](../adr/0085-the-forge-has-three-kinds-of-slot-and-a-spells-point-cap-grows-with-the-caster-nodes-degree.md), [0089](../adr/0089-the-loadout-hides-no-target-a-pip-shows-overclock-potential-and-a-target-too-low-for-it-trims-it.md) | #1809, #1810, #1811, #1814 |
 | [elements/casting.md](elements/casting.md) | Shape and ride: what an element does on a cast; Ice on a cast, the concentrate | [0084](../adr/0084-an-element-does-two-things-on-a-cast-shape-and-ride-and-a-shape-composes-with-the-nodes-go-off.md) | #1789, #1812, #1813 |
+| [elements/recoil.md](elements/recoil.md) | Recoil: the source node pays for the element it throws; what that risks; what is open (unit, rate, Charge, who pays, the ranged toggle, Flux) | — | — (design: #1847) |
 | [elements/open.md](elements/open.md) | What is still open, and the knobs | — | — |
 
 The hit's pipeline as built today, which this set changes, is ADR
@@ -92,4 +93,5 @@ that reaches, so the words are pinned here and in the matrix Glossary:
 | **Member** | A status of an element, whatever its role: Heat is a member of Fire, Frostbite of Ice; Catalyst is nobody's member; an Element Matrix row is a member row; a member keys its own facets (`heat_resistance`) (owner, 2026-11-05: *"member"*) | a facet (arrow / blade / spell) or a role |
 | **Catalyst** | inert, colourless aspect status (allocated nodes only) that becomes Heat, Cold or Charge 1:1 when those stacks land on its node (pro rata over them) or its node primes: the element analogue of Greed | fuel, a family member, a reach, a go-off |
 | **Volatile** | a word the owner floated for the states that go off, Burning and Shocked (owner, 2026-11-09: *"`volatile` is a better fit to describe Burning *and* Shocked"*) — not Frozen, which denies | a status |
+| **Recoil** | The terrain stacks an attack's own source node takes for the element it throws: Cold for Heat, Heat for Cold ([elements/recoil.md](elements/recoil.md)); Charge's is open (owner, 2026-12-11: *"Recoil is a good concept. We should adopt it in this design"*) | a hit, a rider, a go-off, damage to the caster |
 | **Fire / Heat / Burning** | The element (its count) / its terrain stack / Heat past T | three names for one thing |

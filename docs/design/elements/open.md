@@ -131,6 +131,12 @@ status: settling
   (f) **Charge** collided with explosive's `charge` tag and `vertex_charges`:
   resolved — the retag to `catalyst` landed with #1801 and the blade's
   `vertex_charges` went with #1802.
+- **Recoil's forks** (owner adopted the concept, 2026-12-11; every mechanic
+  under it is open): the unit and the rate, whether the innate element pays,
+  Charge as buildup or capacitor, who pays for a cast and within a volley, a
+  ranged element toggle, and Flux in three sizes — all in
+  [recoil.md](recoil.md) § Open. It is the candidate answer to #1847's
+  questions 1 and 3.
 - **Knobs** ([terrain.md](terrain.md) § The threshold model, [go-offs.md](go-offs.md) § The trigger and what a go-off pays): T = 2 × degree, k, the hop ladder's
   L² × T, the disc's A and B, the decay rates — tuned with
   #1733.

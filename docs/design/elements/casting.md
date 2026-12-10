@@ -58,7 +58,8 @@ by its element's count.
 
 **One budget per element, shared by shape and ride** (owner, 2026-11-11
 18:26: *"yeah and for spell the budget shared between reach and riders (fire
-reach, Heat riders)"*). The ride's only cost is its element count, so for a
+reach, Heat riders)"*). The ride's only cap is its element count (its price is recoil,
+[recoil.md](recoil.md)), so for a
 spell one element's count is a single budget that the shape (reach) and the
 ride (riders) both draw on: a Fire shape and Heat riders together never
 exceed the Fire count. This confirms the amendment above, that neither counts
