@@ -6,6 +6,7 @@ status: settling
 
 > Part of the elements design set; hub and file map: [../elements.md](../elements.md).
 > A target model, not built: what is built is in `docs/domain/`. Owner calls are dated and quoted; a pass reading says so.
+> The settled calls (the concept, the word, Charge as buildup, no recoil for a swing) are ADR [0102](../../adr/0102-an-elemental-attacks-source-node-takes-recoil-the-opposite-temperature-stack-and-charge-for-charge-with-no-cast-venting-it.md).
 
 ## Recoil (owner, 2026-12-11)
 
