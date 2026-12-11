@@ -96,7 +96,11 @@ is hit arcs to every neighbour, voids 1 and moves 1 to each neighbour it
 reaches ([go-offs.md](go-offs.md) § The trigger and what a go-off pays;
 [terrain.md](terrain.md) "An arc moves its Charge"). So one go-off takes 1 off
 the map and spreads the rest over the source's neighbours, mostly your own
-nodes, where decay then works on 1 + D nodes instead of one.
+nodes, where decay then works on 1 + D nodes instead of one. How much a go-off
+voids is still a knob (owner, 2026-12-11: *"The exact mechanics for how much
+is voided at a go-off is still up for tweaking but we got *some* designs for
+it now that are at least somewhat decent"*), so buildup's brake is tuned
+there and in the decay rates, not in recoil.
 
 ## What follows (pass readings, 2026-12-11, none the owner's)
 
