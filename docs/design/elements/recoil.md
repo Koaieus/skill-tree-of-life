@@ -125,6 +125,15 @@ there and in the decay rates, not in recoil.
   node's primed state ([forge.md](forge.md)), so a cast from that node chooses
   the vertex: Ice for Burning, Fire for the Frozen one-shot, Lightning for
   Shocked.
+- **A blade swing pays no recoil.** A swing never writes to its source (ADR
+  [0098](../../adr/0098-a-go-offs-cost-and-effect-are-separate-every-primed-party-voids-its-own-solo-bill-and-each-reached-node-gets-1-a-blade-copy-is-billed-like-a-node-at-the-hit-node.md)),
+  and the owner holds it as a standing law for every mechanic (2026-12-11):
+  *"Melee *copies* nodes which then swing but these don't mutate state through
+  spooky action back to their originals. many, MANY such options (for
+  phantom/blade nodes affecting their originals in a proposed mechanic by an
+  agent) arose in design sessions, i shot down all of them because if you let
+  one in, it opens the gate"*. The one link is forward: the source's state
+  copied onto the vertex (the bullet above).
 - **Recoil is not a hit** (tentative): like a generator's mint
   ([counts.md](counts.md) § Acquisition) it writes terrain and sets nothing
   off, whatever band the write crosses.
