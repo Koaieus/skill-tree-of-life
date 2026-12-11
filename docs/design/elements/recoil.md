@@ -6,7 +6,7 @@ status: settling
 
 > Part of the elements design set; hub and file map: [../elements.md](../elements.md).
 > A target model, not built: what is built is in `docs/domain/`. Owner calls are dated and quoted; a pass reading says so.
-> The settled calls (the concept, the word, Charge as buildup, no recoil for a swing) are ADR [0102](../../adr/0102-an-elemental-attacks-source-node-takes-recoil-the-opposite-temperature-stack-and-charge-for-charge-with-no-cast-venting-it.md).
+> The settled calls (the concept for a cast, the word, Charge as buildup) are ADR [0102](../../adr/0102-a-casts-source-node-takes-recoil-the-opposite-temperature-stack-and-charge-for-charge-with-no-cast-venting-it.md).
 
 ## Recoil (owner, 2026-12-11)
 
@@ -126,7 +126,7 @@ there and in the decay rates, not in recoil.
   node's primed state ([forge.md](forge.md)), so a cast from that node chooses
   the vertex: Ice for Burning, Fire for the Frozen one-shot, Lightning for
   Shocked.
-- **A blade swing pays no recoil.** A swing never writes to its source (ADR
+- **Nothing reaches a blade's source through its copy.** A swing never writes to its source (ADR
   [0098](../../adr/0098-a-go-offs-cost-and-effect-are-separate-every-primed-party-voids-its-own-solo-bill-and-each-reached-node-gets-1-a-blade-copy-is-billed-like-a-node-at-the-hit-node.md)),
   and the owner holds it as a standing law for every mechanic (2026-12-11):
   *"Melee *copies* nodes which then swing but these don't mutate state through
@@ -134,7 +134,8 @@ there and in the decay rates, not in recoil.
   phantom/blade nodes affecting their originals in a proposed mechanic by an
   agent) arose in design sessions, i shot down all of them because if you let
   one in, it opens the gate"*. The one link is forward: the source's state
-  copied onto the vertex (the bullet above).
+  copied onto the vertex (the bullet above). What melee pays for an element,
+  if anything, is open (§ Open, "The unit").
 - **Recoil is not a hit** (tentative): like a generator's mint
   ([counts.md](counts.md) § Acquisition) it writes terrain and sets nothing
   off, whatever band the write crosses.
@@ -149,11 +150,15 @@ Nothing below is decided.
   Owner's lean, 2026-12-11, for the points loaded, through one authored
   field: *"Leaning 2. Would need just 1 field per spell unless we want to spec
   each element specifically"*; and on what the price should track, for every
-  attack mode: *"how do we cost the forge? Or elements on arrows? … Should
+  attack mode: *"how do we cost the forge? Or elements on arrows? Or ..
+  whatever for melee we might think of. Should
   likely scale with the total effectiveness of your investment. If the payoff
   is on-hit then many-hits spells should cost more or get less for the same
   input i guess"*. Whether that field is an amount (what the spell itself
-  requires) or a rate on the loaded points is not picked.
+  requires) or a rate on the loaded points is not picked. Pass option for
+  "get less": the cost stays flat (one point is one unit of bill, on a spell
+  and on an arrow) and what a point buys is authored per attack, the int:int
+  intake ratio spells already carry (ADR 0060), thin for a many-hit spell.
 - **The rate.** Counts are meant to reach 20–50 while T stays 2 × degree
   ([counts.md](counts.md) § The count is supply), so a fixed 1:1 primes any
   source late; an int:int rate (ADR 0060) per spell or ammo type is the
@@ -218,10 +223,14 @@ Nothing below is decided.
   fire cast being recoil-free at high Fire Element, is that good or bad or
   like, would maybe still need to offer a way to still get the recoil else
   venting becomes impossible. Or maybe that's the risk of being very Fire
-  attuned..?"*. Pass options, none picked: the points a cast loads are billed
-  and the points held back relieve (per cast, no counter); or the allowance
-  forgives only recoil that moves the node away from zero, so a vent is never
-  blocked and never spends it.
+  attuned..?"*, which the owner then answered: *"It is only free if you decide
+  to spend your points on it, nobody's forcing you"*. So the budget is spent
+  by choice per cast and a caster vents by holding it back. Open under the
+  sketch (pass): is the count still a cap on one cast's load? Budget only, so
+  any build loads any element and the node pays what the budget does not
+  (the 0 Fire case above; the bound is then the node's cap or nothing), or
+  budget and cap, where 0 Fire loads no Fire and only a spell elemental by
+  nature bills it.
 
   Earlier calls nearby: #1248 (owner, 2026-10-01, *"I think C"*: mint on
   reload, picked over a per-turn refill pool and over charges held on the

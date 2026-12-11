@@ -1,6 +1,6 @@
 ---
 id: 0102
-title: An elemental attack's source node takes recoil — the opposite temperature stack for Heat and Cold, and Charge for Charge, which no cast vents
+title: A cast's source node takes recoil for the element it throws — the opposite temperature stack for Heat and Cold, and Charge for Charge, which no cast vents
 status: accepted
 date: 2026-12-11
 deciders: owner
@@ -11,7 +11,7 @@ sources: ["#1847", "docs/design/elements/recoil.md", "docs/design/elements/terra
 tags: [elements, recoil, terrain, spells, balance]
 ---
 
-# ADR 0102 — An elemental attack's source node takes recoil: the opposite temperature stack, and Charge for Charge
+# ADR 0102 — A cast's source node takes recoil: the opposite temperature stack, and Charge for Charge
 
 ## Context
 Every element budget capped and consumed nothing, so loading an element onto an attack was free (#1847: *"its free so i slap it on anyway"*). Heat and Cold are one signed temperature per node; Charge is a separate stack with no negative. A price paid on the attacker's own terrain had to say what each element leaves behind, and Charge had no obvious opposite.
@@ -24,18 +24,16 @@ Every element budget capped and consumed nothing, so loading an element onto an 
 - **A swing never writes to its source** (ADR 0098).
 
 ## Decision
-1. **The source node of an elemental attack takes terrain stacks for the element it throws, called recoil.** Owner, 2026-12-11: *"Casting a spell that requires heat, draws it from the caster by adding equal count of Cold stacks. Or vice versa for cold requirements adding heat."*; *"Recoil is a good concept. We should adopt it in this design"*; on the word, after weighing a balance or symmetry word: *"Keeping Recoil sounds good"*.
+1. **The source node of a cast takes terrain stacks for the element it throws, called recoil.** Owner, 2026-12-11: *"Casting a spell that requires heat, draws it from the caster by adding equal count of Cold stacks. Or vice versa for cold requirements adding heat."*; *"Recoil is a good concept. We should adopt it in this design"*; on the word, after weighing a balance or symmetry word: *"Keeping Recoil sounds good"*.
 2. **Temperature recoils as its opposite, one write on the signed number:** a Heat cast lowers its source's temperature, a Cold cast raises it.
 3. **Charge recoils as Charge, and no cast removes it.** Owner, 2026-12-11: *"While casting lightning always pressures yourself, it just builds up."*; *"You want to keep casting lightning? At your own risk..."*. It leaves by decay and by going off.
-4. **A blade swing pays no recoil.** Owner, 2026-12-11: *"Melee *copies* nodes which then swing but these don't mutate state through spooky action back to their originals."*
 
-This fixes the direction of the write, not its size.
+This fixes the direction of the write for a cast, not its size, and not what an arrow or a blade swing pays. Whatever those pay, nothing reaches a blade's source through its copy (ADR 0098; owner, 2026-12-11: *"Melee *copies* nodes which then swing but these don't mutate state through spooky action back to their originals."*).
 
 ## Consequences
 - Fire then Ice from one node nets to zero, and casting the element a node already holds removes it: temperature has a vent, and a self-primed node is the price.
 - Lightning has no vent by casting. A caster's remedies are other casters, time, and taking the arc; an enemy's Charge on your node is only a liability.
 - The primed state does the punishing (Frozen, Burning, Shocked on your own node), so no separate penalty rule exists.
-- Melee's only link to its source is forward, the source's state copied onto the vertex.
 
 ## Alternatives considered
 ### Charge as a capacitor (a cast spends Charge the node already holds) — most likely to be revived
