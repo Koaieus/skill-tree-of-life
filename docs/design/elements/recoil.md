@@ -135,7 +135,7 @@ Nothing below is decided.
   element question: the split itself drains the nearest leaves first (owner,
   2026-12-11: *"also kinda annoying that your closest nodes run out fastest
   now that i think about it, makes targeting order punish player if they
-  pick deep/far targets last"*); it has no issue yet.
+  pick deep/far targets last"*); that is #1887.
 - **A ranged element toggle.** Owner, 2026-12-11: *"what if they get a toggle
   too for picking an element just like spells can at the "forge""*. It meets
   the one-type-per-element bins and "an aspect subtype *or* an element, never
