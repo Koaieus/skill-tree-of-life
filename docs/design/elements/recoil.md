@@ -23,8 +23,8 @@ Heat and Cold are one signed `t` ([terrain.md](terrain.md) § Temperature), so
 element. It is the owner's lean of 2026-11-22 on #1847 from the other side:
 *"if a spell applies heat (thematically, or literally, ideally both), it is
 drawn from the caster node"*, *"a seesaw from hot to cold could be the
-result"*. Charge has no negative, so what its recoil is stays open between
-two readings (§ Open, "Charge: buildup or capacitor").
+result"*. Charge has no negative, so its recoil is more Charge (§ Charge
+builds up).
 
 **A firing leaf would pay the same way** (owner's lean, 2026-12-11, not a
 call: *"I think it might fit the vibe for ranged: if your leaf nodes launch
@@ -66,12 +66,46 @@ cost something, since the primed state is the cost. Whether recoil stops at
 the cap k × T or runs into the overflow ([counts.md](counts.md)) is
 undecided.
 
+## Charge builds up (owner, 2026-12-11)
+
+**A Lightning cast adds Charge to its source, and no cast removes it.** Owner,
+2026-12-11: *"Under B, Fire and Cold casts pose a limited danger to your own
+nodes. Manageable. If you alternate casts, you can stay about even. While
+casting lightning always pressures yourself, it just builds up. It's the
+chaotic one that guarantees hits when Shocked spreads, whereas Burning AoE
+blasts have no such guarantees. And each go-off reduces the total amount on
+the map anyway"*; *"You want to keep casting lightning? At your own risk..."*
+("B" was the buildup reading: every stack thrown leaves its opposite behind,
+and Charge is its own.)
+
+Picked over two others, in the owner's words the same night. A **capacitor**
+(a cast spends Charge the node already holds): *"The problem of A is
+imbalance in Charge creation for your own nodes: only consumption"*; *"Problem of
+B is then: no consumption, only creation. Might be the lesser problem of the
+two"*. A **mirror at zero** (the cast spends the node's Charge first and the
+shortfall is left as new Charge, N − n when N ≥ n, else n − N): *"So you walk
+in a store, buy something worth 100€, by paying one 20€ note and then get 80€
+cash back from the cashier?"*; and signed Charge, which that reading invites:
+*"then we need to regulate polarity for all sources which also kinda finnicky
+and would likely complicate things not in a fun way"*.
+
+What takes the Charge off again (pass reading of the set, not new): decay, 1
+per charged node per world turn below the first band
+([terrain.md](terrain.md) § Cooling), and the go-off. A Shocked source that
+is hit arcs to every neighbour, voids 1 and moves 1 to each neighbour it
+reaches ([go-offs.md](go-offs.md) § The trigger and what a go-off pays;
+[terrain.md](terrain.md) "An arc moves its Charge"). So one go-off takes 1 off
+the map and spreads the rest over the source's neighbours, mostly your own
+nodes, where decay then works on 1 + D nodes instead of one.
+
 ## What follows (pass readings, 2026-12-11, none the owner's)
 
-- **A seesaw, and a vent.** Fire then Ice from one node nets to zero. Casting
-  the element a node already holds removes it: a hub an enemy froze thaws
-  when it casts Ice, a Burning one cools when it casts Fire. Charge under
-  "leaves Charge" has no such vent; it leaves by an arc or by decay.
+- **A seesaw, and a vent, for temperature only.** Fire then Ice from one node
+  nets to zero. Casting the element a node already holds removes it: a hub an
+  enemy froze thaws when it casts Ice, a Burning one cools when it casts
+  Fire. Charge has no such vent (§ Charge builds up), so what a Lightning
+  caster can do about it is spread its casts over several casters (§ Open,
+  "Who pays for a cast"), wait, or take the arc.
 - **Hot ground is stored Fire.** A generator keystone's Heat (#1787) is what
   the next Fire cast from it draws, and an enemy's Cold on your node spends
   your Fire.
@@ -94,14 +128,11 @@ Nothing below is decided.
 - **The word.** Owner, 2026-12-11, after adopting it: *"Tho is recoil the
   perfect word? It's more of a physical/chemical balance or symmetry"*. So
   the concept stands and its name is provisional. "Recoil" reads as a kick,
-  a penalty, which the vent (§ What follows) contradicts. Two physical
-  pictures fit, identical for Heat and Cold and different for Charge, so the
-  word half-picks Charge's reading (pass reading): **conservation** (a fixed
-  amount moves from the source to the target; the owner's own verb is
-  *"draws"*, and Charge is the capacitor) or **pair creation** (every stack
-  thrown leaves its opposite behind; the owner's *"its own antiparticle"*,
-  and Charge is the buildup). Candidates: Draw, Exchange, Counterpart,
-  Reaction, or Recoil kept.
+  a penalty, which temperature's vent (§ What follows) contradicts and
+  Charge's buildup fits. With Charge settled as buildup the picture is pair
+  creation (every stack thrown leaves its opposite behind; the owner's *"its
+  own antiparticle"*), so "Draw" no longer covers Charge (pass reading).
+  Candidates: Counterpart, Exchange, Reaction, or Recoil kept.
 
 - **The unit.** "Equal count" of points loaded (known at the forge) or of
   stacks landed (a ride lands at every landing, and a shaped ride over its
@@ -112,13 +143,6 @@ Nothing below is decided.
   house shape.
 - **The innate element.** Does a spell's authored element pay recoil, or only
   what the forge adds on top?
-- **Charge: buildup or capacitor.** Two competitors, both the owner's
-  (2026-12-11: *"leaves charge when charge is required"*, then *"Charge
-  capacitor also noteworthy competitor"*). Buildup: the source gains Charge,
-  nothing blocks the next cast, and there is no vent. Capacitor: the cast
-  draws Charge the node already holds, so a Shocked source vents by casting
-  as a hot one does, and what a cast from an uncharged node does (refused,
-  free, or falls back to buildup) needs an answer.
 - **Catalyst on the source.** Does recoil landing on a node holding Catalyst
   convert its store ([terrain.md](terrain.md) § Catalyst)?
 - **Who pays for a cast.** A non-aimed cast picks its strongest caster
