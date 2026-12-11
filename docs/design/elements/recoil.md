@@ -145,6 +145,14 @@ Nothing below is decided.
 - **The unit.** "Equal count" of points loaded (known at the forge) or of
   stacks landed (a ride lands at every landing, and a shaped ride over its
   whole disc)? And does a shape point pay, or the ride alone?
+  Owner's lean, 2026-12-11, for the points loaded, through one authored
+  field: *"Leaning 2. Would need just 1 field per spell unless we want to spec
+  each element specifically"*; and on what the price should track, for every
+  attack mode: *"how do we cost the forge? Or elements on arrows? … Should
+  likely scale with the total effectiveness of your investment. If the payoff
+  is on-hit then many-hits spells should cost more or get less for the same
+  input i guess"*. Whether that field is an amount (what the spell itself
+  requires) or a rate on the loaded points is not picked.
 - **The rate.** Counts are meant to reach 20–50 while T stays 2 × degree
   ([counts.md](counts.md) § The count is supply), so a fixed 1:1 primes any
   source late; an int:int rate (ADR 0060) per spell or ammo type is the
@@ -195,6 +203,24 @@ Nothing below is decided.
     bump, a gauge per element and an AI habit, and it must clear the bar
     #1375 sets for mana's successor (ADR 0045). The house shape for a banked
     supply is the quiver bin: mint = count, cap = a multiple of the mint.
+
+  **The count as relief** (owner's sketch, 2026-12-11, a consideration, not
+  a call): *"what if you have 0, 1..3, 4..5, or 10 Fire Element … If you have
+  0, you can't bring much to the table. You'd need to.. pay with your nodes'
+  terrain state in full. If you got 1 or 2 you might feel some relief. Maybe
+  at 5 (or like "at max") you can reliably cast Fire loaded spells with no
+  lasting effects on your side of the board"*; as a per-turn budget: *"what's
+  the budget like if i have 5 fire element? 5 to spend per turn? Then of the 2
+  (default AP cap) spells i could cast say i spend 5 on the first, no cost.
+  2nd spell: no budget, pay with your terrain"*. That is the allowance size
+  above, read from the count. Its open edge is the vent: *"this hypothetical
+  fire cast being recoil-free at high Fire Element, is that good or bad or
+  like, would maybe still need to offer a way to still get the recoil else
+  venting becomes impossible. Or maybe that's the risk of being very Fire
+  attuned..?"*. Pass options, none picked: the points a cast loads are billed
+  and the points held back relieve (per cast, no counter); or the allowance
+  forgives only recoil that moves the node away from zero, so a vent is never
+  blocked and never spends it.
 
   Earlier calls nearby: #1248 (owner, 2026-10-01, *"I think C"*: mint on
   reload, picked over a per-turn refill pool and over charges held on the

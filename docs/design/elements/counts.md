@@ -88,6 +88,15 @@ map-found modifiers, or stolen mods from slain enemies"*. Every rate that
 reads a count is therefore an int:int affinity (ADR 0060), never "one count,
 one hop".
 
+**A smaller scale is being considered** (owner, 2026-12-11, a sketch, not a
+call): *"I'm considering 0..5 with 5 as soft cap (rarely more? Special
+keystone or CoreClass?) might be most fitting"*; *"Rough picture sketch. But
+haven't come to decking out the inner skill tree much w.r.t element stat
+modifiers sitting on nodes beween aspect-zones/areas a bit like a prismatic
+glue"*. Against T = 2 × degree a 0–5 count needs no rate to keep recoil in
+range ([recoil.md](recoil.md) § Open, "The rate"); the 20–50 above stands
+until this is called.
+
 ## Acquisition (owner, 2026-11-09)
 
 **v1 sources are the aspect sources.** An element count *"is the same
