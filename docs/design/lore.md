@@ -206,6 +206,33 @@ Gaia is **Eros** — the binding force that pairs things up. Connection as a
 first principle, older than the Titans, is exactly the Lord of Edge's
 seat in graph theology.
 
+### The elements, if they are ever personified
+
+Owner, 2026-12-11, ideas, not calls: *"If we ever personify Elements into
+being represented by some deity/titan character how about"*:
+
+- **Lightning**: *"overstimulated. Static hairs, static everything, highly
+  caffeinated and amphetamined or like on all uppers imaginable, maximum
+  tweaker but extremely sharp and witty, no delay in a comeback, travels at
+  c"*.
+- **Cold**: *"paradoxically energetic and upbeat, friendly, bit weird at
+  times. Colourful and cheery always, almost like a raver hippie, even if she
+  needs to stab you to death because "no worries! The murder weapon will melt
+  away in no time! 😘""*.
+- **Heat**: *"paradoxically cool. Looks like it could be a twin sister of
+  Cold. But with sunglasses 😎 because staying chill in all this heat. Maybe
+  personality might be slightly.. explosive?"*.
+
+*"Potential plot twist: heat and cold, ever saw them in the same room? Maybe
+they're one singular (bit schizo) entity"*.
+
+Agent note (not an owner call): the twist is already the mechanic. Heat and
+Cold are one signed number per node
+([elements/terrain.md](elements/terrain.md) § Temperature), never both at
+once, and a cast of one leaves the other behind on its source
+([elements/recoil.md](elements/recoil.md)). Lightning has no opposite and its
+recoil is more of itself, which fits a character with no twin and no brake.
+
 ---
 
 ## The Field — How a Level is Structured
