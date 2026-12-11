@@ -14,8 +14,12 @@ status: settling
 adding equal count of Cold stacks. Or vice versa for cold requirements adding
 heat. Charge has no opposite element so I guess charge is its own antiparticle
 and leaves charge when charge is required"*. The stacks an attack's own source
-node takes are its **recoil** (the pass's word; owner, 2026-12-11: *"Recoil is
-a good concept. We should adopt it in this design"*).
+node takes are its **recoil** (owner, 2026-12-11: *"Recoil is a good concept.
+We should adopt it in this design"*). The word was weighed against a balance
+or symmetry word (*"It's more of a physical/chemical balance or symmetry"*)
+and kept once Charge settled as buildup (owner, 2026-12-11: *"Keeping Recoil
+sounds good"*): for Lightning it is plain pressure on yourself, and for
+temperature it is a kick you can aim (§ What follows).
 
 Heat and Cold are one signed `t` ([terrain.md](terrain.md) § Temperature), so
 "adds Cold" and "draws Heat" are one write: a Heat cast lowers its source's
@@ -128,15 +132,6 @@ there and in the decay rates, not in recoil.
 ## Open
 
 Nothing below is decided.
-
-- **The word.** Owner, 2026-12-11, after adopting it: *"Tho is recoil the
-  perfect word? It's more of a physical/chemical balance or symmetry"*. So
-  the concept stands and its name is provisional. "Recoil" reads as a kick,
-  a penalty, which temperature's vent (§ What follows) contradicts and
-  Charge's buildup fits. With Charge settled as buildup the picture is pair
-  creation (every stack thrown leaves its opposite behind; the owner's *"its
-  own antiparticle"*), so "Draw" no longer covers Charge (pass reading).
-  Candidates: Counterpart, Exchange, Reaction, or Recoil kept.
 
 - **The unit.** "Equal count" of points loaded (known at the forge) or of
   stacks landed (a ride lands at every landing, and a shaped ride over its
