@@ -91,6 +91,18 @@ undecided.
 
 Nothing below is decided.
 
+- **The word.** Owner, 2026-12-11, after adopting it: *"Tho is recoil the
+  perfect word? It's more of a physical/chemical balance or symmetry"*. So
+  the concept stands and its name is provisional. "Recoil" reads as a kick,
+  a penalty, which the vent (§ What follows) contradicts. Two physical
+  pictures fit, identical for Heat and Cold and different for Charge, so the
+  word half-picks Charge's reading (pass reading): **conservation** (a fixed
+  amount moves from the source to the target; the owner's own verb is
+  *"draws"*, and Charge is the capacitor) or **pair creation** (every stack
+  thrown leaves its opposite behind; the owner's *"its own antiparticle"*,
+  and Charge is the buildup). Candidates: Draw, Exchange, Counterpart,
+  Reaction, or Recoil kept.
+
 - **The unit.** "Equal count" of points loaded (known at the forge) or of
   stacks landed (a ride lands at every landing, and a shaped ride over its
   whole disc)? And does a shape point pay, or the ride alone?
