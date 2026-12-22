@@ -49,6 +49,7 @@ Poison status, never a second one. Fuel left Fire and is **Catalyst**
 | [elements/forge.md](elements/forge.md) | The forge: one intake row type, its uses, the slots, the cap and the trim | [0085](../adr/0085-the-forge-has-three-kinds-of-slot-and-a-spells-point-cap-grows-with-the-caster-nodes-degree.md), [0089](../adr/0089-the-loadout-hides-no-target-a-pip-shows-overclock-potential-and-a-target-too-low-for-it-trims-it.md) | #1809, #1810, #1811, #1814 |
 | [elements/casting.md](elements/casting.md) | Shape and ride: what an element does on a cast; Ice on a cast, the concentrate | [0084](../adr/0084-an-element-does-two-things-on-a-cast-shape-and-ride-and-a-shape-composes-with-the-nodes-go-off.md) | #1789, #1812, #1813 |
 | [elements/recoil.md](elements/recoil.md) | Recoil: the source node pays for the element it throws; what that risks; Charge builds up; what is open (unit, rate, who pays, the ranged toggle, Flux) | [0102](../adr/0102-a-casts-source-node-takes-recoil-the-opposite-temperature-stack-and-charge-for-charge-with-no-cast-venting-it.md) | — (design: #1847) |
+| [elements/pool.md](elements/pool.md) | The pool: an element count is an income, banked and spent at the strike; recoil shelved; ranged spends at the shot; siphon; what is open (the unit a volley pays in, a spell's built-in element, where siphon shows up, what a swing pays) | — | — (design: #1847) |
 | [elements/open.md](elements/open.md) | What is still open, and the knobs | — | — |
 
 The hit's pipeline as built today, which this set changes, is ADR
