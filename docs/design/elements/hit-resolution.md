@@ -38,7 +38,7 @@ anything new is a number that lands (payload); where it lands is the node's.
 
 **Which element statuses ride.** Every counted role — terrain stack, Catalyst,
 mover — can be a rider row (a goo arrow plants Catalyst, an ice spell plants
-Cold on the chokepoint, a hot arrow plants Heat); a state never rides, it has
+Cold on the chokepoint, an arrow in a volley that carries Heat plants Heat); a state never rides, it has
 no count. The quote that settled the rule, owner, 2026-11-04:
 *"if fuel is to be a fire status.. and option 2
 says `fire:heat` at exactly one then how could a fuel-planting arrow exist? it

@@ -132,9 +132,9 @@ just a regularly hitting arrow with catalyst rider. It plants catalyst
 stack(s). Not much different from a poison arrow."*). Two orders of landing: Heat hits
 sustain, each landing adding its own stacks; Catalyst-then-Heat makes the
 first Heat landing a big one (3 Catalyst plus 1 Heat on a leaf, T 2, is
-Burning at once with excess 2). How a volley plants Heat (several Heat arrows a
-point, or stacks riding every arrow) is open ([pool.md](pool.md) § Ranged
-spends at the shot, by the volley). No node holds Catalyst at a go-off that
+Burning at once with excess 2). A volley plants Heat as stacks riding every
+arrow ([pool.md](pool.md) § Ranged spends at the shot, by the volley), after
+the goo arrows that fire first. No node holds Catalyst at a go-off that
 matters: it converts at landing (a tied leftover stays inert), so no
 world-tick fuse exists.
 

@@ -131,28 +131,30 @@ the elements so far:
   goes to 0 and is popped, total 10. At 8 Curse is popped, then Greed 5 goes
   to 3, total 8. The shape and the ride are never trimmed by it.
 
-- **An arrow's element is paid at the shot** (owner, 2026-12-22;
-  [pool.md](pool.md) § Ranged spends at the shot): a reload mints no element
-  arrows. Reach is one setting on the volley; how a volley plants stacks is
-  open ([pool.md](pool.md) § Ranged spends at the shot, by the volley).
-  **No cap on elements per volley** (owner, 2026-11-09, picked over one
-  element per volley): Fire, Cold and Charge may share one; Heat × Cold
-  netting on the node is the only price of mixing. Sequencing within a
-  volley is one way to combine them, the owner's suggested use (2026-11-09): *"launch
+- **An arrow's element is the volley's, paid at the shot** (owner,
+  2026-12-22; [pool.md](pool.md) § Ranged spends at the shot, by the
+  volley): no arrow is an element's and a reload mints none. A volley has a
+  reach and a stack element, one setting each, and the stacks ride every
+  arrow, so an arrow carries its aspect and the volley's element together.
+  **One stack element a volley**, as a cast's ride holds one. Sequencing
+  within a volley still combines Catalyst with the element, the owner's
+  suggested use (2026-11-09): *"launch
   Catalyst shots first, then elemental, causing your e.g. fire arrows to
   generate a lot more Heat which can then be exploited by your next arrows"*
   — *"catalyst + fire would be needed to AoE spread your status arrows,
   catalyst + charge for hops-spreading, catalyst + ice to freeze the target
-  and hope one of the many next arrows in the volley crits it"*. A spell
+  and hope one of the many next arrows in the volley crits it"*. The goo
+  arrows fire first, and every arrow after them plants the volley's stacks
+  on the Catalyst they laid. A spell
   keeps its aspect rows and, separately, its one element; a blade its addons
   and an element addon (below).
 - **A blade's element is an addon per element** (owner, 2026-11-09: *"an
   addon per element"*): Heat, Cold and Charge addons beside Clamp, each
   vertex carrying an *authored* innate load, never a count-scaled one
   ([counts.md](counts.md) § The count is supply). Each addon placed on a swing is paid 1 point from its
-  element's pool, and the swing has a reach of its own ([pool.md](pool.md) § A
-  swing: reach on the swing, stacks as addons). An addon has no int:int rate seam today; whether one is
-  wanted is a spec-time call. The addon grants the rider and
+  element's pool beside its blade-size cost, and the swing has a reach of its own ([pool.md](pool.md) § A
+  swing: reach on the swing, stacks as addons). Its load stays authored: no
+  rate turns points into a bigger load. The addon grants the rider and
   nothing else — the owner asked *"what stats? e.g. +1 fire_element sounds
   *too strong*"*, and the answer from [counts.md](counts.md) § The count is supply is none: the count
   is the only element stat and supply never rides an addon.

@@ -5,7 +5,8 @@ status: settling
 # Elements — the pool: an element is an income you bank and spend
 
 > Part of the elements design set; hub and file map: [../elements.md](../elements.md).
-> A target model, not built: what is built is in `docs/domain/`. Owner calls are dated and quoted; a pass reading says so.
+> A target model, not built: what is built is in `docs/domain/`. Owner calls are dated and quoted; a pass reading or a pass pick says so, and a pass pick is tentative.
+> The income, the free built-in element and the shelving of recoil are recorded in ADR [0103](../../adr/0103-an-element-count-is-an-income-into-a-banked-pool-spent-at-the-strike-the-only-price-of-a-thrown-element-and-recoil-is-shelved.md).
 
 ## An element count is an income (owner, 2026-12-22)
 
@@ -48,11 +49,24 @@ The pass's table, which the owner agreed to on 2026-12-22:
   1-point shape, which spends it until the next turn start, or holds for the
   3; 3 in one element buys the 3-point shape every turn or holds a turn for
   the 6.
-- **The pool has a cap** (a pass pick inside the analysis the owner agreed
-  to; the value is a knob): flat, the top rung of the ladder (10), so every
-  count reaches every rung by waiting and none hoards past it. The owner on
-  banked element stock, said of element arrows in a quiver: *"storing 1000
-  heat arrows sounds like bad juju"*.
+- **The pool has a cap of its own, and the count is not it.** Owner,
+  2026-12-22: *"the pool would need to get the setting to not cap on
+  overflow (like a "1/3" stat value, read as "current 1, per turn +3", would
+  need to allow 4/3 when they get +3 next turn, not clamp it to 3"*. The cap
+  is a pass pick inside the analysis the owner agreed to, and its value is a
+  knob: flat, the top rung of the ladder (10), so every count reaches every
+  rung by waiting and none hoards past it. The owner on banked element
+  stock, said of element arrows in a quiver: *"storing 1000 heat arrows
+  sounds like bad juju"*.
+- **A run starts with one turn's income** (pass pick): an entity holds its
+  count on its first turn, so an element can be thrown from turn one.
+- **A point is spent at the launch** (pass pick): loading an attack shows
+  its points as held back, and arming, editing or cancelling costs nothing.
+  An attack that launches has paid, whatever it hits.
+- **No point is spent on nothing** (pass pick): where a ladder has gaps the
+  forge steps rung to rung (Lightning's 1, 3, 6, 10), and a pool too short
+  for a remembered load arms what it can, ride given up first, on the rung
+  below; the load comes back whole as the pool recovers.
 - **The scale is 0–5.** Owner, 2026-12-22: *"The 0..5 magnitude shape does
   still work, though saving it means some exceptions (e.g. up to 10 for
   ultra late game or rare specialisations / Keystones) might also not be the
@@ -98,8 +112,8 @@ own source. The owner's words and what is kept of the idea:
 
 ## Ranged spends at the shot, by the volley (owner, 2026-12-22)
 
-The element leaves the quiver: a reload mints no element arrows, and the pool
-is spent when a volley is fired. Owner, 2026-12-22: *"the Element interaction
+The element leaves the quiver: no arrow is an element's, a reload mints none,
+and the pool is spent when a volley is fired. Owner, 2026-12-22: *"the Element interaction
 with Ranged needs a revision but i think that is a welcome revision and can
 only relieve stress/friction the 11-09 designs still held"*. It answers the
 owner's own question of the same day: *"do we alter the just described
@@ -109,6 +123,13 @@ for Ranged actually firing?"*. Reload stays the aspect verb.
 - **The volley is the unit that pays**, not the arrow (owner, 2026-12-22,
   asked per arrow, per volley or part of one: *"per volley sounds best or..
   it depends"*).
+- **A volley has two element settings, reach and stacks**, as a cast has
+  shape and ride ([casting.md](casting.md) § Shape and ride). Owner,
+  2026-12-22, picking *Stacks ride every arrow*, in the owner's earlier
+  words: *"heat arrows don't exist but the Fire could instead be spent on
+  +Fire Reach for the whole volley, or +Heat stacks riding each arrow in the
+  volley. most symmetric option and no 1:N cost tuning needed for Fire ->
+  (separate) Heat arrows"*.
 - **Reach is the volley's, never an arrow's** (owner, 2026-12-22, of reach
   as one setting on the volley: *"the idea is sound though"*): an element
   and a rung, paid by the ladder at the shot, and every arrow in the volley
@@ -118,43 +139,100 @@ for Ranged actually firing?"*. Reload stays the aspect verb.
   heat too by default? or just "explode" on hit causing a small amount of
   damage (1 single arrow = low dmg) and 0 other riders … doesn't sound that
   good i think"*.
-- **How a volley plants stacks is open between two shapes** (owner,
-  2026-12-22, of a volley with a 1-point reach and two 1-point Heat arrows:
-  *"consider that volley but also 30 plain arrows in there. the 1 Fire point
-  spent to add fire reach does ∞ more than the two spent on gaining 2 Heat
-  arrows"*). Either a point buys several element arrows (*"1 Fire spent on
-  Heat arrows would give >1 arrows, like N (ballpark.. 5 or so?) per Fire
-  spent? or a dynamic value, or whatever feels right"*), or (*"heat arrows
-  don't exist but the Fire could instead be spent on +Fire Reach for the
-  whole volley, or +Heat stacks riding each arrow in the volley. most
-  symmetric option and no 1:N cost tuning needed for Fire -> (separate) Heat
-  arrows"*). Pass readings of the second: it gives a volley the cast's two
-  element fields as they are and removes the element ammo types outright; an
-  arrow then carries its aspect and the element's stacks; and a point of
-  ride on a 30-arrow volley is 30 stacks on the target, so the node's cap
-  ([terrain.md](terrain.md) § The threshold model) and what a point yields
-  on a volley are what bound it.
+- **Stacks ride every arrow.** A point of stacks puts 1 stack on every
+  arrow in the volley. Worked: 10 arrows at a bare leaf (T 2, so it primes
+  on its third stack) with 1 Fire point on stacks is 10 Heat over the
+  volley; the leaf primes at the third arrow and the rest land on primed
+  ground. No shot of a leaf is taken up by an element, and there is no
+  arrows-per-point rate to tune.
+- **One stack element a volley**, as a cast's ride holds one. This ends "no
+  cap on elements per volley", the pick of 2026-11-09. The reach may be
+  another element's, each drawing its own pool, as on a cast (pass pick).
+- **An arrow is an aspect and an element at once**: a poison arrow in a
+  volley with Heat riding plants its poison and its Heat.
+- **The element ammo types go**: the Fire, Ice and Lightning arrows, their
+  bins in the quiver and the reload that minted them.
+- **Ice gives a volley no reach; it plants Cold.** Ice's shape shortens a
+  walk, and an arrow has none ([casting.md](casting.md) § Ice on a cast), so
+  Ice on a volley is its stacks setting. Owner, 2026-12-22: *"making ice
+  reach have them apply cold stacks is a good idea too, fits. enough hits
+  would freeze up a node and the next blade node that hits it would
+  guaranteed shatter it"*.
+- **What bounds it** (pass readings): what a node holds
+  ([terrain.md](terrain.md) § The threshold model: 6 on a leaf at stake 1), the pool's
+  own cap, and the yield knob below. With a reach on, the stacks land on
+  every node of the shape with every arrow, so two points and a full volley
+  prime a patch.
 - **What a price should track** (owner, 2026-12-11, a lean): *"Should likely
   scale with the total effectiveness of your investment. If the payoff is
   on-hit then many-hits spells should cost more or get less for the same
-  input i guess"*. Pass reading: a reach paid once per volley is worth more
-  the bigger the volley, so what a rung yields on a volley is its own knob,
-  below a cast's if play asks for it.
-- **Why a turn's volleys are capped** is in
+  input i guess"*. Pass pick: the ladder's price is the same for every
+  attack mode, and what a volley's shape adds lands at a share that is the
+  volley's own knob, shipped equal to a cast's and turned down if play asks
+  for it.
+- **A scout shot carries no element** (pass pick): no reach and no stacks.
+- **Not taken** (owner, 2026-12-22): a point buying one element arrow
+  (*"consider that volley but also 30 plain arrows in there. the 1 Fire
+  point spent to add fire reach does ∞ more than the two spent on gaining 2
+  Heat arrows"*); a point buying several (*"1 Fire spent on Heat arrows would
+  give >1 arrows, like N (ballpark.. 5 or so?) per Fire spent? or a dynamic
+  value, or whatever feels right"*, the owner's other shape, passed over for
+  the one with no rate to tune); and stacks planted once per node whatever
+  the arrow count, the weak deal the first quote objects to.
+- **Why a turn's volleys are capped**, and what could replace the cap, is in
   [../combat_system.md](../combat_system.md) § Open Questions, item 17. A
   bill per volley leans the same way as that cap: splitting one volley into
-  two pays the ladder twice.
+  two pays the ladder twice and puts each point of stacks on fewer arrows.
 
 ## A swing: reach on the swing, stacks as addons (owner, 2026-12-22)
 
-A swing gets the split a volley has. Reach is one setting on the swing: every
-contact lands in the shape, at the ladder's price once per swing. Stacks are
-the element addons ([forge.md](forge.md) § The forge), paid 1 point each. The
-free copy of a primed source node stays as it is. Owner, 2026-12-22, picking
-this over addons alone and over leaving it: *"option 1. but possible also
-needs their own design issue to work out the remaining details"*. One law
-then covers the three attack modes (pass wording): reach is the attack's, a
-cast's, a volley's or a swing's, and stacks belong to its pieces.
+A swing has a reach as a volley has: one setting on the swing, an element and
+a rung, paid by the ladder once per swing, and every contact lands in the
+shape. Its stacks are the element addons ([forge.md](forge.md) § The forge),
+paid 1 point each from the addon's element. The free copy of a primed source
+node stays as it is. Owner, 2026-12-22, picking this over addons alone and
+over leaving it: *"option 1. but possible also needs their own design issue
+to work out the remaining details"*.
+
+One law covers the three attack modes (pass wording): reach is one setting on
+the attack, a cast's, a volley's or a swing's. Stacks are a second setting on
+a cast and on a volley, whose hits nobody places one by one; on a swing they
+are addons, placed on the vertices that carry them.
+
+The remaining details, each a pass pick listed to the owner on 2026-12-22:
+
+- **Each contact spreads its own hit**, and shapes that overlap each land.
+  A swing whose three contacts touch two neighbouring nodes lands on both
+  three times and on what surrounds each.
+- **A reach adds to a vertex's primed copy of its own element** and fires
+  beside one of another element, the add-up law a cast's shape follows on a
+  primed node (ADR [0084](../../adr/0084-an-element-does-two-things-on-a-cast-shape-and-ride-and-a-shape-composes-with-the-nodes-go-off.md);
+  owner, 2026-11-11, of a burning blade on a burning node: *"a *bigger*
+  explosion instead of 2 explosions"*). A vertex whose copy is not primed
+  takes the reach as if it copied nothing.
+- **An addon keeps its blade-size cost** beside its point, and its stacks
+  ride the copies its contact's reach makes, as every landing is a whole
+  hit.
+- **A swing may mix addon elements**, Heat on one vertex and Charge on
+  another, and its reach may be a third; each draws its own pool.
+- **Ice gives a swing no reach either**: its points buy Cold addons. The
+  owner's words are under Ranged above; the touch that then breaks the ice
+  is [frozen.md](frozen.md) § A blade on Frozen, and what breaks the ice.
+- **A swing's reach is set per swing and not remembered**, as its addons
+  are not; a cast and a volley remember theirs, as they remember their
+  other settings.
+- **What a swing's shape adds lands at the swing's own share**, the knob a
+  volley has, shipped equal to a cast's.
+
+## The AI spends its pools (owner, 2026-12-22)
+
+From a difficulty tier up (a knob), the AI loads the largest reach and stacks
+its pools afford onto the attack it has already chosen. Owner, 2026-12-22,
+picked this (*"option 1"*) over an AI that scores an element load like any
+other choice and holds for the next rung, and over leaving AI pools unspent.
+It does not save up: banking is the player's half of the design until an AI
+pass takes it on. Without it AI archers would plant no element stacks at all,
+since the element arrows a reload gave them are gone.
 
 ## The pool takes the slot mana left (owner, 2026-12-22)
 
@@ -163,7 +241,8 @@ it: the issue closes when the pool ships. Owner, 2026-12-22: *"option 1 where
 i'm not sure if starter builds get 1 each or 0 (during dev we might put it at
 any number, likely higher than final just to see it in action more while
 playtesting)"*. So the starter count is undecided, and a dev value above the
-final one is expected.
+final one is expected. Until #1815 settles where counts come from it stays at
+1 in each element (pass pick).
 
 ## Siphon is not a base verb (owner, 2026-12-22)
 
@@ -178,14 +257,40 @@ effect a spell may carry (the forge's uses are an open set,
 taken, from the same extras: a go-off returning what it voids to whoever set
 it off, and a different cap and overflow per element.
 
+## The pool's two stats, and its name (a pass pick on the owner's brief)
+
+Owner, 2026-12-22, on the data shape: *"whatever we can decide on later is
+the **cleanest** data-wise and type-safety wise"*. The pick: two stats an
+element. The count stays the stat every "+1 Fire" raises and becomes the
+pool's income; the pool is a second stat beside it, with a cap of its own,
+that gains the count at turn start. Nothing clamps the pool to the count
+(§ An element count is an income, "The pool has a cap of its own").
+
+The pool's stat is named for what it is, `fire_pool` beside the count's
+`fire_element`. Owner, 2026-12-22: *"fire_pool sounds like a good name,
+though it's currently named `fire_element` right? both have something going
+for them tbh"*. Flux stays a working name for what the player reads, and no
+stat id uses the word, which already names a step of the rounding rules
+(`docs/domain/rounding.md`).
+
+The turn panel shows each pool beside AP, what is banked and what a turn
+adds, and the forge shows the pool where it shows the count today (pass
+pick).
+
 ## Open
 
 Nothing below is decided.
 
-- **How a volley plants stacks** (§ Ranged above).
-- **A swing's remaining details**: what a rung yields on a swing, and how a
-  swing's reach meets a vertex that already copies a primed source.
-- **The starter count**: 1 in each element or 0.
+- **The starter count**: 1 in each element or 0 (§ The pool takes the slot
+  mana left).
+- **What a point yields on a volley and on a swing.** Both ship equal to a
+  cast's; the owner's lean of 2026-12-11 (§ Ranged, "What a price should
+  track") says a many-hit attack should get less.
+- **An Ice reach for a swing** (a pass idea, 2026-12-22). A blade already
+  has Ice's concentrate: a vertex that copies a Frozen source lands once,
+  harder, and snaps ([frozen.md](frozen.md) § A blade on Frozen, and what
+  breaks the ice). The pool could sell that vertex outright, with no Frozen
+  node to copy, as the swing's Ice reach.
 - **Harvesting the board's cooling.** Owner, 2026-12-22, an idea: *"the
   board naturally "cools"/"heats" to net 0 for heat-cold temperature, like
   e.g. 1 towards 0 each gaia/world tick, adding a mechanic that harvests
@@ -199,8 +304,4 @@ Nothing below is decided.
   ([terrain.md](terrain.md) § Cooling and reading the terrain) yields Fire
   from a node cooling and Ice from one warming, which may be why the owner
   says *"some stored energy"* and not a pool.
-- **The name.** Flux is a working name.
-- **The data shape** is deferred (owner, 2026-12-22: *"whatever we can
-  decide on later is the **cleanest** data-wise and type-safety wise"*). The
-  stat system already has a pool that adds a companion rate stat each turn
-  and clamps to a cap.
+- **The name** the player reads. Flux is a working name.
