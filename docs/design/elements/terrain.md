@@ -129,10 +129,11 @@ count `catalyst_aspect`, school DEX, facets
 `catalyst_stacks_per_hit` (no resistance). The goo arrow plants it, a
 plain arrow with a Catalyst rider (owner, 2026-11-11: *"Catalyst arrow is
 just a regularly hitting arrow with catalyst rider. It plants catalyst
-stack(s). Not much different from a poison arrow."*). Two volley shapes: Heat arrows
+stack(s). Not much different from a poison arrow."*). Two orders of landing: Heat hits
 sustain, each landing adding its own stacks; Catalyst-then-Heat makes the
 first Heat landing a big one (3 Catalyst plus 1 Heat on a leaf, T 2, is
-Burning at once with excess 2). No node holds Catalyst at a go-off that
+Burning at once with excess 2). Whether a volley's points buy Heat riders
+is open ([pool.md](pool.md) § Open). No node holds Catalyst at a go-off that
 matters: it converts at landing (a tied leftover stays inert), so no
 world-tick fuse exists.
 

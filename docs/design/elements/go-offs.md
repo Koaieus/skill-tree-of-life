@@ -42,7 +42,9 @@ the combined reach touches takes +1 once, except the node the copy was
 copied from: a swing never writes to its source, cost or effect. A cast's shape enters the same slot
 but pays nothing, and alone (on an unprimed node) it only reaches: the effect
 needs a primed party. Void and move are per-element balance knobs (ADR 0097 §3), as is
-the floor. A Burning node whose disc reaches no *other* node makes no entry
+the floor (owner, 2026-12-11: *"The exact mechanics for how much is voided at
+a go-off is still up for tweaking but we got *some* designs for it now that
+are at least somewhat decent"*). A Burning node whose disc reaches no *other* node makes no entry
 yet still voids its floor (ADR 0097 §5, tentative knob): a hit with no Heat
 rider beats a tiny fire down, and a 1-Heat hit on a sub-reach node nets 0,
 so the 1-Heat ramp below stalls at excess 1 while that knob is on (open for
@@ -53,7 +55,7 @@ node at 9 Charge arcs all four neighbours at cost 4 and drops to 5 — *"would
 decharge more rapidly"*). **Primed-ness and power are both read after the
 triggering hit's element riders land** ([hit-resolution.md](hit-resolution.md) § Landing resolution; owner,
 2026-11-10, replacing the pre-hit read of 2026-11-09): the hit that tips a
-node over T sets it off itself. The Heat a hit lands joins its own blast: 1-Heat arrows on a
+node over T sets it off itself. The Heat a hit lands joins its own blast: 1-Heat hits on a
 sub-reach node charge it hit by hit until the disc first catches a neighbour
 — the owner's ramp (*"heat builds up as arrows land, critical at some point,
 then explodes spreading, then heat up again, more explosion"*) — and a capped
@@ -144,7 +146,7 @@ things. but even if they did, we shouldve found a way to sync the seed
 *"stuff that mutates the terrain (by adding fuel or charge or cold) i think
 should be able to be proliferated just fine, throw 5 Cold on a Fueled up
 volatile target node and watch it apply Cold to its surroundings in an AoE
-blast"*); a Cold arrow onto a Shocked node lays Cold along the arcs. A Charge
+blast"*); a hit carrying Cold onto a Shocked node lays Cold along the arcs. A Charge
 rider on an arc copy replants `ceil(r × s) ≥ 1` Charge on every node the arc
 reaches while the go-off spent its own, a wire that re-lays itself; shown
 that loop, the owner kept it (2026-11-05: *"Leaning 2. My reasoning: if
@@ -261,7 +263,8 @@ charged-up bonus would be a count, not a state.
   terrain.
 - **Two rows of one concept** (a spell's authored row and a forged ride of the
   same element): who builds the walk over both is not pinned; casting.md's
-  budget rule says they share one count.
+  budget rule gives an element one budget, its pool, and whether a spell's
+  authored row draws it is open ([pool.md](pool.md) § Open).
 - **An arc released by a blade weight-break** (the vertex heavy enough to
   break the ice, [frozen.md](frozen.md) § A blade on Frozen): what the released arc
   carries is not pinned.

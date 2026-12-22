@@ -28,7 +28,9 @@ terrain riders first, then damage, then the other statuses (owner,
 2026-11-11; § Landing resolution).
 
 An element status (Heat, Cold, Frostbite, Charge) rides exactly as
-Poison rides; it differs only in which count caps it. Catalyst rides too,
+Poison rides; it differs only in what pays for it: an aspect ride is capped
+by its count, an element-status ride is paid from its element's pool
+([pool.md](pool.md)). Catalyst rides too,
 budgeted by its own count. Owner, on one rider
 map: held, conditional on aspects being 1:1 (*"depends on the status
 cardinality maybe"*), which [elements.md](../elements.md) § The two axes settles. There is no third entry:
@@ -41,7 +43,7 @@ no count. The quote that settled the rule, owner, 2026-11-04:
 *"if fuel is to be a fire status.. and option 2
 says `fire:heat` at exactly one then how could a fuel-planting arrow exist? it
 couldn't. so i guess that rules out option 2? option 1 sounds reasonable"*.
-One cap per element across its whole family.
+One budget per element across its whole family: its pool.
 
 ## Landing resolution (owner, 2026-11-05)
 

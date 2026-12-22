@@ -70,53 +70,39 @@ status: settling
   or bounces back onto its emitter is for Lightning's spec. A blanket reflect
   was rejected (owner, 2026-11-05: *"reflect: too powerful, esp being as
   cheap as 2 Cold on a leaf node"*).
-- **Ranged's access to Catalyst and element arrows: an Element Matrix** (owner, 2026-11-04:
+- **Ranged's access to Catalyst and to an element: an Element Matrix** (owner, 2026-11-04:
   *"option 1 sounds good"*), one row per family status, columns `Ammo :
   Addon : Spell : Infusion`, so the Explosive addon becomes the Catalyst
   addon cell. Still open on it: **availability** — a found addon is not
   Clamp-like (owner: *"god i hope i find an explosive addon anywhere in the
   nearest 20 hops from where i spawned"*; the fuel-arrow count *"need to get
   into 10s ASAP"*, and late-game ranged fires hundreds of arrows), so the
-  Catalyst ammo cell wants a steady source (a reload grant from the count is one)
-  and **a stock cap per element ammo type** (owner: *"storing 1000 heat arrows
-  sounds like bad juju"*) — the `Quiver` already caps per type
-  (`AmmoType.max_stock`, 999 default), so each element ammo type sets its
-  own lower cap; nothing targets it, so it is a knob. Owner, 2026-11-05,
+  Catalyst ammo cell wants a steady source (a reload grant from the count is one).
+  Owner, 2026-11-05,
   reframing the whole question as **parity with Clamp**: *"Melee's ease of
   use of applying a temp Clamp addon (their bread & butter) is matched by
   Ranged getting some <fuel arrows> one way or another, in a similarly
   easily obtainable fashion … can we somehow arrange something like this for
-  ranged?"* — tracked as #1765 (the access shape, one budget per element
-  across its ammo types vs each type minting the count, the stock cap).
-  **Settled 2026-11-09:** one ammo type per element answers the budget
-  question ([forge.md](forge.md) § The forge). **The access shape is an owner call (2026-11-09,
-  picked over a temp quiver addon and a starter element ammo type): the
-  count is the access** — every reload mints `fire_element` fire arrows into their
-  own bin, no action, nothing to find or buy (routes through
-  `AmmoType.per_reload_stat_id`; the starter grant is count 1); the rejected
-  alternatives: a temp quiver addon bought with a ranged resource that does
-  not exist yet; a starter type with a fixed grant, two sources of one
-  supply. Catalyst is an aspect, so goo arrows are budgeted by its count
+  ranged?"* (#1765). Catalyst is an aspect, so goo arrows are budgeted by its count
   exactly as poison arrows are, and its starter count of 1 ([counts.md](counts.md) § Acquisition)
-  answers the Clamp-parity ask from turn one. Element bins sit beside the
-  plain pool, not inside its capacity, so a count adds arrows.
-  **Stock cap arithmetic (pass):** the count mints that many
-  element arrows per reload (1 at fire 1, 100 at fire 100), so a flat cap
-  serves one end only — 50 halves a late archer's every reload, 999 is the
-  hoard — the knob is a multiplier on the type's own per-reload mint, pass
-  default 2 (a quiver banks one spare reload), easy to change.
-- **Adversarial review, 2026-11-05** (its unresolved items are the entries below and the leftovers bullet at the end),
+  answers the Clamp-parity ask from turn one. **An element reaches ranged
+  through its pool** (owner, 2026-12-22; [pool.md](pool.md) § Ranged spends
+  at the shot): a reload mints no element arrows. What a volley's points buy
+  is open ([pool.md](pool.md) § Open), and with it what fills the matrix's
+  Ammo cell for Heat, Cold and Charge.
+- **Adversarial review, 2026-11-05** (its unresolved items are the entries below),
   items (a), (b) and (h) settled 2026-11-09.
   (a) **Row keys**: a row names the status it plants (owner, #1660,
   2026-10-18: *"B2: agreed"*), defaulting to its concept's only status. The
-  forge budget stays keyed by concept (the one `ice_element` count budgets both
-  rows) and everything else walks the rows instead of looking up a concept's
+  forge budget stays keyed by concept (the one Ice pool pays for both
+  rows, [pool.md](pool.md)) and everything else walks the rows instead of looking up a concept's
   first row — pass pick; a shape row plants no status to key on.
   (b) **The count's role**: one role for "this concept's count" —
   `StatDef.Role.ASPECT` is renamed `COUNT`, so `poison_aspect` and
-  `fire_element` are the same facet of their concept and the forge budget and
-  the quiver mint branch on nothing (pass pick; nothing enumerates stats by
-  role). `Identity.Kind.ELEMENT` is added (owner: *"yes Kind.ELEMENT is
+  `fire_element` are the same facet of their concept (pass pick; nothing
+  enumerates stats by role). What reads the facet is where they part: an
+  aspect count is the budget itself, an element count feeds its pool
+  ([pool.md](pool.md), the data shape deferred). `Identity.Kind.ELEMENT` is added (owner: *"yes Kind.ELEMENT is
   surely needed"*) and stays presentation-only: every reader of `Kind` is UI.
   Facet ids key per status (#1660 A1), so a member keys on itself (`heat_`,
   `cold_`). An element is authored as its own `Element` def beside `Aspect`
@@ -131,12 +117,10 @@ status: settling
   (f) **Charge** collided with explosive's `charge` tag and `vertex_charges`:
   resolved — the retag to `catalyst` landed with #1801 and the blade's
   `vertex_charges` went with #1802.
-- **Recoil's forks** (owner adopted the concept and settled Charge as
-  buildup, 2026-12-11; the rest is open): the unit and the rate,
-  whether the innate element pays, who pays for a cast and within a volley, a
-  ranged element toggle, and Flux in three sizes — all in
-  [recoil.md](recoil.md) § Open. It is the candidate answer to #1847's
-  questions 1 and 3.
+- **The pool's open items** (2026-12-22): the unit a volley pays in
+  and what its points buy, a spell's built-in element, where siphon shows
+  up, what a swing pays, the name and the data shape — all in
+  [pool.md](pool.md) § Open. Recoil is shelved ([recoil.md](recoil.md)).
 - **Knobs** ([terrain.md](terrain.md) § The threshold model, [go-offs.md](go-offs.md) § The trigger and what a go-off pays): T = 2 × degree, k, the hop ladder's
   L² × T, the disc's A and B, the decay rates — tuned with
   #1733.
@@ -146,8 +130,8 @@ status: settling
   radius √power × node radius (owner); shatter fraction 1% per stack, spend
   fraction 1.0; ice break threshold 10% max HP; blade sweep-speed
   clamp(1 + c·t/T, 1 − c, 1 + c), c = 0.5; Catalyst ratio 1:1, cap k × T, slow
-  decay; terrain decay 1 per world turn below the first band; element ammo
-  stock cap 2 × the per-reload mint; starter count 1 each, dev sandbox Player
+  decay; terrain decay 1 per world turn below the first band; an element
+  pool's cap 10, the ladder's top rung ([pool.md](pool.md)); starter count 1 each, dev sandbox Player
   3 each, Catalyst the same (owner); Frozen vertex snap +10% per excess stack
   as its own multiplier, no base term; Charge generator +2 per world tick,
   ceiling ~4T (owner, tentative).
@@ -162,11 +146,6 @@ status: settling
   the Fire multiplier (5); the "at least 1" solo cost
   ([casting.md](casting.md) § The node pays its solo cost); Frozen's shatter tuned to match the
   whole-hit doubling ([frozen.md](frozen.md)).
-- **Adversarial-review leftovers** (2026-11-05 review; everything else in it is
-  settled by a design file or ADRs 0081-0093):
-  - **Stock cap and ratios** (nit): a stock cap is a stat only if something
-    targets it, and `AmmoType` and addons have no int:int seam; the element
-    ammo types' multiplier knob above is the one place this bites.
 - **Doc corrections owed**, none built: `aspect_matrix.md:34` still says "side-less terrain, gives reach"
   and has no `## Element Matrix` heading. The pair table's "for the next
   landing" contradicts ADR 0083 §1 for a rider: a fix in the pair rules.
@@ -178,11 +157,12 @@ status: settling
   socket sequence, so "the later-socketed gives way" has nothing to compare
   between them. The lead's reading (tentative, not the owner's) was that the
   later-socketed gives way; the cap rule above makes it moot for trims, so
-  it matters only where a count, not the cap, cuts a loadout.
-- **Since settled for a count cut:** the owner's *"Ride first"* (2026-11-11
-  18:26, [casting.md](casting.md) § Shape and ride) answers the item above
-  where a count, not the cap, cuts a loadout: the ride gives up points before
-  the shape. Delete the item when the forge ADR records it (#1816).
+  it matters only where an element's pool, not the cap, cuts a loadout.
+- **Since settled between the two:** the owner's *"Ride first"* (2026-11-11
+  18:26, said of a count that drops; [casting.md](casting.md) § Shape and
+  ride reads it onto a short pool, a pass reading) answers the item above:
+  the ride gives up points before the shape. Delete the item when the forge
+  ADR records it (#1816).
 - **For the owner** (raised by the 2026-11-11 harvest, none settled):
   - 5 Curse on a 100-HP node lifts the damage floor to 10, the break
     threshold, so that node's ice breaks to any hit, a slow blade contact

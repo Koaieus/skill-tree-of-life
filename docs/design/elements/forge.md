@@ -17,10 +17,10 @@ swappable `LoadUse`, an open set. The seam exists: every intake row carries a `u
 we are free to design what feels useful and fun to have"*. Two uses carry
 the elements so far:
 
-| Row use | Buys | Supply cap |
+| Row use | Buys | Supply |
 |---|---|---|
-| **ride** (the default) | a rider of the named status: Heat, Cold, Charge, Catalyst, or any aspect status | that status's aspect or element count |
-| **shape** (bespoke, per spell) | spell-specific: Firecracker's blast waves, Ice concentrate ([casting.md](casting.md) § Ice on a cast) | whichever count it names |
+| **ride** (the default) | a rider of the named status: Heat, Cold, Charge, Catalyst, or any aspect status | an aspect status (Catalyst included): its aspect count, a cap; an element's status: its element's pool, spent ([pool.md](pool.md)) |
+| **shape** (bespoke, per spell) | spell-specific: Firecracker's blast waves, Ice concentrate ([casting.md](casting.md) § Ice on a cast) | whichever aspect count or element pool it names |
 
 - **No use gives a hit reach.** A shape use may reshape the cast (Ice trades
   hops for payload before it leaves), but reach at a landing is read off
@@ -118,11 +118,11 @@ the elements so far:
   never weighs a trick harder).
 
   **Two budgets, and a trim worked.** Aspects count towards the point cap
-  (base 10, grows with overcast); a Fire shape and a Heat ride share one small
-  budget capped by the Fire count ([casting.md](casting.md) § Shape and ride,
-  "One budget per element"). The owner, 2026-11-11 18:33: *"so a Heat rider
-  counts towards budget capped by fire_element (small budget), aspects e.g.
-  Poison count towards the cap (10, can grow) / and for trimming: say i put 5
+  (base 10, grows with overcast); a Fire shape and a Heat ride are paid from
+  the one Fire pool ([casting.md](casting.md) § Shape and ride, "One budget
+  per element"; [pool.md](pool.md)). The owner, 2026-11-11 18:33, on the cap
+  and the trim: *"… aspects e.g. Poison count towards the cap (10, can grow)
+  / and for trimming: say i put 5
   poison on slot 1, 5 greed in slot 2, 4 curse in slot 3, for a +1 overcast
   the cap is 15 that's fine. if timming needs to be done, just reduce/pop ..
   slot 3? like eat last slot first until reduced to lowered cap"*. Worked: 5
@@ -131,38 +131,27 @@ the elements so far:
   goes to 0 and is popped, total 10. At 8 Curse is popped, then Greed 5 goes
   to 3, total 8. The shape and the ride are never trimmed by it.
 
-- **An element arrow is its own ammo type, one per element** (owner,
-  2026-11-09: *"arrow pools are *per type* given Fuel is now an Aspect called
-  Catalyst, we can reintroduce plain fire arrows that simply add heat stacks.
-  1:1 fire_element -> fire arrows each reload. possibly more scalers later
-  idk. then ranged could add 1 type of elemental arrows with their volley,
-  and they can reorder it with the others"*): a fire, a cold and a charge
-  arrow beside goo and poison, each a plain arrow whose one rider is its
-  element's stacks, minted 1:1 from the count on every reload into its own
-  bin and ordered in the volley like any card (ADR 0051). An arrow is an
-  aspect subtype *or* an element, never both, so the combination is
-  sequencing across arrows, the owner's suggested use: *"launch Catalyst
-  shots first, then elemental, causing your e.g. fire arrows to generate a
-  lot more Heat which can then be exploited by your next arrows"* —
-  *"catalyst + fire would be needed to AoE spread your status arrows,
+- **An arrow's element is paid at the shot** (owner, 2026-12-22;
+  [pool.md](pool.md) § Ranged spends at the shot): a reload mints no element
+  arrows, and what a volley's points buy is open ([pool.md](pool.md) § Open).
+  **No cap on elements per volley** (owner, 2026-11-09, picked over one
+  element per volley): Fire, Cold and Charge may share one; Heat × Cold
+  netting on the node is the only price of mixing. Sequencing within a
+  volley is one way to combine them, the owner's suggested use (2026-11-09): *"launch
+  Catalyst shots first, then elemental, causing your e.g. fire arrows to
+  generate a lot more Heat which can then be exploited by your next arrows"*
+  — *"catalyst + fire would be needed to AoE spread your status arrows,
   catalyst + charge for hops-spreading, catalyst + ice to freeze the target
-  and hope one of the many next arrows in the volley crits it"*. **No cap on
-  elements per volley** (owner, 2026-11-09, picked over one element per
-  volley): fire, cold and charge arrows may share one; Heat × Cold netting
-  on the node is the only price of mixing. One type per element is also
-  #1765 Q2's answer, one budget per element. A spell keeps its aspect rows
-  and, separately, its one element; a blade its addons and an element addon
-  (below).
-- For arrows and blades the count is supply the way an aspect count is:
-  it sets how many element arrows a reload mints (1:1, `AmmoType.per_reload_stat_id`)
-  or how much element addon a build affords, and each arrow or vertex carries
-  an *authored* innate load. A count-scaled load on every arrow would be the
-  per-hit load this doc rejects. There is no int:int rate seam on an ammo type
-  or an addon today; whether one is wanted is a spec-time call.
+  and hope one of the many next arrows in the volley crits it"*. A spell
+  keeps its aspect rows and, separately, its one element; a blade its addons
+  and an element addon (below).
 - **A blade's element is an addon per element** (owner, 2026-11-09: *"an
   addon per element"*): Heat, Cold and Charge addons beside Clamp, each
-  vertex carrying an authored innate load, how many a
-  build affords budgeted by the element count. The addon grants the rider and
+  vertex carrying an *authored* innate load, never a count-scaled one
+  ([counts.md](counts.md) § The count is supply). What budgets how many a
+  build affords is open under the pool ([pool.md](pool.md) § Open, "What a
+  swing pays"). An addon has no int:int rate seam today; whether one is
+  wanted is a spec-time call. The addon grants the rider and
   nothing else — the owner asked *"what stats? e.g. +1 fire_element sounds
   *too strong*"*, and the answer from [counts.md](counts.md) § The count is supply is none: the count
   is the only element stat and supply never rides an addon.
@@ -203,7 +192,13 @@ the elements so far:
   - **A vertex's shape spends the copy, never the source** (owner,
     2026-11-09: *"so far there is *no* gameplay connection back to the
     source node after a blade node copy is made from it. not starting
-    now"*): the fill is a read, the source node keeps its stacks, and the
+    now"*; held as a standing law for every mechanic, 2026-12-11: *"Melee
+    *copies* nodes which then swing but these don't mutate state through
+    spooky action back to their originals. many, MANY such options (for
+    phantom/blade nodes affecting their originals in a proposed mechanic by
+    an agent) arose in design sessions, i shot down all of them because if
+    you let one in, it opens the gate"*): the fill is a read, the source
+    node keeps its stacks, and the
     excess at fill is the vertex's power. An elemental blade lasts while its
     owner holds primed terrain on their own nodes; that terrain's upkeep and
     shatter risk are its price.
