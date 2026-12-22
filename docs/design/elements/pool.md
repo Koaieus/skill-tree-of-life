@@ -7,6 +7,7 @@ status: settling
 > Part of the elements design set; hub and file map: [../elements.md](../elements.md).
 > A target model, not built: what is built is in `docs/domain/`. Owner calls are dated and quoted; a pass reading or a pass pick says so, and a pass pick is tentative.
 > The income, the free built-in element and the shelving of recoil are recorded in ADR [0103](../../adr/0103-an-element-count-is-an-income-into-a-banked-pool-spent-at-the-strike-the-only-price-of-a-thrown-element-and-recoil-is-shelved.md).
+> How a volley and a swing lay an element out (reach, stacks, the end of the element ammo types) and the AI's habit are recorded in ADR [0104](../../adr/0104-a-volley-and-a-swing-carry-an-element-as-settings-of-the-attack-a-volleys-stacks-ride-every-arrow-a-swings-are-its-addons-and-the-element-ammo-types-go.md).
 
 ## An element count is an income (owner, 2026-12-22)
 
