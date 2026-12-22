@@ -1,11 +1,11 @@
 ---
 id: 0102
 title: A cast's source node takes recoil for the element it throws — the opposite temperature stack for Heat and Cold, and Charge for Charge, which no cast vents
-status: accepted
+status: superseded
 date: 2026-12-11
 deciders: owner
 supersedes: []
-superseded-by: null
+superseded-by: 0103
 revisit-when: "Charge buildup leaves a Lightning caster no workable counterplay once recoil's size is built and played"
 sources: ["#1847", "docs/design/elements/recoil.md", "docs/design/elements/terrain.md", "docs/adr/0098"]
 tags: [elements, recoil, terrain, spells, balance]
