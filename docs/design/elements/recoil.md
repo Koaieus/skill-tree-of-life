@@ -274,3 +274,50 @@ Nothing below is decided.
   source nodes, for aspect supply) and #1583 (owner, 2026-10-12: *"so i
   think no pool for now … can always revisit this"*, the shared per-cast
   points pool).
+
+## A banked pool, drawn out (pass options, 2026-12-22, none the owner's)
+
+What the lean of 2026-12-22 (§ Open, "The banked size, with holdover") would
+be as a whole mechanic. Every line is an option put to the owner and not yet
+answered; "Flux" is still the placeholder word.
+
+- **The class.** An aspect is a rate: every AP-costing action reads the whole
+  count and nothing is consumed (owner, 2026-10-01, #1289: *"nothing was
+  really consumed, the budgets just indicate the max"*). An element would be
+  an income: +count a turn into a pool that holds over, and a loaded point is
+  spent. Aspects then scale with how many actions a build takes, elements
+  with how long it waits. Aspects are the payload a hit carries; elements are
+  the geometry it lands in (the disc, the arcs, the concentrate).
+- **What a point buys.** One coin for every attack mode at a flat price; the
+  yield is the shape ladder already authored (1 / 3 / 6 / 10 points). The
+  owner's cases under it: 3 Fire alone buys the 3-point disc every turn or
+  holds two turns for the 6; 1 of each throws a 1-point shape (already a
+  neighbour cast), which spends it until the next turn start, or holds for
+  the 3. A cap ends the stacking.
+- **Where each mode spends.** Magic at the forge. Ranged at the shot, not the
+  reload: reload stays the aspect verb, and points ride the arrows of a
+  volley on top of whatever aspect each arrow carries. That is the spread
+  #1847 says ranged lacks, and it takes elements out of the quiver. Melee by
+  igniting a swing: the pool is on the entity, so paying it makes this
+  swing's vertex count as primed with no write to its source (ADR 0098
+  holds).
+- **How it meets recoil.** The pool is the clean wallet and the throwing node
+  the other one: a point paid from the pool leaves no recoil, a point thrown
+  unpaid is recoil (the owner's sketch of 2026-12-11, *"2nd spell: no budget,
+  pay with your terrain"*). The bound the unpaid part needs could be the
+  count, per turn. The vent stays: a Frozen hub thaws by casting Ice unpaid.
+- **Other ways in.** A go-off returns what it voids to the pool of whoever
+  set it off; a siphon verb draws stacks off a held node into the pool, so a
+  generator keystone (#1787) becomes a well; kills, pickups, keystones.
+- **Three temperaments on one shape**, from the owner's lore sketches
+  ([../lore.md](../lore.md)): Cold keeps (the deepest cap), Heat feeds on
+  what its disc catches (a refund), Lightning will not wait (a shallow cap
+  whose overflow lands as Charge on the holder). Knobs on one shape, not
+  three mechanics.
+- **The foils.** A per-turn ration with no holdover (the 2026-12-11 sketch):
+  a 1 never becomes a 3, and unspent points are lost, so it is spent every
+  turn. One elemental strike per element per turn: the first-or-second-attack
+  choice with nothing to store and nothing to save toward. The ground as the
+  only bank (Flux: none): nothing new is stored, but the budget scales with
+  how many nodes throw. A pool fed only by play: fights build and nothing
+  fills while idle, at the price of a slow first exchange.
