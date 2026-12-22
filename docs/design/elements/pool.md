@@ -109,29 +109,31 @@ for Ranged actually firing?"*. Reload stays the aspect verb.
 - **The volley is the unit that pays**, not the arrow (owner, 2026-12-22,
   asked per arrow, per volley or part of one: *"per volley sounds best or..
   it depends"*).
-- **What it depends on is open**, the owner's own framing: *"IFF adding Fire
-  should mean "these arrows now naturally explode" then option 2 sounds
-  best. but IFF adding fire should mean each arrow gains 1 or more Heat
-  rider stacks, then option 1 sounds best. see what i mean with this subtle
-  but major difference in mechanics?"* Option 2 was a load that covers the
-  whole volley; option 1 a load that is one more card in the volley's order
-  and covers the arrows behind it. And on an arrow whose subtype is the
-  element: *"say a pure "fire reach" arrow exists, would it carry heat too by
-  default? or just "explode" on hit causing a small amount of damage (1
-  single arrow = low dmg) and 0 other riders [because the subtype would then
-  be smth like Fire, not Poison? or could it be both?] to be spread over the
-  resulting AoE-explosion disk? doesn't sound that good i think"*. Asked
-  whether ranged gets reach, stacks or both: *"depends how we would
-  structure these, see the prev answer. both might still be best bet?"*
-- **A structure that answers both halves** (pass option, 2026-12-22, not the
-  owner's): reach is the volley's and stacks are arrows. Reach is never an
-  arrow subtype: it is one setting on the volley, an element and a rung paid
-  by the ladder at the shot, and every arrow in the volley lands on the
-  target and on the shape around it with its own riders, so poison arrows
-  spread poison. Stacks stay what the shipped element arrow is, one arrow
-  and one stack with its own place in the order; it is paid 1 point at the
-  shot, and the pool is its quiver. An arrow is then still an aspect subtype
-  or an element, never both.
+- **Reach is the volley's, never an arrow's** (owner, 2026-12-22, of reach
+  as one setting on the volley: *"the idea is sound though"*): an element
+  and a rung, paid by the ladder at the shot, and every arrow in the volley
+  lands on the target and on the shape around it with its own riders, so
+  poison arrows spread poison. No arrow has reach as its subtype; the owner
+  on such an arrow: *"say a pure "fire reach" arrow exists, would it carry
+  heat too by default? or just "explode" on hit causing a small amount of
+  damage (1 single arrow = low dmg) and 0 other riders … doesn't sound that
+  good i think"*.
+- **How a volley plants stacks is open between two shapes** (owner,
+  2026-12-22, of a volley with a 1-point reach and two 1-point Heat arrows:
+  *"consider that volley but also 30 plain arrows in there. the 1 Fire point
+  spent to add fire reach does ∞ more than the two spent on gaining 2 Heat
+  arrows"*). Either a point buys several element arrows (*"1 Fire spent on
+  Heat arrows would give >1 arrows, like N (ballpark.. 5 or so?) per Fire
+  spent? or a dynamic value, or whatever feels right"*), or (*"heat arrows
+  don't exist but the Fire could instead be spent on +Fire Reach for the
+  whole volley, or +Heat stacks riding each arrow in the volley. most
+  symmetric option and no 1:N cost tuning needed for Fire -> (separate) Heat
+  arrows"*). Pass readings of the second: it gives a volley the cast's two
+  element fields as they are and removes the element ammo types outright; an
+  arrow then carries its aspect and the element's stacks; and a point of
+  ride on a 30-arrow volley is 30 stacks on the target, so the node's cap
+  ([terrain.md](terrain.md) § The threshold model) and what a point yields
+  on a volley are what bound it.
 - **What a price should track** (owner, 2026-12-11, a lean): *"Should likely
   scale with the total effectiveness of your investment. If the payoff is
   on-hit then many-hits spells should cost more or get less for the same
@@ -142,6 +144,26 @@ for Ranged actually firing?"*. Reload stays the aspect verb.
   [../combat_system.md](../combat_system.md) § Open Questions, item 17. A
   bill per volley leans the same way as that cap: splitting one volley into
   two pays the ladder twice.
+
+## A swing: reach on the swing, stacks as addons (owner, 2026-12-22)
+
+A swing gets the split a volley has. Reach is one setting on the swing: every
+contact lands in the shape, at the ladder's price once per swing. Stacks are
+the element addons ([forge.md](forge.md) § The forge), paid 1 point each. The
+free copy of a primed source node stays as it is. Owner, 2026-12-22, picking
+this over addons alone and over leaving it: *"option 1. but possible also
+needs their own design issue to work out the remaining details"*. One law
+then covers the three attack modes (pass wording): reach is the attack's, a
+cast's, a volley's or a swing's, and stacks belong to its pieces.
+
+## The pool takes the slot mana left (owner, 2026-12-22)
+
+#1375 holds the slot ADR 0045 left for mana's successor, and the pool takes
+it: the issue closes when the pool ships. Owner, 2026-12-22: *"option 1 where
+i'm not sure if starter builds get 1 each or 0 (during dev we might put it at
+any number, likely higher than final just to see it in action more while
+playtesting)"*. So the starter count is undecided, and a dev value above the
+final one is expected.
 
 ## Siphon is not a base verb (owner, 2026-12-22)
 
@@ -160,10 +182,10 @@ it off, and a different cap and overflow per element.
 
 Nothing below is decided.
 
-- **How reach and stacks meet a volley** (§ Ranged above).
-- **What a swing pays.** A blade's element is an addon per element today
-  ([forge.md](forge.md) § The forge); whether its price draws the pool, and
-  whether a swing has a reach of its own, is not picked.
+- **How a volley plants stacks** (§ Ranged above).
+- **A swing's remaining details**: what a rung yields on a swing, and how a
+  swing's reach meets a vertex that already copies a primed source.
+- **The starter count**: 1 in each element or 0.
 - **Harvesting the board's cooling.** Owner, 2026-12-22, an idea: *"the
   board naturally "cools"/"heats" to net 0 for heat-cold temperature, like
   e.g. 1 towards 0 each gaia/world tick, adding a mechanic that harvests
@@ -177,7 +199,7 @@ Nothing below is decided.
   ([terrain.md](terrain.md) § Cooling and reading the terrain) yields Fire
   from a node cooling and Ice from one warming, which may be why the owner
   says *"some stored energy"* and not a pool.
-- **The name**, and whether this pool fills the slot #1375 holds.
+- **The name.** Flux is a working name.
 - **The data shape** is deferred (owner, 2026-12-22: *"whatever we can
   decide on later is the **cleanest** data-wise and type-safety wise"*). The
   stat system already has a pool that adds a companion rate stat each turn

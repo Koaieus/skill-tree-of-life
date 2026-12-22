@@ -133,7 +133,8 @@ the elements so far:
 
 - **An arrow's element is paid at the shot** (owner, 2026-12-22;
   [pool.md](pool.md) § Ranged spends at the shot): a reload mints no element
-  arrows, and what a volley's points buy is open ([pool.md](pool.md) § Open).
+  arrows. Reach is one setting on the volley; how a volley plants stacks is
+  open ([pool.md](pool.md) § Ranged spends at the shot, by the volley).
   **No cap on elements per volley** (owner, 2026-11-09, picked over one
   element per volley): Fire, Cold and Charge may share one; Heat × Cold
   netting on the node is the only price of mixing. Sequencing within a
@@ -148,9 +149,9 @@ the elements so far:
 - **A blade's element is an addon per element** (owner, 2026-11-09: *"an
   addon per element"*): Heat, Cold and Charge addons beside Clamp, each
   vertex carrying an *authored* innate load, never a count-scaled one
-  ([counts.md](counts.md) § The count is supply). What budgets how many a
-  build affords is open under the pool ([pool.md](pool.md) § Open, "What a
-  swing pays"). An addon has no int:int rate seam today; whether one is
+  ([counts.md](counts.md) § The count is supply). Each addon placed on a swing is paid 1 point from its
+  element's pool, and the swing has a reach of its own ([pool.md](pool.md) § A
+  swing: reach on the swing, stacks as addons). An addon has no int:int rate seam today; whether one is
   wanted is a spec-time call. The addon grants the rider and
   nothing else — the owner asked *"what stats? e.g. +1 fire_element sounds
   *too strong*"*, and the answer from [counts.md](counts.md) § The count is supply is none: the count
