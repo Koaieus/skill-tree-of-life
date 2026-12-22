@@ -232,6 +232,43 @@ Nothing below is decided.
   budget and cap, where 0 Fire loads no Fire and only a spell elemental by
   nature bills it.
 
+  **The banked size, with holdover** (owner's lean, 2026-12-22, put with
+  *"thoughts?"*, not a call): *"i think in this way, carryover between turns
+  (basically a "current: X; per turn gain: Y" …) makes more sense, and also
+  limits the (often quite large) impact the Elements may have and make
+  choosing it (for either the first, or second attack …) more of a tactical
+  decision whereas Aspects then function more as a "slap these on whenever,
+  go crazy bro; when you got it, flaunt it" type of deal"*. The cases it has
+  to answer, same message: *"say you have 3 fire, none of the others; do you
+  keep stacking? or have to spend it each turn? or when you got 1 of each,
+  the 1 might be largely unusable at first until it becomes 2 or 3 (or in
+  some cases might be usable at 1 directly; but then should it be usable at
+  "1" more than once per turn or does the first usage "spend" it for that
+  turn until replenished?)"*; and ranged: *"do we alter the just described
+  mechanics to be inactive for Ranged's Reload mechanic BUT instead be
+  active for Ranged actually firing?"*, since *"they can do many small
+  attacks so long their quiver is not empty"*. On the class: *"Elements are
+  the stronger, more concentrated version of Aspects, and mostly relate to
+  proliferation (or concentration) when applying damaging or status effects
+  on Hit"*.
+
+  Pass readings of that lean (2026-12-22, none the owner's):
+  - It is the shape ADR 0045 retired, a per-entity pool with a per-turn
+    gain, once per element, so #1375's bar is the test. What differs from
+    mana: every attack mode can spend the one coin, and the sink always buys
+    more (a shape's points ladder, [casting.md](casting.md) § Shape and
+    ride), so a small income is a slow fuse and a full pool is never idle.
+  - Its throughput does not scale with the number of attacks: +count a turn
+    whatever the swings, casts or arrows, where a per-action cap gives
+    count × actions. That is what lets one rule cover a volley.
+  - "Budget only" with the node paying an unbounded rest is degenerate: with
+    2 AP, Fire then Ice from one node nets to zero at any size. The unpaid
+    part needs a bound.
+  - An income of 20–50 a turn buys the top of the ladder on turn one; the
+    banked size presumes the 0–5 scale ([counts.md](counts.md)) or a rate.
+  - Spending at the shot instead of the reload would revisit the element
+    ammo types a reload mints ([forge.md](forge.md) § The forge).
+
   Earlier calls nearby: #1248 (owner, 2026-10-01, *"I think C"*: mint on
   reload, picked over a per-turn refill pool and over charges held on the
   source nodes, for aspect supply) and #1583 (owner, 2026-10-12: *"so i
