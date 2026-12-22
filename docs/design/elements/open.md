@@ -87,10 +87,10 @@ status: settling
   exactly as poison arrows are, and its starter count of 1 ([counts.md](counts.md) § Acquisition)
   answers the Clamp-parity ask from turn one. **An element reaches ranged
   through its pool** (owner, 2026-12-22; [pool.md](pool.md) § Ranged spends
-  at the shot): a reload mints no element arrows. A volley's reach
-  is one setting on the volley; how it plants stacks is open
-  ([pool.md](pool.md) § Ranged spends at the shot, by the volley), and with it what fills the matrix's
-  Ammo cell for Heat, Cold and Charge.
+  at the shot): a reload mints no element arrows. A volley's reach and its
+  stacks are two settings on the volley, and the stacks ride every arrow
+  ([pool.md](pool.md) § Ranged spends at the shot, by the volley), so the matrix's
+  Ammo cell for Heat, Cold and Charge is that setting and no ammo type.
 - **Adversarial review, 2026-11-05** (its unresolved items are the entries below),
   items (a), (b) and (h) settled 2026-11-09.
   (a) **Row keys**: a row names the status it plants (owner, #1660,
@@ -118,9 +118,9 @@ status: settling
   (f) **Charge** collided with explosive's `charge` tag and `vertex_charges`:
   resolved — the retag to `catalyst` landed with #1801 and the blade's
   `vertex_charges` went with #1802.
-- **The pool's open items** (2026-12-22): how a volley plants stacks, a
-  swing's remaining details, the starter count, harvesting the board's
-  cooling, the name and the data shape — all in
+- **The pool's open items** (2026-12-22): the starter count, what a point
+  yields on a volley and on a swing, an Ice reach for a swing, harvesting
+  the board's cooling and the name the player reads — all in
   [pool.md](pool.md) § Open. Recoil is shelved ([recoil.md](recoil.md)).
 - **Knobs** ([terrain.md](terrain.md) § The threshold model, [go-offs.md](go-offs.md) § The trigger and what a go-off pays): T = 2 × degree, k, the hop ladder's
   L² × T, the disc's A and B, the decay rates — tuned with

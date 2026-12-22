@@ -32,7 +32,8 @@ when charge is required"*). Heat and Cold are one signed `t`
 `t` and a Cold throw raises it. Charge has no negative, so a Lightning throw
 adds Charge and no cast takes it off again. The concept, the word and the
 alternatives weighed for Charge are recorded in ADR
-[0102](../../adr/0102-a-casts-source-node-takes-recoil-the-opposite-temperature-stack-and-charge-for-charge-with-no-cast-venting-it.md).
+[0102](../../adr/0102-a-casts-source-node-takes-recoil-the-opposite-temperature-stack-and-charge-for-charge-with-no-cast-venting-it.md),
+which ADR [0103](../../adr/0103-an-element-count-is-an-income-into-a-banked-pool-spent-at-the-strike-the-only-price-of-a-thrown-element-and-recoil-is-shelved.md) supersedes: that record shelves recoil.
 
 ## Where it could come back (pass readings, 2026-12-22, none the owner's)
 

@@ -18,8 +18,9 @@ reach)"*):
 
 - **Ride**: the cast's hits plant terrain (Heat, Cold, Charge), and a primed
   node goes off when hit. This is everything above. A volley and a swing
-  each get a reach too, as one setting on the attack; how each plants stacks
-  is in [pool.md](pool.md) (§ Ranged spends at the shot, by the volley; § A
+  each get a reach too, as one setting on the attack. A volley's stacks are
+  a second setting that rides every arrow, and a swing's are its element
+  addons ([pool.md](pool.md) § Ranged spends at the shot, by the volley; § A
   swing: reach on the swing, stacks as addons).
 - **Shape**: the element's points reshape the cast's own walk, at once, and
   plants nothing (owner, on the idea's first form: *"their responsibility is
@@ -35,8 +36,7 @@ reach)"*):
 Owner on this table: *"that's exactly what i'd been trying to convey all this
 time"*. A spell authors a default for each (or none) and the forge lets the
 caster replace or add to either, beside the aspect slots. A cast with several
-seeds shapes every seed (owner, 2026-11-11, accepted when asked). The build is its
-own design issue, and until it lands an element on a cast is a ride only.
+seeds shapes every seed (owner, 2026-11-11, accepted when asked).
 
 **Three kinds of slot at the forge** (owner, 2026-11-10: *"one slot
 determines the color of the crystal in your wand {= reach}, another slot for
