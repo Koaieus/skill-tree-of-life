@@ -55,8 +55,7 @@ at (owner, 2026-11-04: *"that table looks very good, should be persisted"*).
   (statformula)"*) — a derived scaling rule on the node board (manage-stats),
   so a deeper-staked node holds more terrain and bare ground
   (`stake_level` 1) gives k = 3. `stake_ceiling` is 3 unless raised, so k runs 3–5; a leaf
-  (T 2) holds 6–10, a degree-5 hub (T 10) 30–50, which late counts (20–50)
-  can fill. The cap is soft: stacks past it are the **overflow** ([go-offs.md](go-offs.md) § Derived
+  (T 2) holds 6–10, a degree-5 hub (T 10) 30–50. The cap is soft: stacks past it are the **overflow** ([go-offs.md](go-offs.md) § Derived
   states). **Catalyst takes a cap of the same k × T** (pass default, carried from the
   Fuel cap the owner picked on 2026-11-08, over sharing the temperature cap or
   none): one derived rule reused, one bar shape. The converted stacks land into
@@ -68,40 +67,41 @@ at (owner, 2026-11-04: *"that table looks very good, should be persisted"*).
 
 ## The count is supply, never a load (owner, 2026-11-04)
 
-The count is a budget a face draws from; by itself it loads nothing onto a
+The count feeds a budget a face draws from; by itself it loads nothing onto a
 hit. Owner: *"this is like "how Fire/Ice/Lightning ARE you really" counter,
 which likely ends up being a maximum/budget of sorts for some situation, but
 in most cases doesn't load automatically (maybe some cases would arise later?
-so far just none)"*. This is the same sentence an aspect count already says —
-X poison means X poison arrows a reload, X of poison-costing temp addons, X
-maximum poison infusion — and it keeps #1733 R2: a stat never grants a hit
-reach, so a 30-vertex sweep blasts only where it crosses primed terrain. A
-build with zero in every element still sets off terrain others primed;
-nothing in its own hits changes.
+so far just none)"*. An aspect count loads nothing by itself either, and the
+rule keeps #1733 R2: a stat never grants a hit reach, so a 30-vertex sweep
+blasts only where it crosses primed terrain. A build with zero in every
+element still sets off terrain others primed; nothing in its own hits changes.
+A count starts small and is gathered (owner: *"everything starts small. the
+inner-core mini skill tree, i envision, would be one of the primary sources
+of adding +1..N modifiers to aspects, alongside map-found modifiers, or
+stolen mods from slain enemies"*; § Acquisition).
 
-The counts are meant to grow well past the small ints aspects sit at today.
-Owner: *"attaining 20 of it, or maybe into 50 or possibly even 100 (tho 100,
-that's a stretch. 50 sounds *somewhat* reasonable for late game …)
-everything starts small. the inner-core mini skill tree, i envision, would be
-one of the primary sources of adding +1..N modifiers to aspects, alongside
-map-found modifiers, or stolen mods from slain enemies"*. Every rate that
-reads a count is therefore an int:int affinity (ADR 0060), never "one count,
-one hop".
+**What the count supplies is an income** (owner, 2026-12-22;
+[pool.md](pool.md)): each element is a pool on the entity that gains the
+count at turn start and holds over, and a point loaded onto an attack is
+spent from it. An aspect count is read whole by every AP-costing action (X
+poison means X poison arrows a reload, X of poison-costing temp addons, X
+maximum poison infusion) and nothing is consumed; an element count caps no
+single attack, the pool pays for it.
 
-**A smaller scale is being considered** (owner, 2026-12-11, a sketch, not a
-call): *"I'm considering 0..5 with 5 as soft cap (rarely more? Special
-keystone or CoreClass?) might be most fitting"*; *"Rough picture sketch. But
-haven't come to decking out the inner skill tree much w.r.t element stat
-modifiers sitting on nodes beween aspect-zones/areas a bit like a prismatic
-glue"*. Against T = 2 × degree a 0–5 count needs no rate to keep recoil in
-range ([recoil.md](recoil.md) § Open, "The rate"); the 20–50 above stands
-until this is called.
+**The scale is 0–5, with exceptions up to 10** (owner, 2026-12-22: *"The
+0..5 magnitude shape does still work, though saving it means some exceptions
+(e.g. up to 10 for ultra late game or rare specialisations / Keystones)
+might also not be the worst"*). It is the owner's sketch of 2026-12-11: *"I'm considering 0..5 with
+5 as soft cap (rarely more? Special keystone or CoreClass?) might be most
+fitting"*; *"Rough picture sketch. But haven't come to decking out the inner
+skill tree much w.r.t element stat modifiers sitting on nodes beween
+aspect-zones/areas a bit like a prismatic glue"*. Read as an income, 3 in an
+element is 3 points a turn.
 
 ## Acquisition (owner, 2026-11-09)
 
-**v1 sources are the aspect sources.** An element count *"is the same
-sentence an aspect count already says"* (§ The count is supply), so it takes
-the sources an aspect count has: a pool roll in its school's pool (Fire in
+**v1 sources are the aspect sources.** An element count is gained the way an
+aspect count is: a pool roll in its school's pool (Fire in
 STR's, Ice in DEX's, Lightning in INT's — the reach triad; today
 `procgen/pools/dexterity.tres` rolls `catalyst_aspect` the same way), the
 inner tree, found and stolen modifiers. **Starter count: 1 in every element

@@ -17,9 +17,9 @@ might want to add -- poison, curse, greed, whatever (which don't modify
 reach)"*):
 
 - **Ride**: the cast's hits plant terrain (Heat, Cold, Charge), and a primed
-  node goes off when hit. This is everything above; arrows and blades have
-  only this.
-- **Shape**: the element count reshapes the cast's own walk, at once, and
+  node goes off when hit. This is everything above; a blade has only this,
+  and what an arrow's points buy is open ([pool.md](pool.md) § Open).
+- **Shape**: the element's points reshape the cast's own walk, at once, and
   plants nothing (owner, on the idea's first form: *"their responsibility is
   reach and only reach"*). It acts on the walk, never on a hit, so a hit still
   carries no reach of its own (ADR 0075) and no neighbour is ever chosen.
@@ -45,7 +45,8 @@ spell is named by its shape (owner, 2026-11-11: *"A spell with Fire reach on
 it is a fire spell and if it had Charge or Cold riders besides that it's
 still a fire spell."*); Catalyst reads only the stacks that land ([terrain.md](terrain.md)
 § Catalyst). Shape and ride may be different elements,
-each drawing its own count; the same element splits one count between them
+each drawing its own pool ([pool.md](pool.md)); the same element pays for
+both from the one pool
 (owner: *"say you got 3 Fire … you can spend 1 there and 2 on Heat for 2 Heat
 stack riders"*), and the spell's authored baseline is free on top. The ride
 never takes an aspect slot, and neither the shape nor the ride counts towards
@@ -54,26 +55,27 @@ need to count towards the cap"*; ADR 0094 amends ADR 0085 §2). The
 cap, `SpellDef.infusion_capacity`, holds the aspects' points alone. It exists
 and is infinite on every spell today, so each spell gets a finite number
 ([forge.md](forge.md) § The forge, "Overqualified casting"). A shape or ride point is bounded only
-by its element's count.
+by what its element's pool holds.
 
 **One budget per element, shared by shape and ride** (owner, 2026-11-11
 18:26: *"yeah and for spell the budget shared between reach and riders (fire
-reach, Heat riders)"*). The ride's only cap is its element count (its price is recoil,
-[recoil.md](recoil.md)), so for a
-spell one element's count is a single budget that the shape (reach) and the
-ride (riders) both draw on: a Fire shape and Heat riders together never
-exceed the Fire count. This confirms the amendment above, that neither counts
-towards the point cap. The two budgets, in one place: aspects count towards
-the point cap (base 10, grows with overcast); a Fire shape and a Heat ride
-share one small budget capped by the Fire count ([forge.md](forge.md) § The
-forge, "Two budgets, and a trim worked").
+reach, Heat riders)"*). That budget is the element's pool (owner,
+2026-12-22; [pool.md](pool.md)): the shape (reach) and the ride (riders)
+both draw on it and a loaded point is spent, so a Fire shape and Heat riders
+together never exceed what the Fire pool holds. This confirms the amendment
+above, that neither counts towards the point cap. The two budgets, in one
+place: aspects count towards the point cap (base 10, grows with overcast); a
+Fire shape and a Heat ride are paid from the one Fire pool
+([forge.md](forge.md) § The forge, "Two budgets, and a trim worked").
 
-**When a remembered shape and ride share one element and its count drops,
-the ride gives up points before the shape** (owner, 2026-11-11 18:26: *"Ride
-first"*). The spell remembers its loadout; with Fire 3 split as shape 1 and
-ride 2, a count that falls to 2 leaves shape 1 and ride 1, and one that falls
-to 1 leaves shape 1 and ride 0. The reach the spell is named by is the last to
-go.
+**When a remembered shape and ride share one element and its budget falls
+short, the ride gives up points before the shape** (owner, 2026-11-11 18:26:
+*"Ride first"*, said of a count that drops). The spell remembers its
+loadout. What can fall short under the pool is what it holds at the cast,
+and the same order applies there (a pass reading, 2026-12-22): with shape 1
+and ride 2 remembered, a Fire pool holding 2 leaves shape 1 and ride 1, and
+one holding 1 leaves shape 1 and ride 0. The reach the spell is named by is
+the last to go.
 
 **Lightning's shape talks in levels** (owner, 2026-11-10: *"Lightning reach on
 a spell talks in *level*, where level N gathers up to N hops from target.
@@ -324,8 +326,8 @@ freeze harder for concentrating.
 **One Ice is one hop** (owner, 2026-11-10, picked *1 Ice = 1 hop, authorable
 per spell*; on the range: *"counts of 20-50 are a bit much, leaning towards
 having `x_element` counts be 0..5 or maybe 0..10 at best"*). The Ice row's
-int:int affinity (ADR 0060) turns the count into load and the use spends 1
-load per hop; the default is 1:1, and a short, strong spell may author a
+int:int affinity (ADR 0060) turns the Ice points a cast draws into load and
+the use spends 1 load per hop; the default is 1:1, and a short, strong spell may author a
 dearer rate on its row (1:2). Surplus Ice beyond the spell's hops is wasted.
 
 What a hop is worth, measured (2026-11-04, 10 procgen maps of 800 nodes,
@@ -359,8 +361,8 @@ use (ADR 0070), so a Cold *ride* row plants riders and the concentrate is a
 *shape* use on the same row type. Which one a spell's Ice row runs is
 authored per spell — a Frost Nova plants Cold, a Pestilence concentrates —
 and one spell may carry both as two rows, since rows key on the status or use
-they run, never on the bare element (#1660 B2), while the one `ice_element` count
-budgets both.
+they run, never on the bare element (#1660 B2), while the one Ice pool
+([pool.md](pool.md)) pays for both.
 
 Owner idea, 2026-11-11, not decided: *"It almost feels like the ice row (by
 which you mean the field/slot on the spell to specify it's behavior of Ice

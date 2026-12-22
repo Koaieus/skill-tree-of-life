@@ -229,9 +229,7 @@ they're one singular (bit schizo) entity"*.
 Agent note (not an owner call): the twist is already the mechanic. Heat and
 Cold are one signed number per node
 ([elements/terrain.md](elements/terrain.md) § Temperature), never both at
-once, and a cast of one leaves the other behind on its source
-([elements/recoil.md](elements/recoil.md)). Lightning has no opposite and its
-recoil is more of itself, which fits a character with no twin and no brake.
+once. Lightning has no opposite, which fits a character with no twin.
 
 ---
 
