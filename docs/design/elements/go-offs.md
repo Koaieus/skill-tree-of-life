@@ -263,8 +263,9 @@ charged-up bonus would be a count, not a state.
   terrain.
 - **Two rows of one concept** (a spell's authored row and a forged ride of the
   same element): who builds the walk over both is not pinned; casting.md's
-  budget rule gives an element one budget, its pool, and whether a spell's
-  authored row draws it is open ([pool.md](pool.md) § Open).
+  budget rule gives an element one budget, its pool, and a spell's
+  authored row does not draw it ([pool.md](pool.md) § What a spell is built
+  with is free).
 - **An arc released by a blade weight-break** (the vertex heavy enough to
   break the ice, [frozen.md](frozen.md) § A blade on Frozen): what the released arc
   carries is not pinned.

@@ -17,8 +17,10 @@ might want to add -- poison, curse, greed, whatever (which don't modify
 reach)"*):
 
 - **Ride**: the cast's hits plant terrain (Heat, Cold, Charge), and a primed
-  node goes off when hit. This is everything above; a blade has only this,
-  and what an arrow's points buy is open ([pool.md](pool.md) § Open).
+  node goes off when hit. This is everything above. A volley and a swing
+  each get a reach too, as one setting on the attack; how each plants stacks
+  is in [pool.md](pool.md) (§ Ranged spends at the shot, by the volley; § A
+  swing: reach on the swing, stacks as addons).
 - **Shape**: the element's points reshape the cast's own walk, at once, and
   plants nothing (owner, on the idea's first form: *"their responsibility is
   reach and only reach"*). It acts on the walk, never on a hit, so a hit still
