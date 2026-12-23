@@ -23,6 +23,10 @@ func before_each() -> void:
 		_minted.append(id)
 		_want.append(String(id))
 	_want.sort()
+	var by_pointer: Array[StringName] = _minted.duplicate()
+	by_pointer.sort()
+	assert_ne(by_pointer.map(func(id: StringName) -> String: return String(id)), _want,
+			"fixture: pointer order is not text order in this process")
 
 
 func after_each() -> void:
