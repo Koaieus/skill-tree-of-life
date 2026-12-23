@@ -169,9 +169,15 @@ func test_a_melee_plan_does_not_wire_its_resolution_residue() -> void:
 	plan.attacker = _attacker
 	plan.set_pivot(_nodes.A)
 	plan.toggle_member(_nodes.B)
+	plan.last_events.append(BladeHitEvent.new())
+	plan.last_hits.append(HitInstance.new())
+	plan.last_trajectory = BladeTrajectory.new()
+	plan.last_pops = BladePopResolver.Result.new()
+	plan.last_live_gate = BladePopResolver.LiveGate.new(null, null)
 	var d := plan.to_dict(_graph)
 	for key in ["last_events", "last_hits", "last_trajectory", "last_pops",
 			"last_live_gate"]:
+		assert_true(true if plan.get(key) else false, "fixture: the plan holds %s" % key)
 		assert_false(d.has(key), "%s is resolution residue, not plan input" % key)
 
 
