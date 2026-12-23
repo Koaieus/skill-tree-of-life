@@ -111,6 +111,11 @@ func remember_infusion(plan: MagicAttackPlan) -> void:
 	magic.last_fields[plan.spell.id] = plan.infusion.fields_to_dict()
 
 
+## Record the player's edit of [param plan]'s shape or ride as the wish.
+func remember_fields(_plan: MagicAttackPlan, _before: Dictionary) -> void:
+	pass
+
+
 ## Put back the remembered infusion of [param plan]'s spell, clamped by
 ## [method clamp_infusion] (the aspects) and [method clamp_fields] (the shape
 ## and the ride). Nothing remembered leaves the plan as it is.
@@ -128,7 +133,9 @@ func restore_infusion(plan: MagicAttackPlan) -> void:
 		for id in kept:
 			plan.set_infusion(id, kept[id])
 	if magic.last_fields.has(plan.spell.id):
-		var fields := clamp_fields(plan.spell, plan.attacker, magic.last_fields[plan.spell.id])
+		var wish := ElementFields.new()
+		wish.read(magic.last_fields[plan.spell.id])
+		var fields := clamp_fields(plan.attacker, wish)
 		plan.set_shape(fields.shape_element, fields.shape_points)
 		plan.set_ride(fields.ride_element, fields.ride_points)
 
@@ -177,14 +184,12 @@ static func clamp_infusion(spell: SpellDef, attacker: Entity,
 ## the ride gives way first), and to 0 on an element [param spell] refuses.
 ## The capacity never cuts either. Its [method MagicAttackPlan.aspect_overrun]
 ## field terms are 0.
-static func clamp_fields(spell: SpellDef, attacker: Entity, fields: Dictionary) -> Infusion:
-	var wanted := Infusion.new()
-	wanted.read_fields(fields)
-	var out := Infusion.new()
+static func clamp_fields(attacker: Entity, wanted: ElementFields) -> ElementFields:
+	var out := ElementFields.new()
 	if wanted.shape_points > 0:
 		var shape_count := AspectCurrency.cap_of(attacker, AspectCurrency.stat_of(wanted.shape_element))
 		out.set_shape(wanted.shape_element, mini(wanted.shape_points, shape_count))
-	if wanted.ride_points > 0 and Infusion.rate_of(spell, wanted.ride_element) > 0.0:
+	if wanted.ride_points > 0:
 		var left := AspectCurrency.cap_of(attacker, AspectCurrency.stat_of(wanted.ride_element)) \
 				- out.spent_on(wanted.ride_element)
 		out.set_ride(wanted.ride_element, mini(wanted.ride_points, left))

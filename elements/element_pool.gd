@@ -35,6 +35,12 @@ static func pay(entity: Entity, bill: Dictionary[StringName, int]) -> void:
 			pool.deplete(float(bill[element]))
 
 
+## Fill every element pool [param entity] has to its cap — for a harness that
+## runs no turn start to bank the counts.
+static func fill(_entity: Entity) -> void:
+	pass
+
+
 ## [param entity]'s pool for [param element]: its identity's POOL facet, or
 ## null without a board or a pool.
 static func _pool(entity: Entity, element: StringName) -> PoolStat:

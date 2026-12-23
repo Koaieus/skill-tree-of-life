@@ -294,6 +294,54 @@ func test_a_launch_closes_the_wheel_without_changing_the_plan() -> void:
 	assert_true(plan.infusion.points.is_empty(), "plan untouched")
 
 
+func _fire_held(points: int) -> void:
+	ElementPool.fill(_attacker)
+	ElementPool.pay(_attacker, {&"fire": ElementPool.held(_attacker, &"fire") - points})
+	assert_eq(ElementPool.held(_attacker, &"fire"), points, "fixture: the Fire pool holds %d" % points)
+
+
+func _pick_element(sockets: InfusionSockets, field: int, id: StringName) -> void:
+	_click(sockets.socket(field), MOUSE_BUTTON_LEFT)
+	sockets.wheel().picked.emit(id)
+
+
+func test_a_launch_empties_the_pool_and_keeps_the_forged_load_as_the_wish() -> void:
+	_live()
+	_fire_held(3)
+	var plan := _magic()
+	var sockets := _sockets(plan, _stack())
+	_pick_element(sockets, InfusionChoices.SHAPE_SOCKET, &"fire")
+	_pick_element(sockets, InfusionChoices.RIDE_SOCKET, &"fire")
+	_pick_element(sockets, InfusionChoices.RIDE_SOCKET, &"fire")
+	assert_eq(plan.element_bill(), {&"fire": 3} as Dictionary[StringName, int], "precondition: forged")
+	assert_true(_stack().find(MagicMode).set_target(_enemy), "precondition")
+	await _bs.launch_attack(plan)
+	await get_tree().process_frame
+	assert_eq(ElementPool.held(_attacker, &"fire"), 0, "the launch paid the pool")
+	var next := _magic()
+	assert_ne(next, plan, "precondition: the arm stays up with a fresh plan")
+	assert_true(next.element_bill().is_empty(), "nothing held, nothing armed")
+	_fire_held(3)
+	_stack().cancel_attack()
+	_ctl.arm_attack(BattleSystem.AttackMode.MAGIC)
+	assert_eq([_magic().infusion.shape_points, _magic().infusion.ride_points], [1, 2],
+			"the full load is back with the pool")
+
+
+func test_arming_editing_and_cancelling_never_change_a_pool() -> void:
+	_live()
+	_fire_held(3)
+	var sockets := _sockets(_magic(), _stack())
+	_pick_element(sockets, InfusionChoices.SHAPE_SOCKET, &"fire")
+	_pick_element(sockets, InfusionChoices.RIDE_SOCKET, &"fire")
+	_click(sockets.socket(InfusionChoices.RIDE_SOCKET), MOUSE_BUTTON_RIGHT)
+	assert_eq(_magic().element_bill(), {&"fire": 1} as Dictionary[StringName, int], "precondition: edited")
+	_stack().cancel_attack()
+	_ctl.arm_attack(BattleSystem.AttackMode.MAGIC)
+	_stack().cancel_attack()
+	assert_eq(ElementPool.held(_attacker, &"fire"), 3)
+
+
 func test_the_spell_picker_and_the_aspect_chooser_exclude_each_other() -> void:
 	_live()
 	var magic := _stack().find(MagicMode) as MagicMode

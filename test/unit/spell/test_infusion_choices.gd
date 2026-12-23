@@ -13,6 +13,7 @@ func before_each() -> void:
 	h = SpellTestHelper.new()
 
 
+## Each id in [param held] gets that count, and an element's pool as many points.
 func _caster(held: Dictionary, intelligence: float = 10000.0) -> Entity:
 	var graph := h.make_graph([[0, 1]], self)
 	var atk := h.make_entity(graph, "ATK", Color.RED)
@@ -23,6 +24,10 @@ func _caster(held: Dictionary, intelligence: float = 10000.0) -> Entity:
 			board.get_stat(aspect.stat.id).base_value = 0.0
 	for id in held:
 		board.facet(id, StatDef.Role.COUNT).base_value = float(held[id])
+		var pool := board.facet(id, StatDef.Role.POOL) as PoolStat
+		if pool != null:
+			pool.deplete(pool.current)
+			pool.replenish(float(held[id]))
 	return atk
 
 

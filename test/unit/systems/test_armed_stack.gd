@@ -242,18 +242,27 @@ func test_popping_the_attack_level_frees_the_plans_temp_upgrade_addons() -> void
 	assert_true(plan.blade_nodes.is_empty(), "and resets the plan")
 
 
-# ── the remembered shape and ride, clamped to today's counts ───────────────
+# ── the wish: the remembered shape and ride, trimmed to what the pools hold ──
 
-func _caster(fire: float, ice: float) -> Entity:
+## A caster whose element pools hold exactly these points.
+func _caster(fire: int, ice: int, lightning: int = 0) -> Entity:
 	var graph: Graph = TestWorld.create(self).graph
 	var e: Entity = autofree(Entity.new())
 	e.stat_board = _BOARD.duplicate(true) as EntityStatBoard
 	graph.entities_container.add_child(e)
-	e.stat_board.facet(&"fire", StatDef.Role.COUNT).base_value = fire
-	e.stat_board.facet(&"ice", StatDef.Role.COUNT).base_value = ice
+	_hold(e, &"fire", fire)
+	_hold(e, &"ice", ice)
+	_hold(e, &"lightning", lightning)
 	e.stat_board.facet(&"poison", StatDef.Role.COUNT).base_value = 5.0
 	e.stat_board.intelligence.base_value = 1000.0
 	return e
+
+
+func _hold(caster: Entity, element: StringName, points: int) -> void:
+	var pool := caster.stat_board.facet(element, StatDef.Role.POOL) as PoolStat
+	pool.deplete(pool.current)
+	pool.replenish(float(points))
+	assert_eq(ElementPool.held(caster, element), points, "fixture: %s holds %d" % [element, points])
 
 
 func _magic(caster: Entity) -> MagicAttackPlan:
@@ -263,15 +272,23 @@ func _magic(caster: Entity) -> MagicAttackPlan:
 	return p
 
 
-func _count(caster: Entity, element: StringName) -> int:
-	return AspectCurrency.cap_of(caster, AspectCurrency.stat_of(element))
-
-
-func _remembered(caster: Entity, shape: Array, ride: Array) -> MagicAttackPlan:
+## Forge a shape and a ride, each `[element, points]`, as the player's edit.
+func _forge(caster: Entity, shape: Array, ride: Array) -> void:
 	var p := _magic(caster)
+	var before := p.infusion.fields_to_dict()
 	p.set_shape(shape[0], shape[1])
 	p.set_ride(ride[0], ride[1])
-	_stack.remember_infusion(p)
+	_stack.remember_fields(p, before)
+
+
+func _wish(caster: Entity) -> Dictionary:
+	return _stack.memory_for(caster).magic.last_fields.get(TestSpells.SPARK.id, {})
+
+
+## A fresh plan with the wish put back, as an arming does.
+func _rearmed(caster: Entity) -> MagicAttackPlan:
+	var p := _magic(caster)
+	_stack.restore_infusion(p)
 	return p
 
 
@@ -281,39 +298,92 @@ func _fields(p: MagicAttackPlan) -> Array:
 
 
 func test_a_remembered_shape_and_ride_come_back_as_remembered() -> void:
-	var caster := _caster(5.0, 5.0)
-	_remembered(caster, [&"fire", 2], [&"ice", 3])
-	var back := _magic(caster)
-	_stack.restore_infusion(back)
+	var caster := _caster(5, 5)
+	_forge(caster, [&"fire", 2], [&"ice", 3])
+	var back := _rearmed(caster)
 	assert_eq(_fields(back), [&"fire", 2, &"ice", 3])
-	assert_eq(back.aspect_overrun(), 0)
+	assert_true(ElementPool.can_pay(caster, back.element_bill()))
 
 
-func test_two_elements_each_clamp_to_their_shrunk_count() -> void:
-	var caster := _caster(5.0, 5.0)
-	_remembered(caster, [&"fire", 4], [&"ice", 4])
-	caster.stat_board.facet(&"fire", StatDef.Role.COUNT).base_value = 2.0
-	caster.stat_board.facet(&"ice", StatDef.Role.COUNT).base_value = 1.0
-	var back := _magic(caster)
-	_stack.restore_infusion(back)
-	assert_eq(_fields(back), [&"fire", _count(caster, &"fire"), &"ice", _count(caster, &"ice")])
-	assert_eq(back.aspect_overrun(), 0)
+func test_two_elements_each_clamp_to_their_own_pool() -> void:
+	var caster := _caster(5, 5)
+	_forge(caster, [&"fire", 4], [&"ice", 4])
+	_hold(caster, &"fire", 2)
+	_hold(caster, &"ice", 1)
+	var back := _rearmed(caster)
+	assert_eq(_fields(back), [&"fire", 2, &"ice", 1])
+	assert_true(ElementPool.can_pay(caster, back.element_bill()))
 
 
 func test_one_element_the_ride_gives_way_first() -> void:
-	var caster := _caster(6.0, 0.0)
-	_remembered(caster, [&"fire", 3], [&"fire", 3])
-	caster.stat_board.facet(&"fire", StatDef.Role.COUNT).base_value = 4.0
-	var back := _magic(caster)
-	_stack.restore_infusion(back)
-	var count := _count(caster, &"fire")
+	var caster := _caster(6, 0)
+	_forge(caster, [&"fire", 3], [&"fire", 3])
+	_hold(caster, &"fire", 4)
+	var back := _rearmed(caster)
 	assert_eq(back.infusion.shape_points, 3, "the shape keeps its points")
-	assert_eq(back.infusion.ride_points, count - 3, "the ride is cut to what the shape leaves")
-	assert_eq(back.aspect_overrun(), 0)
+	assert_eq(back.infusion.ride_points, 1, "the ride is cut to what the shape leaves")
+	assert_true(ElementPool.can_pay(caster, back.element_bill()))
+
+
+func test_a_trimmed_load_comes_back_whole_as_the_pool_recovers() -> void:
+	var caster := _caster(3, 0)
+	_forge(caster, [&"fire", 1], [&"fire", 2])
+	var wish := _wish(caster).duplicate(true)
+	assert_false(wish.is_empty(), "the forged load is remembered")
+	for row: Array in [[2, 1, 1], [1, 1, 0], [0, 0, 0], [3, 1, 2]]:
+		_hold(caster, &"fire", row[0])
+		var back := _rearmed(caster)
+		assert_eq([back.infusion.shape_points, back.infusion.ride_points], [row[1], row[2]],
+				"with %d held" % row[0])
+		_stack.remember_infusion(back)
+		assert_eq(_wish(caster), wish, "the plan leaving its spell keeps the wish (%d held)" % row[0])
+
+
+func test_a_short_pool_cuts_a_lightning_shape_to_a_whole_level() -> void:
+	var caster := _caster(0, 0, 6)
+	_forge(caster, [&"lightning", 6], [&"", 0])
+	for row: Array in [[5, 3], [2, 1], [0, 0], [6, 6]]:
+		_hold(caster, &"lightning", row[0])
+		assert_eq(_rearmed(caster).infusion.shape_points, row[1], "with %d held" % row[0])
+
+
+func test_a_lightning_shape_cut_to_a_level_leaves_its_rest_to_the_ride() -> void:
+	var caster := _caster(0, 0, 9)
+	_forge(caster, [&"lightning", 6], [&"lightning", 3])
+	_hold(caster, &"lightning", 5)
+	assert_eq(_fields(_rearmed(caster)), [&"lightning", 3, &"lightning", 2])
+
+
+func test_an_edit_of_one_field_keeps_the_others_wish() -> void:
+	var caster := _caster(0, 5, 6)
+	_forge(caster, [&"lightning", 6], [&"ice", 1])
+	_hold(caster, &"lightning", 3)
+	var trimmed := _rearmed(caster)
+	var before := trimmed.infusion.fields_to_dict()
+	_stack.remember_fields(trimmed, before)
+	assert_eq(int(_wish(caster).get("shape", {}).get("points", 0)), 6, "no edit writes nothing")
+	trimmed.set_ride(&"ice", 2)
+	_stack.remember_fields(trimmed, before)
+	_hold(caster, &"lightning", 6)
+	assert_eq(_fields(_rearmed(caster)), [&"lightning", 6, &"ice", 2])
+
+
+func test_a_ride_the_spell_refuses_does_not_come_back() -> void:
+	var caster := _caster(3, 3)
+	_forge(caster, [&"ice", 1], [&"fire", 2])
+	var row := AspectIntake.new()
+	row.identity = ElementRoster.shared().by_id(&"fire").identity
+	row.affinity_gain = 0
+	var refusing := TestSpells.SPARK.duplicate() as SpellDef
+	refusing.intakes = [row] as Array[AspectIntake]
+	var p := _magic(caster)
+	p.set_spell(refusing)
+	_stack.restore_infusion(p)
+	assert_eq(_fields(p), [&"ice", 1, &"", 0])
 
 
 func test_the_aspects_give_way_last_socketed_first() -> void:
-	var caster := _caster(1.0, 1.0)
+	var caster := _caster(1, 1)
 	caster.stat_board.facet(&"curse", StatDef.Role.COUNT).base_value = 5.0
 	var spell := TestSpells.SPARK.duplicate() as SpellDef
 	spell.infusion_capacity = 7.0

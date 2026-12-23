@@ -216,3 +216,11 @@ func test_a_banked_pool_crosses_the_board_dictionary() -> void:
 	assert_not_null(crossed, "the second board holds fire_pool")
 	if crossed != null:
 		assert_eq(crossed.current, 3.0, "what was banked survives to_dict / read_dict")
+
+
+func test_fill_fills_every_element_pool_to_its_cap() -> void:
+	ElementPool.fill(_entity)
+	for element in _ELEMENTS:
+		assert_gt(ElementPool.held(_entity, element), 0, "%s filled" % element)
+		assert_eq(ElementPool.held(_entity, element), int(_pool(element).get_value()), "%s at its cap" % element)
+	ElementPool.fill(null)

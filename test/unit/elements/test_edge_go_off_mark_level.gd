@@ -60,3 +60,14 @@ func test_the_result_names_its_level_as_power() -> void:
 ## [method EdgeGoOff.level_for_points] of it.
 func _shape(points: int) -> GoOffSource:
 	return GoOffSource.shape(Element.new(), points)
+
+
+func test_a_level_costs_the_fewest_points_that_buy_it() -> void:
+	var costs: Array[int] = []
+	for level in range(0, 5):
+		costs.append(EdgeGoOff.points_for_level(level))
+	assert_eq(costs, [0, 1, 3, 6, 10] as Array[int])
+	for level in range(1, 8):
+		var points := EdgeGoOff.points_for_level(level)
+		assert_eq(EdgeGoOff.level_for_points(points), level, "%d points buy level %d" % [points, level])
+		assert_eq(EdgeGoOff.level_for_points(points - 1), level - 1, "one fewer does not")
