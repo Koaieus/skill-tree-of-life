@@ -10,15 +10,15 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
 
 ## The counts
 
-| element | count stat | shown as | school (pool roll) | terrain stack | primed band | overflow band |
-|---|---|---|---|---|---|---|
-| Fire | `fire_element` | "Fire attunement" | STR (`procgen/pools/strength.tres`) | Heat | Burning | (no identity) |
-| Ice | `ice_element` | "Ice attunement" | DEX (`dexterity.tres`) | Cold | Frozen | Deep freeze |
-| Lightning | `lightning_element` | "Lightning attunement" | INT (`intelligence.tres`) | Charge | Shocked | (no identity) |
+| element | count stat | pool | shown as | school (pool roll) | terrain stack | primed band | overflow band |
+|---|---|---|---|---|---|---|---|
+| Fire | `fire_element` | `fire_pool` | "Fire attunement" | STR (`procgen/pools/strength.tres`) | Heat | Burning | (no identity) |
+| Ice | `ice_element` | `ice_pool` | "Ice attunement" | DEX (`dexterity.tres`) | Cold | Frozen | Deep freeze |
+| Lightning | `lightning_element` | `lightning_pool` | "Lightning attunement" | INT (`intelligence.tres`) | Charge | Shocked | (no identity) |
 
 - Each count is `stats_system/defs/<element>_element.tres`: the element
   identity, `role = COUNT` (`StatDef.Role.COUNT`, the ordinal the old `ASPECT`
-  had), no family parent, `default_value` 0 (#1809 raises it to 1). Every
+  had), no family parent, `default_value` 1 (the interim starter). Every
   non-sparse entity board mints it through `mint_facets`; read it as
   `board.facet(&"fire", StatDef.Role.COUNT)`.
 - The pool roll copies an aspect's supply entry: `passes [budget, supply]`,
@@ -26,6 +26,20 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   `test_roll_pass.gd` (supply = the COUNT-role stats) pin it.
 - The infusion wheel reads every `ElementRoster` count as a shown, never
   pickable wedge (`InfusionChoices._element_entries`).
+- **A count is an income, its pool is the stock** (ADR 0103). Each pool is
+  `stats_system/defs/<element>_pool.tres`: a `StandardPoolStatDef` with the
+  element identity and `role = POOL`, named by `Element.pool` and minted
+  beside the count. At every turn start the pool gains the count
+  (`per_turn_mode = ADD`, `per_turn_stat_id` the count), the entity's first
+  turn included (`fills_on_first_turn`), so a fresh entity opens holding one
+  turn's income. Unspent points are held over. The pool is clamped to its own
+  cap (the def's `default_value`, 10, tentative) and never to the count: 1
+  held with count 3 is 4 after the next turn start.
+- `ElementPool` (`elements/element_pool.gd`, static) is the one reader and
+  writer of a pool: `held(entity, element)`, `can_pay(entity, bill)` and
+  `pay(entity, bill)`, a bill being element id to points. Until an attack mode
+  bills it (#1899 magic, #1890 ranged, #1891 melee), that mode still reads the
+  count as its free per-attack cap.
 
 ## `Element` (`elements/element.gd`)
 
