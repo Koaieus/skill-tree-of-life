@@ -23,7 +23,7 @@ var nodes: Dictionary[SkillNode, bool] = {}
 ## points, no centre, or an element whose bands take no shape.
 static func of(e: Element, points: int, centre: SkillNode) -> ShapeReach:
 	var out := ShapeReach.new()
-	var band := HitGather._shape_band(e)
+	var band := HitGather.shape_band(e)
 	if band == null or points <= 0 or centre == null:
 		return out
 	if band.go_off is DiscGoOff:

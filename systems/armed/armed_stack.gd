@@ -244,7 +244,7 @@ static func clamp_fields(attacker: Entity, wanted: ElementFields) -> ElementFiel
 ## goes off along edges, where an effect moves only at a whole level. False for
 ## an id that names no element. What a trim and a re-pick both ask.
 static func climbs_by_level(element_id: StringName) -> bool:
-	var band := HitGather._shape_band(ElementRoster.shared().by_id(element_id))
+	var band := HitGather.shape_band(ElementRoster.shared().by_id(element_id))
 	return band != null and band.go_off is EdgeGoOff
 
 

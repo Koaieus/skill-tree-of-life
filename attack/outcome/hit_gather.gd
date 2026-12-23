@@ -890,7 +890,7 @@ func _commit_booked(batch: TerrainSettle.Batch, readers: Array[TerrainSettle.Set
 
 ## The band of [param e] whose [GoOff] takes a cast's shape: its first holding
 ## a [DiscGoOff] (Fire) or an [EdgeGoOff] (Lightning), or null.
-static func _shape_band(e: Element) -> ElementBand:
+static func shape_band(e: Element) -> ElementBand:
 	if e == null:
 		return null
 	for band in e.bands:
@@ -899,14 +899,20 @@ static func _shape_band(e: Element) -> ElementBand:
 	return null
 
 
+## Whether the element [param id] names takes a shape: it has a
+## [method shape_band]. False for an unknown or empty id. Ice takes none.
+static func takes_shape(id: StringName) -> bool:
+	return shape_band(ElementRoster.shared().by_id(id)) != null
+
+
 ## The band of [param e] [param source] contributes in, or null: a copy's
-## primed band, a shape's shape-taking band ([method _shape_band]).
+## primed band, a shape's shape-taking band ([method shape_band]).
 static func _band_of(source: GoOffSource, e: Element) -> ElementBand:
 	if source == null:
 		return null
 	if source.read != null:
 		return source.read.band(e)
-	return _shape_band(e) if source.is_shape() and e == source.element else null
+	return shape_band(e) if source.is_shape() and e == source.element else null
 
 
 ## The spend [param result] returns at its own read, on [param node]'s store

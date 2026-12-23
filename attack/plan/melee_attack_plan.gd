@@ -337,10 +337,10 @@ func toggle_member(node: SkillNode) -> bool:
 
 # ── Reach ──────────────────────────────────────────────────────────────────
 
-## Whether [param element] can be this swing's reach: an id the roster knows
-## whose element has a band that takes a shape. Ice has none.
+## Whether [param element] can be this swing's reach
+## ([method HitGather.takes_shape]).
 func can_reach_with(element: StringName) -> bool:
-	return HitGather._shape_band(ElementRoster.shared().by_id(element)) != null
+	return HitGather.takes_shape(element)
 
 
 ## Set the swing's reach to [param points] of [param element], on the cast's
