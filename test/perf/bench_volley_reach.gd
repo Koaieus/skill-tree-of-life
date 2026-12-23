@@ -19,28 +19,18 @@ extends GutTest
 ## The timer wraps [method RangedAttackPlan.resolve_against] alone, on a fresh
 ## shadow world a run, so the shadow's lazy node snapshots are in the number.
 ##
-## [b]2026-12-23, Intel Xeon @ 2.10GHz, 4 cores shared (load 1.5 to 2.8)[/b],
-## median of 10. Both limits FAIL as recorded:
+## [b]2026-12-23, Intel Xeon @ 2.10GHz, 4 cores shared (load 1.8 to 2.0)[/b],
+## median of 10. Both limits FAIL as recorded; only case A is under the ceiling:
 ## [codeblock]
 ## case                        median ms   hits   record bytes   nodes   go-offs
-## A 30 arrows, no reach          1992.0    358          46964      27        78
-## B 30 arrows, Lightning 10     10516.9   5201         610136      91      1032
-## C 30 arrows, Fire 9           25554.4  10179        1164192      96      1501
-## D 15 arrows, Lightning 10      3574.1   1326         158504      47       256
-## B / D: 2.94
+## A 30 arrows, no reach           237.8    358          46964      27        78
+## B 30 arrows, Lightning 10      3284.1   5201         610136      91      1032
+## C 30 arrows, Fire 9            5172.9  10179        1164192      96      1501
+## D 15 arrows, Lightning 10       653.6   1326         158504      47       256
+## B / D: 5.02
 ## [/codeblock]
-## Costliest call: [method ElementRoster.shared], 1.88 s of a profiled 3.16 s
-## case D. It `load()`s its file and nothing holds the roster, here or in a
-## running level, so every call reads the file again. The rows above overstate
-## play: a level's HUD holds the three [Element] defs
-## (`terrain_ledger_overlay.tscn`), so there a re-read parses the roster file
-## alone, and this fixture mounts no HUD. Same fixture, other references held:
-## [codeblock]
-## median ms                                    A      B      C      D   B / D
-## the three defs, as a HUD does (10 runs)    602   6041   9521   1664    3.63
-## roster, TerrainRules, StatusRoster (3)     196   2465   4664    657    3.75
-## [/codeblock]
-## The first line is the nearer to play; no level holds what the second does.
+## B is the noisy row (2606.6 to 4256.4 ms over its 10 runs), and B / D with it.
+## Twice the arrows make 3.9 times the hits, so B / D sits above 2.5 on hits alone.
 ##
 ## Numbers move with the machine AND with box load: record the CPU and `uptime`
 ## (both printed) beside any row you cite.
