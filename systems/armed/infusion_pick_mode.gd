@@ -42,13 +42,18 @@ func on_popped() -> void:
 ## Socket [param id] here ([method MagicAttackPlan.set_socket]) and close. On
 ## an element socket (a negative [member socket]) the pick is
 ## [method InfusionChoices.pick_element]; reopening and re-picking steps its points.
-func pick(id: StringName) -> void:
+static func toggle(_arm: AttackArmMode, _index: int) -> bool:
+	return false
+
+
+func pick(id: StringName) -> bool:
 	var plan := magic.plan() as MagicAttackPlan
 	if socket < 0:
 		InfusionChoices.pick_element(plan, socket, id)
 	elif plan != null:
 		plan.set_socket(socket, id)
 	pop_self()
+	return false
 
 
 ## Close, and let the click through to the level below.

@@ -363,3 +363,77 @@ func test_hovering_the_ride_socket_expands_only_the_ride_line() -> void:
 	readout.set_hovered_socket(-1)
 	assert_false(readout.line_nodes().any(func(n: CrucibleReadoutLine) -> bool: return n.is_expanded()),
 			"unhover collapses")
+
+
+# ── A socket on its own, and a plan that is not a cast ───────────────────────
+
+const _SOCKET_SCENE := preload("res://ui/hud/command_tray/bodies/infusion_socket.tscn")
+
+
+func _bare_socket() -> InfusionSocket:
+	var s: InfusionSocket = _SOCKET_SCENE.instantiate()
+	add_child_autofree(s)
+	return s
+
+
+func _volley(caster: Entity) -> RangedAttackPlan:
+	var plan := RangedAttackPlan.new()
+	plan.attacker = caster
+	return plan
+
+
+func _press(socket: InfusionSocket, button: MouseButton) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = true
+	socket._gui_input(ev)
+
+
+func test_a_bare_socket_shows_a_volleys_field_over_what_the_other_leaves() -> void:
+	var plan := _volley(_caster({&"fire": 5}))
+	plan.set_reach(&"fire", 2)
+	plan.set_stacks(&"fire", 1)
+	var reach := _bare_socket()
+	var stacks := _bare_socket()
+	reach.show_field(InfusionChoices.field_of(plan, SHAPE))
+	stacks.show_field(InfusionChoices.field_of(plan, RIDE))
+	assert_eq(reach.state, InfusionSocket.State.FILLED, "the reach socket is filled")
+	assert_eq(reach.shown_id, &"fire")
+	assert_eq(reach.line_text(), "2/4", "its points over what the stacks leave of 5")
+	assert_eq(stacks.line_text(), "1/3", "the stacks over what the reach leaves")
+	plan.clear_reach()
+	reach.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_eq(reach.state, InfusionSocket.State.EMPTY, "no reach and no default: empty")
+
+
+func test_the_casts_sockets_read_over_the_whole_pool() -> void:
+	var plan := _plan(_caster({&"fire": 5}), _SPARK)
+	var sockets: InfusionSockets = _SOCKETS_SCENE.instantiate()
+	add_child_autofree(sockets)
+	sockets.bind(plan)
+	plan.set_shape(&"fire", 2)
+	plan.set_ride(&"fire", 1)
+	assert_eq(sockets.socket(SHAPE).line_text(), "2/5")
+	assert_eq(sockets.socket(RIDE).line_text(), "1/5")
+
+
+func test_a_disabled_socket_reads_empty_and_swallows_both_clicks() -> void:
+	var plan := _volley(_caster({&"fire": 5}))
+	plan.set_reach(&"fire", 2)
+	var s := _bare_socket()
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	s.disabled = true
+	assert_eq(s.state, InfusionSocket.State.EMPTY, "disabling empties what it showed")
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_eq(s.state, InfusionSocket.State.EMPTY, "and it reads empty whatever it is shown")
+	assert_eq(s.line_text(), "")
+	watch_signals(s)
+	_press(s, MOUSE_BUTTON_LEFT)
+	_press(s, MOUSE_BUTTON_RIGHT)
+	assert_signal_not_emitted(s, "toggled")
+	assert_signal_not_emitted(s, "cleared")
+	s.disabled = false
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_eq(s.state, InfusionSocket.State.FILLED, "enabled again, it shows its field")
+	_press(s, MOUSE_BUTTON_LEFT)
+	assert_signal_emitted(s, "toggled")

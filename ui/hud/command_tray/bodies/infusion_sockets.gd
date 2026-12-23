@@ -400,3 +400,20 @@ func _on_wheel_dismissed() -> void:
 	var open := _open()
 	if open != null:
 		open.pop_self()
+
+
+# STUB
+class Chooser extends RefCounted:
+	var sockets: Array[InfusionSocket] = []
+	func _init(_wheel: AspectWheel = null) -> void:
+		pass
+	func bind(_plan: AttackPlan, _stack: ArmedStack) -> void:
+		pass
+	func toggle(_index: int) -> bool:
+		return false
+	func pick(_id: StringName) -> bool:
+		return false
+	func clear(_index: int) -> bool:
+		return false
+	func outside_click(_event: InputEvent) -> void:
+		pass

@@ -228,6 +228,10 @@ static func clamp_fields(attacker: Entity, wanted: ElementFields) -> ElementFiel
 	return out
 
 
+static func climbs_by_level(_element_id: StringName) -> bool:
+	return false
+
+
 ## The armed plan's mode, or NONE when no attack level holds one.
 func attack_mode() -> BattleSystem.AttackMode:
 	var p := attack_plan()

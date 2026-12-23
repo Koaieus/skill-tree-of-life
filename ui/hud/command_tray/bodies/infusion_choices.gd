@@ -22,7 +22,7 @@ const CLEAR := &"__clear"
 ## level's points instead ([method EdgeGoOff.points_for_level]), and a level past
 ## the offer is not taken. [constant CLEAR] empties the socket. A greyed entry is
 ## a no-op. True iff the pick was taken.
-static func pick_element(plan: MagicAttackPlan, field: int, id: StringName) -> bool:
+static func _cast_pick_element(plan: MagicAttackPlan, field: int, id: StringName) -> bool:
 	if plan == null or plan.spell == null:
 		return false
 	if id == CLEAR:
@@ -93,7 +93,7 @@ static func default_of(spell: SpellDef, field: int) -> StringName:
 ## spell (rate 0; the ride socket only), or an Ice shape its concentrate row
 ## refuses (concentrate-kind rate 0; the shape socket only), else nothing left
 ## in the pool.
-static func field_entries(plan: MagicAttackPlan, field: int) -> Array[AspectWheelEntry]:
+static func _cast_field_entries(plan: MagicAttackPlan, field: int) -> Array[AspectWheelEntry]:
 	var out: Array[AspectWheelEntry] = []
 	if plan == null or plan.spell == null:
 		return out
@@ -143,7 +143,7 @@ static func field_entries(plan: MagicAttackPlan, field: int) -> Array[AspectWhee
 ## another socket, `disabled_reason` = refused by the spell or no capacity left,
 ## `hub_text` = the [InfusionExchange] line were it socketed here. A negative
 ## [param socket] is an element socket: [method field_entries].
-static func entries(plan: MagicAttackPlan, socket: int) -> Array[AspectWheelEntry]:
+static func _cast_entries(plan: MagicAttackPlan, socket: int) -> Array[AspectWheelEntry]:
 	if socket < 0:
 		return field_entries(plan, socket)
 	var out: Array[AspectWheelEntry] = []
@@ -188,3 +188,29 @@ static func _element_entries(plan: MagicAttackPlan) -> Array[AspectWheelEntry]:
 		entry.disabled_reason = "%s is not infusable" % element.stat.display_name
 		out.append(entry)
 	return out
+
+
+# STUB: the seam's names, inert, so the red tests parse.
+class Field extends RefCounted:
+	func forged() -> Array:
+		return [&"", 0]
+	func budget(_id: StringName) -> int:
+		return 0
+	func over(_id: StringName) -> int:
+		return 0
+
+
+static func field_of(_plan: AttackPlan, _field: int) -> Field:
+	return null
+
+
+static func pick_element(plan: AttackPlan, field: int, id: StringName) -> bool:
+	return _cast_pick_element(plan as MagicAttackPlan, field, id)
+
+
+static func field_entries(plan: AttackPlan, field: int) -> Array[AspectWheelEntry]:
+	return _cast_field_entries(plan as MagicAttackPlan, field)
+
+
+static func entries(plan: AttackPlan, socket: int) -> Array[AspectWheelEntry]:
+	return _cast_entries(plan as MagicAttackPlan, socket)

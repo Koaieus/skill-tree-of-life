@@ -160,3 +160,58 @@ func test_a_launch_with_the_chooser_open_pops_it() -> void:
 	await _bs.launch_attack(_magic())
 	await get_tree().process_frame
 	assert_null(_picker(), "the launch popped the chooser")
+
+
+# ── Over a level that is not the cast's ──────────────────────────────────────
+
+func _ranged_level() -> RangedMode:
+	return _ctl.armed_stack.find(RangedMode) as RangedMode
+
+
+func _volley() -> RangedAttackPlan:
+	return _ctl.armed_stack.attack_plan() as RangedAttackPlan
+
+
+## Arms ranged with [param fire] points in the attacker's Fire pool.
+func _arm_ranged(fire: int) -> void:
+	var pool := _attacker.stat_board.facet(&"fire", StatDef.Role.POOL) as PoolStat
+	pool.deplete(pool.current)
+	pool.replenish(float(fire))
+	_ctl.arm_attack(BattleSystem.AttackMode.RANGED)
+	assert_not_null(_ranged_level(), "precondition: ranged armed")
+
+
+func test_the_chooser_opens_retargets_and_closes_over_a_ranged_level() -> void:
+	_arm_ranged(5)
+	assert_true(InfusionPickMode.toggle(_ranged_level(), InfusionChoices.SHAPE_SOCKET), "opens")
+	if _picker() == null:
+		return
+	assert_eq(_picker().socket, InfusionChoices.SHAPE_SOCKET)
+	assert_true(InfusionPickMode.toggle(_ranged_level(), InfusionChoices.RIDE_SOCKET), "another socket: retargets")
+	assert_eq(_picker().socket, InfusionChoices.RIDE_SOCKET)
+	assert_eq(_ctl.armed_stack.branch().filter(func(m: ArmedMode) -> bool: return m is InfusionPickMode).size(), 1,
+			"one chooser at a time")
+	assert_false(InfusionPickMode.toggle(_ranged_level(), InfusionChoices.RIDE_SOCKET), "same socket: closes")
+	assert_null(_picker())
+	assert_not_null(_ranged_level(), "only the chooser popped")
+
+
+func test_a_pick_over_a_ranged_level_writes_the_volley_and_says_whether_it_was_taken() -> void:
+	_arm_ranged(1)
+	InfusionPickMode.toggle(_ranged_level(), InfusionChoices.SHAPE_SOCKET)
+	assert_not_null(_picker(), "the chooser is open")
+	if _picker() == null:
+		return
+	assert_true(_picker().pick(&"fire"), "taken")
+	assert_null(_picker(), "a pick closes it")
+	assert_eq([_volley().elements.shape_element, _volley().elements.shape_points], [&"fire", 1])
+	InfusionPickMode.toggle(_ranged_level(), InfusionChoices.SHAPE_SOCKET)
+	assert_false(_picker().pick(&"fire"), "the pool holds no second point")
+	assert_null(_picker(), "a refused pick closes it too")
+	assert_eq(_volley().elements.shape_points, 1, "the reach stands")
+
+
+func test_a_cast_pick_says_it_was_taken() -> void:
+	_arm()
+	_magic_level().toggle_socket(0)
+	assert_true(_picker().pick(&"poison"))

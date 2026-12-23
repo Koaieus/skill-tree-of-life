@@ -112,6 +112,13 @@ func _get_minimum_size() -> Vector2:
 	return Vector2(socket_px, socket_px + line_px)
 
 
+var disabled: bool = false
+
+
+func show_field(_field: InfusionChoices.Field) -> void:
+	pass
+
+
 func show_empty() -> void:
 	_paint(State.EMPTY, null, 0.0, "")
 

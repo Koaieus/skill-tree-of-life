@@ -401,3 +401,27 @@ func test_the_aspects_give_way_last_socketed_first() -> void:
 	var kept := ArmedStack.clamp_infusion(spell, caster, {&"poison": 5, &"curse": 5})
 	assert_eq(kept, {&"poison": 5, &"curse": 2} as Dictionary[StringName, int],
 			"the first socket fills, the last gives way")
+
+
+# ── the trim is no spell's: the level question, and a volley's settings ──────
+
+func test_only_a_shape_that_goes_off_along_edges_climbs_by_level() -> void:
+	assert_true(ArmedStack.climbs_by_level(&"lightning"), "Lightning walks edges: level by level")
+	for id in [&"fire", &"ice", &"", &"nope"]:
+		assert_false(ArmedStack.climbs_by_level(id), "'%s' steps a point at a time" % id)
+
+
+func test_a_volleys_wanted_settings_trim_as_a_casts_do() -> void:
+	var caster := _caster(0, 0, 5)
+	var wanted := ElementFields.new()
+	wanted.set_shape(&"lightning", 6)
+	wanted.set_ride(&"lightning", 4)
+	var kept := ArmedStack.clamp_fields(caster, wanted)
+	var volley := RangedAttackPlan.new()
+	volley.attacker = caster
+	volley.set_reach(kept.shape_element, kept.shape_points)
+	volley.set_stacks(kept.ride_element, kept.ride_points)
+	assert_eq([volley.elements.shape_points, volley.elements.ride_points], [3, 2],
+			"the reach falls to the level it can pay, the stacks take what is left")
+	assert_true(ElementPool.can_pay(caster, volley.element_bill()), "the trimmed volley is payable")
+	assert_eq([wanted.shape_points, wanted.ride_points], [6, 4], "what was wanted is not rewritten")
