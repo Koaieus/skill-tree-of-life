@@ -17,5 +17,13 @@ const PATH := "res://combat/terrain/terrain_rules.tres"
 		emit_changed()
 
 
+## The one instance, held once read: an unheld `load()` is freed with its last
+## user, and the next call would read the file again. Every caller shares it, so
+## a test that writes to the rules restores what it wrote.
+static var _shared: TerrainRules = null
+
+
 static func shared() -> TerrainRules:
-	return load(PATH) as TerrainRules
+	if _shared == null:
+		_shared = load(PATH) as TerrainRules
+	return _shared
