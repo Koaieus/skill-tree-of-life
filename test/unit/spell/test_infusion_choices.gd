@@ -258,6 +258,18 @@ func test_a_level_the_pool_cannot_pay_is_not_taken_and_the_entry_says_what_is_mi
 	assert_true(entry.checked and entry.is_pickable(), "still lit and checked")
 
 
+## "N more" is a promise the pool can keep: a level that costs more than the
+## pool's cap is never named.
+func test_a_level_past_the_pools_cap_is_not_offered() -> void:
+	var caster := _caster({&"lightning": 10})
+	var cap := ElementPool.cap(caster, &"lightning")
+	assert_eq(cap, 10, "fixture: level 4 costs the whole pool")
+	var plan := _plan(caster, _walk_spell(false))
+	assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, &"lightning", 4)[3], 10, "fixture: level 4")
+	assert_eq(_shape_entry(plan, &"lightning").hub_text, "Lightning: 10",
+			"level 5 costs 15, which no banking reaches")
+
+
 ## A Lightning ride on the same pool counts against what the next level can take.
 func test_a_ride_on_the_same_pool_holds_the_next_level_back() -> void:
 	var plan := _plan(_caster({&"lightning": 6}), _walk_spell(false))

@@ -216,3 +216,11 @@ func test_fill_fills_every_element_pool_to_its_cap() -> void:
 		assert_gt(ElementPool.held(_entity, element), 0, "%s filled" % element)
 		assert_eq(ElementPool.held(_entity, element), int(_pool(element).get_value()), "%s at its cap" % element)
 	ElementPool.fill(null)
+
+
+func test_the_reader_answers_the_cap_a_pool_banks_up_to() -> void:
+	for element in _ELEMENTS:
+		assert_eq(ElementPool.held(_entity, element), 0, "fixture: nothing banked")
+		assert_eq(ElementPool.cap(_entity, element), int(_cap(element)), "%s" % element)
+	assert_eq(ElementPool.cap(null, &"fire"), 0, "no entity, no cap")
+	assert_eq(ElementPool.cap(_entity, &"no_such_element"), 0, "no pool, no cap")

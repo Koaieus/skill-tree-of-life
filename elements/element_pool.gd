@@ -17,6 +17,11 @@ static func held(entity: Entity, element: StringName) -> int:
 	return pool.available() if pool != null else 0
 
 
+## STUB
+static func cap(_entity: Entity, _element: StringName) -> int:
+	return 0
+
+
 ## Whether every line of [param bill] is within what [param entity] holds. An
 ## empty bill is payable.
 static func can_pay(entity: Entity, bill: Dictionary[StringName, int]) -> bool:

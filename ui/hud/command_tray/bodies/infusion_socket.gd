@@ -17,6 +17,8 @@ extends Control
 signal toggled(index: int)
 ## Right-click on a filled socket.
 signal cleared(index: int)
+## The socket moved on screen, by itself or with any ancestor.
+signal moved
 ## Left-click on a locked ghost; it has already flashed its threshold label.
 signal locked_tapped(index: int)
 
@@ -87,6 +89,9 @@ enum State { EMPTY, FILLED, LOCKED }
 			_paint(State.EMPTY, null, 0.0, "")
 ## The tooltip while [member disabled].
 @export var disabled_tooltip: String = ""
+## Why the host takes no click just now, "" when it does: said in place of every
+## other tooltip, over whatever the socket still shows.
+var held_reason: String = ""
 ## How lit a filled socket's tint reads.
 @export var emissive_tier: Emissive.Tier = Emissive.Tier.LABEL:
 	set(v):

@@ -255,6 +255,13 @@ func _tint(entry: AspectWheelEntry, is_hover: bool) -> Color:
 	return Emissive.at(hue, Emissive.stops(hover_tier if is_hover else emissive_tier))
 
 
+## STUB
+func hub_paragraph(text: String) -> TextParagraph:
+	var p := TextParagraph.new()
+	p.add_string(text, get_theme_default_font(), 11)
+	return p
+
+
 func _arc_points(center: Vector2, span: Vector2, r: float) -> PackedVector2Array:
 	var steps := maxi(2, ceili((span.y - span.x) / 360.0 * _ARC_STEPS_PER_TURN))
 	var out := PackedVector2Array()

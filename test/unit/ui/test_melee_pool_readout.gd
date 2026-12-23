@@ -286,6 +286,36 @@ func test_off_turn_the_reach_stays_shown_but_takes_no_edit() -> void:
 	assert_false(_wheel().visible, "a click opens nothing")
 	_press(MOUSE_BUTTON_RIGHT)
 	assert_eq(_reach(), [&"fire", 1], "nor empties it")
+	assert_false(_socket().tooltip_text.contains("click"),
+			"so it offers none: '%s'" % _socket().tooltip_text)
+	assert_ne(_socket().tooltip_text, "", "and says why")
+	_plan().clear_reach()
+	assert_false(_socket().tooltip_text.contains("Click"),
+			"an empty socket offers none either: '%s'" % _socket().tooltip_text)
+	tm.start_turn(_attacker)
+	_ctl.player_can_act_changed.emit(true)
+	if _plan() == null or _plan().source == null:
+		_ctl.arm_attack(BattleSystem.AttackMode.MELEE)
+		_ctl.route_left_click(_pivot)
+	assert_string_contains(_socket().tooltip_text, "Click", "the turn's return brings the offer back")
+
+
+## A tray that grows or slides under an open wheel takes the wheel along. The
+## second move is the one a one-shot notification would miss.
+func test_an_open_wheel_follows_its_socket() -> void:
+	if not _has_socket():
+		return
+	_fund(&"fire", 3)
+	_blade()
+	_body.position = Vector2(100.0, 300.0)
+	_press()
+	assert_true(_wheel().visible, "fixture: the wheel is open")
+	for y: float in [280.0, 250.0]:
+		var before := _wheel().global_position - _socket().global_position
+		_body.position.y = y
+		_socket().force_update_transform()
+		assert_almost_eq(_wheel().global_position - _socket().global_position, before,
+				Vector2.ONE * 0.5, "the wheel moved with the tray to y %d" % int(y))
 
 
 func test_the_turn_start_income_is_in_the_tray_the_moment_the_turn_opens() -> void:
@@ -400,13 +430,15 @@ func test_a_paid_launch_keeps_the_stranded_chip_and_holds_nothing_back() -> void
 	_bs.attack_committed.connect(func(_outcome: AttackOutcome, _by: Entity) -> void:
 		_ctl.player_can_act_changed.emit(false)
 		seen.append([plan.is_valid(), scrubber.stranded_count(), _lines(), _reason(),
-				_socket().disabled]))
+				_socket().disabled, _socket().tooltip_text]))
 	_bs.launch_attack(plan)
 	await wait_until(func() -> bool: return not _bs.is_launching, 5.0)
 	assert_eq(seen.size(), 1, "fixture: the swing committed")
 	if seen.is_empty():
 		return
 	assert_true(seen[0][4], "the socket takes no pick while its swing flies")
+	assert_false(String(seen[0][5]).contains("pivot"),
+			"and does not ask for a pivot that is up: '%s'" % seen[0][5])
 	assert_false(seen[0][0], "fixture: the payment left the pool under the bill")
 	assert_eq(seen[0][1], 2, "the launched swing still strands them")
 	assert_eq(seen[0][2], [] as Array[String], "paid points are no longer held back")
