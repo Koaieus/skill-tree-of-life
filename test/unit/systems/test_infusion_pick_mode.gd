@@ -182,6 +182,7 @@ func _arm_ranged(fire: int) -> void:
 func test_the_chooser_opens_retargets_and_closes_over_a_ranged_level() -> void:
 	_arm_ranged(5)
 	assert_true(InfusionPickMode.toggle(_ranged_level(), InfusionChoices.SHAPE_SOCKET), "opens")
+	assert_not_null(_picker(), "the chooser is open")
 	if _picker() == null:
 		return
 	assert_eq(_picker().socket, InfusionChoices.SHAPE_SOCKET)
