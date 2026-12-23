@@ -356,14 +356,15 @@ func test_arming_editing_and_cancelling_a_cast_never_touch_a_pool() -> void:
 	assert_eq(_held(), [5, 4, 2], "a plan that never launches spends nothing")
 
 
-func test_a_melee_swing_bills_no_pool() -> void:
+func test_a_melee_swing_without_elements_bills_no_pool() -> void:
 	_hold(5, 4, 2)
+	_ai.ai_tier = AIController.Tier.BRAWLER  # below the tier that loads a swing off the pools
 	var launched: bool = await _launch(_melee_candidate(true))
 	assert_true(launched, "the swing is affordable as before")
 	assert_eq(_held(), [5, 4, 2], "and no pool pays for it")
 
 
-func test_a_ranged_volley_bills_no_pool() -> void:
+func test_a_ranged_volley_without_elements_bills_no_pool() -> void:
 	_hold(5, 4, 2)
 	_world.link(_nodes[1], _nodes[2])
 	var plan := _bs.new_plan(BattleSystem.AttackMode.RANGED, _enemy) as RangedAttackPlan
