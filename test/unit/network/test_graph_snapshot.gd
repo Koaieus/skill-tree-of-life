@@ -449,3 +449,35 @@ func test_a_restore_opens_a_stale_regen_gate() -> void:
 
 		assert_false(stale.state.damaged_since_upkeep,
 				"a stale closed gate outlived the restore (%d columns)" % columns)
+
+
+## The per-turn values a resync carries must also be able to ask for one: a peer
+## that drifted in the shots a leaf fired, and in nothing else, is detected.
+func test_the_fingerprint_folds_the_shots_a_leaf_fired() -> void:
+	var graph := await _hand_graph([[0, 1]])
+	var nodes := graph.get_skill_nodes()
+	var bare := WorldFingerprint.compute(graph)
+	nodes[0].shots_fired_this_turn = 1
+	var one := WorldFingerprint.compute(graph)
+	assert_ne(one, bare, "a fired shot folds")
+	nodes[0].shots_fired_this_turn = 2
+	assert_ne(WorldFingerprint.compute(graph), one, "and so does the count")
+	nodes[0].shots_fired_this_turn = 0
+	nodes[1].shots_fired_this_turn = 1
+	assert_ne(WorldFingerprint.compute(graph), one, "and the leaf it was fired from")
+	nodes[1].shots_fired_this_turn = 0
+	assert_eq(WorldFingerprint.compute(graph), bare, "a world with none folds as before")
+
+
+func test_the_fingerprint_folds_the_regen_gate() -> void:
+	var graph := await _hand_graph([[0, 1]])
+	var nodes := graph.get_skill_nodes()
+	var bare := WorldFingerprint.compute(graph)
+	nodes[0].state.damaged_since_upkeep = true
+	var hurt := WorldFingerprint.compute(graph)
+	assert_ne(hurt, bare, "a closed gate folds")
+	nodes[0].state.damaged_since_upkeep = false
+	nodes[1].state.damaged_since_upkeep = true
+	assert_ne(WorldFingerprint.compute(graph), hurt, "and so does which node it is on")
+	nodes[1].state.damaged_since_upkeep = false
+	assert_eq(WorldFingerprint.compute(graph), bare, "a world with none folds as before")
