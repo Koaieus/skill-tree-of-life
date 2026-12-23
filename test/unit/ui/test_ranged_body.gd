@@ -454,6 +454,76 @@ func test_capacity_hint_shows_only_below_max() -> void:
 	assert_false(hint.visible, "hidden again at max")
 
 
+func _hint() -> Label:
+	return _body.get_node("%Hint") as Label
+
+
+func _capacity_hint() -> Label:
+	return _body.get_node("%CapacityHint") as Label
+
+
+func _launch_button() -> LaunchAttackButton:
+	return _body.get_node("%LaunchButton") as LaunchAttackButton
+
+
+## `_target` has taken its volleys and is aimed again: the restore moves no
+## plan state, so the re-aim is what repaints the tray.
+func _spend_target() -> void:
+	var limit := int(_attacker.stat_board.volleys_per_target.value)
+	assert_gt(limit, 0, "sanity: the cap allows a volley")
+	var counts: Dictionary[SkillNode, int] = {_target: limit}
+	_attacker.restore_volleys_by_target(counts)
+	_plan.set_target(_target2)
+	_plan.set_target(_target)
+	assert_has(_plan.validate(), RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT, "sanity: the plan refuses")
+
+
+func test_a_spent_target_says_why() -> void:
+	assert_true(_launch_button().enabled, "fixture: a fresh target launches")
+	assert_false(_hint().visible, "fixture: no line for a fresh target")
+	_spend_target()
+	assert_false(_launch_button().enabled, "the launch is refused")
+	assert_true(_hint().visible, "the reason shows")
+	assert_eq(_hint().text, String(RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT), "in the refusal's own words")
+	assert_eq(_body.n(), _body.max_n(), "sanity: at max")
+	assert_false(_capacity_hint().visible, "no room line at max")
+	_body.set_n(_body.max_n() - 1)
+	assert_lt(_body.n(), _body.max_n(), "sanity: below max")
+	assert_false(_capacity_hint().visible, "nor below max")
+	assert_true(_hint().visible, "the reason stays through a recompose")
+
+
+func test_a_fresh_target_beside_a_spent_one_shows_no_reason() -> void:
+	_spend_target()
+	assert_true(_hint().visible, "the spent target's reason shows")
+	_plan.set_target(_target2)
+	assert_false(_hint().visible, "a fresh target has no reason to show")
+	assert_true(_launch_button().enabled, "and launches")
+	assert_false(_capacity_hint().visible, "no room line at max")
+	_body.set_n(_body.max_n() - 1)
+	assert_true(_capacity_hint().visible, "the room line is back below max")
+
+
+func test_the_prompt_comes_back_once_no_target_is_aimed() -> void:
+	var prompt := _hint().text
+	var reason := String(RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT)
+	assert_ne(prompt, "", "sanity: the scene authors a prompt")
+	assert_ne(prompt, reason, "sanity: the two lines differ")
+	_spend_target()
+	assert_eq(_hint().text, reason, "the reason took the prompt's line")
+	_plan.reset()
+	assert_true(_hint().visible, "the prompt shows with no target")
+	assert_eq(_hint().text, prompt, "and reads as authored")
+
+
+## The reason is the info row's longest line; it must fit the tray slot too.
+func test_the_reason_stays_inside_the_tray_budget() -> void:
+	_spend_target()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_lt(_body.get_combined_minimum_size().x, 891.0, "min width inside the tray slot")
+
+
 ## Four stocked cards and no gain-only ones: the starter counts would add a
 ## card per Catalyst and element arrow that the plan never fires.
 func _four_types() -> void:
