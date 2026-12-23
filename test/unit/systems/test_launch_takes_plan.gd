@@ -184,6 +184,44 @@ func test_mirror_replay_leaves_the_slot_untouched() -> void:
 	assert_eq(_slot_writes.size(), 0, "the seat was never written during the replay")
 
 
+## A client's own swing flies as a copy rebuilt from the wire, which adopts the
+## armed plan's temp addons: disarming mid-swing must leave both standing until
+## the release.
+func test_popping_the_level_mid_swing_leaves_the_flying_copy_its_addons() -> void:
+	_alloc.force_allocate(_player, _nodes[2])
+	var member := _world.add_node(&"N3")
+	_world.link(_nodes[2], member)
+	await get_tree().process_frame
+	_alloc.force_allocate(_player, member)
+	_tm.adopt_turn(_player, _tm.turns_taken)
+	_ctl.arm_attack(BattleSystem.AttackMode.MELEE)
+	var armed := _ctl.armed_stack.attack_plan() as MeleeAttackPlan
+	armed.set_pivot(_nodes[2])
+	armed.toggle_member(member)
+	var before := member.get_addons().size()
+	assert_true(armed.apply_temp_upgrade(member,
+			preload("res://skill_node/addons/defs/clamp_addon.tscn")), "fixture: upgrade staged")
+	var cmd := _bs.build_launch_command(armed)
+	assert_not_null(cmd, "fixture: the armed plan builds a command")
+	assert_true(_bs.prepare_launch_command(cmd), "fixture: the authority computes a record")
+	var seen: Array = []
+	_bs.attack_committed.connect(func(_o: AttackOutcome, _e: Entity) -> void:
+		_ctl.armed_stack.cancel_attack()
+		seen.append([_bs.in_flight_plan != armed, _ctl.armed_stack.attack_plan(),
+				member.get_addons().size(), armed.source]))
+	await _bs.apply_launch_command(LaunchAttackCommand.from_dict(cmd.to_dict()))
+	await get_tree().process_frame
+	assert_eq(seen.size(), 1, "fixture: one commit")
+	if seen.is_empty():
+		return
+	assert_true(seen[0][0], "fixture: the flying plan is a rebuilt copy")
+	assert_null(seen[0][1], "the level is popped")
+	assert_eq(seen[0][2], before + 1, "the flying copy keeps the adopted addon")
+	assert_eq(seen[0][3], _nodes[2], "the armed plan is not reset mid-swing")
+	assert_null(armed.source, "the release resets it")
+	assert_eq(member.get_addons().size(), before, "and the addon goes with it")
+
+
 # (c) ------------------------------------------------------------------------
 
 func _confirmed_swing_cw(candidate_cw: bool, sticky_cw: bool) -> Array:

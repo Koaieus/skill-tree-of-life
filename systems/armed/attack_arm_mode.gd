@@ -65,9 +65,18 @@ func on_popped() -> void:
 			bs.in_flight_plan_changed.disconnect(_on_in_flight_plan_changed)
 	_flying = null
 	# The single teardown of a dropped plan: reset() frees its temp-upgrade
-	# addons. A plan mid-swing is BattleSystem's to release, never ours.
-	if _plan != null and (bs == null or bs.in_flight_plan != _plan):
-		_plan.reset()
+	# addons. A plan mid-swing is BattleSystem's to release, never ours; one
+	# flying as a rebuilt copy has lent that copy its addons, so its reset waits
+	# for the release. The lambda captures the plan alone: this level is freed
+	# before then.
+	var flying := bs.in_flight_plan if bs != null else null
+	var spent := _plan
+	if spent != null and spent != flying:
+		if flying != null and flying.mode == mode and flying.attacker == spent.attacker:
+			bs.in_flight_plan_changed.connect(
+					func(_p: AttackPlan) -> void: spent.reset(), CONNECT_ONE_SHOT)
+		else:
+			spent.reset()
 	_set_plan(null)
 
 
