@@ -19,6 +19,14 @@ var target: SkillNode = null
 ## ([member VolleyPreference.order]); the wire always carries the explicit one
 ## ([method to_dict]), so a mirror never re-derives a default.
 var ammo: Array[Dictionary] = []
+## The volley's two element settings: its shape is the volley's REACH (an
+## element and points on the cast's shape ladder), its ride the volley's
+## STACKS (a point puts 1 stack on every arrow). They may name different
+## elements. The volley pays for them, once, whatever its arrow count
+## ([method element_bill]). Written through [method set_reach] /
+## [method set_stacks] and their clears; a scout shot holds them without
+## carrying them, so read [method effective_elements], never this field.
+var elements: ElementFields = ElementFields.new()
 
 const _ROSTER_PATH := "res://attack/ammo/ammo_type_roster.tres"
 
@@ -170,6 +178,9 @@ func to_dict(graph: Graph) -> Dictionary:
 	for entry in effective_ammo():
 		list.append({"type": String(entry.type), "count": int(entry.count)})
 	d["ammo"] = list
+	# The EFFECTIVE settings too: a plan rebuilt from this has no fog and is
+	# never a scout shot, so a held setting on the wire would be billed there.
+	d.merge(effective_elements().to_dict())
 	return d
 
 
@@ -180,6 +191,8 @@ static func from_dict(d: Dictionary, graph: Graph) -> RangedAttackPlan:
 	# Read back verbatim, duplicates included: validate is what refuses them.
 	for entry in d.get("ammo", []):
 		plan.ammo.append({"type": StringName(entry.get("type", "")), "count": int(entry.get("count", 0))})
+	# Verbatim as well: validate is what refuses a reach that takes no shape.
+	plan.elements.read(d)
 	return plan
 
 
@@ -203,31 +216,74 @@ func reset() -> void:
 	state_changed.emit()
 
 
-var elements: ElementFields = ElementFields.new()
+## Whether [param element] can be this volley's reach: an id the roster knows
+## whose element has a band that takes a shape. Ice has none.
+func can_reach_with(element: StringName) -> bool:
+	return HitGather._shape_band(ElementRoster.shared().by_id(element)) != null
 
 
-func can_reach_with(_element: StringName) -> bool:
-	return false
+## Set the volley's reach to [param points] of [param element], on the cast's
+## shape ladder. In this order: an id [method can_reach_with] refuses (unknown,
+## empty, or an element that takes no shape) changes nothing, whatever the
+## points; 0 points then clear the reach; anything else writes it. Returns
+## whether the plan changed, emitting [signal state_changed] once when it did.
+## Not gated by the pools — their say is [method validate]'s and the launch's.
+func set_reach(element: StringName, points: int) -> bool:
+	if not can_reach_with(element):
+		return false
+	if points <= 0:
+		return clear_reach()
+	if elements.shape_element == element and elements.shape_points == points:
+		return false
+	elements.set_shape(element, points)
+	state_changed.emit()
+	return true
 
 
-func set_reach(_element: StringName, _points: int) -> bool:
-	return false
-
-
+## Drop the volley's reach. Returns whether there was one, emitting
+## [signal state_changed] once when there was.
 func clear_reach() -> bool:
-	return false
+	if elements.shape_points <= 0:
+		return false
+	elements.set_shape(&"", 0)
+	state_changed.emit()
+	return true
 
 
-func set_stacks(_element: StringName, _points: int) -> bool:
-	return false
+## Set the volley's stacks to [param points] of [param element]: one stack
+## element a volley, so another element replaces the one set. In
+## [method set_reach]'s order: an id that names no element changes nothing,
+## whatever the points; 0 points then clear the stacks; anything else writes
+## them. Returns whether the plan changed, emitting [signal state_changed] once
+## when it did. Not gated by the pools.
+func set_stacks(element: StringName, points: int) -> bool:
+	if not ElementFields.is_element(element):
+		return false
+	if points <= 0:
+		return clear_stacks()
+	if elements.ride_element == element and elements.ride_points == points:
+		return false
+	elements.set_ride(element, points)
+	state_changed.emit()
+	return true
 
 
+## Drop the volley's stacks. Returns whether there were any, emitting
+## [signal state_changed] once when there were.
 func clear_stacks() -> bool:
-	return false
+	if elements.ride_points <= 0:
+		return false
+	elements.set_ride(&"", 0)
+	state_changed.emit()
+	return true
 
 
+## The reach and stacks the volley carries: none on a scout shot, [member
+## elements] otherwise — the live fields, so read them here and write only
+## through the verbs. What the bill, the wire and every reader of a volley's
+## elements go through, never the raw field. Mirrors [method effective_ammo].
 func effective_elements() -> ElementFields:
-	return ElementFields.new()
+	return ElementFields.new() if is_scout_shot() else elements
 
 
 ## The wind-up hangs off the leaves that actually FIRE — the arrows park there:
@@ -436,6 +492,17 @@ func validate() -> Array[String]:
 		errors.append(&'Volley is empty')
 	elif sum > _shots_available():
 		errors.append(&'Volley exceeds the shots left on reaching leaves (%d > %d)' % [sum, _shots_available()])
+	# The volley's elements, as carried (none on a scout shot): a reach only on
+	# an element that takes a shape, and a bill the pools can pay.
+	var carried := effective_elements()
+	if carried.shape_points > 0 and not can_reach_with(carried.shape_element):
+		errors.append(&'%s gives a volley no reach' % carried.shape_element)
+	var bill := carried.bill()
+	for element in bill:
+		var line: Dictionary[StringName, int] = {element: bill[element]}
+		if not ElementPool.can_pay(attacker, line):
+			errors.append(&'Not enough %s points (%d < %d)' \
+					% [element, ElementPool.held(attacker, element), bill[element]])
 	return errors
 
 
@@ -475,6 +542,13 @@ static func _is_scout_type(id: StringName) -> bool:
 ## exception is the scout shot into fog: 1 AP, rides the record.
 func ap_cost() -> int:
 	return 1 if is_scout_shot() else 0
+
+
+## The volley's reach and stacks points per element, one line an element
+## ([method ElementFields.bill] of [method effective_elements]): the volley's
+## price, the same for 1 arrow and for 30, and `{}` on a scout shot.
+func element_bill() -> Dictionary[StringName, int]:
+	return effective_elements().bill()
 
 
 func resolve_against(world: CombatWorld) -> AttackOutcome:

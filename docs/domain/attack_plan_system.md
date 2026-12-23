@@ -62,6 +62,32 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
   reach (`get_node_range`) covers the target lights up as `ORIGIN` and fires.
   Shots are ranked wave-major (`get_firing_schedule`), one `DamageInstance` per
   shot, so flat armour reads per hit and tracers can stagger.
+  - **Fields.** `target`; `ammo`, the ordered `{type, count}` list (empty is
+    the bare default, read through `effective_ammo()`); and `elements`, an
+    `ElementFields` whose shape is the volley's **reach** and whose ride is the
+    volley's **stacks**. The two may name different elements.
+  - **Element verbs.** `set_reach(element, points)`, `clear_reach()`,
+    `set_stacks(element, points)`, `clear_stacks()` and
+    `can_reach_with(element)`. Each takes an element id and returns whether the
+    plan changed, emitting `state_changed` once when it did. The order is the
+    contract: the id is judged first (an id the roster does not know, or for a
+    reach an element with no shape-taking band — Ice — changes nothing,
+    whatever the points), then 0 points clear, then the write. The verbs are
+    not gated by the pools.
+  - **What the volley carries.** `effective_elements()`: empty on a scout shot,
+    `elements` otherwise. A scout shot holds its settings without carrying or
+    paying for them, and they are in force again at a visible target. Every
+    reader goes through it, never the raw field.
+  - **Bill.** `element_bill()` is `effective_elements().bill()`: the volley
+    pays once at the launch, whatever its arrow count, a reach and stacks of
+    one element summed into one line. `validate()` refuses a reach on an
+    element that takes no shape and a bill the pools cannot pay, each naming
+    the element; `BattleSystem._can_afford` backs the second, `_commit` pays.
+  - **Wire.** `"target"`, `"ammo"` (the effective list), and the effective
+    settings under `"shape"` and `"ride"`, each `{id, points}`, each only when
+    set. A scout shot's held settings stay off the wire.
+  - **Not yet landing.** `resolve_against` does not read the two settings: a
+    volley is billed for its reach and stacks and no arrow carries them.
 - **`MagicAttackPlan`** — pick the spell in the tray (`SpellPickMode`,
   `ui/spell_picker_bar`), then left-click a target directly; the cast-from node
   is auto-picked and stamped in the same click (no source-selection step).
