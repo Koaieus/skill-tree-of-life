@@ -151,7 +151,7 @@ func _ledger() -> Array:
 		shots.append(leaf.shots_left())
 	return [_attacker.stat_board.action_points.available(),
 			_attacker.stat_board.arrows.total_stock(), shots,
-			_attacker.volleys_launched_this_turn, _held()]
+			_attacker.volleys_at(_target), _held()]
 
 
 # ── The verbs ───────────────────────────────────────────────────────────────
