@@ -1,7 +1,8 @@
 class_name CrucibleReadoutLine
 extends HBoxContainer
 
-## One line of the [CrucibleReadout] (an aspect, the ride or the shape — the
+## One line of the [CrucibleReadout] or of the melee tray's pool lines (an aspect,
+## the ride or the shape — the
 ## badge shows only for an aspect): a small aspect badge and the
 ## [method ReadoutLines.ReadoutLine.text] behaviour change, a [BadgeLabel] whose
 ## concept token hovers the status's [ConceptCard]. Highlighted while its socket
