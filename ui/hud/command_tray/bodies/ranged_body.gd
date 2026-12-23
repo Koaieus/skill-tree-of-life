@@ -24,14 +24,8 @@ extends CommandTrayBodyBase
 ## trimmed to what the element pools hold, [method ArmedStack.clamp_fields]) —
 ## and submits one command, [ReloadCommand] via
 ## [method PlayerInputController.request_reload].
-##
-## The sockets: a pick or a right-click clear is the one thing that writes the
-## remembered settings, and only for the socket that moved; a trim never does,
-## so they come back whole as the pool recovers. They are carried, armed, with
-## or without a target. A scout shot carries no element: both sockets are
-## disabled and read empty, the plan and the preference keep what they hold. A
-## volley in flight has paid its bill, so nothing is trimmed, repainted or
-## refused against the pool it left until control returns.
+## The sockets' memory, carry, scout state and the hold while a volley flies:
+## `docs/domain/hud-widgets.md`, RangedBody.
 ##
 ## Readouts: `N / max` on the bar with the typed segments, notches at the wave
 ## boundaries, the per-leaf contribution ("2+2+1") read from the PLAN, each
