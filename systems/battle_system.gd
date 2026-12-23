@@ -507,6 +507,13 @@ func _can_afford(plan: AttackPlan, outcome: AttackOutcome) -> bool:
 				% plan.aspect_overrun())
 		return false
 	var entity := plan.attacker
+	# The forged element points, against what the pools hold. The forge offers
+	# no pick a pool cannot pay; this is the backstop for a plan that arrives
+	# unpayable.
+	var bill := plan.element_bill()
+	if not ElementPool.can_pay(entity, bill):
+		push_warning("BattleSystem.launch_attack: the element pools cannot pay %s" % str(bill))
+		return false
 	var board: StatBoard = entity.stat_board if entity != null else null
 	var ap_pool: PoolStat = board.action_points if board != null else null
 	if ap_pool != null and ap_pool.available() < outcome.ap_cost:
@@ -542,6 +549,10 @@ func _commit(plan: AttackPlan, outcome: AttackOutcome) -> void:
 	var entity := plan.attacker
 	var board: StatBoard = entity.stat_board if entity != null else null
 	var ap_pool: PoolStat = board.action_points if board != null else null
+	# The forged element points, paid beside AP from the plan every machine
+	# holds — the authority's own or the one a replay rebuilt — so host and
+	# mirror pay alike. The bill is no part of the record.
+	ElementPool.pay(entity, plan.element_bill())
 	if ap_pool != null:
 		ap_pool.deplete(float(outcome.ap_cost))
 	if plan is RangedAttackPlan:

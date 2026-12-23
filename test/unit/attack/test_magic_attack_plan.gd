@@ -219,7 +219,7 @@ func _combat_hits(outcome: AttackOutcome) -> Array[HitInstance]:
 	return out
 
 
-# ── the shape and ride fields against the counts and the cap ───────────────
+# ── the shape and ride fields: billed to the pools, outside the cap ─────────
 
 func _count(element: StringName) -> int:
 	return AspectCurrency.cap_of(_attacker, AspectCurrency.stat_of(element))
@@ -229,30 +229,27 @@ func _set_count(element: StringName, value: float) -> void:
 	_attacker.stat_board.facet(element, StatDef.Role.COUNT).base_value = value
 
 
-func test_shape_and_ride_on_one_element_share_its_count() -> void:
+func test_shape_and_ride_on_one_element_bill_one_line_no_count_caps() -> void:
 	_set_count(&"fire", 4.0)
 	var p := _plan()
 	var count := _count(&"fire")
 	assert_gt(count, 1, "fixture: a split is possible")
 	p.set_shape(&"fire", 1)
-	p.set_ride(&"fire", count - 1)
-	assert_eq(p.aspect_overrun(), 0, "exactly at the count")
 	p.set_ride(&"fire", count + 1)
-	assert_eq(p.aspect_overrun(), 2, "1 + (count + 1) runs the count over by 2")
+	assert_eq(p.element_bill(), {&"fire": count + 2} as Dictionary[StringName, int],
+			"the shape and the ride sum on their one element")
+	assert_eq(p.aspect_overrun(), 0, "past the count is the pool's to refuse, no overrun")
 
 
-func test_shape_and_ride_on_two_elements_each_meet_their_own_count() -> void:
+func test_shape_and_ride_on_two_elements_bill_a_line_each() -> void:
 	_set_count(&"fire", 3.0)
 	_set_count(&"ice", 2.0)
 	var p := _plan()
-	p.set_shape(&"fire", _count(&"fire"))
-	p.set_ride(&"ice", _count(&"ice"))
-	assert_eq(p.aspect_overrun(), 0, "each at its count")
 	p.set_shape(&"fire", _count(&"fire") + 2)
-	assert_eq(p.aspect_overrun(), 2, "the shape's excess")
-	p.set_shape(&"fire", _count(&"fire"))
 	p.set_ride(&"ice", _count(&"ice") + 1)
-	assert_eq(p.aspect_overrun(), 1, "the ride's excess")
+	assert_eq(p.element_bill(), {&"fire": 5, &"ice": 3} as Dictionary[StringName, int],
+			"each element is billed its own points")
+	assert_eq(p.aspect_overrun(), 0, "neither count caps its element")
 
 
 func test_a_ride_on_a_refused_element_overruns_by_its_points() -> void:
@@ -274,7 +271,7 @@ func test_the_capacity_holds_the_aspects_alone() -> void:
 	assert_eq(p.aspect_overrun(), 0, "aspects at C")
 	p.set_ride(&"ice", 3)
 	p.set_shape(&"fire", 3)
-	assert_eq(p.aspect_overrun(), 0, "a shape and a ride within their counts add nothing")
+	assert_eq(p.aspect_overrun(), 0, "a shape and a ride add nothing to the aspects' total")
 	p.set_infusion(&"poison", 5)
 	assert_eq(p.aspect_overrun(), 1, "one more aspect point")
 	assert_eq(p.infusion.ride_points, 3, "set_infusion keeps the ride")

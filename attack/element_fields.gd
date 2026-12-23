@@ -52,6 +52,10 @@ func spent_on(element: StringName) -> int:
 ## [method ElementPool.pay] take.
 func bill() -> Dictionary[StringName, int]:
 	var out: Dictionary[StringName, int] = {}
+	for element: StringName in [shape_element, ride_element]:
+		var points := spent_on(element)
+		if points > 0:
+			out[element] = points
 	return out
 
 

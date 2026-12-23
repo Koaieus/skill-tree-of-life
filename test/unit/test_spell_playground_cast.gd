@@ -320,3 +320,20 @@ func test_the_sockets_fill_to_the_aspect_ceiling() -> void:
 	sockets.wheel().picked.emit(&"poison")
 	assert_false(sockets.wheel().visible, "the pick closes it")
 	assert_eq(plan.infusion.points.get(&"poison", 0), 4)
+
+
+## A forged element point is paid from the caster's pool at every cast, and no
+## turn start runs here to bank the count back: the panel keeps the pools full.
+func test_a_forged_element_point_is_payable_cast_after_cast() -> void:
+	var pool := _caster.stat_board.get_stat(ElementRoster.shared().by_id(&"fire").pool.id) as PoolStat
+	assert_not_null(pool, "fixture: the caster has a Fire pool")
+	_panel.load_spell(_SPARK)
+	_panel._on_target_clicked(_node("d_hub"))
+	for i in 2:
+		var plan: MagicAttackPlan = _panel._arm_plan()
+		plan.set_shape(&"fire", 1)
+		await _panel._cast()
+		assert_false(_panel.status_label.text.contains("refused"),
+				"cast %d: %s" % [i + 1, _panel.status_label.text])
+		assert_eq(ElementPool.held(_caster, &"fire"), int(pool.get_value()) - 1,
+				"cast %d paid its point out of a full pool" % [i + 1])

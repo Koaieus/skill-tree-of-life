@@ -37,9 +37,30 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   held with count 3 is 4 after the next turn start.
 - `ElementPool` (`elements/element_pool.gd`, static) is the one reader and
   writer of a pool: `held(entity, element)`, `can_pay(entity, bill)` and
-  `pay(entity, bill)`, a bill being element id to points. Until an attack mode
-  bills it (#1899 magic, #1890 ranged, #1891 melee), that mode still reads the
-  count as its free per-attack cap.
+  `pay(entity, bill)`, a bill being element id to points.
+- **A cast pays the pools at launch.** `ElementFields`
+  (`attack/element_fields.gd`) holds a plan's forged shape and ride, their wire
+  form (`"shape"` and `"ride"`, each `{id, points}`) and `bill()`: the forged
+  points per element, a shape and a ride of one element summed, no zero lines.
+  `Infusion` holds one (`Infusion.fields`) and `MagicAttackPlan.element_bill()`
+  returns its bill; `AttackPlan.element_bill()` is `{}` on every other plan.
+  What a spell is built with is never billed: a built-in ride and a built-in
+  Ice shape are loaded by `Infusion.load_of` and `shape_load` without a point
+  being forged, and only points forged on top of them enter the bill.
+- **Who refuses, who pays.** `BattleSystem._can_afford` refuses a launch whose
+  bill `ElementPool.can_pay` turns down, reading the attacker's real pools;
+  `BattleSystem._commit` calls `ElementPool.pay` beside the AP spend. `_commit`
+  runs on every machine from the plan that machine holds (the authority's own,
+  or the one a replay rebuilt from the command), so host and mirror pay alike
+  and the bill is no part of the attack record. Arming, editing and cancelling
+  a plan spend nothing. No count caps a cast's forged points any more:
+  `MagicAttackPlan.aspect_overrun()` keeps only its term for a ride on an
+  element the spell refuses.
+- A ranged volley and a melee swing bill `{}` and still read the count as
+  their free per-attack cap (`AspectCurrency.cap_of`).
+- A harness with no turn loop funds the pools itself: the spell playground
+  fills them on reset and before each cast
+  (`playground_panel.gd`, `_fund_element_pools`).
 
 ## `Element` (`elements/element.gd`)
 

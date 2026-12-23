@@ -754,7 +754,7 @@ func set_infusion(aspect_id: StringName, points: int) -> void:
 
 
 ## Forge [param points] of element [param id] as this cast's shape (0 clears
-## it). Not gated — the element's count is [method aspect_overrun]'s.
+## it). Not gated — what the pools can pay is [method element_bill]'s.
 func set_shape(id: StringName, points: int) -> void:
 	var next := infusion.rebuilt(spell, infusion.points)
 	next.set_shape(id, points)
@@ -762,7 +762,8 @@ func set_shape(id: StringName, points: int) -> void:
 
 
 ## Forge [param points] of element [param id] as this cast's ride (0 clears
-## it). Not gated — the count and the spell's rate are [method aspect_overrun]'s.
+## it). Not gated — the pools' price is [method element_bill]'s, the spell's
+## rate [method aspect_overrun]'s.
 func set_ride(id: StringName, points: int) -> void:
 	var next := infusion.rebuilt(spell, infusion.points)
 	next.set_ride(id, points)
@@ -853,8 +854,9 @@ func socket_points(order: Array[StringName]) -> Dictionary[StringName, int]:
 ## capacity ([member SpellTargetUnion.source_capacity]; [method capacity] with
 ## no source stamped), and every point on a
 ## concept the spell refuses (rate 0). The shape and the ride sit outside the
-## cap (ADR 0094 §6): per element either names, [method Infusion.spent_on]
-## above that element's count, plus every ride point on a refused element.
+## cap (ADR 0094 §6) and are no count's to cap: their price is
+## [method element_bill], paid by the pools. What stays here is every ride
+## point on an element the spell refuses.
 ## There is no shared points pool: an aspect's depth is what the caster holds.
 func aspect_overrun() -> int:
 	var over := 0
@@ -868,17 +870,17 @@ func aspect_overrun() -> int:
 	if spell != null and not is_inf(spell.infusion_capacity):
 		var cap: int = union().source_capacity.get(source, 0) if source != null else capacity()
 		over += maxi(0, infusion.total_points() - cap)
-	var elements := {}
-	if infusion.shape_points > 0:
-		elements[infusion.shape_element] = true
-	if infusion.ride_points > 0:
-		elements[infusion.ride_element] = true
-		if Infusion.rate_of(spell, infusion.ride_element) <= 0.0:
-			over += infusion.ride_points
-	for element: StringName in elements:
-		over += maxi(0, infusion.spent_on(element)
-				- AspectCurrency.cap_of(attacker, AspectCurrency.stat_of(element)))
+	if infusion.ride_points > 0 and Infusion.rate_of(spell, infusion.ride_element) <= 0.0:
+		over += infusion.ride_points
 	return over
+
+
+## The cast's forged shape and ride points per element
+## ([method ElementFields.bill]). A built-in ride and a built-in Ice shape are
+## not in it: [method Infusion.load_of] and [method Infusion.shape_load] load
+## them without a point being forged.
+func element_bill() -> Dictionary[StringName, int]:
+	return infusion.fields.bill()
 
 
 ## The aspect points a socket write may fill to — the cap in force (ADR 0089):
