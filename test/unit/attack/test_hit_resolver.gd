@@ -181,9 +181,11 @@ var _goff: _TestGoOff
 var _admits: _TestAdmits
 var _seq: Array = []
 var _orig := 0
+var _was_tunables: HitGatherTunables = null
 
 
 func before_each() -> void:
+	_was_tunables = HitGather.tunables
 	CombatWorld.reset_live()
 	_w = TestWorld.create(self)
 	_owner = _entity()
@@ -223,7 +225,7 @@ func before_each() -> void:
 func after_each() -> void:
 	_fire.bands = _fire_bands
 	_light.bands = _light_bands
-	HitGather.tunables = HitGather.DEFAULT_TUNABLES
+	HitGather.tunables = _was_tunables
 	CombatWorld.reset_live()
 
 
