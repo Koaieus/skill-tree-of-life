@@ -19,3 +19,13 @@ extends Resource
 ## the own damages sum, a merged entry keeps the first list's mark. An
 ## inspector bool, no editor feedback (no live go-off yet).
 @export var dedupe_dual_reach := false
+
+## What a volley's reach adds, as a share (tentative, easy to change): a copy
+## made by a go-off that an arrow's stamped reach took part in lands at the
+## go-off's own [member GoOff.share] times this, its riders rounded up as every
+## copy's are. A second factor beside that export, never the export itself:
+## 1.0 leaves the go-off's share alone. The plan stamps it on each arrow
+## ([member HitInstance.cast_shape_share]) at resolve, on the authority, so
+## there is nothing to redraw. It never scales the arrow's own landing, a
+## go-off's own damage, or a cast's shape.
+@export_range(0.0, 1.0, 0.05) var volley_shape_share := 1.0
