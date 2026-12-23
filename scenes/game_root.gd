@@ -732,6 +732,7 @@ func _on_world_ready(_reason: String) -> void:
 	# nothing on `allocation_changed` will do it for us. The setter always
 	# rebinds and recomputes.
 	vision_system.viewers = vision_system.viewers
+	input_ctl.on_world_landed()
 
 
 func _on_core_moved(_entity: Entity, from_node: SkillNode, to_node: SkillNode) -> void:

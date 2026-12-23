@@ -1257,7 +1257,7 @@ func _invalidate_prediction() -> void:
 ## The world under this swing was replaced (a resync landed): the selection
 ## stands, what it was predicted against does not.
 func world_moved() -> void:
-	pass
+	_notify_selection_changed()
 
 
 ## Release the in-flight run and its shadow world. The run is simply dropped:

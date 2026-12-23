@@ -127,13 +127,22 @@ func _launch(candidate: AiCombatScorer.ScoredCandidate) -> bool:
 	return launched
 
 
+## Move the cursor with no listener hearing it: arrangement only. The seat's
+## controller clears a plan the cursor leaves, and these tests need one standing
+## that a launch by somebody else must not touch.
+func _move_cursor_silently(entity: Entity) -> void:
+	_tm.set_block_signals(true)
+	_tm.adopt_turn(entity, _tm.turns_taken)
+	_tm.set_block_signals(false)
+
+
 ## A plan the seated human has armed and is still building. The turn cursor is
 ## adopted (silently) for the arm only: a level mints no plan off its turn.
 func _arm_human_plan() -> AttackPlan:
 	var current := _tm.current_entity
-	_tm.adopt_turn(_player, _tm.turns_taken)
+	_move_cursor_silently(_player)
 	_ctl.arm_attack(BattleSystem.AttackMode.RANGED)
-	_tm.adopt_turn(current, _tm.turns_taken)
+	_move_cursor_silently(current)
 	var plan := _ctl.armed_stack.attack_plan()
 	assert_not_null(plan, "fixture: the human's ranged plan arms")
 	return plan
@@ -477,7 +486,7 @@ func test_another_seats_cast_leaves_this_seats_cast_armed() -> void:
 	var mine := _arm_spark(ctl)
 	# Same mode, another attacker: the caster's cast, seen from the seat that
 	# plays the third entity.
-	_tm.adopt_turn(_player, _tm.turns_taken)
+	_move_cursor_silently(_player)
 	_ctl.armed_stack.select_spell(_player, TestSpells.SPARK)
 	assert_true(_ctl.arm_attack(BattleSystem.AttackMode.MAGIC), "fixture: magic arms")
 	var theirs := _ctl.armed_stack.attack_plan()

@@ -120,6 +120,12 @@ signal armed_icon_changed(icon: Texture2D, tint: Color)
 var _armed_icon: Texture2D = null
 var _armed_icon_tint: Color = Color.TRANSPARENT
 
+## Instance id of the entity whose turn is open as the turn signals told it: set
+## by `turn_started`, 0 after `turn_ended`. Still set when another turn starts,
+## it names a holder whose turn was taken away rather than ended. An id, never
+## the entity: a freed one would compare equal to a null [member player].
+var _turn_holder_id: int = 0
+
 ## Node currently under the cursor, tracked via the Events hover bus so the
 ## `D`-to-deallocate channel knows what to act on. Null when nothing hovered.
 var _hovered_node: SkillNode = null
@@ -182,6 +188,8 @@ func _ready() -> void:
 	turn_manager.turn_ended.connect(_emit_gate_changed.unbind(1))
 	turn_manager.turn_ended.connect(_disarm_gate_confirm.unbind(1))
 	turn_manager.turn_ended.connect(_reset_arm_on_turn_ended)
+	turn_manager.turn_started.connect(_reset_arm_on_turn_displaced)
+	_turn_holder_id = _holder_id(turn_manager.current_entity)
 	if not Engine.is_editor_hint() and graph.gates_container != null:
 		graph.gates_container.child_entered_tree.connect(_on_gate_added)
 		for g in graph.get_gates():
@@ -1488,17 +1496,39 @@ func clear_transient_state() -> void:
 ## crosshair/glow) through the NPC's turn and back onto a board that has moved.
 ## [param entity] is the entity whose turn ended — other seats' and NPCs'
 ## endings leave this seat's stack alone. A death mid-turn (`abandon_turn`)
-## reaches the same contract through the same signal.
+## reaches the same contract through the same signal; a turn a resync takes away
+## has no ending to hear, and is [method _reset_arm_on_turn_displaced]'s.
 func _reset_arm_on_turn_ended(entity: Entity) -> void:
+	_turn_holder_id = 0
 	if player == null or entity != player or armed_stack == null:
 		return
 	armed_stack.clear_to_root()
 
 
+## The other way the seated player's turn is over: another entity's turn starts
+## while the seat's was never ended ([method TurnManager.adopt_turn] emits no
+## `turn_ended` for the entity it displaces). A turn that did end was cleared
+## there, and a level armed during someone else's turn is not the seat's turn
+## being over; both are left alone.
+func _reset_arm_on_turn_displaced(entity: Entity) -> void:
+	var displaced_id := _turn_holder_id
+	_turn_holder_id = _holder_id(entity)
+	if player == null or entity == player or armed_stack == null:
+		return
+	if displaced_id == player.get_instance_id():
+		armed_stack.clear_to_root()
+
+
+static func _holder_id(entity: Entity) -> int:
+	return entity.get_instance_id() if entity != null else 0
+
+
 ## The authority's world has landed under this seat ([method GameRoot._on_world_ready]).
 ## An armed swing that still stands re-predicts against it.
 func on_world_landed() -> void:
-	pass
+	var swing := (armed_stack.attack_plan() if armed_stack != null else null) as MeleeAttackPlan
+	if swing != null:
+		swing.world_moved()
 
 
 func _on_ap_changed(_new_current: Variant) -> void:
