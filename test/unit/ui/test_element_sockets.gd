@@ -417,7 +417,7 @@ func test_the_casts_sockets_read_over_the_whole_pool() -> void:
 	assert_eq(sockets.socket(RIDE).line_text(), "1/5")
 
 
-func test_a_disabled_socket_reads_empty_and_swallows_both_clicks() -> void:
+func test_a_disabled_socket_reads_empty_and_neither_click_leaves_it() -> void:
 	var plan := _volley(_caster({&"fire": 5}))
 	plan.set_reach(&"fire", 2)
 	var s := _bare_socket()

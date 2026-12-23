@@ -408,3 +408,12 @@ func test_no_plan_has_no_field() -> void:
 	assert_null(InfusionChoices.field_of(null, _SHAPE))
 	assert_true(InfusionChoices.entries(null, _SHAPE).is_empty())
 	assert_false(InfusionChoices.pick_element(null, _SHAPE, &"fire"))
+
+
+func test_a_cast_pick_answers_whether_the_plan_changed() -> void:
+	var plan := _plan(_caster({&"fire": 2}), _walk_spell(false))
+	assert_false(InfusionChoices.pick_element(plan, _SHAPE, InfusionChoices.CLEAR), "nothing to clear")
+	assert_true(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the first point")
+	assert_true(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the second")
+	assert_false(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the pool holds no third")
+	assert_eq(plan.infusion.shape_points, 2, "the shape stands")

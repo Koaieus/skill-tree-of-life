@@ -129,9 +129,8 @@ func bind(plan: MagicAttackPlan, stack: ArmedStack = null) -> void:
 		if _plan != null:
 			_plan.state_changed.connect(_refresh)
 	_stack = stack
-	_chooser.bind(_plan, _stack)
 	_refresh()
-	_chooser.repaint()
+	_chooser.bind(_plan, _stack)
 
 
 ## Owned sockets (the ghost excluded).
@@ -342,8 +341,11 @@ class Chooser extends RefCounted:
 		wheel = p_wheel
 
 	## Drive [param plan]'s choosers, opened on [param stack] (none: nothing
-	## opens). Null unbinds.
+	## opens). Null unbinds. Re-binding the bound pair is free — a tray
+	## re-binds on every hover.
 	func bind(plan: AttackPlan, stack: ArmedStack) -> void:
+		if plan == _plan and stack == _stack:
+			return
 		_plan = plan
 		if stack != _stack:
 			if _stack != null and _stack.changed.is_connected(repaint):

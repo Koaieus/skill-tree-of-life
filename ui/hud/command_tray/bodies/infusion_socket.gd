@@ -2,13 +2,16 @@
 class_name InfusionSocket
 extends Control
 
-## One infusion socket of an [InfusionSockets] arc, housed in the aspect badge's
+## One infusion socket — an aspect socket on an [InfusionSockets] arc, or an
+## element socket a tray hosts on its own — housed in the aspect badge's
 ## own frame ([BadgeFrames], so a socket reads as an empty aspect chip), in one
 ## of three states: [b]empty[/b] — a grey frame; [b]filled[/b] — the frame
 ## washed in the aspect's tint with its icon inside, the tinted edge tracing
 ## points / held of the perimeter, and the exchange line under it;
-## [b]locked[/b] — a dim ghost labelled with the INT that unlocks it. Pure view: the arc paints
-## it and routes its two signals; it never touches the plan.
+## [b]locked[/b] — a dim ghost labelled with the INT that unlocks it. Pure
+## view: its host paints it ([method show_field] for an element socket) and
+## routes its signals; it never writes the plan. A host may switch it off
+## ([member disabled]).
 
 ## Left-click on an owned socket.
 signal toggled(index: int)
