@@ -57,7 +57,9 @@ enum LoadResult { OK, MISSING, CORRUPT, VERSION_MISMATCH }
 ##     `bins` name ammo ids: an older file restores arrows nothing can spend.
 ##     No stat id and no interned path went; no row moved. Older files
 ##     are refused.
-const FORMAT_VERSION := 18
+## 19: an entity row carries `_R_SHOTS` (the shots each leaf fired this turn).
+##     An 18 still loads: the absent row decodes as nothing fired.
+const FORMAT_VERSION := 19
 ## The oldest file that still loads — see [constant FORMAT_VERSION].
 const MIN_FORMAT_VERSION := 18
 ## The single slot — mirrors [constant Settings.SAVE_PATH]'s `user://` home.

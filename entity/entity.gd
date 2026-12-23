@@ -433,6 +433,8 @@ var is_taking_turn: bool = false
 ## EXACTLY these nodes' [member SkillNode.shots_fired_this_turn] and clears
 ## the set — sparse, never a sweep of the owned subgraph — and does so
 ## regardless of who owns the node by then (a leaf lost mid-turn still belongs to this firer's budget).
+## Carried by [EntitySnapshot] with each node's count, so a resync or a load
+## partway through a turn leaves a spent leaf spent.
 var _fired_nodes_this_turn: Array[SkillNode] = []
 
 ## Volleys this entity has launched at each target node this turn: what
@@ -754,6 +756,32 @@ func get_volleys_by_target() -> Dictionary[SkillNode, int]:
 ## merging, keeps a repeated restore idempotent.
 func restore_volleys_by_target(counts: Dictionary[SkillNode, int]) -> void:
 	_volleys_at = counts.duplicate()
+
+
+## Shots fired this turn per leaf this entity fired from, by value: writing the
+## returned dictionary leaves the counts alone. A freed leaf is left out.
+func get_shots_fired() -> Dictionary[SkillNode, int]:
+	var out: Dictionary[SkillNode, int] = {}
+	for n in _fired_nodes_this_turn:
+		if is_instance_valid(n):
+			out[n] = n.shots_fired_this_turn
+	return out
+
+
+## Replace this turn's shots per leaf wholesale: a restore for a world that
+## arrives partway through a turn, and a test's arrange step. A leaf of the old
+## record that [param counts] does not name gets its full budget back; the rest
+## are written, never added to, and [method finish_turn] resets them all. The
+## count lives on the node, so a restore of several entities empties every
+## record before it fills any.
+func restore_shots_fired(counts: Dictionary[SkillNode, int]) -> void:
+	for n in _fired_nodes_this_turn:
+		if is_instance_valid(n):
+			n.shots_fired_this_turn = 0
+	_fired_nodes_this_turn.clear()
+	for n in counts:
+		n.shots_fired_this_turn = counts[n]
+		_fired_nodes_this_turn.append(n)
 
 
 ## The authority's cursor arrived as a RESULT ([method TurnManager.adopt_turn]):

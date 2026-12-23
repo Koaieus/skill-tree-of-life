@@ -49,7 +49,8 @@ issue. The mechanics stay because the same rows carry multiplayer sync.
   → 8 is that case — v8 appended the staking channel
   (`_R_CHANNEL_TARGET`/`_R_CHANNEL_PROGRESS`) and `_R_STAKE_CEILING_LIFTS`
   (procgen ceiling lifts live on the node board, not in `_R_MODS`); a v7 row
-  loads with no channel and its lifts re-derived from the stake. A change
+  loads with no channel and its lifts re-derived from the stake; 18 → 19 is
+  another (`_R_SHOTS`: an 18 loads with nothing fired this turn). A change
   that moves or reshapes a column raises `MIN_FORMAT_VERSION` to the new
   version. So does a rename or removal of an interned `res://` path, a stat id
   or an ammo id (Sunder 11, Mark 12, Catalyst 15, the spike stats 16, the
@@ -96,4 +97,4 @@ issue. The mechanics stay because the same rows carry multiplayer sync.
    needs nothing — the HUD reacts to the `turn_started` `adopt_turn` emits.
 
 The per-turn fields that make a mid-turn save honest (the volleys per target,
-the turn-start leaves) ride `EntitySnapshot`; see `docs/domain/entity-snapshot.md`.
+the shots each leaf fired, the turn-start leaves) ride `EntitySnapshot`; see `docs/domain/entity-snapshot.md`.
