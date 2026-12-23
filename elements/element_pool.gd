@@ -12,17 +12,35 @@ extends RefCounted
 
 ## What [param entity]'s [param element] pool holds, in whole points. 0 for an
 ## entity with no board, or a board with no such pool.
-static func held(_entity: Entity, _element: StringName) -> int:
-	return 0
+static func held(entity: Entity, element: StringName) -> int:
+	var pool := _pool(entity, element)
+	return pool.available() if pool != null else 0
 
 
 ## Whether every line of [param bill] is within what [param entity] holds. An
 ## empty bill is payable.
-static func can_pay(_entity: Entity, _bill: Dictionary[StringName, int]) -> bool:
-	return false
+static func can_pay(entity: Entity, bill: Dictionary[StringName, int]) -> bool:
+	for element in bill:
+		if bill[element] > held(entity, element):
+			return false
+	return true
 
 
 ## Deplete each pool [param bill] names by its line. A line naming a pool the
 ## entity lacks is skipped.
-static func pay(_entity: Entity, _bill: Dictionary[StringName, int]) -> void:
-	pass
+static func pay(entity: Entity, bill: Dictionary[StringName, int]) -> void:
+	for element in bill:
+		var pool := _pool(entity, element)
+		if pool != null and bill[element] > 0:
+			pool.deplete(float(bill[element]))
+
+
+## [param entity]'s pool for [param element]: its identity's POOL facet, or
+## null without a board or a pool.
+static func _pool(entity: Entity, element: StringName) -> PoolStat:
+	if entity == null or entity.stat_board == null:
+		return null
+	var def := StatRegistry.facet_def(element, StatDef.Role.POOL)
+	if def == null:
+		return null
+	return entity.stat_board.get_stat(def.id) as PoolStat

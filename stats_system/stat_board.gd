@@ -946,14 +946,24 @@ func get_dynamic_stat_ids() -> Array[StringName]:
 	return ids
 
 
-## Every PoolStat field on this board, discovered by introspection so adding a
-## new pool needs no registration here. Includes SkillPointStat (a PoolStat).
+## Every PoolStat on this board: the typed fields first, discovered by
+## introspection so adding a new pool needs no registration here (includes
+## SkillPointStat, a PoolStat), then the minted pools in ascending id order.
+## This is the order the upkeep sweep runs in, so host and peer must agree on
+## it: minted ids are compared as Strings, never in mint order.
 func get_pool_stats() -> Array[PoolStat]:
 	var pools: Array[PoolStat] = []
 	for prop_name in _stat_property_names():
 		var v: Variant = get(prop_name)
 		if v is PoolStat:
 			pools.append(v)
+	var minted: Array[String] = []
+	for id in _extra_stats:
+		if _extra_stats[id] is PoolStat:
+			minted.append(String(id))
+	minted.sort()
+	for id in minted:
+		pools.append(_extra_stats[StringName(id)])
 	return pools
 
 
@@ -964,3 +974,14 @@ func get_pool_stats() -> Array[PoolStat]:
 func apply_per_turn_upkeep() -> void:
 	for pool in get_pool_stats():
 		pool.run_turn_upkeep(self)
+
+
+## The first turn's share of the sweep: upkeep for exactly the pools whose def
+## sets [member PoolStatDef.fills_on_first_turn]; every other pool skips its
+## owner's first turn. [method Entity.begin_turn] calls it in place of
+## [method apply_per_turn_upkeep], never beside it.
+func apply_first_turn_upkeep() -> void:
+	for pool in get_pool_stats():
+		var def := pool.pool_definition
+		if def != null and def.fills_on_first_turn:
+			pool.run_turn_upkeep(self)

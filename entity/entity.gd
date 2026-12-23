@@ -756,6 +756,11 @@ func begin_turn() -> void:
 	core_moved_this_turn = false
 	if turns_taken > 1:
 		_apply_turn_upkeep()
+	else:
+		# The first turn runs no upkeep except for the pools that open on one
+		# turn's income (the element pools). Their rate is read here, so after
+		# intrinsics, the core class and the level's setup grants.
+		stat_board.apply_first_turn_upkeep()
 	turn_began.emit()
 
 
@@ -835,7 +840,8 @@ func _spread_owned_node_statuses() -> void:
 
 ## The per-turn upkeep of a turn that is not the entity's first: pools,
 ## node regen, class hook, the `_on_turn_start` dispatch. None of it runs on
-## the first turn: you open in the state you spawned in ([member turns_taken]).
+## the first turn: you open in the state you spawned in ([member turns_taken]),
+## plus what [method StatBoard.apply_first_turn_upkeep] banks.
 func _apply_turn_upkeep() -> void:
 	# All pool upkeep is declarative — each pool replenishes per its def's
 	# per_turn_mode (AP/DP/movement REFILL, xp ADD, skill_points CUSTOM
