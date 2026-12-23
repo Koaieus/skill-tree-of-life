@@ -37,7 +37,8 @@ Each step: the file the artefact lands in → what catches forgetting it.
 4. **Instance.** A `ScalarStat` sub-resource wired to the def on
    `entity/default_entity_board.tres`, the live board every entity boots
    from (copy the pattern of any existing scalar in that file).
-   → `mise run check` (a rostered def with no instance "lives nowhere").
+   → `mise run check` and `test/unit/stats_system/test_stat_grant_routes.gd`
+   (a rostered def with no instance "lives nowhere").
 5. **No scene copies.** There are none to update: every scene points at
    `entity/default_entity_board.tres` as an `ExtResource`. **A
    scene-specific value is a modifier granted in that scene's script, never

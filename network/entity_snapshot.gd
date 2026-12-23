@@ -116,7 +116,8 @@ static func _prune_entities(graph: Graph, rows: Array) -> void:
 
 
 ## Pass 2 — the entity->node references, after [method GraphSnapshot.decode]
-## has built the nodes: `core_location`, and every effect a node granted. The
+## has built the nodes: `core_location`, the turn-start leaves, the volleys per
+## target, and every effect a node granted. The
 ## board is reconciled again afterwards so the modifiers those grants just put
 ## on it are recognised rather than churned; see this class's docblock.
 static func resolve_graph_refs(
