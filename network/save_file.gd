@@ -59,7 +59,9 @@ enum LoadResult { OK, MISSING, CORRUPT, VERSION_MISMATCH }
 ##     are refused.
 ## 19: an entity row carries `_R_SHOTS` (the shots each leaf fired this turn).
 ##     An 18 still loads: the absent row decodes as nothing fired.
-const FORMAT_VERSION := 19
+## 20: a node row carries `_R_DAMAGED` (hit since its last upkeep, so no regen).
+##     A 19 still loads: the absent column decodes as not damaged.
+const FORMAT_VERSION := 20
 ## The oldest file that still loads — see [constant FORMAT_VERSION].
 const MIN_FORMAT_VERSION := 18
 ## The single slot — mirrors [constant Settings.SAVE_PATH]'s `user://` home.

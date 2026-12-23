@@ -449,8 +449,9 @@ var _volleys_at: Dictionary[SkillNode, int] = {}
 
 ## Whether this entity's core has moved this turn — the once-per-turn guard on
 ## the core's exertion ([method exert_core_move]). Reset in [method begin_turn].
-## Derived from commands, so a mirror replaying the move reproduces it; NOT in
-## [EntitySnapshot] (turn-transient).
+## Derived from commands, so a mirror replaying the move reproduces it; carried
+## by [EntitySnapshot], so a resync or a load partway through a turn does not
+## exert the core a second time.
 var core_moved_this_turn: bool = false
 
 ## The leaf set this entity held when its turn STARTED — the producer

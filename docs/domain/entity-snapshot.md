@@ -28,11 +28,13 @@ missing `+5 CON` moved every health bar that entity owns at once — silently
   `PoolStat.current`, `SkillPointStat`'s `wounded` / `staked`,
   `SurplusPoolStat.surplus`, the granted `EffectInstance`s with their source
   node's `stable_id`, `Entity.entity_tier`, `Entity.core_location`
-  by `stable_id`, and the two per-turn fields a mid-turn arrival (resync, load)
+  by `stable_id`, and the per-turn fields a mid-turn arrival (resync, load)
   would otherwise lose — the volleys launched at each target
   (`Entity.get_volleys_by_target`, else a spent target refills) as `stable_id`
-  and count, and the turn-start reload leaves (`get_turn_start_leaves`)
-  by `stable_id`, both resolved in pass 2 like `core_location` — crosses BY VALUE.
+  and count, the shots each leaf fired (`get_shots_fired`, else a spent leaf
+  refills) likewise, and the turn-start reload leaves (`get_turn_start_leaves`)
+  by `stable_id`, all three resolved in pass 2 like `core_location`; and whether
+  the core has moved (`core_moved_this_turn`) — crosses BY VALUE.
 - **Derived** — board totals, `Stat.bins`, aura contributions, vision — NEVER
   crosses. The receiver recomputes.
 
@@ -68,7 +70,7 @@ cross:
 
 `decode` runs BEFORE the graph decodes — it needs no nodes.
 `resolve_graph_refs` runs AFTER, because `core_location`, the turn-start
-leaves, the volleys per target and an effect's `source_node` resolve entity → node, the opposite direction from
+leaves, the volleys per target, the shots per leaf and an effect's `source_node` resolve entity → node, the opposite direction from
 `GraphSnapshot._decode_node`'s `owner_id`. Both passes are idempotent: effects
 are granted only if an equal grant is not already present, and
 `StatBoard.read_dict` reconciles rather than rebuilds. That

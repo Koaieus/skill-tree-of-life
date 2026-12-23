@@ -29,6 +29,8 @@ var last_allocation_level: int = 0
 ## Per-node combat bookkeeping — runtime state, never a stat (docs/domain/node-hp.md).
 var regen_stacks: int = 0
 var shots_fired_this_turn: int = 0
+## Hit since its last upkeep: the next one gives no regen. Accumulated world
+## state (saved and replicated, not fingerprinted).
 var damaged_since_upkeep: bool = false
 ## Staking channel (docs/domain/allocation_system.md): the cap the node is
 ## stepping toward, `0` when idle; and the owner real-turn-starts counted

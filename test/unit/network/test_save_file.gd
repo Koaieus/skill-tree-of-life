@@ -72,6 +72,9 @@ const _ROW_LAYOUT_PINS := {
 	# 19: EntitySnapshot gained `_R_SHOTS` (16), the shots each leaf fired this
 	# turn. An 18 still loads: its short row decodes as nothing fired.
 	19: "393474dd65f0619b3f987c188d568f36c338d214e5d61f6034f0e951333750d9",
+	# 20: GraphSnapshot gained `_R_DAMAGED` (22), the closed regen gate. A 19
+	# still loads: its short row decodes as not damaged.
+	20: "0b945bf821917e4c5883ac512a16ac6dc089d1bca87ac4e10baa37477982f42a",
 }
 
 
