@@ -30,10 +30,17 @@ extends GutTest
 ## B / D: 2.94
 ## [/codeblock]
 ## Costliest call: [method ElementRoster.shared], 1.88 s of a profiled 3.16 s
-## case D. It `load()`s its file, and with no other reference held here the
-## resource leaves the cache between calls, so each call reads it again.
-## With that roster, [TerrainRules] and [StatusRoster] held by a reference
-## (median of 3): A 196, B 2465, C 4664, D 657 ms, B / D 3.75.
+## case D. It `load()`s its file and nothing holds the roster, here or in a
+## running level, so every call reads the file again. The rows above overstate
+## play: a level's HUD holds the three [Element] defs
+## (`terrain_ledger_overlay.tscn`), so there a re-read parses the roster file
+## alone, and this fixture mounts no HUD. Same fixture, other references held:
+## [codeblock]
+## median ms                                    A      B      C      D   B / D
+## the three defs, as a HUD does (10 runs)    602   6041   9521   1664    3.63
+## roster, TerrainRules, StatusRoster (3)     196   2465   4664    657    3.75
+## [/codeblock]
+## The first line is the nearer to play; no level holds what the second does.
 ##
 ## Numbers move with the machine AND with box load: record the CPU and `uptime`
 ## (both printed) beside any row you cite.
