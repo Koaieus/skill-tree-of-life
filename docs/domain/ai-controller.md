@@ -126,6 +126,45 @@ went is the `AllocationSystem` reference the AI could have mutated through.
 presentation pacing with no sync meaning — see
 `docs/domain/multiplayer-sync-model.md`.
 
+**The AI spends its element pools** (#1893). From `element_spend_tier` up
+(an exported knob beside `ai_tier`; default `Tier.FIGHTER`, tentative) every
+launch carries the load the attacker's pools afford, on all three modes. The
+habit is greedy and unscored: the load goes on the plan `_execute_candidate`
+builds, after the candidate's own fields and before `is_valid()`, so it plays
+no part in choosing the attack, the gathers and the scorer never see it, and
+no extra `resolve()` runs. The launched outcome can therefore differ from the
+scored one. The AI keeps no element state: each launch reads what the pools
+hold then, so it never saves up for a bigger rung.
+
+`AiElementLoad.pick(attacker, plan)` (`entity/controller/ai_element_load.gd`,
+static, tier-blind) owns the pick, in this order:
+
+1. **The reach.** Fire or Lightning, whichever spends more points on a rung
+   that does something: every Fire point counts, a Lightning reach sits on its
+   ladder (1, 3, 6 or 10 points). A tie goes to the earlier `ElementRoster`
+   element. Ice is never the reach. A cast takes no reach when its spell is
+   built with a shape, or when its `targeting.ownership_filter` is 0 or holds
+   the `MINE` or `ALLY` bit: a reach copies the hit onto whatever that filter
+   admits. A volley's and a swing's landings are `HOSTILE`-masked, so theirs
+   cannot land on a friend.
+2. **The stacks**, from what the reach leaves: the element with the most
+   points left, the earlier roster element on a tie. A swing takes none (its
+   stacks are element addons, a placement choice the AI does not make yet). A
+   cast extends what its spell is built with and never swaps it: a spell with
+   a built-in ride takes stacks in that element only, an element whose points
+   buy no load on the spell is skipped, and the stacks are cut to the fewest
+   points that buy the same load.
+
+The trim itself is `ArmedStack.clamp_fields`, the order a player's remembered
+load is fitted by. `AIController` owns the gate and the one call: it writes the
+pick through each plan's own doors (`set_shape` / `set_ride`, `set_reach` /
+`set_stacks`, `set_reach`) and never pays, since the launch pays
+`plan.element_bill()`. A loaded plan that fails `is_valid()` has its load
+cleared and launches as it was scored: a load never costs the AI its attack.
+A launch with a load ends its decide line in ` reach=fire:4 stacks=lightning:3`,
+each part only when set; one without is unchanged. A fixture whose AI should
+launch bare zeroes its element counts or raises `element_spend_tier`.
+
 **Dormant Cores are scenery until they are a wall** (#604). An NPC is
 indifferent to them by default (`Faction.targeted_by_ai`) — but the
 indifference is a stance, not a rule, and it is re-decided every turn from
