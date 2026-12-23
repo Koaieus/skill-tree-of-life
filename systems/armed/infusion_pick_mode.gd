@@ -26,7 +26,7 @@ func _init(p_arm: AttackArmMode, p_socket: int) -> void:
 
 ## Open the chooser on socket [param index] of [param level]'s plan, close it
 ## when that socket's is already open, or move an open one to [param index]; an
-## open spell picker closes. True iff a chooser is open afterwards. The entry
+## open spell picker or blade-node menu closes. True iff a chooser is open afterwards. The entry
 ## point a socket's left-click reaches, whatever the attack level.
 static func toggle(level: AttackArmMode, index: int) -> bool:
 	var on := level.stack if level != null else null
@@ -34,7 +34,10 @@ static func toggle(level: AttackArmMode, index: int) -> bool:
 		return false
 	var open := on.find(InfusionPickMode) as InfusionPickMode
 	if open == null or open.arm != level:
-		return on.open_leaf(InfusionPickMode.new(level, index), on.find(SpellPickMode))
+		var rival := on.find(SpellPickMode)
+		if rival == null:
+			rival = on.find(BladeNodeMenuMode)
+		return on.open_leaf(InfusionPickMode.new(level, index), rival)
 	if open.socket == index:
 		open.pop_self()
 		return false
@@ -90,14 +93,7 @@ func _on_attack_launched(_mode: BattleSystem.AttackMode, _spell: SpellDef) -> vo
 		pop_self()
 
 
-## The chooser has no badge of its own: it shows its attack level's.
-func icon() -> Texture2D:
-	return arm.icon()
-
-
+## The chooser has no badge of its own: with no [method icon], the badge stays
+## that of the level beneath it (the blade's, an armed card's, the attack's).
 func tint() -> Color:
 	return arm.tint()
-
-
-func icon_tint() -> Color:
-	return arm.icon_tint()

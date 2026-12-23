@@ -10,7 +10,7 @@ extends RefCounted
 
 ## The shape socket's index: not one of the aspect sockets. Below −1, which
 ## stays "no socket" everywhere a socket index is read (a hover, a line). A
-## volley's reach sits here.
+## volley's or a swing's reach sits here.
 const SHAPE_SOCKET := -2
 ## The ride socket's index: not one of the aspect sockets. A volley's stacks
 ## sit here.
@@ -74,14 +74,20 @@ class Field extends RefCounted:
 		var mine := forged()
 		return mine[0] if mine[1] > 0 else default_id()
 
-	## The most this socket may hold of [param id]: what its pool holds
-	## ([method ElementPool.held]) less what the plan's other field spends on it.
-	func budget(id: StringName) -> int:
-		var f := fields()
+	## The points of [param id] in this socket.
+	func own(id: StringName) -> int:
 		var mine := forged()
-		var own: int = mine[1] if mine[0] == id else 0
-		var elsewhere: int = f.spent_on(id) - own if f != null else 0
-		return maxi(0, ElementPool.held(payer(), id) - elsewhere)
+		return mine[1] if mine[0] == id else 0
+
+	## What the plan spends of [param id] outside this socket: its other field.
+	func spent_elsewhere(id: StringName) -> int:
+		var f := fields()
+		return f.spent_on(id) - own(id) if f != null else 0
+
+	## The most this socket may hold of [param id]: what its pool holds
+	## ([method ElementPool.held]) less [method spent_elsewhere].
+	func budget(id: StringName) -> int:
+		return maxi(0, ElementPool.held(payer(), id) - spent_elsewhere(id))
 
 	## Whether a re-pick of [param id] climbs level by level: the shape socket,
 	## on an element [method ArmedStack.climbs_by_level] says walks edges.
@@ -158,10 +164,38 @@ class _VolleyField extends Field:
 		return budget(id)
 
 
+## A swing's reach, the shape socket: [member MeleeAttackPlan.elements]. The
+## swing's addons draw on the same pools, so it reads what they leave.
+class _SwingField extends Field:
+	var _plan: MeleeAttackPlan
+
+	func _init(plan: MeleeAttackPlan) -> void:
+		_plan = plan
+		socket = InfusionChoices.SHAPE_SOCKET
+
+	func fields() -> ElementFields:
+		return _plan.elements
+
+	func payer() -> Entity:
+		return _plan.attacker
+
+	func write(id: StringName, points: int) -> bool:
+		return _plan.set_reach(id, points) if points > 0 else _plan.clear_reach()
+
+	func offers(id: StringName) -> bool:
+		return _plan.can_reach_with(id)
+
+	func over(id: StringName) -> int:
+		return budget(id)
+
+	func spent_elsewhere(id: StringName) -> int:
+		return int(_plan.element_bill().get(id, 0)) - own(id)
+
+
 ## Element socket [param field] ([constant SHAPE_SOCKET] or
 ## [constant RIDE_SOCKET]) of [param plan], or null when the plan has none
-## there: a cast with a spell, a volley. The one place a plan kind joins the
-## picker.
+## there. A cast with a spell and a volley have both; a swing has the shape
+## socket alone. The one place a plan kind joins the picker.
 static func field_of(plan: AttackPlan, field: int) -> Field:
 	if field != SHAPE_SOCKET and field != RIDE_SOCKET:
 		return null
@@ -171,6 +205,9 @@ static func field_of(plan: AttackPlan, field: int) -> Field:
 	var volley := plan as RangedAttackPlan
 	if volley != null:
 		return _VolleyField.new(volley, field)
+	var swing := plan as MeleeAttackPlan
+	if swing != null and field == SHAPE_SOCKET:
+		return _SwingField.new(swing)
 	return null
 
 
@@ -220,7 +257,7 @@ static func default_of(spell: SpellDef, field: int) -> StringName:
 ## The wedges element socket [param field] of [param plan] offers: every
 ## [ElementRoster] element the field offers ([method Field.offers]), in roster
 ## order, then a [constant CLEAR] wedge while something sits here. `value` =
-## [method Field.budget] (the pool less the OTHER socket's spend on it),
+## [method Field.budget] (the pool less what the plan spends on it elsewhere),
 ## `checked` = in this socket, `mark` = adds / replaces against
 ## [method Field.default_id] (none against an empty default), `hub_text` = the
 ## noun and the value, led by the points still missing when the shape's next

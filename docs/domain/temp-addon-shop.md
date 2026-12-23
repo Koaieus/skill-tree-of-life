@@ -10,6 +10,8 @@ How a melee swing's budget is spent on temporary addons. Every addon with `temp_
 
 **Tray detail and receipt.** The tray holds the quickbar, a `%Receipt` strip of what this swing has bought (clicking an entry refunds it through the same toggle), and a `%Detail` panel for the blueprint hovered in the fan or on the bar. The fan's own tooltip is minimal (icon and costs). A card prices an element cost in that element's hue and, in its tooltip, in pool points.
 
+**Reach socket.** `%ReachSocket` sets the swing's reach through the cast's element wheel: Fire a point a pick, Lightning a level (1, 3, 6, 10 points), no Ice; right-click empties it. It reads its points over what the addons leave of the pool, writes `MeleeAttackPlan.set_reach` / `clear_reach` and owns nothing, so a pivot clear, a reset or a launch empties it. It is off with no pivot and in flight; off turn it shows the reach and takes no edit. A pick the pool cannot pay floats the refused addon's denial at the pivot. The reach is not an addon: it joins neither the fan nor the receipt. The wheel and an open blade-node menu replace one another.
+
 **Pool readout.** `%PoolLines` shows one line per element the swing draws on: the points held back (reach plus addons) and what the pool keeps, or how many points it is short (`ReadoutLines.pool_lines`). An unpayable bill makes the plan invalid, and an invalid plan draws no ghost, so `%Reason` prints `validate()`'s errors once a blade is picked. Both hide while the seat's own swing is in flight: the launch has paid, so the bill is no longer held back and `is_valid()` no longer describes that swing.
 
 ## Canonical order and roles

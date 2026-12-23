@@ -5,6 +5,10 @@ extends CommandTrayBodyBase
 ## Swing CW/CCW toggle, Launch. Only ever bound while [BattleSystem]'s
 ## attack mode is MELEE, so [member CommandTrayBodyBase._battle_system]'s
 ## plan is a [MeleeAttackPlan] whenever this body exists.
+##
+## %ReachSocket sets the swing's reach: the cast's socket scene and wheel
+## (%ElementWheel), driven by one [InfusionSockets.Chooser] through
+## [method InfusionChoices.field_of]. It is per swing, never remembered.
 
 @onready var _hint: Label = %Hint
 ## One [CrucibleReadoutLine] per element pool the swing draws on; hidden at none.
@@ -23,6 +27,10 @@ extends CommandTrayBodyBase
 @onready var _fuse_scrubber: FuseScrubber = %FuseScrubber
 @onready var _receipt: HFlowContainer = %Receipt
 @onready var _detail: AddonItem = %Detail
+@onready var _reach_socket: InfusionSocket = %ReachSocket
+@onready var _wheel: AspectWheel = %ElementWheel
+
+var _chooser := InfusionSockets.Chooser.new()
 
 ## Blip tint per addon kind in the battle system's catalog — used for the
 ## upgrade-spend pips, the addon-outline decoration on blade-region pips and the
@@ -43,6 +51,18 @@ static func _upgrade_color(scene: PackedScene) -> Color:
 ## those means "enter" can arrive twice for one node, and a plain set would let
 ## the first "exit" un-hover a node the cursor is still over.
 var _hover_counts: Dictionary = {}
+
+
+func _ready() -> void:
+	_wheel.visible = false
+	_chooser.wheel = _wheel
+	_reach_socket.index = InfusionChoices.SHAPE_SOCKET
+	var sockets: Array[InfusionSocket] = [_reach_socket]
+	_chooser.sockets = sockets
+	_reach_socket.toggled.connect(_on_reach_toggled)
+	_reach_socket.cleared.connect(_on_reach_cleared)
+	_wheel.picked.connect(_on_reach_picked)
+	_wheel.dismissed.connect(_chooser.dismiss)
 
 
 func _on_bound() -> void:
@@ -100,6 +120,8 @@ func teardown() -> void:
 	if _quickbar != null and _quickbar.changed.is_connected(_on_quickbar_changed):
 		_quickbar.changed.disconnect(_on_quickbar_changed)
 	_close_swap_fan()
+	_chooser.dismiss()
+	_chooser.bind(null, null)
 	_push_fuse_stranded([] as Array[SkillNode])
 	_clear_hover()
 
@@ -225,6 +247,7 @@ func _on_slot_gui_input(event: InputEvent, i: int) -> void:
 func open_swap_picker(i: int) -> void:
 	if _input_ctl == null or i < 0 or i >= _quickbar_row.get_child_count():
 		return
+	_chooser.dismiss()
 	_swap_slot = i
 	var current := _quickbar.scene_at(i)
 	var lit: Array[PackedScene] = []
@@ -359,6 +382,7 @@ func _refresh() -> void:
 		btn.affordable = plan != null and can_act and plan.has_temp_upgrade_budget(upgrade) \
 				and (_input_ctl == null or _input_ctl.can_arm_temp_upgrade())
 
+	_refresh_reach(plan)
 	_rebuild_pool_lines(plan)
 	_refresh_reason(plan)
 	_rebuild_receipt(plan)
@@ -369,6 +393,47 @@ func _refresh() -> void:
 	# once the whole gesture step is in.
 	if not _fuse_scrubber.is_editing():
 		_refresh_fuse_warning(plan)
+
+
+## The socket shows [param plan]'s reach. It is off while no blade is up, as the
+## addon cards are, and while the swing flies: the launch has paid for it. Off
+## turn it still shows the reach and only [method _can_edit_reach] stops an edit.
+func _refresh_reach(plan: MeleeAttackPlan) -> void:
+	_chooser.bind(plan, _armed_stack)
+	_reach_socket.disabled = plan == null or plan.source == null or _is_swing_in_flight() \
+			or (_input_ctl != null and not _input_ctl.can_arm_temp_upgrade())
+	if not _can_edit_reach():
+		_chooser.dismiss()
+	_reach_socket.show_field(InfusionChoices.field_of(plan, _reach_socket.index))
+
+
+func _can_edit_reach() -> bool:
+	return not _reach_socket.disabled and (_input_ctl == null or _input_ctl.can_player_act())
+
+
+func _on_reach_toggled(index: int) -> void:
+	if _can_edit_reach():
+		_close_swap_fan()
+		_chooser.toggle(index)
+
+
+func _on_reach_cleared(index: int) -> void:
+	if _can_edit_reach():
+		_chooser.clear(index)
+
+
+## The wheel's pick. One the pools cannot pay beside the swing's addons changes
+## nothing and is announced as a refused temp addon is.
+func _on_reach_picked(id: StringName) -> void:
+	var plan := _armed_plan() as MeleeAttackPlan
+	if plan == null or not _can_edit_reach() or _chooser.open() == null:
+		return
+	if not _chooser.pick(id) and id != InfusionChoices.CLEAR and plan.source != null:
+		Events.node_action_denied.emit(plan.source, "temp_upgrade_denied_pool")
+
+
+func _input(event: InputEvent) -> void:
+	_chooser.outside_click(event)
 
 
 ## Whether this seat's swing is in the air: its bill is paid, so the armed plan's
