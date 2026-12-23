@@ -98,27 +98,46 @@ func sync_attack_plan() -> void:
 	attack_plan_state_changed.emit()
 
 
-## Record [param plan]'s infusion as its spell's entry in its attacker's
+## Record [param plan]'s aspects as its spell's entry in its attacker's
 ## [member MagicMemory.last_infusion]. Taken when a magic plan leaves a spell
 ## (re-equip, disarm, launch) — never off [signal AttackPlan.state_changed],
 ## since [method MagicAttackPlan.set_spell] resets the infusion before it
-## emits. Spells with an empty [member SpellDef.id] are not remembered.
+## emits. Spells with an empty [member SpellDef.id] are not remembered. The
+## shape and the ride are [method remember_fields]'s: a plan may carry them
+## trimmed.
 func remember_infusion(plan: MagicAttackPlan) -> void:
 	if plan.spell == null or plan.spell.id.is_empty():
 		return
-	var magic := memory_for(plan.attacker).magic
-	magic.last_infusion[plan.spell.id] = plan.infusion.points.duplicate()
-	magic.last_fields[plan.spell.id] = plan.infusion.fields_to_dict()
+	memory_for(plan.attacker).magic.last_infusion[plan.spell.id] = plan.infusion.points.duplicate()
 
 
-## Record the player's edit of [param plan]'s shape or ride as the wish.
-func remember_fields(_plan: MagicAttackPlan, _before: Dictionary) -> void:
-	pass
+## Record the player's forge edit on [param plan] as the wish
+## ([member MagicMemory.last_fields]); [param before] is the plan's
+## [method Infusion.fields_to_dict] from ahead of the edit. Only a field that
+## moved is written, so editing one field of a trimmed arm leaves the other's
+## larger wish alone, and an edit that changed nothing writes nothing.
+func remember_fields(plan: MagicAttackPlan, before: Dictionary) -> void:
+	if plan.spell == null or plan.spell.id.is_empty():
+		return
+	var after := plan.infusion.fields_to_dict()
+	if after == before:
+		return
+	var last := memory_for(plan.attacker).magic.last_fields
+	var wish: Dictionary = last.get(plan.spell.id, {})
+	for field in ["shape", "ride"]:
+		if after.get(field, {}) == before.get(field, {}):
+			continue
+		if after.has(field):
+			wish[field] = after[field]
+		else:
+			wish.erase(field)
+	last[plan.spell.id] = wish
 
 
 ## Put back the remembered infusion of [param plan]'s spell, clamped by
 ## [method clamp_infusion] (the aspects) and [method clamp_fields] (the shape
-## and the ride). Nothing remembered leaves the plan as it is.
+## and the ride), less a ride the spell refuses. The memory itself is only
+## read. Nothing remembered leaves the plan as it is.
 func restore_infusion(plan: MagicAttackPlan) -> void:
 	var magic := memory_for(plan.attacker).magic
 	if plan.spell == null:
@@ -137,7 +156,8 @@ func restore_infusion(plan: MagicAttackPlan) -> void:
 		wish.read(magic.last_fields[plan.spell.id])
 		var fields := clamp_fields(plan.attacker, wish)
 		plan.set_shape(fields.shape_element, fields.shape_points)
-		plan.set_ride(fields.ride_element, fields.ride_points)
+		var refused := Infusion.rate_of(plan.spell, fields.ride_element) <= 0.0
+		plan.set_ride(fields.ride_element, 0 if refused else fields.ride_points)
 
 
 ## The remembered aspects of [param points] (`{concept id: points}`) socketed
@@ -176,23 +196,24 @@ static func clamp_infusion(spell: SpellDef, attacker: Entity,
 	return out
 
 
-## The remembered shape and ride [param fields] (
-## [method Infusion.fields_to_dict]'s form) cut to what [param attacker] holds
-## today, as an [Infusion] carrying only the two fields. Each keeps its
-## remembered points and is only cut, never refilled: the shape to its
-## element's count, then the ride to what that count leaves (on one element
-## the ride gives way first), and to 0 on an element [param spell] refuses.
-## The capacity never cuts either. Its [method MagicAttackPlan.aspect_overrun]
-## field terms are 0.
+## [param wanted] cut to what [param attacker]'s element pools hold today
+## ([method ElementPool.held]); its [method ElementFields.bill] is payable.
+## Each field is only cut, never refilled: the shape first, then the ride to
+## what the shape leaves, so on one element the ride gives way first. A shape
+## that goes off along edges is cut to the highest level the pool pays in full
+## ([method EdgeGoOff.points_for_level]), any other point by point.
 static func clamp_fields(attacker: Entity, wanted: ElementFields) -> ElementFields:
 	var out := ElementFields.new()
-	if wanted.shape_points > 0:
-		var shape_count := AspectCurrency.cap_of(attacker, AspectCurrency.stat_of(wanted.shape_element))
-		out.set_shape(wanted.shape_element, mini(wanted.shape_points, shape_count))
-	if wanted.ride_points > 0:
-		var left := AspectCurrency.cap_of(attacker, AspectCurrency.stat_of(wanted.ride_element)) \
-				- out.spent_on(wanted.ride_element)
-		out.set_ride(wanted.ride_element, mini(wanted.ride_points, left))
+	var shape_points := wanted.shape_points
+	var shape_held := ElementPool.held(attacker, wanted.shape_element)
+	if shape_points > shape_held:
+		shape_points = shape_held
+		var band := HitGather._shape_band(ElementRoster.shared().by_id(wanted.shape_element))
+		if band != null and band.go_off is EdgeGoOff:
+			shape_points = EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(shape_held))
+	out.set_shape(wanted.shape_element, shape_points)
+	var left := ElementPool.held(attacker, wanted.ride_element) - out.spent_on(wanted.ride_element)
+	out.set_ride(wanted.ride_element, mini(wanted.ride_points, left))
 	return out
 
 

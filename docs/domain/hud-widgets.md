@@ -65,14 +65,14 @@ crystal (`InfusionSocket.crystal`). Their indices are
 `InfusionChoices.SHAPE_SOCKET` (−2) and `RIDE_SOCKET` (−3). They are not in
 `socket_count()` and take no aspect slot, so they work at 0 `infusion_slots`
 and with every aspect socket full. Each one shows its own field,
-`Infusion.shape_of` or `ride_of`. A forged element reads `points/count`. The
+`Infusion.shape_of` or `ride_of`. A forged element reads `points/held`, over what its pool holds. The
 spell's authored default reads `innate`.
 
 A click opens the same `AspectWheel` through `InfusionPickMode` (`MagicMode.toggle_socket`
 passes the negative index through). The wheel's wedges come from
 `InfusionChoices.field_entries`:
-- **The offer:** every roster element. Each wedge offers its count minus what
-  the *other* socket spends on that element (`Infusion.spent_on`).
+- **The offer:** every roster element. Each wedge offers what the element's
+  pool holds (`ElementPool.held`) minus what the *other* socket spends on it (`Infusion.spent_on`).
 - **The mark:** adds (+) or replaces (⇄), judged against the field's authored
   default (`InfusionChoices.default_of`). There is no mark against an empty
   default.

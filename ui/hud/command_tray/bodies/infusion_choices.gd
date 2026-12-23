@@ -60,13 +60,13 @@ static func default_of(spell: SpellDef, field: int) -> StringName:
 
 ## The wedges element socket [param field] offers: every [ElementRoster]
 ## element, in roster order, then a [constant CLEAR] wedge while something is
-## forged here. `value` = the element's count less what the OTHER
-## socket spends on it ([method Infusion.spent_on] less this socket's own),
+## forged here. `value` = what the element's pool holds
+## ([method ElementPool.held]) less what the OTHER socket spends on it ([method Infusion.spent_on] less this socket's own),
 ## `checked` = forged here, `mark` = adds / replaces against [method default_of]
 ## (none against an empty default), `disabled_reason` = the ride refused by the
 ## spell (rate 0; the ride socket only), or an Ice shape its concentrate row
 ## refuses (concentrate-kind rate 0; the shape socket only), else nothing left
-## of the count.
+## in the pool.
 static func field_entries(plan: MagicAttackPlan, field: int) -> Array[AspectWheelEntry]:
 	var out: Array[AspectWheelEntry] = []
 	if plan == null or plan.spell == null:
@@ -76,11 +76,11 @@ static func field_entries(plan: MagicAttackPlan, field: int) -> Array[AspectWhee
 	var default_id := default_of(spell, field)
 	var default_element := ElementRoster.shared().by_id(default_id)
 	for element in ElementRoster.shared().elements:
-		if element == null or element.stat == null:
+		if element == null:
 			continue
 		var id := element.id()
 		var own: int = forged[1] if forged[0] == id else 0
-		var held := AspectCurrency.cap_of(plan.attacker, element.stat.id)
+		var held := ElementPool.held(plan.attacker, id)
 		var entry := AspectWheelEntry.new(id, element.identity,
 				maxi(0, held - (plan.infusion.spent_on(id) - own)))
 		entry.checked = own > 0

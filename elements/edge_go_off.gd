@@ -52,8 +52,9 @@ static func level_for_points(points: int) -> int:
 ## The points [param level] of a cast's Lightning shape costs, N(N + 1)/2
 ## (1 / 2 / 3 / 4 → 1 / 3 / 6 / 10): the fewest points
 ## [method level_for_points] reads back as that level. 0 at level 0 and below.
-static func points_for_level(_level: int) -> int:
-	return 0
+static func points_for_level(level: int) -> int:
+	@warning_ignore("integer_division")
+	return level * (level + 1) / 2 if level > 0 else 0
 
 
 ## [param base] ^ [member ladder_exponent], in integers.

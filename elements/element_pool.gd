@@ -37,8 +37,13 @@ static func pay(entity: Entity, bill: Dictionary[StringName, int]) -> void:
 
 ## Fill every element pool [param entity] has to its cap — for a harness that
 ## runs no turn start to bank the counts.
-static func fill(_entity: Entity) -> void:
-	pass
+static func fill(entity: Entity) -> void:
+	for element in ElementRoster.shared().elements:
+		if element == null:
+			continue
+		var pool := _pool(entity, element.id())
+		if pool != null:
+			pool.restore_to_full()
 
 
 ## [param entity]'s pool for [param element]: its identity's POOL facet, or

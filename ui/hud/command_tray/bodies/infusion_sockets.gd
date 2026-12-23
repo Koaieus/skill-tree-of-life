@@ -27,7 +27,7 @@ extends Control
 ## [constant InfusionChoices.SHAPE_SOCKET] / [constant InfusionChoices.RIDE_SOCKET]
 ## — so both take a pick at 0 `infusion_slots` and with every aspect socket full.
 ## Each shows its field ([method Infusion.shape_of] / [method Infusion.ride_of]):
-## the forged points over the element's count, or "innate" for the spell's
+## the forged points over what the element's pool holds, or "innate" for the spell's
 ## authored default.
 ##
 ## Positioned children report no minimum size, so [method _get_minimum_size]
@@ -205,7 +205,7 @@ func _show_field(s: InfusionSocket, shown: StringName, forged_id: StringName, po
 	if element == null:
 		s.show_empty()
 		return
-	var held := AspectCurrency.cap_of(_caster(), element.stat.id)
+	var held := ElementPool.held(_caster(), shown)
 	var forged := points > 0 and forged_id == shown
 	s.show_filled(element.identity, points if forged else 0, held,
 			"%d/%d" % [points, held] if forged else "innate")
@@ -339,6 +339,7 @@ func _on_socket_locked_tapped(index: int) -> void:
 func _on_socket_cleared(index: int) -> void:
 	if _plan == null:
 		return
+	var before := _plan.infusion.fields_to_dict()
 	match index:
 		InfusionChoices.SHAPE_SOCKET:
 			_plan.set_shape(&"", 0)
@@ -348,13 +349,24 @@ func _on_socket_cleared(index: int) -> void:
 			_rebind_open_field()
 		_:
 			_plan.set_socket(index, &"")
+	_remember_edit(_plan, before)
 
 
 func _on_wheel_picked(id: StringName) -> void:
 	var open := _open()
 	if open != null:
+		var plan := _plan
+		var before := plan.infusion.fields_to_dict() if plan != null else {}
 		open.pick(id)
+		_remember_edit(plan, before)
 	_rebind_open_field()
+
+
+## The player's edit is what the seat remembers of a shape and a ride
+## ([method ArmedStack.remember_fields]); an aspect edit moves neither.
+func _remember_edit(plan: MagicAttackPlan, before: Dictionary) -> void:
+	if _stack != null and plan != null:
+		_stack.remember_fields(plan, before)
 
 
 ## A left-click outside the open wheel closes it — never consumed, so it still
@@ -376,7 +388,7 @@ func _input(event: InputEvent) -> void:
 	open.pop_self()
 
 
-## Rebind an open element chooser's wedges to the counts a write left (a clear
+## Rebind an open element chooser's wedges to what a write left of the pools (a clear
 ## from the socket's right-click while its chooser is open).
 func _rebind_open_field() -> void:
 	var open := _open()

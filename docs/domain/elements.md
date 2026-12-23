@@ -37,7 +37,8 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   held with count 3 is 4 after the next turn start.
 - `ElementPool` (`elements/element_pool.gd`, static) is the one reader and
   writer of a pool: `held(entity, element)`, `can_pay(entity, bill)` and
-  `pay(entity, bill)`, a bill being element id to points.
+  `pay(entity, bill)`, a bill being element id to points. `fill(entity)` fills
+  every element pool to its cap, for a harness that runs no turn start.
 - **A cast pays the pools at launch.** `ElementFields`
   (`attack/element_fields.gd`) holds a plan's forged shape and ride, their wire
   form (`"shape"` and `"ride"`, each `{id, points}`) and `bill()`: the forged
@@ -56,11 +57,26 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   a plan spend nothing. No count caps a cast's forged points any more:
   `MagicAttackPlan.aspect_overrun()` keeps only its term for a ride on an
   element the spell refuses.
+- **The forge offers the pool.** An element socket's pickable points are what
+  the pool holds less what the plan's other field spends on that element
+  (`InfusionChoices.field_entries`), and its text reads `points/held`
+  (`InfusionSockets._show_field`).
+- **The wish and the trim.** `MagicMemory.last_fields` holds, per spell, the
+  shape and ride the player forged. Only an edit in the forge writes it, one
+  field at a time (`ArmedStack.remember_fields`); a trim, a launch and a disarm
+  leave it alone. Each arming takes what the pools can pay of it
+  (`ArmedStack.clamp_fields`, over a bare `ElementFields`): the shape first,
+  then the ride from what is left, so the ride gives way first. A shape that
+  goes off along edges (Lightning) is cut to the highest level the pool pays in
+  full (`EdgeGoOff.points_for_level`), so a wish of 6 with 5 held arms 3; Fire
+  and Ice are cut point by point. The full load comes back as the pool
+  recovers. No armed plan survives its player's turn end, so a turn start
+  re-trims nothing.
 - A ranged volley and a melee swing bill `{}` and still read the count as
   their free per-attack cap (`AspectCurrency.cap_of`).
 - A harness with no turn loop funds the pools itself: the spell playground
   fills them on reset and before each cast
-  (`playground_panel.gd`, `_fund_element_pools`).
+  (`playground_panel.gd`, `_fund_element_pools`, through `ElementPool.fill`).
 
 ## `Element` (`elements/element.gd`)
 

@@ -346,7 +346,7 @@ func _reset_board(entity: Entity) -> void:
 	for pool in [board.health, board.deallocation_points]:
 		if pool != null:
 			pool.restore_to_full()
-	_fund_element_pools(board)
+	_fund_element_pools(entity)
 	if board.spell_damage != null:
 		board.spell_damage.base_value = spell_damage_slider.value
 
@@ -997,16 +997,11 @@ func _replenish_caster() -> void:
 		return
 	if board.action_points != null:
 		board.action_points.restore_to_full()
-	_fund_element_pools(board)
+	_fund_element_pools(caster_entity)
 
 
-## Fill every element pool on [param board]: a cast pays its forged shape and
-## ride points out of them at launch, and no turn start runs between casts to
-## bank the counts back.
-func _fund_element_pools(board: EntityStatBoard) -> void:
-	for element in ElementRoster.shared().elements:
-		if element == null or element.pool == null:
-			continue
-		var pool := board.get_stat(element.pool.id) as PoolStat
-		if pool != null:
-			pool.restore_to_full()
+## Fill [param entity]'s element pools: a cast pays its forged shape and ride
+## points out of them at launch, and no turn start runs between casts to bank
+## the counts back.
+func _fund_element_pools(entity: Entity) -> void:
+	ElementPool.fill(entity)
