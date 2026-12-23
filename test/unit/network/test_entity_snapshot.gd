@@ -381,17 +381,43 @@ func test_decoding_twice_is_idempotent() -> void:
 # --- Per-turn fields (#1334) -----------------------------------------------
 
 ## A world that arrives partway through a turn (resync, load) must not refill
-## the turn's volley budget: the count crosses by value.
-func test_volleys_launched_this_turn_round_trips() -> void:
-	var source := await _line_graph(1)
+## a spent target: the volleys at each node cross by stable_id and resolve in
+## pass 2, like the turn-start leaves.
+func test_volleys_by_target_round_trip() -> void:
+	var source := await _line_graph(3)
 	var target := await _line_graph(0)
 	var src_owner := _new_entity(source)
 	var dst_owner := _new_entity(target)
-	src_owner.volleys_launched_this_turn = 2
+	var src_nodes := source.get_skill_nodes()
+	var counts: Dictionary[SkillNode, int] = {src_nodes[0]: 2, src_nodes[2]: 1}
+	src_owner.restore_volleys_by_target(counts)
 
+	var entity_bytes := EntitySnapshot.encode(source)
+	EntitySnapshot.decode(entity_bytes, target)
+	GraphSnapshot.decode(GraphSnapshot.encode(source), target)
+	for pass_name in ["once", "twice"]:
+		EntitySnapshot.resolve_graph_refs(entity_bytes, target)
+		var read: Array[int] = []
+		for n in src_nodes:
+			read.append(dst_owner.volleys_at(target.get_by_stable_id(source.get_stable_id(n))))
+		assert_eq(read, [2, 0, 1] as Array[int], "volleys per target, decoded %s" % pass_name)
+
+
+## A resync replaces the receiver's record even when the sender's is empty: a
+## peer must not keep a target spent that the authority holds unspent.
+func test_an_empty_volley_record_replaces_a_stale_one() -> void:
+	var source := await _line_graph(1)
+	var target := await _line_graph(0)
+	_new_entity(source)
+	var dst_owner := _new_entity(target)
 	_transfer(source, target)
-	assert_eq(dst_owner.volleys_launched_this_turn, 2,
-			"the volley budget was refilled across the snapshot")
+	var node := target.get_skill_nodes()[0]
+	var stale: Dictionary[SkillNode, int] = {node: 2}
+	dst_owner.restore_volleys_by_target(stale)
+	assert_eq(dst_owner.volleys_at(node), 2, "fixture: the receiver holds a stale count")
+
+	EntitySnapshot.resolve_graph_refs(EntitySnapshot.encode(source), target)
+	assert_eq(dst_owner.volleys_at(node), 0, "the stale count outlived the resync")
 
 
 ## The turn-start producer set crosses by stable_id and resolves in pass 2,
