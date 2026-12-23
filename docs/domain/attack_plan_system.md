@@ -86,8 +86,9 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
   - **Wire.** `"target"`, `"ammo"` (the effective list), and the effective
     settings under `"shape"` and `"ride"`, each `{id, points}`, each only when
     set. A scout shot's held settings stay off the wire.
-  - **Not yet landing.** `resolve_against` does not read the two settings: a
-    volley is billed for its reach and stacks and no arrow carries them.
+  - **Landing.** `resolve_against` stamps the reach on every arrow's own hit
+    and hands `RangedDamageFormula.ride` the stacks as one more rider for every
+    arrow. See `docs/domain/elements.md` § Cast shapes.
 - **`MagicAttackPlan`** — pick the spell in the tray (`SpellPickMode`,
   `ui/spell_picker_bar`), then left-click a target directly; the cast-from node
   is auto-picked and stamped in the same click (no source-selection step).

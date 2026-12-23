@@ -655,6 +655,15 @@ concentrate (#1813), not this section's.
   ally does. An arrow vetoed after the kill takes no part, and the launch
   still pays the whole bill. Each arrow mints its own `BlastMark`: a reach on
   a 30-arrow volley is 30 blasts on one node. Copies use no leaf shot.
+- **A volley's stacks.** `resolve_against` mints one rider from the stacks
+  (`RangedDamageFormula.stacks_rider`: an `ApplyStatusEffect` of the element's
+  `terrain` at power = the points) and `ride` runs it on every arrow's landing,
+  after the ammo type's own riders: a point is a stack an arrow, what one arrow
+  of that element plants. A poison arrow with Heat riding plants both. The row
+  is paired to its arrow and shares its `hit_key`, so a vetoed arrow plants
+  nothing. It is a terrain rider, so with a reach on every reached node takes
+  the stacks through the batch and no copy carries a row. Enough arrows prime
+  the target and set it off.
 - **The volley's share.** The plan also stamps
   `HitInstance.cast_shape_share` from `HitGatherTunables.volley_shape_share`
   (`hit_gather_tunables.tres`; 1.0, tentative). `_go_off` multiplies it into
@@ -705,7 +714,7 @@ concentrate (#1813), not this section's.
 - Not built: the aim-time range preview of a shape (`MagicAttackPlan`, #1812's
   U2); a spell-authored shape default (parked).
 - Guards: `test/unit/elements/test_cast_shape_reach.gd`,
-  `test/unit/ui/test_readout_lines.gd`; a volley's reach and share,
+  `test/unit/ui/test_readout_lines.gd`; a volley's reach, stacks and share,
   `test/unit/attack/test_volley_reach_and_stacks.gd`.
 
 ## Ice on a cast: the concentrate (#1813)

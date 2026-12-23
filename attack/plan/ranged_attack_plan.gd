@@ -594,6 +594,9 @@ func resolve_against(world: CombatWorld) -> AttackOutcome:
 	if carried.shape_points > 0:
 		reach = ElementRoster.shared().by_id(carried.shape_element)
 	var reach_share := HitGather.tunables.volley_shape_share if HitGather.tunables != null else 1.0
+	# The volley's stacks: one rider, run on every arrow's landing.
+	var stacks := RangedDamageFormula.stacks_rider(
+			ElementRoster.shared().by_id(carried.ride_element), carried.ride_points)
 	for rank_i in shot_count:
 		var shot: FiringShot = schedule[rank_i]
 		# Exact `<= 0.0`, not is_equal_approx: this guards a DIVISION, and a
@@ -612,11 +615,11 @@ func resolve_against(world: CombatWorld) -> AttackOutcome:
 			hit.cast_shape_points = carried.shape_points
 			hit.cast_shape_share = reach_share
 		outcome.hits.append(hit)
-		# A typed arrow's riders are further hits for the same landing — same
-		# key, placed around it: its statuses just before it, its damage-shaped
-		# riders just after, all on the arrow's beat (the schedule's
-		# original-index tiebreak), never past the next arrow.
-		RangedDamageFormula.ride(hit, outcome.hits, gather_cache)
+		# The arrow's riders, its type's and then the volley's stacks, are
+		# further hits for the same landing: same key, placed just after it, all
+		# on the arrow's beat (the schedule's original-index tiebreak), never
+		# past the next arrow.
+		RangedDamageFormula.ride(hit, outcome.hits, gather_cache, stacks)
 	# Seconds, once, before anything consumes an order: the landing below
 	# draws the seeded crit stream in landing order, which is the schedule's.
 	outcome.schedule = OutcomeSchedule.compile(outcome)

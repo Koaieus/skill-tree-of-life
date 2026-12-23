@@ -272,11 +272,11 @@ func _heat_after_one_arrow(stacks: int) -> Dictionary[SkillNode, int]:
 	var world := CombatWorld.shadow()
 	for n in read:
 		assert_eq(world.combat_for(n).terrain_t(), 0, "fixture: %s starts with no Heat" % n.name)
-		assert_gt(world.combat_for(n).terrain_threshold(), stacks, "fixture: the stacks prime no node")
 	var hits := plan.resolve_against(world).hits
 	var out: Dictionary[SkillNode, int] = {}
 	for n in read:
 		out[n] = world.combat_for(n).terrain_t()
+		assert_null(world.combat_for(n).terrain_band(_fire), "fixture: the stacks prime no node")
 	world.free_shadow()
 	for n in reached:
 		assert_eq(_copies_on(hits, _arrows(hits)[0], n).size(), 1, "fixture: the arrow copies onto %s" % n.name)

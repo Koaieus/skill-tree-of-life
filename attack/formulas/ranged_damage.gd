@@ -69,9 +69,10 @@ static func _read_pierce(firing_slice: NodeCombat, ammo_type: AmmoType) -> FoldT
 ## a dud iff the arrow is ([member HitInstance.paired]); each rider is stamped
 ## with the arrow's [member HitInstance.ammo_type_id], and the arrow takes the
 ## landing's [member HitInstance.hit_key] — its riders are the hits sharing
-## it. An arrow with no riders emits nothing and stays keyless (`0`).
-## The landing then [method HitLanding.place]s its span: a status rider lands
-## before its own arrow, damage-shaped riders after it (ADR 0067); the copied
+## it. An arrow with no riders and no stacks emits nothing and stays keyless
+## (`0`).
+## The landing then [method HitLanding.place]s its span: the arrow first, its
+## riders after it (ADR 0092); the copied
 ## [member HitInstance.structural_key] puts them all on the arrow's beat, where
 ## list order is the tiebreak ([method OutcomeSchedule.compile]). A volley's
 ## many arrows on one node therefore re-apply under each def's
@@ -82,10 +83,16 @@ static func _read_pierce(firing_slice: NodeCombat, ammo_type: AmmoType) -> FoldT
 ## a volley passes one dict to every arrow so splashes on one node sweep once;
 ## the default is a fresh dict per call — no sharing.
 ##
+## [param stacks] is the volley's stacks rider ([method stacks_rider]), one
+## instance for every arrow; null = none. It runs on the landing after the
+## type's own effects and is never added to them: that array is shared by every
+## arrow of the type.
+##
 ## Rides the wire for free: [AttackRecord] serialises any `Kind.STATUS` hit by
 ## its def's `resource_path`, and a gated dud replays as power 0, which
 ## [method NodeCombat.apply_status] ignores.
-static func ride(hit: DamageInstance, hits: Array[HitInstance], gather_cache: Dictionary = {}) -> void:
+static func ride(hit: DamageInstance, hits: Array[HitInstance], gather_cache: Dictionary = {},
+		stacks: OnHitEffect = null) -> void:
 	var arrow := hit as RangedHitInstance
 	if arrow == null:
 		return
@@ -99,12 +106,28 @@ static func ride(hit: DamageInstance, hits: Array[HitInstance], gather_cache: Di
 		if h != arrow:
 			h.ammo_type_id = arrow.ammo_type_id
 	OnHitEffect.run_all(effects, landing)
+	if stacks != null:
+		stacks.apply(landing)
 	landing.place()
 	if hits.size() - landing.anchor <= 1 and effects.is_empty():
 		arrow.hit_key = 0
 
 
-## [param hit]'s riders alone, in the order [method ride] places them around
+## The rider a volley carrying [param points] of [param element] as stacks puts
+## on every arrow ([method ride]): the element's own [member Element.terrain] at
+## power [param points], so a point is what one arrow of that element plants.
+## The gather lands it as terrain, on the arrow's node and on every node a
+## go-off copies the arrow onto. Null when the volley carries no stacks.
+static func stacks_rider(element: Element, points: int) -> ApplyStatusEffect:
+	if element == null or element.terrain == null or points <= 0:
+		return null
+	var rider := ApplyStatusEffect.new()
+	rider.def = element.terrain
+	rider.power = float(points)
+	return rider
+
+
+## [param hit]'s type's riders alone, a volley's stacks not among them, in the order [method ride] places them around
 ## it — built on a list holding just the arrow, which is then dropped.
 static func riders_for(hit: DamageInstance, gather_cache: Dictionary = {}) -> Array[HitInstance]:
 	if not hit is RangedHitInstance:
