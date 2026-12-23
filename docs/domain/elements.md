@@ -76,7 +76,8 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   their free per-attack cap (`AspectCurrency.cap_of`).
 - A harness with no turn loop funds the pools itself: the spell playground
   fills them on reset and before each cast
-  (`playground_panel.gd`, `_fund_element_pools`, through `ElementPool.fill`).
+  (`playground_panel.gd`, `_fund_element_pools`, through `ElementPool.fill`),
+  then puts the wish back on the armed plan (`ArmedStack.restore_fields`).
 
 ## `Element` (`elements/element.gd`)
 

@@ -135,9 +135,8 @@ func remember_fields(plan: MagicAttackPlan, before: Dictionary) -> void:
 
 
 ## Put back the remembered infusion of [param plan]'s spell, clamped by
-## [method clamp_infusion] (the aspects) and [method clamp_fields] (the shape
-## and the ride), less a ride the spell refuses. The memory itself is only
-## read. Nothing remembered leaves the plan as it is.
+## [method clamp_infusion] (the aspects), and its shape and ride
+## ([method restore_fields]). The memory itself is only read. Nothing remembered leaves the plan as it is.
 func restore_infusion(plan: MagicAttackPlan) -> void:
 	var magic := memory_for(plan.attacker).magic
 	if plan.spell == null:
@@ -151,9 +150,20 @@ func restore_infusion(plan: MagicAttackPlan) -> void:
 				plan.set_infusion(id, 0)
 		for id in kept:
 			plan.set_infusion(id, kept[id])
-	if magic.last_fields.has(plan.spell.id):
+	restore_fields(plan)
+
+
+## Put the wish back on [param plan]: its spell's remembered shape and ride,
+## clamped by [method clamp_fields] to the pools as they stand, less a ride the
+## spell refuses. For a standing plan too, once its attacker's pools were filled
+## under it. Nothing remembered leaves both fields as they are.
+func restore_fields(plan: MagicAttackPlan) -> void:
+	if plan.spell == null:
+		return
+	var last := memory_for(plan.attacker).magic.last_fields
+	if last.has(plan.spell.id):
 		var wish := ElementFields.new()
-		wish.read(magic.last_fields[plan.spell.id])
+		wish.read(last[plan.spell.id])
 		var fields := clamp_fields(plan.attacker, wish)
 		plan.set_shape(fields.shape_element, fields.shape_points)
 		var refused := Infusion.rate_of(plan.spell, fields.ride_element) <= 0.0

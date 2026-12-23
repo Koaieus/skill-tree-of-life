@@ -894,6 +894,9 @@ func _cast() -> void:
 	var plan := _arm_plan()
 	if plan == null:
 		return
+	# The plan was armed off the pools the last cast had just paid, so it may
+	# carry a trimmed shape and ride; they are full again now.
+	_systems.armed_stack.restore_fields(plan)
 	var errors := plan.validate()
 	if not errors.is_empty():
 		status_label.text = "%s · %s → refused: %s" \

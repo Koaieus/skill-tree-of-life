@@ -339,6 +339,17 @@ func test_a_trimmed_load_comes_back_whole_as_the_pool_recovers() -> void:
 		assert_eq(_wish(caster), wish, "the plan leaving its spell keeps the wish (%d held)" % row[0])
 
 
+func test_a_standing_plan_takes_the_wish_again_from_a_refilled_pool() -> void:
+	var caster := _caster(0, 0, 6)
+	_forge(caster, [&"lightning", 6], [&"", 0])
+	_hold(caster, &"lightning", 4)
+	var plan := _rearmed(caster)
+	assert_eq(plan.infusion.shape_points, 3, "precondition: armed trimmed")
+	_hold(caster, &"lightning", 6)
+	_stack.restore_fields(plan)
+	assert_eq(plan.infusion.shape_points, 6)
+
+
 func test_a_short_pool_cuts_a_lightning_shape_to_a_whole_level() -> void:
 	var caster := _caster(0, 0, 6)
 	_forge(caster, [&"lightning", 6], [&"", 0])
