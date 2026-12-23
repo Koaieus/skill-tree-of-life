@@ -358,21 +358,26 @@ Fire's overflow band authors its go-off: `elements/defs/fire.tres`'s `band_overf
 A Fire shape and a Burning node go off as ONE disc (ADR 0084 §3, §4), on the
 same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
 
-- **Radius.** `DiscGoOff.shape_disc_radius(shape_power, excess, node_radius)` =
-  `radius_a × (√shape_power + √excess + radius_b) ×` the origin node's radius;
-  each root's term is floored at 0. It is the one formula: `disc_radius(power, R)`
-  is `shape_disc_radius(0, power, R)`.
-- **The fire.** `DiscGoOff.fire_shaped_in(world, node, read, source)`, reached
-  through `GoOff.fire_with` (`fire_in` is the unshaped disc). The incoming
-  party is a `GoOffSource` and the disc reads its power off it
-  (`power_from`): a blade copy's excess (`power_at` on its read, #1829), a
-  cast's points × `shape_power_per_point` (#1812). A null `read` is an
-  unprimed node.
+- **Radius.** `DiscGoOff.party_disc_radius(powers, node_radius)` =
+  `radius_a × (the sum of √power + radius_b) ×` the origin node's radius, one
+  root per party of the go-off; each root's term is floored at 0. It is the
+  one formula: `shape_disc_radius(shape_power, excess, R)` is its two-root
+  case, and `disc_radius(power, R)` is `shape_disc_radius(0, power, R)`. A
+  head that carries a copy and a shape (below) makes it three roots on a
+  Burning node: `√shape power + √copy excess + √node excess` (ADR 0104,
+  tentative).
+- **The fire.** `DiscGoOff.fire_shaped_in(world, node, read, sources)`, reached
+  through `GoOff.fire_with` (`fire_in` is the unshaped disc). `sources` is the
+  list of the head's incoming parties that contribute in Fire, each a
+  `GoOffSource`, and the disc reads each one's power off it (`power_from`): a
+  blade copy's excess (`power_at` on its read, #1829), a shape's points ×
+  `shape_power_per_point` (#1812). A null `read` is an unprimed node.
 - **Cost and effect are separate (ADR 0098).** It reaches every node inside
   the combined radius. Each **primed** party pays its own **solo cost**:
   `void_floor` plus 1 per reached node inside its own `radius_at` disc
   around the hit node. That is the node's `cost` + `nodeless_cost` and a
-  copy's `incoming_cost`; a shape pays nothing. The floor is added, never a
+  copy's `incoming_cost`, sized by the copy's own power whatever else is
+  listed; a shape pays nothing. The floor is added, never a
   max. While any party is primed, **every** reached node takes +1 Heat as
   `effect` on the Reached-node default, the combined reach included. The
   cost never funds the effect. `power` and `own_damage`
@@ -380,13 +385,13 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   combined radius.
 - **Nothing primed** (a shape on a node that is not Burning): it reaches over
   `shape_disc_radius(shape_power, 0, R)` and carries payload only: no cost,
-  no effect, no power, no own damage. With no power on either side it is no
+  no effect, no power, no own damage. With no power on any side it is no
   go-off.
 - A primed party whose disc reaches nobody voids its floor only
   (`floor_when_unreached`), a copy included; a shape alone reaching nobody is
   nothing.
 - **What stays with the callers.** `HitGather._go_off` routes the answer: the
-  node's cost off its store, the incoming cost off the party's payer, the
+  node's cost off its store, the incoming cost off the copy's payer, the
   effect onto the reached nodes, and a centre copy only when the node is
   primed (ADR 0086 §4, §5).
 
@@ -397,10 +402,11 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   one `ApplyStatusEffect` of `heat` at `power = 1` (tentative knob), costing 1
   point from `fire_pool` at launch. Its vertex lands that Heat on every contact the gate admits.
 - **The Burning vertex.** A vertex whose terrain copy sits in a band that goes off
-  by a `DiscGoOff` (Fire's Burning: copy > T at fill) is the incoming party at
+  by a `DiscGoOff` (Fire's Burning: copy > T at fill) is an incoming party at
   the node it touches (ADR 0098), its power copy − T, centred on and sized by
   the contact node. `HitGather._go_off` fires the one disc with the node's
-  read and the copy (Fire's add-up, above):
+  read, the copy, and a Fire shape stamped on the same head when there is one
+  (Fire's add-up, above):
   - **Contact node Burning**: one disc, one mark, the centre copy; the node
     and the copy each pay their own solo cost.
   - **Contact node not Burning** (Frozen included: a muted node reads as
@@ -439,16 +445,19 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   ends at N − D − 1 (ADR 0097). While any party is primed, every reached node
   takes +1 Charge as `effect` on the default `spent_charge_goes_to`
   (Reached node), the combined reach included; on Void nothing lands.
-- **`fire_level_in(world, node, read, source)`** (through `GoOff.fire_with`) is
-  the one go-off at M + N hops from `node` (never `read.node`), N the
-  incoming `GoOffSource`'s level (`level_from`: a copy's `level_of` its read,
-  a shape's `level_for_points`). A copy with a payer pays its own solo cost,
-  the floor plus 1 per node within N hops, as `incoming_cost` (per node in
-  `incoming_at`, so a deeper node's commits at `_release`); a shape pays
-  nothing. M = 0 with a shape is a shape alone: it reaches, no cost, no
-  effect. `max_level` caps only M and N's read; their sum can exceed it.
+- **`fire_level_in(world, node, read, sources)`** (through `GoOff.fire_with`) is
+  the one go-off at M + N hops from `node` (never `read.node`), N the levels
+  of the head's listed incoming parties added up (`level_from` each
+  `GoOffSource`: a copy's `level_of` its read, a shape's `level_for_points`).
+  A Shocked copy at 1 with a 1-point shape on a Shocked node at 1 is one arc
+  at 3 hops (ADR 0104, tentative). A copy with a payer pays its own solo cost,
+  the floor plus 1 per node within its own level's hops, as `incoming_cost`
+  (per node in `incoming_at`, so a deeper node's commits at `_release`); a
+  shape pays nothing. M = 0 with only a shape is a shape alone: it reaches, no
+  cost, no effect. `max_level` caps only each party's own read; their sum can
+  exceed it.
 - **The Shocked vertex.** A vertex whose Charge copy sits in an `EdgeGoOff`
-  band is the incoming party at the node it touches, at the copy's level.
+  band is an incoming party at the node it touches, at the copy's level.
   `HitGather._go_off` fires one arc at M + N with one mark:
   - **Contact node Shocked**: the centre copy lands; the node pays its solo
     cost off its store, the copy its own off its payer.
@@ -658,9 +667,15 @@ concentrate (#1813), not this section's.
   another node, and a cast, whose heads keep 1.0. Never shipped: the copies
   ride the record as hits.
 - **The route** (`HitGather`, at the head's own node, after the riders): the
-  gather mints the shape as the head's one incoming party,
-  `GoOffSource.shape(element, points)` (no read, no payer), unless the head
-  already carries a blade copy. `_shape_band` is the element's first band
+  gather lists the head's incoming parties, each when present: the copy its
+  `go_off_source()` answers (a blade contact's), then the shape,
+  `GoOffSource.shape(element, points)` (no read, no payer). Each element's
+  go-off takes every listed party that contributes in it (ADR 0104,
+  tentative): a shape adds to a primed copy of its own element into one
+  go-off, fires beside a primed copy of another element as a second go-off,
+  and beside a copy that is not primed goes off as if the head copied nothing.
+  At most one listed party pays, the copy. Nothing stamps a blade contact
+  until the swing's reach (#1896). `_shape_band` is the element's first band
   holding a `DiscGoOff` or an `EdgeGoOff`, and an element with none is no
   shape. `_go_off` is the one path (ADR 0098): if the node's band of that
   element goes off, the shape widens it into one combined go-off with one
@@ -673,11 +688,11 @@ concentrate (#1813), not this section's.
   shape-alone disc has power 0, which only the stroke width reads).
 - **Lightning**: `EdgeGoOff.level_for_points(points)`, the largest N with
   N(N + 1)/2 ≤ points (1 / 3 / 6 / 10 → 1 / 2 / 3 / 4), into
-  `fire_level_in(…, source)`: reach M + N hops, spend for M alone (0 when not
+  `fire_level_in(…, sources)`: reach M + N hops, spend for M alone (0 when not
   Shocked); the shape pays nothing. No knob.
 - **Fire**: `Element.shape_power(points)` = points × `shape_power_per_point`
   (`Element`'s default 5.0, unset on `fire.tres`; tentative, a ballpark) into
-  `DiscGoOff.fire_shaped_in(…, source)`, which reaches by `shape_disc_radius(shape,
+  `DiscGoOff.fire_shaped_in(…, sources)`, which reaches by `shape_disc_radius(shape,
   excess, R)` = A × (√shape + √excess + B) × R, R the seed node's radius;
   `disc_radius(e, R)` is the same function at shape 0. On a Burning node it
   spends its floor plus the solo disc's nodes; its own damage reads the excess only.
