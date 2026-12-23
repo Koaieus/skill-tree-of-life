@@ -119,7 +119,10 @@ with Ranged needs a revision but i think that is a welcome revision and can
 only relieve stress/friction the 11-09 designs still held"*. It answers the
 owner's own question of the same day: *"do we alter the just described
 mechanics to be inactive for Ranged's Reload mechanic BUT instead be active
-for Ranged actually firing?"*. Reload stays the aspect verb.
+for Ranged actually firing?"*. Reload stays the aspect verb. Owner,
+2026-12-23, on how a ranged turn runs: *"reloading fills the quiver, then
+based on what arrows you got you can pick a target and set up a volley"*;
+the element is picked in that last step, with the quiver already known.
 
 - **The volley is the unit that pays**, not the arrow (owner, 2026-12-22,
   asked per arrow, per volley or part of one: *"per volley sounds best or..
@@ -180,8 +183,9 @@ for Ranged actually firing?"*. Reload stays the aspect verb.
   value, or whatever feels right"*, the owner's other shape, passed over for
   the one with no rate to tune); and stacks planted once per node whatever
   the arrow count, the weak deal the first quote objects to.
-- **Why a turn's volleys are capped**, and what could replace the cap, is in
-  [../combat_system.md](../combat_system.md) § Open Questions, item 17. A
+- **How many volleys a target takes in a turn** (two, a stat; owner,
+  2026-12-23), and what that cap is for, is in
+  [../combat_system.md](../combat_system.md) § The volley cap is per target. A
   bill per volley leans the same way as that cap: splitting one volley into
   two pays the ladder twice and puts each point of stacks on fewer arrows.
 
@@ -234,6 +238,9 @@ other choice and holds for the next rung, and over leaving AI pools unspent.
 It does not save up: banking is the player's half of the design until an AI
 pass takes it on. Without it AI archers would plant no element stacks at all,
 since the element arrows a reload gave them are gone.
+
+Until the AI places a swing's addons at all (#1269), its swing takes a reach
+and no element addons (pass pick, 2026-12-22).
 
 ## The pool takes the slot mana left (owner, 2026-12-22)
 
