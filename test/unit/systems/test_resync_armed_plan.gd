@@ -113,13 +113,16 @@ func test_a_landed_world_with_nothing_armed_is_a_no_op() -> void:
 	assert_signal_not_emitted(_ctl.armed_stack, "changed")
 
 
-func test_a_normal_turn_change_clears_once() -> void:
+func test_a_turn_that_ended_is_not_cleared_again_when_the_next_one_starts() -> void:
 	_arm_swing()
-	watch_signals(_ctl.armed_stack)
 	_tm.abandon_turn(_seat)
-	_tm.start_turn(_npc)
 	assert_false(_ctl.has_armed_level(), "the seat's turn end cleared it")
-	assert_signal_emit_count(_ctl.armed_stack, "changed", 1)
+	# Armed in the gap before the next turn opens: a turn that ended is not a
+	# turn taken away, so the start that follows leaves this alone.
+	_ctl.arm_verb(PlayerInputController.ManageVerb.DEALLOCATE)
+	assert_true(_ctl.has_armed_level(), "fixture: a verb is armed in the gap")
+	_tm.start_turn(_npc)
+	assert_true(_ctl.has_armed_level(), "the next turn's start clears nothing")
 
 
 func test_a_level_armed_off_turn_stands_while_others_change_turns() -> void:
