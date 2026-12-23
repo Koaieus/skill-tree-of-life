@@ -1,26 +1,44 @@
 class_name InfusionPickMode
 extends ArmedMode
 
-## One infusion socket's aspect chooser is open: a leaf over [MagicMode] (or
-## the [TargetMode] above it), opened by [method MagicMode.toggle_socket]. It
-## mirrors [SpellPickMode] — seat-local, never on the wire, never seen by the
-## AI. Its one plan write is [method pick]'s — [method MagicAttackPlan.set_socket]
-## on an aspect socket, [method InfusionChoices.pick_element] on an element
-## socket — and either closes it; every other close (a pop on Esc or
-## right-click, a click outside, a graph click, a spell swap, this player's
-## launch) leaves the plan as it was. Every close tolerates the
+## One infusion socket's chooser is open: a leaf over an attack level (or the
+## [TargetMode] above it), opened by [method toggle]. It mirrors
+## [SpellPickMode] — seat-local, never on the wire, never seen by the AI. Its
+## one plan write is [method pick]'s — [method MagicAttackPlan.set_socket] on a
+## cast's aspect socket, [method InfusionChoices.pick_element] on an element
+## socket of any plan that has one — and either closes it; every other close
+## (a pop on Esc or right-click, a click outside, a graph click, a spell swap,
+## this player's launch) leaves the plan as it was. Every close tolerates the
 ## chooser already being gone.
 
-var magic: MagicMode
+## The attack level whose plan the chooser fills.
+var arm: AttackArmMode
 ## The socket index the chooser fills; [constant InfusionChoices.SHAPE_SOCKET]
 ## and [constant InfusionChoices.RIDE_SOCKET] name the two element sockets.
 var socket: int = 0
 
 
-func _init(p_magic: MagicMode, p_socket: int) -> void:
-	magic = p_magic
-	ctl = p_magic.ctl
+func _init(p_arm: AttackArmMode, p_socket: int) -> void:
+	arm = p_arm
+	ctl = p_arm.ctl
 	socket = p_socket
+
+
+## Open the chooser on socket [param index] of [param level]'s plan, close it
+## when that socket's is already open, or move an open one to [param index]; an
+## open spell picker closes. True iff a chooser is open afterwards. The entry
+## point a socket's left-click reaches, whatever the attack level.
+static func toggle(level: AttackArmMode, index: int) -> bool:
+	var on := level.stack if level != null else null
+	if on == null:
+		return false
+	var open := on.find(InfusionPickMode) as InfusionPickMode
+	if open == null or open.arm != level:
+		return on.open_leaf(InfusionPickMode.new(level, index), on.find(SpellPickMode))
+	if open.socket == index:
+		open.pop_self()
+		return false
+	return on.open_leaf(InfusionPickMode.new(level, index), open)
 
 
 func on_pushed() -> bool:
@@ -39,21 +57,21 @@ func on_popped() -> void:
 		bs.attack_launched.disconnect(_on_attack_launched)
 
 
-## Socket [param id] here ([method MagicAttackPlan.set_socket]) and close. On
-## an element socket (a negative [member socket]) the pick is
-## [method InfusionChoices.pick_element]; reopening and re-picking steps its points.
-static func toggle(_arm: AttackArmMode, _index: int) -> bool:
-	return false
-
-
+## Take [param id] in this socket and close: [method MagicAttackPlan.set_socket]
+## on a cast's aspect socket, [method InfusionChoices.pick_element] on an
+## element socket (a negative [member socket]), where reopening and re-picking
+## steps its points. True iff the pick was taken — an element pick the pools
+## refuse closes the chooser too and answers false.
 func pick(id: StringName) -> bool:
-	var plan := magic.plan() as MagicAttackPlan
+	var plan := arm.plan()
+	var taken := false
 	if socket < 0:
-		InfusionChoices.pick_element(plan, socket, id)
-	elif plan != null:
-		plan.set_socket(socket, id)
+		taken = InfusionChoices.pick_element(plan, socket, id)
+	elif plan is MagicAttackPlan:
+		(plan as MagicAttackPlan).set_socket(socket, id)
+		taken = true
 	pop_self()
-	return false
+	return taken
 
 
 ## Close, and let the click through to the level below.
@@ -72,14 +90,14 @@ func _on_attack_launched(_mode: BattleSystem.AttackMode, _spell: SpellDef) -> vo
 		pop_self()
 
 
-## The chooser has no badge of its own: it shows the magic level's.
+## The chooser has no badge of its own: it shows its attack level's.
 func icon() -> Texture2D:
-	return magic.icon()
+	return arm.icon()
 
 
 func tint() -> Color:
-	return magic.tint()
+	return arm.tint()
 
 
 func icon_tint() -> Color:
-	return magic.icon_tint()
+	return arm.icon_tint()

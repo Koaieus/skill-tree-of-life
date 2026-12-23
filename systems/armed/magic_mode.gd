@@ -136,33 +136,13 @@ func toggle_picker() -> bool:
 	if picker != null and picker.magic == self:
 		picker.pop_self()
 		return false
-	return _open_leaf(SpellPickMode.new(self), stack.find(InfusionPickMode))
+	return stack.open_leaf(SpellPickMode.new(self), stack.find(InfusionPickMode))
 
 
-## Open the aspect chooser ([InfusionPickMode]) on infusion socket
-## [param index], close it when that socket is already open, or move an open
-## one to [param index]; an open spell picker closes. True iff a chooser is
-## open afterwards. The entry point a socket's left-click calls.
+## Open, close or move the chooser on infusion socket [param index]:
+## [method InfusionPickMode.toggle] over this level.
 func toggle_socket(index: int) -> bool:
-	if stack == null:
-		return false
-	var open := stack.find(InfusionPickMode) as InfusionPickMode
-	if open == null or open.magic != self:
-		return _open_leaf(InfusionPickMode.new(self, index), stack.find(SpellPickMode))
-	if open.socket == index:
-		open.pop_self()
-		return false
-	return _open_leaf(InfusionPickMode.new(self, index), open)
-
-
-## Push [param leaf], or swap it in for [param rival] — the other chooser leaf
-## open on the branch — in one [signal ArmedStack.changed]: the spell picker
-## and an aspect chooser never stand open together.
-func _open_leaf(leaf: ArmedMode, rival: ArmedMode) -> bool:
-	if rival == null:
-		return stack.push(leaf)
-	var branch := stack.branch()
-	return stack.switch_to(leaf, branch[branch.find(rival) - 1])
+	return InfusionPickMode.toggle(self, index)
 
 
 ## An aimed spell has no target node: a click while locked ([TargetMode]'s

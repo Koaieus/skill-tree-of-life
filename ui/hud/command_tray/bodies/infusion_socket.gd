@@ -75,6 +75,15 @@ enum State { EMPTY, FILLED, LOCKED }
 		queue_redraw()
 ## What an empty socket's tooltip invites.
 @export var empty_tooltip: String = "Click to socket an aspect"
+## Inert while true: it reads empty whatever it is told to show and neither
+## click leaves it. Its host sets it; showing again after it is the host's too.
+@export var disabled: bool = false:
+	set(v):
+		if v != disabled:
+			disabled = v
+			_paint(State.EMPTY, null, 0.0, "")
+## The tooltip while [member disabled].
+@export var disabled_tooltip: String = ""
 ## How lit a filled socket's tint reads.
 @export var emissive_tier: Emissive.Tier = Emissive.Tier.LABEL:
 	set(v):
@@ -112,11 +121,19 @@ func _get_minimum_size() -> Vector2:
 	return Vector2(socket_px, socket_px + line_px)
 
 
-var disabled: bool = false
-
-
-func show_field(_field: InfusionChoices.Field) -> void:
-	pass
+## Show element socket [param field]: its element and points over
+## [method InfusionChoices.Field.over], an empty socket's default as "innate",
+## else empty (a null [param field] too).
+func show_field(field: InfusionChoices.Field) -> void:
+	var element := ElementRoster.shared().by_id(field.shown()) if field != null else null
+	if element == null:
+		show_empty()
+		return
+	var id := element.id()
+	var mine := field.forged()
+	var points: int = mine[1] if mine[0] == id else 0
+	var over := field.over(id)
+	show_filled(element.identity, points, over, "%d/%d" % [points, over] if points > 0 else "innate")
 
 
 func show_empty() -> void:
@@ -139,17 +156,24 @@ func line_text() -> String:
 
 
 func _paint(p_state: State, identity: Identity, fill: float, line: String) -> void:
+	if disabled:
+		p_state = State.EMPTY
+		identity = null
+		fill = 0.0
+		line = ""
 	state = p_state
 	_identity = identity
 	shown_id = identity.id if identity != null else &""
 	_fill = fill
 	_line = line
 	tooltip_text = _tooltip()
-	mouse_default_cursor_shape = CURSOR_ARROW if state == State.LOCKED else CURSOR_POINTING_HAND
+	mouse_default_cursor_shape = CURSOR_ARROW if state == State.LOCKED or disabled else CURSOR_POINTING_HAND
 	queue_redraw()
 
 
 func _tooltip() -> String:
+	if disabled:
+		return disabled_tooltip
 	match state:
 		State.LOCKED:
 			return "Another infusion socket at %s" % _line
@@ -186,6 +210,10 @@ func label_alpha() -> float:
 func _gui_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed):
 		return
+	if disabled:
+		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
+			accept_event()
+		return
 	if state == State.LOCKED:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
@@ -207,11 +235,11 @@ func _draw() -> void:
 	var tint := grey
 	if state == State.FILLED and _identity != null:
 		tint = Emissive.at(_identity.tint, Emissive.stops(emissive_tier))
-	var track_alpha := ghost_alpha if state == State.LOCKED else (0.9 if is_open else 0.5)
+	var track_alpha := ghost_alpha if state == State.LOCKED or disabled else (0.9 if is_open else 0.5)
 	var frame := BadgeFrames.shared().frame_for(Identity.Kind.ASPECT).vertices(center, r)
 	var loop := frame.duplicate()
 	loop.append(frame[0])
-	draw_colored_polygon(frame, Color(grey, disc_alpha_locked if state == State.LOCKED else disc_alpha_open))
+	draw_colored_polygon(frame, Color(grey, disc_alpha_locked if state == State.LOCKED or disabled else disc_alpha_open))
 	if state == State.FILLED:
 		draw_colored_polygon(frame, Color(tint, fill_alpha_filled))
 	draw_polyline(loop, Color(grey, track_alpha), _RING_WIDTH, true)

@@ -211,16 +211,17 @@ static func clamp_infusion(spell: SpellDef, attacker: Entity,
 ## ([method ElementPool.held]); its [method ElementFields.bill] is payable.
 ## Each field is only cut, never refilled: the shape first, then the ride to
 ## what the shape leaves, so on one element the ride gives way first. A shape
-## that goes off along edges is cut to the highest level the pool pays in full
-## ([method EdgeGoOff.points_for_level]), any other point by point.
+## that goes off along edges ([method climbs_by_level]) is cut to the highest
+## level the pool pays in full ([method EdgeGoOff.points_for_level]), any other
+## point by point. No spell's: a cast's wish and a volley's remembered reach
+## and stacks are trimmed here alike.
 static func clamp_fields(attacker: Entity, wanted: ElementFields) -> ElementFields:
 	var out := ElementFields.new()
 	var shape_points := wanted.shape_points
 	var shape_held := ElementPool.held(attacker, wanted.shape_element)
 	if shape_points > shape_held:
 		shape_points = shape_held
-		var band := HitGather._shape_band(ElementRoster.shared().by_id(wanted.shape_element))
-		if band != null and band.go_off is EdgeGoOff:
+		if climbs_by_level(wanted.shape_element):
 			shape_points = EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(shape_held))
 	out.set_shape(wanted.shape_element, shape_points)
 	var left := ElementPool.held(attacker, wanted.ride_element) - out.spent_on(wanted.ride_element)
@@ -228,8 +229,13 @@ static func clamp_fields(attacker: Entity, wanted: ElementFields) -> ElementFiel
 	return out
 
 
-static func climbs_by_level(_element_id: StringName) -> bool:
-	return false
+## Whether a shape of [param element_id] climbs the level ladder
+## ([method EdgeGoOff.points_for_level]) and not point by point: its shape band
+## goes off along edges, where an effect moves only at a whole level. False for
+## an id that names no element. What a trim and a re-pick both ask.
+static func climbs_by_level(element_id: StringName) -> bool:
+	var band := HitGather._shape_band(ElementRoster.shared().by_id(element_id))
+	return band != null and band.go_off is EdgeGoOff
 
 
 ## The armed plan's mode, or NONE when no attack level holds one.
@@ -259,6 +265,14 @@ func root() -> ArmedMode:
 
 func top() -> ArmedMode:
 	return _branch.back() if not _branch.is_empty() else null
+
+
+## Push [param leaf], or swap it in for [param rival] — another leaf open on
+## the branch — in one [signal changed]: two choosers never stand open together.
+func open_leaf(leaf: ArmedMode, rival: ArmedMode = null) -> bool:
+	if rival == null:
+		return push(leaf)
+	return switch_to(leaf, _branch[_branch.find(rival) - 1])
 
 
 ## Root first. A copy — mutate through the stack's own operations.
