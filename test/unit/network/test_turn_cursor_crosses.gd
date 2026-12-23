@@ -386,3 +386,98 @@ func test_a_five_element_cursor_decodes_with_no_world_progress() -> void:
 
 	assert_eq(dst_tm.rounds_completed, src_tm.rounds_completed, "the round state still lands")
 	assert_eq(dst_tm.world_turn_progress, 0, "a missing sixth element is 0")
+
+
+# --- 5. readiness ------------------------------------------------------------
+
+## A world whose three entities crossed the initiative cap in one tick: the
+## first is served, the other two wait in [constant Entity.READY_GROUP] with
+## their clocks already wrapped. Ticked there, never written there.
+func _build_ready_world(label: String) -> Dictionary:
+	var world := await _build_world(label)
+	var tm: TurnManager = world["tm"]
+	tm.entity_root = world["graph"]
+	world["p3"] = _new_entity(world["graph"], "P3_%s" % label)
+	await get_tree().process_frame
+	for key in ["p1", "p2", "p3"]:
+		(world[key] as Entity).stat_board.initiative.current = 0.0
+	for _i in 1000:
+		if (world["p1"] as Entity).is_in_group(Entity.READY_GROUP):
+			break
+		tm.tick()
+	for key in ["p1", "p2", "p3"]:
+		assert_true((world[key] as Entity).is_in_group(Entity.READY_GROUP),
+				"fixture: %s crossed the cap in the same tick" % key)
+	return world
+
+
+func _apply_image(source: Dictionary, target: Dictionary) -> void:
+	WorldImage.capture(source["graph"]).apply(target["graph"], Callable(), target["tm"])
+
+
+## The ids served by the next [param turns] handoffs, and how many ticks they took.
+func _serve(tm: TurnManager, turns: int) -> Dictionary:
+	var ticks := [0]
+	var count := func() -> void: ticks[0] += 1
+	tm.ticked.connect(count)
+	var ids: Array[int] = []
+	for _i in turns:
+		tm.end_turn()
+		ids.append(tm.current_entity.entity_id)
+	tm.ticked.disconnect(count)
+	return {"ids": ids, "ticks": ticks[0]}
+
+
+func _forecast_ids(tm: TurnManager) -> Array:
+	return tm.forecast(3).map(func(e: Entity) -> int: return e.entity_id)
+
+
+## An entity that crossed its cap but has not been served keeps its turn across
+## a load: its clock has wrapped, so nothing else says it is due.
+func test_a_restore_keeps_the_waiting_entities_turns() -> void:
+	var source := await _build_ready_world("src")
+	var target := await _build_world("dst")
+	_new_entity(target["graph"], "P3_dst")
+	await get_tree().process_frame
+	var src_tm: TurnManager = source["tm"]
+	var dst_tm: TurnManager = target["tm"]
+	dst_tm.entity_root = target["graph"]
+	src_tm.start_turn(source["p1"])
+
+	_apply_image(source, target)
+
+	var want := _serve(src_tm, 2)
+	assert_eq(want.ids, [source["p2"].entity_id, source["p3"].entity_id], "fixture: both were due")
+	assert_eq(want.ticks, 0, "fixture: with no tick between")
+	assert_eq(_serve(dst_tm, 2), want, "a waiting entity lost its turn across the restore")
+
+
+## A resync replaces the group: the peer's own stale membership goes, though
+## its cursor and every clock already agree, and the forecast is told. The
+## same for a row that predates the column.
+func test_a_resync_clears_stale_readiness_and_reannounces_the_forecast() -> void:
+	for columns: int in [0, 17]:  # 0 = the full row
+		var source := await _build_ready_world("src%d" % columns)
+		var target := await _build_ready_world("dst%d" % columns)
+		var src_tm: TurnManager = source["tm"]
+		var dst_tm: TurnManager = target["tm"]
+		for world in [source, target]:
+			(world["tm"] as TurnManager).start_turn(world["p1"])
+		for key in ["p2", "p3"]:
+			(source[key] as Entity).remove_from_group(Entity.READY_GROUP)
+		var seen: Array = [[]]
+		dst_tm.forecast_changed.connect(func() -> void: seen[0] = _forecast_ids(dst_tm))
+
+		var image := WorldImage.capture(source["graph"])
+		if columns > 0:
+			var payload := GraphSnapshot._unpack(image.entity_bytes)
+			for row in (payload["entities"] as Array):
+				(row as Array).resize(columns)
+			image.entity_bytes = GraphSnapshot._pack(payload)
+		image.apply(target["graph"], Callable(), dst_tm)
+
+		for key in ["p1", "p2", "p3"]:
+			assert_false((target[key] as Entity).is_in_group(Entity.READY_GROUP),
+					"%s kept a stale readiness (%d columns)" % [key, columns])
+		assert_eq(seen[0], _forecast_ids(src_tm),
+				"the last forecast announced is the authority's (%d columns)" % columns)
