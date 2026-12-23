@@ -577,7 +577,9 @@ func test_no_arrow_after_the_kill_plants_a_stack() -> void:
 	assert_gt(vetoed.size(), 0, "fixture: the arrows after the kill were vetoed")
 	assert_lt(vetoed.size(), 7, "fixture: and an arrow landed")
 	for arrow in arrows:
-		for row in _paired_to(rows, arrow):
+		var paired := _paired_to(rows, arrow)
+		assert_eq(paired.size(), 1, "every arrow pairs its own stack row")
+		for row in paired:
 			assert_eq(row.landed(), arrow.landed(), "a stack lands iff its arrow does")
 
 
