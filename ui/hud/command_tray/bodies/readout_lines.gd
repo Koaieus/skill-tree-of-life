@@ -45,7 +45,7 @@ class ReadoutLine extends RefCounted:
 	## A Lightning shape's level ([method EdgeGoOff.level_for_points]); 0 else.
 	var shape_level: int = 0
 	## Points a Lightning shape needs on top of [member points] for the next
-	## level; 0 else.
+	## level; 0 else, and at the last level its caster's pool can bank.
 	var shape_next_points: int = 0
 	## A Fire shape's disc radius in node radii ([method
 	## DiscGoOff.shape_disc_radius] of the shape alone at node radius 1); 0 else.
@@ -122,7 +122,7 @@ class ReadoutLine extends RefCounted:
 static func lines(plan: MagicAttackPlan) -> Array[ReadoutLine]:
 	if plan == null or plan.spell == null:
 		return for_infusion(null, null, null)
-	return for_infusion(plan.spell, _board_of(plan), plan.infusion)
+	return for_infusion(plan.spell, _board_of(plan), plan.infusion, plan.attacker)
 
 
 ## [param plan]'s lines were [param aspect_id] socketed at [param socket] —
@@ -132,7 +132,8 @@ static func preview(plan: MagicAttackPlan, socket: int, aspect_id: StringName) -
 	if plan == null or plan.spell == null:
 		return for_infusion(null, null, null)
 	var points := plan.socket_points(plan.socket_order_with(socket, aspect_id))
-	return for_infusion(plan.spell, _board_of(plan), plan.infusion.rebuilt(plan.spell, points))
+	return for_infusion(plan.spell, _board_of(plan), plan.infusion.rebuilt(plan.spell, points),
+			plan.attacker)
 
 
 ## One line per element [param plan]'s launch would take points from
@@ -157,8 +158,10 @@ static func pool_lines(plan: AttackPlan) -> Array[ReadoutLine]:
 ## The lines [param infusion] lands for [param spell] on [param board]'s fold.
 ## Aspects landing nothing, or with no status, are dropped; the ride's element
 ## (forged, else innate — a replaced one lands nothing) reads as one RIDE line,
-## the forged shape as one SHAPE line.
-static func for_infusion(spell: SpellDef, board: StatBoard, infusion: Infusion) -> Array[ReadoutLine]:
+## the forged shape as one SHAPE line, bounded by [param caster]'s pools
+## ([method shape_reach]).
+static func for_infusion(spell: SpellDef, board: StatBoard, infusion: Infusion,
+		caster: Entity = null) -> Array[ReadoutLine]:
 	var out: Array[ReadoutLine] = []
 	if spell == null:
 		return out
@@ -202,7 +205,7 @@ static func for_infusion(spell: SpellDef, board: StatBoard, infusion: Infusion) 
 		line.kind = Kind.SHAPE
 		line.aspect_id = shape
 		line.points = infusion.shape_points
-		shape_reach(line, spell, infusion)
+		shape_reach(line, spell, infusion, caster)
 		out.append(line)
 	if ride != null:
 		out.append(ride)
@@ -211,25 +214,27 @@ static func for_infusion(spell: SpellDef, board: StatBoard, infusion: Infusion) 
 
 ## Fill [param line]'s (a SHAPE line's) reach off the pure functions the gather
 ## reads, by element — the one place a shape's effect is phrased: Lightning's
-## level ([method EdgeGoOff.level_for_points]) and the points to the next;
+## level ([method EdgeGoOff.level_for_points]) and the points to the next, unless
+## [param caster]'s pool can never bank them ([method ElementPool.cap]);
 ## Fire's disc ([method DiscGoOff.shape_disc_radius] of the shape alone, at node
 ## radius 1, so in node radii — the seed's own radius scales it); Ice's cut and
 ## multiplier ([method LoadBag.hops_removed], [method LoadBag.multiplier] on
 ## [param infusion]'s bag — what [SpellResolver] reads), or why [param spell]
 ## refuses it. Any other element leaves the line at element and points.
-static func shape_reach(line: ReadoutLine, spell: SpellDef = null, infusion: Infusion = null) -> void:
+static func shape_reach(line: ReadoutLine, spell: SpellDef = null, infusion: Infusion = null,
+		caster: Entity = null) -> void:
 	var element := ElementRoster.shared().by_id(line.aspect_id)
 	if element == null:
 		return
 	match line.aspect_id:
 		&"lightning":
 			line.shape_level = EdgeGoOff.level_for_points(line.points)
-			line.shape_next_points = 1
-			while EdgeGoOff.level_for_points(line.points + line.shape_next_points) == line.shape_level:
-				line.shape_next_points += 1
-			line.shape_effect = "level %d, every node within %d %s (%d more for level %d)" % [
-					line.shape_level, line.shape_level, "hop" if line.shape_level == 1 else "hops",
-					line.shape_next_points, line.shape_level + 1]
+			line.shape_effect = "level %d, every node within %d %s" % [
+					line.shape_level, line.shape_level, "hop" if line.shape_level == 1 else "hops"]
+			var next := EdgeGoOff.points_for_level(line.shape_level + 1)
+			if caster == null or next <= ElementPool.cap(caster, line.aspect_id):
+				line.shape_next_points = next - line.points
+				line.shape_effect += " (%d more for level %d)" % [line.shape_next_points, line.shape_level + 1]
 		&"fire":
 			var disc := _disc_of(element)
 			if disc == null:

@@ -78,6 +78,15 @@ passes the negative index through). The wheel's wedges come from
   default.
 - **Refusal:** in the ride socket only, an element the spell trades at rate 0
   is greyed with "refused by <spell>". The shape socket's refusal is #1813's.
+- **The next level:** a Lightning wedge or readout line names the next level
+  only when the pool could ever bank it (`ElementPool.cap`), so the last
+  reachable level promises nothing further.
+
+The chosen wedge's text sits in the wheel's hub, over the socket it opened on.
+`AspectWheel.hub_paragraph` wraps it by whole words between the side badges and
+draws it on a dark plate. The open wheel follows its socket when the tray lays
+out again (`InfusionSocket.moved`). A host that cannot take a click sets
+`InfusionSocket.held_reason`, which replaces every tooltip with the reason.
 
 A pick (`InfusionChoices.pick_element`) forges one point. Picking the same
 element again steps it, up to the offer: one more point, or for a Lightning
