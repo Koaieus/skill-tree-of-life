@@ -123,6 +123,11 @@ func is_local_grantable(id: StringName) -> bool:
 	return def != null and def.local_grantable
 
 
+## Every registered id, in the order of [method StatBoard.ids_by_text].
+func _ids_by_text() -> Array[StringName]:
+	return StatBoard.ids_by_text(PackedStringArray(_defs.keys()))
+
+
 ## Every registered def must live somewhere: declared on the entity board, a
 ## node board's pool def ([method NodeStatBoard.pool_def_ids]), or
 ## [member StatDef.local_grantable]. Returns (and push_errors) the ids that
@@ -134,8 +139,7 @@ func check_residency() -> Array[StringName]:
 	resident.append_array(NodeStatBoard.pool_def_ids())
 	for def in _facet_defs:
 		resident.append(def.id)
-	var ids: Array = _defs.keys()
-	ids.sort()
+	var ids := _ids_by_text()
 	for id in ids:
 		if not _defs[id].local_grantable and not resident.has(id):
 			push_error("StatRegistry: stat '%s' lives nowhere — not on the entity board, not a node pool def and not local_grantable" % id)
@@ -178,8 +182,7 @@ func _rebuild_graph() -> void:
 	var parents: Dictionary = {}  # id -> Array[StringName], accepted direct edges
 	_children.clear()
 	_ancestors.clear()
-	var ids: Array = _defs.keys()
-	ids.sort()
+	var ids := _ids_by_text()
 	for id in ids:
 		for pid in _defs[id].parent_ids:
 			if not _defs.has(pid):
