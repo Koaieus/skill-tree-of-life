@@ -36,24 +36,6 @@ func before_each() -> void:
 
 # --- fixture ----------------------------------------------------------------
 
-func _pool(element: StringName) -> PoolStat:
-	var def := StatRegistry.facet_def(element, StatDef.Role.POOL)
-	var pool := _attacker.stat_board.get_stat(def.id) as PoolStat if def != null else null
-	assert_not_null(pool, "fixture: the attacker has a %s pool" % element)
-	return pool
-
-
-## Make the attacker's pools hold exactly these points.
-func _hold(fire: int, ice: int, lightning: int) -> void:
-	var points := {_FIRE: fire, _ICE: ice, _LIGHTNING: lightning}
-	for element in _ELEMENTS:
-		var pool := _pool(element)
-		pool.deplete(pool.current)
-		pool.replenish(float(points[element]))
-		assert_eq(ElementPool.held(_attacker, element), int(points[element]),
-				"fixture: the %s pool holds %d" % [element, points[element]])
-
-
 func _held() -> Array[int]:
 	var out: Array[int] = []
 	for element in _ELEMENTS:
@@ -110,7 +92,7 @@ func _put(plan: AttackPlan, fields: ElementFields) -> void:
 func _expect(label: String, plan: AttackPlan, held: Array[int],
 		reach_element: StringName, reach_points: int,
 		stack_element: StringName, stack_points: int) -> void:
-	_hold(held[0], held[1], held[2])
+	TestPools.hold_all(self, _attacker, held[0], held[1], held[2])
 	var got := AiElementLoad.pick(_attacker, plan)
 	assert_eq("%s:%d" % [got.shape_element, got.shape_points],
 			"%s:%d" % [reach_element, reach_points], "%s: the reach" % label)
@@ -221,7 +203,7 @@ func test_stacks_on_a_cast_are_cut_to_the_fewest_points_for_the_same_load() -> v
 # --- the pick is a read -----------------------------------------------------
 
 func test_the_pick_spends_nothing_and_writes_no_plan() -> void:
-	_hold(4, 2, 3)
+	TestPools.hold_all(self, _attacker, 4, 2, 3)
 	var plan := _volley()
 	AiElementLoad.pick(_attacker, plan)
 	assert_eq(_held(), [4, 2, 3] as Array[int], "the pools are as they were")

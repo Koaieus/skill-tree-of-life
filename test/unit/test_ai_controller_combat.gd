@@ -1088,23 +1088,6 @@ class _Overloader extends AIController:
 		return load
 
 
-func _pool(element: StringName) -> PoolStat:
-	var def := StatRegistry.facet_def(element, StatDef.Role.POOL)
-	return _enemy.stat_board.get_stat(def.id) as PoolStat if def != null else null
-
-
-## Make the AI's pools hold exactly these points.
-func _hold(fire: int, ice: int, lightning: int) -> void:
-	var points := {&"fire": fire, &"ice": ice, &"lightning": lightning}
-	for element in _ELEMENTS:
-		var pool := _pool(element)
-		assert_not_null(pool, "fixture: the AI has a %s pool" % element)
-		pool.deplete(pool.current)
-		pool.replenish(float(points[element]))
-		assert_eq(ElementPool.held(_enemy, element), int(points[element]),
-				"fixture: the %s pool holds %d" % [element, points[element]])
-
-
 func _held() -> Array[int]:
 	var out: Array[int] = []
 	for element in _ELEMENTS:
@@ -1125,7 +1108,7 @@ func _load_on(plan: AttackPlan) -> String:
 
 ## Run one AI turn holding these points.
 func _turn_holding(fire: int, ice: int, lightning: int) -> void:
-	_hold(fire, ice, lightning)
+	TestPools.hold_all(self, _enemy, fire, ice, lightning)
 	_tm.start_turn(_enemy)
 	await _await_enemy_turn_end()
 
@@ -1273,9 +1256,9 @@ func test_full_pools_and_empty_pools_gather_the_same_candidates() -> void:
 	_add_edge(_nodes[1], _nodes[2])
 	_enemy.get_spellbook().learn(_SPARK_SPELL)
 	await get_tree().process_frame
-	_hold(0, 0, 0)
+	TestPools.hold_all(self, _enemy, 0, 0, 0)
 	var empty := _scored()
-	_hold(10, 10, 10)
+	TestPools.hold_all(self, _enemy, 10, 10, 10)
 	var full := _scored()
 
 	assert_eq(full, empty, "same candidates, order, totals, traces and counts")

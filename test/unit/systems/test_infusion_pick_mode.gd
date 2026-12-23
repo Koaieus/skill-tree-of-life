@@ -174,9 +174,7 @@ func _volley() -> RangedAttackPlan:
 
 ## Arms ranged with [param fire] points in the attacker's Fire pool.
 func _arm_ranged(fire: int) -> void:
-	var pool := _attacker.stat_board.facet(&"fire", StatDef.Role.POOL) as PoolStat
-	pool.deplete(pool.current)
-	pool.replenish(float(fire))
+	TestPools.hold(self, _attacker, &"fire", fire)
 	_ctl.arm_attack(BattleSystem.AttackMode.RANGED)
 	assert_not_null(_ranged_level(), "precondition: ranged armed")
 

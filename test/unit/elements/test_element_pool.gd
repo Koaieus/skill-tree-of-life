@@ -46,14 +46,6 @@ func _set_count(element: StringName, n: int) -> void:
 	assert_eq(int(count.get_value()), n, "precondition: %s count is %d" % [element, n])
 
 
-## Make [param element]'s pool hold exactly [param points].
-func _hold(element: StringName, points: float) -> void:
-	var pool := _pool(element)
-	pool.deplete(pool.current)
-	pool.replenish(points)
-	assert_eq(pool.current, points, "precondition: %s pool holds %s" % [element, points])
-
-
 # --- 1. The pools exist, empty, at their authored cap -----------------------
 
 func test_fresh_board_holds_three_empty_pools_at_their_authored_cap() -> void:
@@ -87,7 +79,7 @@ func test_turn_start_adds_the_count_to_what_is_held() -> void:
 	_entity.begin_turn()
 	assert_gt(_cap(&"fire"), 4.0, "precondition: the cap leaves room for 3 + 2")
 	_set_count(&"fire", 2)
-	_hold(&"fire", 3.0)
+	TestPools.hold(self, _entity, &"fire", 3)
 	_entity.begin_turn()
 	assert_eq(_pool(&"fire").current, 5.0, "count 2 onto 3 held is 5")
 
@@ -96,7 +88,7 @@ func test_turn_start_fills_to_the_cap_and_no_further() -> void:
 	_entity.begin_turn()
 	var cap := _cap(&"ice")
 	_set_count(&"ice", 3)
-	_hold(&"ice", cap - 1.0)
+	TestPools.hold(self, _entity, &"ice", int(cap) - 1)
 	_entity.begin_turn()
 	assert_eq(_pool(&"ice").current, cap, "1 short of the cap with count 3 stops at the cap")
 
@@ -120,7 +112,7 @@ func test_pool_is_not_clamped_to_the_count() -> void:
 	_entity.begin_turn()
 	assert_gt(_cap(&"fire"), 3.0, "precondition: the cap leaves room for 1 + 3")
 	_set_count(&"fire", 3)
-	_hold(&"fire", 1.0)
+	TestPools.hold(self, _entity, &"fire", 1)
 	_entity.begin_turn()
 	assert_eq(_pool(&"fire").current, 4.0, "1 held with count 3 is 4, past the count")
 
@@ -163,14 +155,14 @@ func test_held_is_zero_without_a_board_or_a_pool() -> void:
 
 
 func test_held_reads_the_pool_in_whole_points() -> void:
-	_hold(&"fire", 3.0)
+	TestPools.hold(self, _entity, &"fire", 3)
 	assert_eq(ElementPool.held(_entity, &"fire"), 3)
 	assert_eq(ElementPool.held(_entity, &"ice"), 0, "the other pools are their own")
 
 
 func test_can_pay_checks_every_line_of_the_bill() -> void:
-	_hold(&"fire", 3.0)
-	_hold(&"ice", 1.0)
+	TestPools.hold(self, _entity, &"fire", 3)
+	TestPools.hold(self, _entity, &"ice", 1)
 	var nothing: Dictionary[StringName, int] = {}
 	var within: Dictionary[StringName, int] = {&"fire": 3, &"ice": 1}
 	var one_over: Dictionary[StringName, int] = {&"fire": 3, &"ice": 2}
@@ -180,9 +172,9 @@ func test_can_pay_checks_every_line_of_the_bill() -> void:
 
 
 func test_pay_depletes_only_the_pools_the_bill_names() -> void:
-	_hold(&"fire", 3.0)
-	_hold(&"ice", 2.0)
-	_hold(&"lightning", 2.0)
+	TestPools.hold(self, _entity, &"fire", 3)
+	TestPools.hold(self, _entity, &"ice", 2)
+	TestPools.hold(self, _entity, &"lightning", 2)
 	var bill: Dictionary[StringName, int] = {&"fire": 2}
 	ElementPool.pay(_entity, bill)
 	assert_eq(_pool(&"fire").current, 1.0, "fire_pool is 2 lower")
@@ -208,7 +200,7 @@ func test_sweep_lists_minted_pools_after_the_typed_ones_in_ascending_id_order() 
 
 
 func test_a_banked_pool_crosses_the_board_dictionary() -> void:
-	_hold(&"fire", 3.0)
+	TestPools.hold(self, _entity, &"fire", 3)
 	var other := _BOARD.duplicate(true) as EntityStatBoard
 	other.mint_facets()
 	other.read_dict(_entity.stat_board.to_dict())

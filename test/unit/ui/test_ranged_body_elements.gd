@@ -79,7 +79,7 @@ func before_each() -> void:
 	_tm.start_turn(_attacker)
 	_attacker.stat_board.action_points.restore_to_full()
 	for id in [_FIRE, _ICE, _LIGHTNING]:
-		_hold(id, 0)
+		TestPools.hold(self, _attacker, id, 0)
 
 	_battle = autofree(BattleSystem.new())
 	_battle.turn_manager = _tm
@@ -94,14 +94,6 @@ func before_each() -> void:
 	add_child_autofree(_body)
 	_body.bind(_attacker, _battle, _ctl)
 	_plan.set_target(_target)
-
-
-## The attacker's [param id] pool holds exactly [param points].
-func _hold(id: StringName, points: int) -> void:
-	var pool := _attacker.stat_board.facet(id, StatDef.Role.POOL) as PoolStat
-	pool.deplete(pool.current)
-	pool.replenish(float(points))
-	assert_eq(ElementPool.held(_attacker, id), points, "fixture: %s holds %d" % [id, points])
 
 
 func _reach() -> InfusionSocket:
@@ -187,7 +179,7 @@ func test_an_armed_tray_holds_an_empty_reach_and_stacks_socket() -> void:
 
 func test_the_reach_offers_fire_and_lightning_and_the_stacks_all_three() -> void:
 	for id in [_FIRE, _ICE, _LIGHTNING]:
-		_hold(id, 3)
+		TestPools.hold(self, _attacker, id, 3)
 	_press(_reach())
 	assert_true(_wheel().visible, "the reach socket's click opens the wheel")
 	assert_true(_reach().is_open, "marked open")
@@ -209,9 +201,9 @@ func test_the_reach_offers_fire_and_lightning_and_the_stacks_all_three() -> void
 # ── 3: the steps, read back from the plan ───────────────────────────────────
 
 func test_fire_steps_a_point_lightning_a_level_and_stacks_a_point() -> void:
-	_hold(_FIRE, 5)
-	_hold(_ICE, 3)
-	_hold(_LIGHTNING, 10)
+	TestPools.hold(self, _attacker, _FIRE, 5)
+	TestPools.hold(self, _attacker, _ICE, 3)
+	TestPools.hold(self, _attacker, _LIGHTNING, 10)
 	for want in [1, 2, 3]:
 		_pick(_reach(), _FIRE)
 		assert_eq(_carried(), [_FIRE, want, &"", 0], "a Fire reach steps a point a pick")
@@ -230,7 +222,7 @@ func test_fire_steps_a_point_lightning_a_level_and_stacks_a_point() -> void:
 
 
 func test_on_one_element_each_socket_reads_what_the_other_leaves() -> void:
-	_hold(_FIRE, 5)
+	TestPools.hold(self, _attacker, _FIRE, 5)
 	_pick(_reach(), _FIRE)
 	_pick(_reach(), _FIRE)
 	_pick(_stacks(), _FIRE)
@@ -239,7 +231,7 @@ func test_on_one_element_each_socket_reads_what_the_other_leaves() -> void:
 
 
 func test_a_right_click_clears_its_own_socket_and_its_own_memory() -> void:
-	_hold(_FIRE, 5)
+	TestPools.hold(self, _attacker, _FIRE, 5)
 	_pick(_reach(), _FIRE)
 	_pick(_stacks(), _FIRE)
 	_press(_stacks(), MOUSE_BUTTON_RIGHT)
@@ -251,7 +243,7 @@ func test_a_right_click_clears_its_own_socket_and_its_own_memory() -> void:
 # ── 4: a pick the pools cannot pay ──────────────────────────────────────────
 
 func test_a_pick_the_pool_cannot_pay_beside_the_other_setting_is_refused() -> void:
-	_hold(_FIRE, 2)
+	TestPools.hold(self, _attacker, _FIRE, 2)
 	_pick(_reach(), _FIRE)
 	_pick(_reach(), _FIRE)
 	var carried := _carried()
@@ -266,7 +258,7 @@ func test_a_pick_the_pool_cannot_pay_beside_the_other_setting_is_refused() -> vo
 
 
 func test_a_lightning_level_the_pool_cannot_pay_is_refused() -> void:
-	_hold(_LIGHTNING, 4)
+	TestPools.hold(self, _attacker, _LIGHTNING, 4)
 	_pick(_reach(), _LIGHTNING)
 	_pick(_reach(), _LIGHTNING)
 	assert_eq(_carried(), [_LIGHTNING, 3, &"", 0], "fixture: level 2 forged")
@@ -282,7 +274,7 @@ func test_a_lightning_level_the_pool_cannot_pay_is_refused() -> void:
 # ── 5: the memory and the trim ──────────────────────────────────────────────
 
 func test_settings_come_back_on_the_next_arm_trimmed_to_what_the_pools_hold() -> void:
-	_hold(_LIGHTNING, 10)
+	TestPools.hold(self, _attacker, _LIGHTNING, 10)
 	for _i in 3:
 		_pick(_reach(), _LIGHTNING)
 		_pick(_stacks(), _LIGHTNING)
@@ -292,40 +284,40 @@ func test_settings_come_back_on_the_next_arm_trimmed_to_what_the_pools_hold() ->
 	assert_eq(_carried(), [_LIGHTNING, 6, _LIGHTNING, 3], "arming again carries the same settings")
 	assert_eq(_reach().line_text(), "6/7", "and shows them")
 	assert_eq(_stacks().line_text(), "3/4")
-	_hold(_LIGHTNING, 7)
+	TestPools.hold(self, _attacker, _LIGHTNING, 7)
 	_rearm()
 	assert_eq(_carried(), [_LIGHTNING, 6, _LIGHTNING, 1], "a short pool: the stacks give way first")
-	_hold(_LIGHTNING, 4)
+	TestPools.hold(self, _attacker, _LIGHTNING, 4)
 	_rearm()
 	assert_eq(_carried(), [_LIGHTNING, 3, _LIGHTNING, 1], "then the reach falls to the level it can pay")
 	assert_true(ElementPool.can_pay(_attacker, _plan.element_bill()), "the trimmed volley is payable")
-	_hold(_LIGHTNING, 0)
+	TestPools.hold(self, _attacker, _LIGHTNING, 0)
 	_rearm()
 	assert_eq(_carried(), [&"", 0, &"", 0], "an empty pool carries nothing")
 	assert_eq(_reach().state, InfusionSocket.State.EMPTY)
 	assert_eq(_wish(), wish, "no trim rewrote what was picked")
-	_hold(_LIGHTNING, 10)
+	TestPools.hold(self, _attacker, _LIGHTNING, 10)
 	_rearm()
 	assert_eq(_carried(), [_LIGHTNING, 6, _LIGHTNING, 3], "whole again once the pool can pay")
 
 
 func test_a_fire_reach_falls_to_the_points_it_can_pay() -> void:
-	_hold(_FIRE, 4)
+	TestPools.hold(self, _attacker, _FIRE, 4)
 	for _i in 4:
 		_pick(_reach(), _FIRE)
-	_hold(_FIRE, 2)
+	TestPools.hold(self, _attacker, _FIRE, 2)
 	_rearm()
 	assert_eq(_carried(), [_FIRE, 2, &"", 0], "point by point")
 	assert_eq(_wish(), {"shape": {"id": "fire", "points": 4}}, "the preference holds what was picked")
 
 
 func test_a_pick_on_a_trimmed_arm_leaves_the_other_sockets_memory() -> void:
-	_hold(_FIRE, 4)
-	_hold(_ICE, 3)
+	TestPools.hold(self, _attacker, _FIRE, 4)
+	TestPools.hold(self, _attacker, _ICE, 3)
 	for _i in 3:
 		_pick(_stacks(), _ICE)
 	_pick(_reach(), _FIRE)
-	_hold(_ICE, 1)
+	TestPools.hold(self, _attacker, _ICE, 1)
 	_rearm()
 	assert_eq(_carried(), [_FIRE, 1, _ICE, 1], "fixture: the stacks are trimmed")
 	_pick(_reach(), _FIRE)
@@ -336,12 +328,12 @@ func test_a_pick_on_a_trimmed_arm_leaves_the_other_sockets_memory() -> void:
 ## A volley in flight has paid its bill: the pool it left is no reason to cut
 ## the settings the arrows are flying with.
 func test_a_flying_volley_keeps_its_settings() -> void:
-	_hold(_FIRE, 4)
+	TestPools.hold(self, _attacker, _FIRE, 4)
 	for _i in 3:
 		_pick(_reach(), _FIRE)
 	var wish := _wish().duplicate(true)
 	_battle.is_launching = true
-	_hold(_FIRE, 1)
+	TestPools.hold(self, _attacker, _FIRE, 1)
 	_attacker.stat_board.arrows.take(&"arrow", 1)
 	assert_eq(_carried(), [_FIRE, 3, &"", 0], "the refresh a draining bin makes trims nothing mid-flight")
 	assert_eq(_reach().line_text(), "3/4", "and the socket holds what it showed")
@@ -354,8 +346,8 @@ func test_a_flying_volley_keeps_its_settings() -> void:
 # ── 6: a scout shot ─────────────────────────────────────────────────────────
 
 func test_a_scout_shot_disables_both_sockets_and_keeps_the_memory() -> void:
-	_hold(_FIRE, 3)
-	_hold(_ICE, 3)
+	TestPools.hold(self, _attacker, _FIRE, 3)
+	TestPools.hold(self, _attacker, _ICE, 3)
 	_pick(_reach(), _FIRE)
 	_pick(_stacks(), _ICE)
 	var wish := _wish().duplicate(true)

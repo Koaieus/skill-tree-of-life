@@ -54,7 +54,7 @@ func before_each() -> void:
 	board.action_points.base_value = 2.0
 	board.action_points.current = 2.0
 	await get_tree().process_frame
-	_hold(5, 5, 5)
+	TestPools.hold_all(self, _f.attacker, 5, 5, 5)
 	_fire = ElementRoster.shared().by_id(&"fire")
 	_light = ElementRoster.shared().by_id(&"lightning")
 	_disc = _fire.bands[0].go_off as DiscGoOff
@@ -75,24 +75,6 @@ func after_each() -> void:
 
 
 # ── Fixture ─────────────────────────────────────────────────────────────────
-
-func _pool(element: StringName) -> PoolStat:
-	var def := StatRegistry.facet_def(element, StatDef.Role.POOL)
-	var pool := _f.attacker.stat_board.get_stat(def.id) as PoolStat if def != null else null
-	assert_not_null(pool, "fixture: the attacker has a %s pool" % element)
-	return pool
-
-
-## Make the attacker's pools hold exactly these points.
-func _hold(fire: int, ice: int, lightning: int) -> void:
-	var points := {&"fire": fire, &"ice": ice, &"lightning": lightning}
-	for element in _ELEMENTS:
-		var pool := _pool(element)
-		pool.deplete(pool.current)
-		pool.replenish(float(points[element]))
-		assert_eq(ElementPool.held(_f.attacker, element), int(points[element]),
-				"fixture: the %s pool holds %d" % [element, points[element]])
-
 
 func _held() -> Array[int]:
 	var out: Array[int] = []
@@ -262,7 +244,7 @@ func _paired_to(rows: Array[StatusInstance], arrow: HitInstance) -> Array[Status
 func _heat_after_one_arrow(stacks: int) -> Dictionary[SkillNode, int]:
 	var reached := _hostiles_in_disc(_FIRE_POINTS)
 	assert_true(reached.has(_near), "fixture: a hostile node is inside the disc")
-	_hold(_FIRE_POINTS + stacks, 5, 5)
+	TestPools.hold_all(self, _f.attacker, _FIRE_POINTS + stacks, 5, 5)
 	var plan := _plan(1)
 	assert_true(plan.set_reach(&"fire", _FIRE_POINTS))
 	assert_true(plan.set_stacks(&"fire", stacks))

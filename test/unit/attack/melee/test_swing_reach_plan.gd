@@ -97,21 +97,6 @@ func _place_target(at: Vector2) -> void:
 	await get_tree().physics_frame
 
 
-func _pool(element: StringName) -> PoolStat:
-	return _attacker.stat_board.get_stat(
-			StatRegistry.facet_def(element, StatDef.Role.POOL).id) as PoolStat
-
-
-## Make the attacker's pools hold exactly these points.
-func _hold(fire: int, ice: int, lightning: int) -> void:
-	var points: Array[int] = [fire, ice, lightning]
-	for i in _ELEMENTS.size():
-		var pool := _pool(_ELEMENTS[i])
-		pool.deplete(pool.current)
-		pool.replenish(float(points[i]))
-	assert_eq(_held(), points, "fixture: the pools hold what was asked")
-
-
 func _held() -> Array[int]:
 	var out: Array[int] = []
 	for element in _ELEMENTS:
@@ -235,7 +220,7 @@ func test_reset_clears_a_reach_with_no_pivot() -> void:
 # The bill ----------------------------------------------------------------------
 
 func test_the_reach_bills_beside_the_addons() -> void:
-	_hold(5, 0, 1)
+	TestPools.hold_all(self, _attacker, 5, 0, 1)
 	var plan := _reach_heat_and_charge()
 	assert_eq(plan.element_bill(), _FULL_BILL)
 	assert_eq(plan.currency_spent(_count_id(&"fire")), 4, "one number for the gate and the tray")
@@ -244,7 +229,7 @@ func test_the_reach_bills_beside_the_addons() -> void:
 
 
 func test_a_reach_leaves_an_addon_only_what_is_left_of_the_pool() -> void:
-	_hold(3, 0, 0)
+	TestPools.hold_all(self, _attacker, 3, 0, 0)
 	var plan := _plan()
 	plan.set_reach(&"fire", 3)
 	assert_eq(plan.temp_upgrade_denial_reason(_members[0], _HEAT), "temp_upgrade_denied_pool")
@@ -260,7 +245,7 @@ func _count_id(element: StringName) -> StringName:
 # What validate refuses ---------------------------------------------------------
 
 func test_validate_refuses_a_reach_and_addons_past_the_pool_naming_the_element() -> void:
-	_hold(3, 0, 0)
+	TestPools.hold_all(self, _attacker, 3, 0, 0)
 	var plan := _plan()
 	assert_true(plan.apply_temp_upgrade(_members[0], _HEAT))
 	assert_true(plan.set_reach(&"fire", 3), "the verb is not gated by the pools")
@@ -271,7 +256,7 @@ func test_validate_refuses_a_reach_and_addons_past_the_pool_naming_the_element()
 
 
 func test_a_decoded_ice_reach_is_kept_and_refused() -> void:
-	_hold(0, 5, 0)
+	TestPools.hold_all(self, _attacker, 0, 5, 0)
 	var wire := _plan().to_dict(_graph)
 	wire["shape"] = {"id": "ice", "points": 1}
 	var back := MeleeAttackPlan.from_dict(wire, _graph, _CATALOG)
@@ -282,7 +267,7 @@ func test_a_decoded_ice_reach_is_kept_and_refused() -> void:
 # Who pays, and when ------------------------------------------------------------
 
 func test_a_launch_that_touches_nothing_pays_the_whole_bill_once() -> void:
-	_hold(5, 5, 5)
+	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var hits: Array[int] = []
 	_bs.attack_committed.connect(func(o: AttackOutcome, _e: Entity) -> void:
 		hits.append(o.hits.filter(func(h: HitInstance) -> bool: return h.target == _target).size()))
@@ -293,7 +278,7 @@ func test_a_launch_that_touches_nothing_pays_the_whole_bill_once() -> void:
 
 
 func test_setting_clearing_and_predicting_spend_nothing() -> void:
-	_hold(5, 5, 5)
+	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var held: Array[int] = [5, 5, 5]
 	var plan := _reach_heat_and_charge()
 	assert_eq(_held(), held, "set")
@@ -312,7 +297,7 @@ func test_setting_clearing_and_predicting_spend_nothing() -> void:
 
 
 func test_a_new_reach_drops_the_prediction() -> void:
-	_hold(5, 5, 5)
+	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var plan := _plan()
 	plan.refresh_prediction()
 	assert_not_null(plan.prediction(), "fixture: it predicted")
@@ -321,7 +306,7 @@ func test_a_new_reach_drops_the_prediction() -> void:
 
 
 func test_a_plan_the_pools_cannot_pay_has_no_prediction() -> void:
-	_hold(3, 0, 0)
+	TestPools.hold_all(self, _attacker, 3, 0, 0)
 	var plan := _plan()
 	assert_true(plan.apply_temp_upgrade(_members[0], _HEAT), "fixture: Heat is placed")
 	assert_true(plan.set_reach(&"fire", 3), "fixture: one Fire point short")
@@ -331,7 +316,7 @@ func test_a_plan_the_pools_cannot_pay_has_no_prediction() -> void:
 
 
 func test_a_launch_the_pools_cannot_pay_is_refused_and_spends_nothing() -> void:
-	_hold(3, 0, 1)
+	TestPools.hold_all(self, _attacker, 3, 0, 1)
 	var plan := _reach_heat_and_charge()
 	watch_signals(_bs)
 	await _bs.launch_attack(plan)
@@ -341,19 +326,19 @@ func test_a_launch_the_pools_cannot_pay_is_refused_and_spends_nothing() -> void:
 
 
 func test_the_host_refuses_a_decoded_plan_that_overspends_a_pool() -> void:
-	_hold(4, 0, 1)
+	TestPools.hold_all(self, _attacker, 4, 0, 1)
 	var plan := _reach_heat_and_charge()
 	var cmd := _bs.build_launch_command(plan)
 	assert_not_null(cmd, "fixture: payable where it was planned")
 	plan.reset()
 	cmd.local_plan = null
-	_hold(3, 0, 1)
+	TestPools.hold_all(self, _attacker, 3, 0, 1)
 	assert_false(_bs.prepare_launch_command(cmd), "Fire is one short")
 	assert_eq(_held(), [3, 0, 1] as Array[int])
 
 
 func test_a_peer_that_rebuilds_the_command_reaches_the_same_pools() -> void:
-	_hold(5, 5, 5)
+	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var plan := _reach_heat_and_charge()
 	var cmd := _bs.build_launch_command(plan)
 	assert_true(_bs.prepare_launch_command(cmd), "fixture: the authority computes a record")

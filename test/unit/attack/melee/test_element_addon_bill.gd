@@ -102,21 +102,6 @@ func _place_target(at: Vector2) -> void:
 	await get_tree().physics_frame
 
 
-func _pool(element: StringName) -> PoolStat:
-	return _attacker.stat_board.get_stat(
-			StatRegistry.facet_def(element, StatDef.Role.POOL).id) as PoolStat
-
-
-## Make the attacker's pools hold exactly these points.
-func _hold(fire: int, ice: int, lightning: int) -> void:
-	var points: Array[int] = [fire, ice, lightning]
-	for i in _ELEMENTS.size():
-		var pool := _pool(_ELEMENTS[i])
-		pool.deplete(pool.current)
-		pool.replenish(float(points[i]))
-	assert_eq(_held(), points, "fixture: the pools hold what was asked")
-
-
 func _held() -> Array[int]:
 	var out: Array[int] = []
 	for element in _ELEMENTS:
@@ -163,7 +148,7 @@ func _temps() -> int:
 
 func test_the_pool_caps_heat_addons_not_the_count() -> void:
 	_set_count(&"fire", 3)
-	_hold(1, 0, 0)
+	TestPools.hold_all(self, _attacker, 1, 0, 0)
 	var plan := _plan()
 	assert_true(plan.apply_temp_upgrade(_members[0], _HEAT), "1 held pays one Heat")
 	assert_false(plan.apply_temp_upgrade(_members[1], _HEAT), "and not a second, at count 3")
@@ -173,7 +158,7 @@ func test_the_pool_caps_heat_addons_not_the_count() -> void:
 
 func test_a_held_pool_pays_at_count_zero() -> void:
 	_set_count(&"fire", 0)
-	_hold(2, 0, 0)
+	TestPools.hold_all(self, _attacker, 2, 0, 0)
 	var plan := _plan()
 	assert_true(plan.apply_temp_upgrade(_members[0], _HEAT), "first of 2 held")
 	assert_true(plan.apply_temp_upgrade(_members[1], _HEAT), "second of 2 held")
@@ -183,7 +168,7 @@ func test_a_held_pool_pays_at_count_zero() -> void:
 
 func test_an_empty_pool_pays_nothing_at_count_five() -> void:
 	_set_count(&"fire", 5)
-	_hold(0, 4, 4)
+	TestPools.hold_all(self, _attacker, 0, 4, 4)
 	var plan := _plan()
 	assert_false(plan.can_apply_temp_upgrade(_members[0], _HEAT), "nothing held")
 	assert_false(plan.has_temp_upgrade_budget(_HEAT), "nor anywhere on the blade")
@@ -191,7 +176,7 @@ func test_an_empty_pool_pays_nothing_at_count_five() -> void:
 
 func test_a_short_aspect_and_a_short_blade_keep_their_own_reasons() -> void:
 	_attacker.stat_board.facet(&"poison", StatDef.Role.COUNT).base_value = 0.0
-	_hold(1, 0, 0)
+	TestPools.hold_all(self, _attacker, 1, 0, 0)
 	var plan := _plan()
 	assert_eq(plan.temp_upgrade_denial_reason(_members[0], _TOXIN), "temp_upgrade_denied_aspect")
 	_attacker.stat_board.blade_size.base_value = 3.0
@@ -207,14 +192,14 @@ func test_the_pool_reason_floats_its_own_words() -> void:
 # 3, 5: the bill ----------------------------------------------------------------
 
 func test_heat_and_charge_bill_one_point_each_by_element() -> void:
-	_hold(2, 2, 2)
+	TestPools.hold_all(self, _attacker, 2, 2, 2)
 	var plan := _heat_and_charge()
 	assert_eq(plan.element_bill(), {&"fire": 1, &"lightning": 1} as Dictionary[StringName, int])
 	plan.reset()
 
 
 func test_two_addons_of_one_element_sum_on_one_line() -> void:
-	_hold(2, 0, 0)
+	TestPools.hold_all(self, _attacker, 2, 0, 0)
 	var plan := _plan()
 	assert_true(plan.apply_temp_upgrade(_members[0], _HEAT))
 	assert_true(plan.apply_temp_upgrade(_members[1], _HEAT))
@@ -223,7 +208,7 @@ func test_two_addons_of_one_element_sum_on_one_line() -> void:
 
 
 func test_permanent_and_elementless_addons_bill_nothing() -> void:
-	_hold(2, 2, 2)
+	TestPools.hold_all(self, _attacker, 2, 2, 2)
 	_members[0].add_child(_HEAT.instantiate())
 	await get_tree().process_frame
 	var plan := _plan()
@@ -234,16 +219,16 @@ func test_permanent_and_elementless_addons_bill_nothing() -> void:
 
 
 func test_an_element_addon_still_spends_one_blade_size() -> void:
-	_hold(1, 0, 1)
+	TestPools.hold_all(self, _attacker, 1, 0, 1)
 	var plan := _heat_and_charge()
 	assert_eq(plan.currency_spent(&"blade_size"), _members.size() + 2)
 	plan.reset()
 
 
 func test_an_element_overspend_is_the_bills_not_an_aspect_overrun() -> void:
-	_hold(1, 0, 1)
+	TestPools.hold_all(self, _attacker, 1, 0, 1)
 	var plan := _heat_and_charge()
-	_hold(0, 0, 0)
+	TestPools.hold_all(self, _attacker, 0, 0, 0)
 	assert_eq(plan.aspect_overrun(), 0, "judged once, by the bill")
 	assert_false(ElementPool.can_pay(_attacker, plan.element_bill()), "which cannot be paid")
 	plan.reset()
@@ -264,20 +249,20 @@ func _launch_heat_and_charge() -> int:
 
 
 func test_a_swing_that_misses_pays_once() -> void:
-	_hold(3, 3, 3)
+	TestPools.hold_all(self, _attacker, 3, 3, 3)
 	assert_eq(await _launch_heat_and_charge(), 0, "fixture: nothing is in reach")
 	assert_eq(_held(), [2, 3, 2] as Array[int])
 
 
 func test_a_swing_that_lands_pays_once() -> void:
 	await _near()
-	_hold(3, 3, 3)
+	TestPools.hold_all(self, _attacker, 3, 3, 3)
 	assert_gt(await _launch_heat_and_charge(), 0, "fixture: the blade reaches the hostile")
 	assert_eq(_held(), [2, 3, 2] as Array[int])
 
 
 func test_placing_toggling_and_resetting_leave_the_pools_alone() -> void:
-	_hold(1, 0, 1)
+	TestPools.hold_all(self, _attacker, 1, 0, 1)
 	var plan := _heat_and_charge()
 	assert_eq(_held(), [1, 0, 1] as Array[int], "placed")
 	plan.toggle_temp_upgrade(_members[0], _HEAT)
@@ -291,7 +276,7 @@ func test_placing_toggling_and_resetting_leave_the_pools_alone() -> void:
 # 6: the wire -------------------------------------------------------------------
 
 func test_a_rebuilt_plan_bills_the_same() -> void:
-	_hold(1, 0, 1)
+	TestPools.hold_all(self, _attacker, 1, 0, 1)
 	var plan := _heat_and_charge()
 	var wire := plan.to_dict(_graph)
 	var bill := plan.element_bill()
@@ -304,7 +289,7 @@ func test_a_rebuilt_plan_bills_the_same() -> void:
 
 
 func test_a_replay_pays_the_same_bill() -> void:
-	_hold(3, 3, 3)
+	TestPools.hold_all(self, _attacker, 3, 3, 3)
 	var plan := _heat_and_charge()
 	var cmd := _bs.build_launch_command(plan)
 	assert_true(_bs.prepare_launch_command(cmd), "fixture: the authority computes a record")
@@ -317,14 +302,14 @@ func test_a_replay_pays_the_same_bill() -> void:
 
 
 func test_a_decoded_plan_the_pools_cannot_pay_is_refused_and_freed() -> void:
-	_hold(1, 0, 1)
+	TestPools.hold_all(self, _attacker, 1, 0, 1)
 	_set_count(&"fire", 5)
 	_set_count(&"lightning", 5)
 	var plan := _heat_and_charge()
 	var cmd := _bs.build_launch_command(plan)
 	plan.reset()
 	cmd.local_plan = null
-	_hold(1, 0, 0)
+	TestPools.hold_all(self, _attacker, 1, 0, 0)
 	assert_eq(_temps(), 0, "fixture: only the decode's addons can be left behind")
 	assert_false(_bs.prepare_launch_command(cmd), "Lightning is one short")
 	await get_tree().process_frame

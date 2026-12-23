@@ -87,7 +87,7 @@ func before_each() -> void:
 		VolleyBoardFixture.set_stat(n, &"node_health", _STURDY)
 	hostile.core_location = _d
 	tm.start_turn(_attacker)
-	_hold(5, 0, 5)
+	TestPools.hold_all(self, _attacker, 5, 0, 5)
 	await _place_targets()
 
 
@@ -128,17 +128,6 @@ func _place_targets() -> void:
 func _physics() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-
-
-## Make the attacker's pools hold exactly these points.
-func _hold(fire: int, ice: int, lightning: int) -> void:
-	var points: Array[int] = [fire, ice, lightning]
-	for i in _ELEMENTS.size():
-		var pool := _attacker.stat_board.get_stat(
-				StatRegistry.facet_def(_ELEMENTS[i], StatDef.Role.POOL).id) as PoolStat
-		pool.deplete(pool.current)
-		pool.replenish(float(points[i]))
-	assert_eq(_held(), points, "fixture: the pools hold what was asked")
 
 
 func _held() -> Array[int]:

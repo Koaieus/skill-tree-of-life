@@ -48,12 +48,9 @@ func _pool(entity: Entity, id: StringName) -> PoolStat:
 
 
 func _arrange(entity: Entity, id: StringName, held: int, count: int) -> void:
-	var pool := _pool(entity, id)
-	pool.base_value = float(_CAP)
-	pool.deplete(pool.current)
-	pool.replenish(float(held))
+	_pool(entity, id).base_value = float(_CAP)
+	TestPools.hold(self, entity, id, held)
 	entity.stat_board.facet(id, StatDef.Role.COUNT).base_value = float(count)
-	assert_eq(ElementPool.held(entity, id), held, "fixture: %s holds %d" % [id, held])
 
 
 ## A hero with every pool at [param held] and count [param count].

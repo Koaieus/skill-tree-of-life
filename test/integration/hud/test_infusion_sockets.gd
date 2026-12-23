@@ -370,9 +370,7 @@ func _bare_socket(index: int) -> InfusionSocket:
 
 func test_a_chooser_drives_two_bare_sockets_over_a_volley() -> void:
 	var caster := _caster(0.0)
-	var pool := caster.stat_board.facet(&"fire", StatDef.Role.POOL) as PoolStat
-	pool.deplete(pool.current)
-	pool.replenish(5.0)
+	TestPools.hold(self, caster, &"fire", 5)
 	var plan := RangedAttackPlan.new()
 	plan.attacker = caster
 	var stack: ArmedStack = _STUB_ARM.stack_holding(plan)
@@ -426,9 +424,7 @@ func _hosted(plan: AttackPlan, stack: ArmedStack) -> Dictionary:
 
 func test_two_hosts_on_one_stack_each_see_only_their_own_chooser() -> void:
 	var caster := _caster(0.0)
-	var pool := caster.stat_board.facet(&"fire", StatDef.Role.POOL) as PoolStat
-	pool.deplete(pool.current)
-	pool.replenish(5.0)
+	TestPools.hold(self, caster, &"fire", 5)
 	var plan := RangedAttackPlan.new()
 	plan.attacker = caster
 	var elsewhere := RangedAttackPlan.new()

@@ -33,7 +33,7 @@ func _caster(held: Dictionary = {}, intelligence: float = 100.0, poison: float =
 	board.facet(&"poison", StatDef.Role.COUNT).base_value = poison
 	for element in ElementRoster.shared().elements:
 		board.get_stat(element.stat.id).base_value = 0.0
-		_hold(atk, element.id(), int(held.get(element.id(), 0)))
+		TestPools.hold(self, atk, element.id(), int(held.get(element.id(), 0)))
 	return atk
 
 
@@ -49,13 +49,6 @@ func _entry(plan: MagicAttackPlan, field: int, id: StringName) -> AspectWheelEnt
 		if e.id == id:
 			return e
 	return null
-
-
-func _hold(caster: Entity, id: StringName, points: int) -> void:
-	var pool := caster.stat_board.facet(id, StatDef.Role.POOL) as PoolStat
-	pool.deplete(pool.current)
-	pool.replenish(float(points))
-	assert_eq(ElementPool.held(caster, id), points, "fixture: %s holds %d" % [id, points])
 
 
 ## A copy of spark whose one ride row is [param id] at rate 0.
@@ -232,7 +225,7 @@ func _armed() -> PlayerInputController:
 	ctl.player = attacker
 	add_child_autofree(ctl)
 	attacker.stat_board.intelligence.base_value = 100.0
-	_hold(attacker, &"fire", 3)
+	TestPools.hold(self, attacker, &"fire", 3)
 	ctl.armed_stack.select_spell(ctl.player, _BOLT)
 	ctl.arm_attack(BattleSystem.AttackMode.MAGIC)
 	return ctl
@@ -327,7 +320,7 @@ func test_only_the_forges_own_edits_move_the_wish() -> void:
 	(ctl.armed_stack.find(MagicMode) as MagicMode).toggle_socket(RIDE)
 	sockets.wheel().picked.emit(&"fire")
 	assert_eq(_wish(ctl), {"ride": {"id": "fire", "points": 2}}, "each pick writes the wish")
-	_hold(ctl.player, &"fire", 1)
+	TestPools.hold(self, ctl.player, &"fire", 1)
 	ctl.armed_stack.cancel_attack()
 	ctl.arm_attack(BattleSystem.AttackMode.MAGIC)
 	var plan := ctl.armed_stack.attack_plan() as MagicAttackPlan

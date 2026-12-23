@@ -24,10 +24,8 @@ func _caster(held: Dictionary, intelligence: float = 10000.0) -> Entity:
 			board.get_stat(aspect.stat.id).base_value = 0.0
 	for id in held:
 		board.facet(id, StatDef.Role.COUNT).base_value = float(held[id])
-		var pool := board.facet(id, StatDef.Role.POOL) as PoolStat
-		if pool != null:
-			pool.deplete(pool.current)
-			pool.replenish(float(held[id]))
+		if board.facet(id, StatDef.Role.POOL) != null:
+			TestPools.hold(self, atk, id, int(held[id]))
 	return atk
 
 

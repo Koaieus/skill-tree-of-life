@@ -123,26 +123,6 @@ func _armed(bs: BattleSystem, arrows: int) -> RangedAttackPlan:
 	return plan
 
 
-## [param element]'s pool on the attacker, asserted present: a board without
-## one would let every pool assert below pass on nothing.
-func _pool(element: StringName) -> PoolStat:
-	var def := StatRegistry.facet_def(element, StatDef.Role.POOL)
-	var pool := _attacker.stat_board.get_stat(def.id) as PoolStat if def != null else null
-	assert_not_null(pool, "fixture: the attacker has a %s pool" % element)
-	return pool
-
-
-## Make the attacker's pools hold exactly these points.
-func _hold(fire: int, ice: int, lightning: int) -> void:
-	var points := {&"fire": fire, &"ice": ice, &"lightning": lightning}
-	for element in _ELEMENTS:
-		var pool := _pool(element)
-		pool.deplete(pool.current)
-		pool.replenish(float(points[element]))
-		assert_eq(ElementPool.held(_attacker, element), int(points[element]),
-				"fixture: the %s pool holds %d" % [element, points[element]])
-
-
 func _held() -> Array[int]:
 	var out: Array[int] = []
 	for element in _ELEMENTS:
@@ -327,7 +307,7 @@ func test_a_plan_rebuilt_from_the_wire_bills_the_same() -> void:
 # ── validate ────────────────────────────────────────────────────────────────
 
 func test_validate_refuses_a_bill_the_pools_cannot_pay_naming_the_element() -> void:
-	_hold(2, 5, 5)
+	TestPools.hold_all(self, _attacker, 2, 5, 5)
 	var p := _plan()
 	assert_eq(p.validate(), [] as Array[String], "fixture: the bare volley is valid")
 	p.set_reach(&"fire", 2)
@@ -340,7 +320,7 @@ func test_validate_refuses_a_bill_the_pools_cannot_pay_naming_the_element() -> v
 
 
 func test_validate_refuses_a_reach_on_an_element_that_takes_no_shape() -> void:
-	_hold(5, 5, 5)
+	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var p := _plan()
 	assert_eq(p.validate(), [] as Array[String], "fixture: the bare volley is valid")
 	# Past the verbs, as a peer's command could carry it.
@@ -355,7 +335,7 @@ func test_validate_refuses_a_reach_on_an_element_that_takes_no_shape() -> void:
 
 func test_a_launch_the_pools_cannot_pay_is_refused_and_spends_nothing() -> void:
 	var bs := _battle_system()
-	_hold(2, 5, 5)
+	TestPools.hold_all(self, _attacker, 2, 5, 5)
 	var plan := _armed(bs, 5)
 	assert_true(plan.is_valid(), "fixture: the bare volley is valid: %s" % str(plan.validate()))
 	plan.set_reach(&"fire", 3)
@@ -380,7 +360,7 @@ func _unjudged() -> _Unjudged:
 
 func test_the_launch_refuses_an_unpayable_volley_that_validate_let_through() -> void:
 	var bs := _battle_system()
-	_hold(2, 5, 5)
+	TestPools.hold_all(self, _attacker, 2, 5, 5)
 	var plan := _unjudged()
 	var hidden := plan.judged()
 	assert_eq(hidden.size(), 1, "fixture: the pool is all validate would refuse: %s" % [hidden])
@@ -399,7 +379,7 @@ func test_the_launch_refuses_an_unpayable_volley_that_validate_let_through() -> 
 
 func test_the_launch_lets_the_same_volley_through_once_the_pool_can_pay() -> void:
 	var bs := _battle_system()
-	_hold(3, 5, 5)
+	TestPools.hold_all(self, _attacker, 3, 5, 5)
 	var plan := _unjudged()
 	assert_eq(plan.judged(), [] as Array[String], "fixture: validate has nothing to hide")
 	var cmd := bs.build_launch_command(plan)
@@ -412,7 +392,7 @@ func test_the_launch_lets_the_same_volley_through_once_the_pool_can_pay() -> voi
 ## mirror's pools end where the authority's do (the launches below).
 func test_a_replayed_volley_pays_the_same_bill() -> void:
 	var bs := _battle_system()
-	_hold(5, 5, 5)
+	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var plan := _armed(bs, 5)
 	plan.set_reach(&"fire", 3)
 	plan.set_stacks(&"ice", 2)
@@ -435,7 +415,7 @@ func test_a_replayed_volley_pays_the_same_bill() -> void:
 
 func _launch_fire_reach_and_ice_stacks(arrows: int) -> void:
 	var bs := _battle_system()
-	_hold(5, 5, 5)
+	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var plan := _armed(bs, arrows)
 	plan.set_reach(&"fire", 3)
 	plan.set_stacks(&"ice", 2)
@@ -458,7 +438,7 @@ func test_a_thirty_arrow_volley_pays_its_reach_and_stacks_once() -> void:
 
 func test_arming_editing_and_cancelling_spend_nothing() -> void:
 	var bs := _battle_system()
-	_hold(5, 5, 5)
+	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var plan := _armed(bs, 5)
 	plan.set_reach(&"fire", 2)
 	plan.set_stacks(&"ice", 3)

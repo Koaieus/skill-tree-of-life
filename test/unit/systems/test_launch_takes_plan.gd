@@ -282,27 +282,6 @@ func test_highlights_follow_the_in_flight_plan_then_the_slot() -> void:
 const _ELEMENTS: Array[StringName] = [&"fire", &"ice", &"lightning"]
 
 
-## [param element]'s pool on the AI caster, asserted present: a board without
-## one would let every pool assert below pass on nothing.
-func _pool(element: StringName) -> PoolStat:
-	var def := StatRegistry.facet_def(element, StatDef.Role.POOL)
-	var pool := _enemy.stat_board.get_stat(def.id) as PoolStat if def != null else null
-	assert_not_null(pool, "fixture: the caster has a %s pool" % element)
-	return pool
-
-
-## Make the caster's pools hold exactly these points. The fixture's
-## `start_turn` has already banked one income into each.
-func _hold(fire: int, ice: int, lightning: int) -> void:
-	var points := {&"fire": fire, &"ice": ice, &"lightning": lightning}
-	for element in _ELEMENTS:
-		var pool := _pool(element)
-		pool.deplete(pool.current)
-		pool.replenish(float(points[element]))
-		assert_eq(ElementPool.held(_enemy, element), int(points[element]),
-				"fixture: the %s pool holds %d" % [element, points[element]])
-
-
 func _held() -> Array[int]:
 	var out: Array[int] = []
 	for element in _ELEMENTS:
@@ -337,7 +316,7 @@ func _launch_plan(plan: AttackPlan) -> bool:
 
 func test_a_cast_pays_its_forged_shape_from_the_pool_whatever_the_count() -> void:
 	_set_count(&"lightning", 1.0)
-	_hold(0, 0, 6)
+	TestPools.hold_all(self, _enemy, 0, 0, 6)
 	var plan := _spark()
 	plan.set_shape(&"lightning", 6)
 	assert_true(await _launch_plan(plan), "6 held pays a 6-point shape at count 1")
@@ -346,7 +325,7 @@ func test_a_cast_pays_its_forged_shape_from_the_pool_whatever_the_count() -> voi
 
 func test_a_cast_the_pool_cannot_pay_is_refused_and_spends_nothing() -> void:
 	_set_count(&"lightning", 1.0)
-	_hold(0, 0, 5)
+	TestPools.hold_all(self, _enemy, 0, 0, 5)
 	var plan := _spark()
 	plan.set_shape(&"lightning", 6)
 	assert_false(await _launch_plan(plan), "5 held cannot pay a 6-point shape")
@@ -354,7 +333,7 @@ func test_a_cast_the_pool_cannot_pay_is_refused_and_spends_nothing() -> void:
 
 
 func test_a_shape_and_a_ride_of_one_element_are_paid_from_that_pool_alone() -> void:
-	_hold(5, 4, 2)
+	TestPools.hold_all(self, _enemy, 5, 4, 2)
 	var plan := _spark()
 	plan.set_shape(&"fire", 2)
 	plan.set_ride(&"fire", 1)
@@ -365,7 +344,7 @@ func test_a_shape_and_a_ride_of_one_element_are_paid_from_that_pool_alone() -> v
 ## The replay half alone, on a plan rebuilt from the command's dictionary: a
 ## mirror's pools end where the authority's do (the test above).
 func test_a_replayed_cast_pays_the_same_bill() -> void:
-	_hold(5, 4, 2)
+	TestPools.hold_all(self, _enemy, 5, 4, 2)
 	var plan := _spark()
 	plan.set_shape(&"fire", 2)
 	plan.set_ride(&"fire", 1)
@@ -382,7 +361,7 @@ func test_a_replayed_cast_pays_the_same_bill() -> void:
 
 
 func test_arming_editing_and_cancelling_a_cast_never_touch_a_pool() -> void:
-	_hold(5, 4, 2)
+	TestPools.hold_all(self, _enemy, 5, 4, 2)
 	var plan := _spark()
 	plan.set_shape(&"fire", 2)
 	plan.set_ride(&"ice", 3)
@@ -395,7 +374,7 @@ func test_arming_editing_and_cancelling_a_cast_never_touch_a_pool() -> void:
 
 
 func test_a_melee_swing_without_elements_bills_no_pool() -> void:
-	_hold(5, 4, 2)
+	TestPools.hold_all(self, _enemy, 5, 4, 2)
 	_ai.ai_tier = AIController.Tier.BRAWLER  # below the tier that loads a swing off the pools
 	var launched: bool = await _launch(_melee_candidate(true))
 	assert_true(launched, "the swing is affordable as before")
@@ -403,7 +382,7 @@ func test_a_melee_swing_without_elements_bills_no_pool() -> void:
 
 
 func test_a_ranged_volley_without_elements_bills_no_pool() -> void:
-	_hold(5, 4, 2)
+	TestPools.hold_all(self, _enemy, 5, 4, 2)
 	_world.link(_nodes[1], _nodes[2])
 	var plan := _bs.new_plan(BattleSystem.AttackMode.RANGED, _enemy) as RangedAttackPlan
 	plan.set_target(_nodes[2])
@@ -451,7 +430,7 @@ func _land_from_the_wire(plan: AttackPlan) -> void:
 
 
 func test_a_clients_own_cast_re_mints_its_plan_and_re_fits_it_to_the_paid_pool() -> void:
-	_hold(5, 0, 0)
+	TestPools.hold_all(self, _enemy, 5, 0, 0)
 	var ctl := _seat_the_caster()
 	var plan := _arm_spark(ctl)
 	var before := plan.infusion.fields_to_dict()
@@ -508,7 +487,7 @@ func test_another_seats_cast_leaves_this_seats_cast_armed() -> void:
 
 
 func test_a_cast_the_pool_cannot_pay_is_invalid() -> void:
-	_hold(2, 0, 0)
+	TestPools.hold_all(self, _enemy, 2, 0, 0)
 	var plan := _spark()
 	plan.set_shape(&"fire", 2)
 	assert_true(plan.is_valid(), "2 held pays 2: %s" % str(plan.validate()))
