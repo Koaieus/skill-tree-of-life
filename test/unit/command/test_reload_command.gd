@@ -176,10 +176,13 @@ func test_reload_replays_identically_on_a_mirror() -> void:
 	# so the mirror's entity finds its own (two worlds, one scene tree).
 	host.tm.remove_from_group(TurnManager.GROUP)
 	var mirror: World = await _build_world(1.0)
+	var ap_before := host.ap()
 	var cmd := _reload(host)
 	var wire := cmd.to_dict()
 	host.applier.submit(cmd)
 	mirror.applier.submit(CommandCodec.from_dict(wire))
+	assert_eq(host.quiver().stock_of(&"arrow"), 4 * host.per_leaf(), "the host's reload minted")
+	assert_eq(host.ap(), ap_before - 1, "and cost it 1 AP")
 	assert_eq(mirror.quiver().to_dict(), host.quiver().to_dict(),
 			"the same dict yields the same quiver on both peers")
 	assert_eq(mirror.ap(), host.ap())
