@@ -380,3 +380,72 @@ func test_an_over_cap_catalyst_row_joins_verbatim() -> void:
 			"an over-cap row was re-capped on the join: %s vs %s" %
 			[WorldFingerprint.describe(fresh), WorldFingerprint.describe(source)])
 	CombatWorld.reset_live()
+
+
+## Two owned nodes below max HP with a ramp running: the first hit since its
+## last upkeep (gate closed), the second already past the upkeep that consumed
+## its hit (gate open).
+func _hit_and_rested(graph: Graph) -> Array[SkillNode]:
+	var owner_ := _new_owner(graph)
+	var pair: Array[SkillNode] = [graph.get_skill_nodes()[0], graph.get_skill_nodes()[1]]
+	for node in pair:
+		node.owned_by = owner_
+		node.allocation_level = 1
+	_hit(pair[1])
+	pair[1].apply_turn_regen()
+	_hit(pair[0])
+	for node in pair:
+		node.regen_stacks = 2
+	return pair
+
+
+func _hit(node: SkillNode) -> void:
+	var before := node.get_current_hp()
+	var hit := DamageInstance.new()
+	hit.type = DamageInstance.Type.TRUE
+	hit.amount = 10.0
+	node.take_damage(hit.amount, hit)
+	assert_between(node.get_current_hp(), 0.1, before - 0.1, "fixture: the hit landed and did not kill")
+
+
+## The regen gate is accumulated state: a node hit since its last upkeep must
+## still get no heal, and lose its ramp, at the upkeep after a restore.
+func test_a_hit_since_the_last_upkeep_still_gates_regen_after_a_restore() -> void:
+	var source := await _hand_graph([[0, 1]])
+	var pair := _hit_and_rested(source)
+	var target := await _new_graph()
+	_new_owner(target)
+
+	GraphSnapshot.decode(GraphSnapshot.encode(source), target)
+
+	var hurt := target.get_by_stable_id(source.get_stable_id(pair[0]))
+	var rested := target.get_by_stable_id(source.get_stable_id(pair[1]))
+	assert_true(hurt.state.damaged_since_upkeep, "the closed gate crosses")
+	assert_false(rested.state.damaged_since_upkeep, "the open gate crosses")
+	var hurt_hp := hurt.get_current_hp()
+	var rested_hp := rested.get_current_hp()
+	hurt.apply_turn_regen()
+	rested.apply_turn_regen()
+	assert_eq(hurt.get_current_hp(), hurt_hp, "a node hit since its last upkeep regenerated")
+	assert_eq(hurt.regen_stacks, 0, "and its ramp resets")
+	assert_gt(rested.get_current_hp(), rested_hp, "control: a node left alone does regenerate")
+
+
+## A resync replaces the flag, it does not keep the peer's own: the authority's
+## open gate wins, and so does the default of a 22-column (v19) row.
+func test_a_restore_opens_a_stale_regen_gate() -> void:
+	for columns: int in [0, 22]:  # 0 = the full row
+		var source := await _hand_graph([[0, 1]])
+		var target := await _hand_graph([[0, 1]])
+		var stale := _hit_and_rested(target)[0]
+		assert_true(stale.state.damaged_since_upkeep, "fixture: the peer's gate is closed")
+		_new_owner(source)
+		var payload := GraphSnapshot._unpack(GraphSnapshot.encode(source))
+		if columns > 0:
+			for row in (payload["nodes"] as Array):
+				(row as Array).resize(columns)
+
+		GraphSnapshot.decode(GraphSnapshot._pack(payload), target)
+
+		assert_false(stale.state.damaged_since_upkeep,
+				"a stale closed gate outlived the restore (%d columns)" % columns)
