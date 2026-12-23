@@ -60,17 +60,30 @@ unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
 
-[node name="ReadoutScroll" type="ScrollContainer" parent="BodyContent/Content"]
+[node name="Info" type="VBoxContainer" parent="BodyContent/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ReadoutScroll" type="ScrollContainer" parent="BodyContent/Content/Info"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 horizontal_scroll_mode = 0
 vertical_scroll_mode = 4
 
-[node name="CrucibleReadout" parent="BodyContent/Content/ReadoutScroll" instance=ExtResource("7_readout")]
+[node name="CrucibleReadout" parent="BodyContent/Content/Info/ReadoutScroll" instance=ExtResource("7_readout")]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="Reason" type="Label" parent="BodyContent/Content/Info"]
+unique_name_in_owner = true
+visible = false
+modulate = Color(0.9451, 0.2689, 0.2453, 1)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+autowrap_mode = 2
 
 [node name="Controls" type="VBoxContainer" parent="BodyContent/Content"]
 layout_mode = 2

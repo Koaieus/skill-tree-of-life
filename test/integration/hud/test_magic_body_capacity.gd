@@ -38,6 +38,8 @@ func _spell() -> SpellDef:
 	f.max_hops = 0
 	t.range_finder = f
 	spell.targeting = t
+	spell.propagation = TestSpells.SPARK.propagation
+	spell.on_hit_effects = TestSpells.SPARK.on_hit_effects
 	return spell
 
 
@@ -152,3 +154,47 @@ func test_the_notice_and_the_reset_never_grow_the_tray() -> void:
 	assert_true(_control("%TrimNotice").visible, "guard: the notice shows")
 	await wait_frames(2)
 	assert_eq(_body.get_combined_minimum_size().y, hidden, "the notice fits the body's height")
+
+
+# ── Why the cast is refused ──────────────────────────────────────────────────
+
+func _reason() -> String:
+	var label := _control("%Reason") as Label
+	assert_not_null(label, "the body has a reason line")
+	return label.text if label != null and label.visible else ""
+
+
+func test_an_unpayable_cast_shows_the_plans_own_reason() -> void:
+	await _arm()
+	var plan := _plan()
+	var launch := _control("%LaunchButton") as LaunchAttackButton
+	ElementPool.fill(plan.attacker)
+	plan.set_ride(&"fire", ElementPool.held(plan.attacker, &"fire") + 1)
+	assert_eq(_reason(), "", "nothing aimed yet: nothing to refuse")
+	assert_true(plan.set_target(_n[3]), "fixture: the target is taken")
+	assert_false(plan.is_valid(), "fixture: the ride is past the pool")
+	assert_eq(_reason(), "\n".join(plan.validate()), "the plan's own reason, verbatim")
+	assert_ne(_reason(), "")
+	assert_true(launch.disabled, "fixture: and the button is dark")
+	plan.set_ride(&"fire", 0)
+	assert_eq(_reason(), "", "payable again")
+	plan.attacker.stat_board.action_points.set_current(0.0)
+	assert_eq(_reason(), "Not enough AP", "a legal cast short of AP says so")
+
+
+func test_the_reason_never_grows_the_tray() -> void:
+	await _arm()
+	var plan := _plan()
+	plan.set_target(_n[3])
+	await wait_frames(2)
+	var before := _body.get_combined_minimum_size()
+	plan.set_infusion(&"poison", plan.spell.capacity_at(plan.spell.min_degree + 1))
+	plan.set_target(_n[5])
+	assert_true(_control("%TrimNotice").visible, "fixture: the trim notice is up too")
+	plan.set_shape(&"ice", 40)
+	plan.set_ride(&"fire", 40)
+	assert_ne(_reason(), "", "fixture: a reason is up")
+	await wait_frames(2)
+	var after := _body.get_combined_minimum_size()
+	assert_almost_eq(after.x, before.x, 0.5, "no wider")
+	assert_lt(after.y, 231.0, "inside the tray budget")
