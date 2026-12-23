@@ -51,11 +51,14 @@ func test_per_reload_stats_are_distinct_and_aspects_exist() -> void:
 
 func test_statused_specials_order_below_base_and_scout_stays_last() -> void:
 	var base := _ROSTER.base_type()
+	var checked: Array[StringName] = []
 	for t in _ROSTER.types:
 		if t.id == AmmoTypeRoster.BASE_ID or t.is_scout() or t.first_status_def() == null:
 			continue
+		checked.append(t.id)
 		assert_eq(t.first_status_def().id, t.id, "%s carries its own status" % t.id)
 		assert_lt(t.order, base.order, "%s volleys before the base arrow" % t.id)
+	assert_eq(checked.size(), _IDS.size() - 2, "every type but the base and the scout has a status: %s" % str(checked))
 	assert_eq(_ROSTER.sorted().back().id, &"scout")
 
 
@@ -110,3 +113,4 @@ func test_statused_types_fly_their_own_status_arrow_scene() -> void:
 		assert_eq(base.resource_path if base != null else "", BASE_SCENE, "%s inherits the status arrow" % t.id)
 		assert_false(seen.has(scene.resource_path), "%s shares %s" % [t.id, scene.resource_path])
 		seen[scene.resource_path] = true
+	assert_eq(seen.size(), _IDS.size() - 1, "every type but the base flies one")
