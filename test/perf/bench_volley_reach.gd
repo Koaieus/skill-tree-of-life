@@ -5,6 +5,9 @@ extends GutTest
 ## ships many times the hits of a volley without one. Two limits are pinned:
 ## no case above [constant _CEILING_MS], and 30 arrows at most
 ## [constant _GROWTH_LIMIT] times what 15 cost under the same reach.
+## Cases A to D also carry one Fire point of stacks, and the go-offs those
+## stacks set off across the shape are timed too: E, the reach with
+## no stacks, is the cost of a reach alone.
 ##
 ## Run: [code]mise run test:one -- res://test/perf/bench_volley_reach.gd[/code]
 ## Not collected by the suite (see `bench_allocation_cost.gd` for why `test/perf/`
@@ -12,7 +15,7 @@ extends GutTest
 ##
 ## Fixture: `bench_authoritative_resolve_cost.gd`'s two territories on the
 ## 800-node `first_level.tres`, duplicated rather than imported. The target is
-## the defender node with the most defender nodes inside both reaches. Every
+## the defender node with the most defender nodes inside each reach. Every
 ## defender node is given health enough to outlive the volley: one killed early
 ## gates the hits behind it, and the case would time a shorter volley.
 ##
@@ -20,16 +23,23 @@ extends GutTest
 ## shadow world a run, so the shadow's lazy node snapshots are in the number.
 ##
 ## [b]2026-12-23, Intel Xeon @ 2.10GHz, 4 cores shared (load 1.8 to 2.0)[/b],
-## median of 10. Both limits FAIL as recorded; only case A is under the ceiling:
+## the sixth smallest of 10 runs. Both limits FAIL as recorded; only case A is under the ceiling:
 ## [codeblock]
-## case                        median ms   hits   record bytes   nodes   go-offs
+## case                               ms   hits   record bytes   nodes   go-offs
 ## A 30 arrows, no reach           237.8    358          46964      27        78
 ## B 30 arrows, Lightning 10      3284.1   5201         610136      91      1032
 ## C 30 arrows, Fire 9            5172.9  10179        1164192      96      1501
 ## D 15 arrows, Lightning 10       653.6   1326         158504      47       256
 ## B / D: 5.02
 ## [/codeblock]
-## B is the noisy row (2606.6 to 4256.4 ms over its 10 runs), and B / D with it.
+## E came later the same day on the same box (load 1.2 to 2.3), after B was
+## measured again in the same run for scale; it is over the ceiling too:
+## [codeblock]
+## B 30 arrows, Lightning 10      2525.0   5201         610136      91      1032
+## E B's reach with no stacks      463.6    940          94324      30        30
+## [/codeblock]
+## B is the noisy row (2606.6 to 4256.4 ms over the 10 runs of the first table),
+## and B / D with it.
 ## Twice the arrows make 3.9 times the hits, so B / D sits above 2.5 on hits alone.
 ##
 ## Numbers move with the machine AND with box load: record the CPU and `uptime`
@@ -164,7 +174,7 @@ func _arm() -> void:
 ## smaller of the two reaches; ties go to the lower stable id.
 func _densest_target() -> SkillNode:
 	var fire := ElementRoster.shared().by_id(_FIRE)
-	var disc := fire.bands[0].go_off as DiscGoOff
+	var disc := HitGather.shape_band(fire).go_off as DiscGoOff
 	var hops := EdgeGoOff.level_for_points(_LIGHTNING_POINTS)
 	var finder := EuclideanRangeFinder.new()
 	var best: SkillNode = null
@@ -182,7 +192,7 @@ func _densest_target() -> SkillNode:
 		if count > best_count or (count == best_count and n.stable_id < best.stable_id):
 			best = n
 			best_count = count
-	gut.p("target: node %d, at least %d defender nodes inside either reach" % [best.stable_id, best_count])
+	gut.p("target: node %d, at least %d defender nodes inside each reach" % [best.stable_id, best_count])
 	return best
 
 
@@ -224,6 +234,8 @@ func after_all() -> void:
 			n.free()
 
 
+## The upper of the two middle samples ([constant _RUNS] is even): the sixth
+## smallest of ten, the statistic of every recorded row.
 func _median(times: Array[int]) -> float:
 	if times.is_empty():
 		return 0.0
@@ -232,7 +244,7 @@ func _median(times: Array[int]) -> float:
 	return float(times[times.size() / 2])
 
 
-func _plan(arrows: int, reach: StringName, points: int) -> RangedAttackPlan:
+func _plan(arrows: int, reach: StringName, points: int, stacks: int) -> RangedAttackPlan:
 	var plan := RangedAttackPlan.new()
 	plan.attacker = _attacker
 	plan.resolve_seed = _SEED
@@ -240,16 +252,17 @@ func _plan(arrows: int, reach: StringName, points: int) -> RangedAttackPlan:
 	plan.ammo = [{"type": AmmoTypeRoster.BASE_ID, "count": arrows}]
 	if points > 0:
 		assert_true(plan.set_reach(reach, points), "the reach is set")
-	assert_true(plan.set_stacks(_FIRE, _STACK_POINTS), "the stacks are set")
+	if stacks > 0:
+		assert_true(plan.set_stacks(_FIRE, stacks), "the stacks are set")
 	return plan
 
 
 ## Prove the case real on one untimed resolve, then time [constant _RUNS] more
 ## and print the row.
 func _measure(label: String, arrows: int, reach: StringName, points: int,
-		bill: Dictionary[StringName, int]) -> Row:
+		bill: Dictionary[StringName, int], stacks: int = _STACK_POINTS) -> Row:
 	var row := Row.new()
-	var plan := _plan(arrows, reach, points)
+	var plan := _plan(arrows, reach, points, stacks)
 	assert_eq(plan.element_bill(), bill, "%s: the bill is the case's" % label)
 	for element in bill:
 		assert_gte(ElementPool.held(_attacker, element), bill[element], "%s: the %s pool holds the bill" % [label, element])
@@ -280,7 +293,7 @@ func _measure(label: String, arrows: int, reach: StringName, points: int,
 		world.free_shadow()
 		assert_eq(outcome.hits.size(), row.hits, "%s: every run resolves the same volley" % label)
 	row.median_ms = _median(samples) / 1000.0
-	gut.p("%s | median %.1f ms (min %.1f, max %.1f) | %d hits | %d bytes | %d nodes reached | %d go-offs"
+	gut.p("%s | upper middle run %.1f ms (min %.1f, max %.1f) | %d hits | %d bytes | %d nodes reached | %d go-offs"
 		% [label, row.median_ms, samples.min() / 1000.0, samples.max() / 1000.0,
 			row.hits, bytes, row.reached, marks.size()])
 	return row
@@ -325,11 +338,15 @@ func test_a_volleys_reach_at_full_size() -> void:
 	@warning_ignore("integer_division")  # intended: half the arrows
 	var d := _measure("D: 15 arrows, Lightning 10", _ARROWS / 2, _LIGHTNING, _LIGHTNING_POINTS,
 			{_LIGHTNING: _LIGHTNING_POINTS, _FIRE: _STACK_POINTS})
+	var e := _measure("E: 30 arrows, Lightning 10, no stacks", _ARROWS, _LIGHTNING, _LIGHTNING_POINTS,
+			{_LIGHTNING: _LIGHTNING_POINTS}, 0)
 	gut.p("B / D: %.2f | load: %s" % [b.median_ms / maxf(d.median_ms, 0.001), _shell("uptime", [])])
 
+	assert_lt(e.hits, b.hits, "the stacks add hits of their own")
+	for row: Row in [b, c, d, e]:
+		assert_gte(row.reached, _MIN_REACHED, "the reach lands on a full-size patch")
 	for row: Row in [b, c, d]:
 		assert_gt(row.hits, a.hits, "a reach adds hits")
-		assert_gte(row.reached, _MIN_REACHED, "the reach lands on a full-size patch")
 	assert_lte(b.median_ms, d.median_ms * _GROWTH_LIMIT, "30 arrows against 15 under one reach")
-	for row: Row in [a, b, c, d]:
+	for row: Row in [a, b, c, d, e]:
 		assert_lte(row.median_ms, _CEILING_MS, "a volley resolves under the ceiling")
