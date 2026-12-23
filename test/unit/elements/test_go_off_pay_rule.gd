@@ -21,8 +21,8 @@ var _red: Entity
 var _blue: Entity
 var _saved_disc: Array = []
 var _saved_edge: Array = []
-## Held for the test: an unreferenced roster reloads its defs fresh, dropping
-## a knob write.
+## The roster's own defs, shared by every script of the run: a knob write is
+## restored after the test.
 var _fire_el: Element = null
 var _light_el: Element = null
 

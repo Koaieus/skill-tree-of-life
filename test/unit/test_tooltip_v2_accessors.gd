@@ -122,13 +122,11 @@ func test_dynamic_stat_ids_does_not_create_a_stat() -> void:
 	# node owns" bullet.
 	# `terrain_cap_k` joined for the same reason (#1794): its +stake_level
 	# intrinsic needs a typed target.
-	# Order is the board's property order, which the full suite and a lone run
-	# disagree on — compare as a set.
+	# Ids come ascending by text, so the list compares as it stands.
 	var baked: Array[String] = ["addon_slots", "arrows_per_reload", "max_shots_per_leaf", "stake_ceiling", "stake_level", "terrain_cap_k"]
 	var live: Array[String] = []
 	for id in sn.node_board.get_stat_ids():
 		live.append(String(id))
-	live.sort()
 	assert_eq(live, baked,
 		"a UI enumerating the board must still see the baked node-only stats")
 	assert_null(sn.node_board.get_stat(&"armor"),

@@ -20,8 +20,8 @@ var _red: Entity
 var _blue: Entity
 var _saved: Array = []
 var _ice_bands: Array[ElementBand] = []
-## Held for the test: an unreferenced roster reloads its defs fresh, dropping
-## a swapped band list.
+## The roster's own defs, shared by every script of the run: a swapped band
+## list is restored after the test.
 var _ice_el: Element = null
 var _light_el: Element = null
 var _fire_el: Element = null
