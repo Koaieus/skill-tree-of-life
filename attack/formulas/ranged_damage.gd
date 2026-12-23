@@ -127,8 +127,8 @@ static func stacks_rider(element: Element, points: int) -> ApplyStatusEffect:
 	return rider
 
 
-## [param hit]'s type's riders alone, a volley's stacks not among them, in the order [method ride] places them around
-## it — built on a list holding just the arrow, which is then dropped.
+## [param hit]'s type's riders alone, a volley's stacks not among them, in the
+## order [method ride] places them after it — built on a list holding just the arrow, which is then dropped.
 static func riders_for(hit: DamageInstance, gather_cache: Dictionary = {}) -> Array[HitInstance]:
 	if not hit is RangedHitInstance:
 		return []
