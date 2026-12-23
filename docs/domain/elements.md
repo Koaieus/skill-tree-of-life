@@ -61,7 +61,7 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
 - **The forge offers the pool.** An element socket's pickable points are what
   the pool holds less what the plan's other field spends on that element
   (`InfusionChoices.field_entries`), and its text reads `points/held`
-  (`InfusionSockets._show_field`).
+  (`InfusionSocket.show_field`).
 - **The forge's step.** A first pick forges 1 point; a re-pick of the same
   element steps it (`InfusionChoices.pick_element`). A shape that goes off
   along edges (Lightning) steps level by level, 1, 3, 6, 10
