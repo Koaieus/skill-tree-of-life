@@ -95,6 +95,18 @@ func test_a_gauge_shows_what_is_banked_and_what_a_turn_adds() -> void:
 		assert_eq(_income(i), "+3")
 
 
+## The cells are the pool's cap, not the ten the scene authors.
+func test_the_cells_follow_the_cap() -> void:
+	var hero := await _hero(4, 3)
+	_panel.bind(hero.stat_board)
+	await get_tree().process_frame
+	_pool(hero, &"fire").base_value = 6.0
+	var gauge := _gauge(_index_of(&"fire"))
+	assert_eq(gauge.max_value, 6.0, "the cap is the pool's value")
+	assert_eq(gauge.cell_count, 6.0, "six cells")
+	assert_eq(gauge.current, 4.0, "what is banked stands")
+
+
 func test_a_turn_start_adds_the_count_past_the_count() -> void:
 	var hero := await _hero(1, 3)
 	_panel.bind(hero.stat_board)
