@@ -83,6 +83,7 @@ const _DENIAL_TEXTS := {
 	"temp_upgrade_denied_slot_full": "SLOT FULL",
 	"temp_upgrade_denied_budget": "NO BLADE BUDGET",
 	"temp_upgrade_denied_aspect": "NEEDS ASPECT",
+	"temp_upgrade_denied_pool": "NO ELEMENT POINTS",
 	"spell_denied_no_caster": "GEEN CASTER",
 }
 

@@ -235,7 +235,8 @@ func to_dict(graph: Graph) -> Dictionary:
 ##
 ## Temp upgrades resolve through [param catalog] — the composing scene's, never
 ## a loaded default — and attach UNGATED: the host judges their cost once, at
-## launch ([method budget_overrun]). An identical `is_temporary` addon already on
+## launch ([method budget_overrun], [method aspect_overrun],
+## [method element_bill]). An identical `is_temporary` addon already on
 ## the node (the originating seat's own preview) is adopted, never stacked. A
 ## rebuilt plan owns the addons it names: [method reset] frees them.
 static func from_dict(d: Dictionary, graph: Graph,
@@ -479,13 +480,38 @@ func max_blades() -> int:
 	return int(source.get_local_value(_BLADE_SIZE_ID))
 
 
-## The per-swing cap of currency [param id]: `blade_size` is [method max_blades],
-## any other (a `<concept>_aspect`) is the attacker's live stat, floored. A
-## pooled budget — nothing is consumed, the cap is the most one swing carries.
+## The most one swing may spend of currency [param id]: `blade_size` is
+## [method max_blades], an element's count stat is what that element's pool
+## holds (the count itself caps nothing), and a `<concept>_aspect` is the
+## attacker's live stat, floored. Placing consumes none of them; only an
+## element is paid, at launch ([method element_bill]).
 func currency_cap(id: StringName) -> int:
 	if id == _BLADE_SIZE_ID:
 		return max_blades()
+	var element := _element_of(id)
+	if element != null:
+		return ElementPool.held(attacker, element.id())
 	return AspectCurrency.cap_of(attacker, id)
+
+
+## The element whose pool pays currency [param id], or null for `blade_size`
+## and every `<concept>_aspect`.
+static func _element_of(id: StringName) -> Element:
+	return ElementRoster.shared().for_stat(id)
+
+
+## The carried temps' element costs, summed per element id. Read off the
+## addons alone, never off what the pools hold: the plan outlives its own
+## payment.
+func element_bill() -> Dictionary[StringName, int]:
+	var bill: Dictionary[StringName, int] = {}
+	for priced in temp_prices():
+		var costs: Dictionary = priced[1]
+		for id: StringName in costs:
+			var element := _element_of(id)
+			if element != null and costs[id] > 0:
+				bill[element.id()] = bill.get(element.id(), 0) + int(costs[id])
+	return bill
 
 
 ## What the swing spends of currency [param id]: 1 `blade_size` per member plus
@@ -569,20 +595,29 @@ func next_temp_costs(scene: PackedScene) -> Dictionary[StringName, int]:
 func _affords(scene: PackedScene) -> bool:
 	if not SkillNodeAddon.temp_placeable_of(scene):
 		return false
+	return _short_currencies(scene).is_empty()
+
+
+## Is some `<concept>_aspect` of `scene`'s cost vector short?
+func _short_of_aspect(scene: PackedScene) -> bool:
+	return _short_currencies(scene).any(func(id: StringName) -> bool:
+		return id != _BLADE_SIZE_ID and _element_of(id) == null)
+
+
+## Is some element pool of `scene`'s cost vector short?
+func _short_of_pool(scene: PackedScene) -> bool:
+	return _short_currencies(scene).any(func(id: StringName) -> bool:
+		return _element_of(id) != null)
+
+
+## Every currency one more temp of `scene`'s kind would overspend.
+func _short_currencies(scene: PackedScene) -> Array[StringName]:
+	var out: Array[StringName] = []
 	var costs := next_temp_costs(scene)
 	for id in costs:
 		if currency_remaining(id) < costs[id]:
-			return false
-	return true
-
-
-## Is some non-`blade_size` currency of `scene`'s cost vector short?
-func _short_of_aspect(scene: PackedScene) -> bool:
-	var costs := next_temp_costs(scene)
-	for id in costs:
-		if id != _BLADE_SIZE_ID and currency_remaining(id) < costs[id]:
-			return true
-	return false
+			out.append(id)
+	return out
 
 
 ## The swing's temp upgrades as one overlay on [param node]'s read of
@@ -714,8 +749,9 @@ func budget_overrun() -> int:
 	return maxi(0, -_budget_remaining())
 
 
-## How far the carried temps run past their non-`blade_size` currencies'
-## caps, summed over currencies — the host's launch-time aspect check (ADR 0035).
+## How far the carried temps run past their `<concept>_aspect` caps, summed
+## over aspects — the host's launch-time aspect check (ADR 0035). An element
+## cost is [method element_bill]'s to judge, never counted here.
 func aspect_overrun() -> int:
 	var ids: Array[StringName] = []
 	for node in _temp_upgrade_carriers():
@@ -723,7 +759,7 @@ func aspect_overrun() -> int:
 			if not a.is_temporary:
 				continue
 			for id in a.get_temp_costs():
-				if id != _BLADE_SIZE_ID and not ids.has(id):
+				if id != _BLADE_SIZE_ID and _element_of(id) == null and not ids.has(id):
 					ids.append(id)
 	var total := 0
 	for id in ids:
@@ -755,6 +791,8 @@ func temp_upgrade_denial_reason(node: SkillNode, scene: PackedScene) -> String:
 		return "temp_upgrade_denied_slot_full"
 	if _short_of_aspect(scene):
 		return "temp_upgrade_denied_aspect"
+	if _short_of_pool(scene):
+		return "temp_upgrade_denied_pool"
 	return "temp_upgrade_denied_budget"
 
 

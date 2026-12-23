@@ -384,7 +384,7 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
 - **The Heat addon** (`skill_node/addons/defs/heat_addon.tscn`, look
   `skill_node/addons/visuals/heat_visual.gd`): Fire's element addon, rider only,
   one `ApplyStatusEffect` of `heat` at `power = 1` (tentative knob), costing 1
-  `fire_element`. Its vertex lands that Heat on every contact the gate admits.
+  point from `fire_pool` at launch. Its vertex lands that Heat on every contact the gate admits.
 - **The Burning vertex.** A vertex whose terrain copy sits in a band that goes off
   by a `DiscGoOff` (Fire's Burning: copy > T at fill) is the incoming party at
   the node it touches (ADR 0098), its power copy − T, centred on and sized by
@@ -450,7 +450,7 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
 - **The Charge addon** (`skill_node/addons/defs/charge_addon.tscn`, look
   `skill_node/addons/visuals/charge_visual.gd`). This is Lightning's element
   addon, rider only: one `ApplyStatusEffect` of `charge` at `power = 1`
-  (tentative knob), costing 1 `lightning_element`.
+  (tentative knob), costing 1 point from `lightning_pool` at launch.
 - **Tentative knobs**: `ladder_exponent` 2, `max_level` 3,
   `spent_charge_goes_to` Reached node, and the base's `void_floor` 1 and
   `floor_when_unreached` on (shared with Fire's disc).
@@ -524,7 +524,8 @@ seams and settles the answer (hit-resolution.md § The beat).
   blade vertex's multiplier, read at fill, not by either answer).
 - **The Cold addon** (`skill_node/addons/defs/cold_addon.tscn`, look
   `skill_node/addons/visuals/cold_visual.gd`): Ice's element addon, rider only,
-  one `ApplyStatusEffect` of `cold` at `power = 1`, costing 1 `ice_element`.
+  one `ApplyStatusEffect` of `cold` at `power = 1`, costing 1
+  point from `ice_pool` at launch.
 - **A blade on Frozen.** The gate (`BladePopResolver.LiveGate.admit`) decides
   as the beat opens, before any rider lands, so it never refuses a contact for
   ice: every contact on Frozen lands. The touch is a third breaker in `breaks`,
