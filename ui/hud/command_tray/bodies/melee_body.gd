@@ -398,17 +398,28 @@ func _refresh() -> void:
 ## The socket shows [param plan]'s reach. It is off while no blade is up, as the
 ## addon cards are, and while the swing flies: the launch has paid for it. Off
 ## turn it still shows the reach and only [method _can_edit_reach] stops an edit.
+## In both of the last two [method _reach_held_reason] is its tooltip.
 func _refresh_reach(plan: MeleeAttackPlan) -> void:
 	_chooser.bind(plan, _armed_stack)
 	_reach_socket.disabled = plan == null or plan.source == null or _is_swing_in_flight() \
 			or (_input_ctl != null and not _input_ctl.can_arm_temp_upgrade())
 	if not _can_edit_reach():
 		_chooser.dismiss()
+	_reach_socket.held_reason = _reach_held_reason()
 	_reach_socket.show_field(InfusionChoices.field_of(plan, _reach_socket.index))
 
 
 func _can_edit_reach() -> bool:
-	return not _reach_socket.disabled and (_input_ctl == null or _input_ctl.can_player_act())
+	return not _reach_socket.disabled and _reach_held_reason().is_empty()
+
+
+## Why a reach that could be set takes no edit now; "" when nothing holds it.
+func _reach_held_reason() -> String:
+	if _is_swing_in_flight():
+		return "The swing is under way: its reach is set"
+	if _input_ctl != null and not _input_ctl.can_player_act():
+		return "You cannot act right now"
+	return ""
 
 
 func _on_reach_toggled(index: int) -> void:

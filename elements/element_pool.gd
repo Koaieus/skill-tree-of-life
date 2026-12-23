@@ -17,9 +17,11 @@ static func held(entity: Entity, element: StringName) -> int:
 	return pool.available() if pool != null else 0
 
 
-## STUB
-static func cap(_entity: Entity, _element: StringName) -> int:
-	return 0
+## The most [param entity]'s [param element] pool can bank, in whole points. 0
+## where [method held] has no pool to read.
+static func cap(entity: Entity, element: StringName) -> int:
+	var pool := _pool(entity, element)
+	return int(pool.get_value()) if pool != null else 0
 
 
 ## Whether every line of [param bill] is within what [param entity] holds. An

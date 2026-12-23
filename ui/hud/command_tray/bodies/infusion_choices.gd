@@ -89,6 +89,11 @@ class Field extends RefCounted:
 	func budget(id: StringName) -> int:
 		return maxi(0, ElementPool.held(payer(), id) - spent_elsewhere(id))
 
+	## Whether the pool could ever bank [param points] of [param id]
+	## ([method ElementPool.cap]), whatever it holds now.
+	func reachable(id: StringName, points: int) -> bool:
+		return points <= ElementPool.cap(payer(), id)
+
 	## Whether a re-pick of [param id] climbs level by level: the shape socket,
 	## on an element [method ArmedStack.climbs_by_level] says walks edges.
 	func climbs(id: StringName) -> bool:
@@ -261,7 +266,7 @@ static func default_of(spell: SpellDef, field: int) -> StringName:
 ## `checked` = in this socket, `mark` = adds / replaces against
 ## [method Field.default_id] (none against an empty default), `hub_text` = the
 ## noun and the value, led by the points still missing when the shape's next
-## level is past the value, `disabled_reason` = [method Field.refusal], else
+## level is past the value but within the pool's cap, `disabled_reason` = [method Field.refusal], else
 ## nothing left in the pool. Empty for a plan with no such field.
 static func field_entries(plan: AttackPlan, field: int) -> Array[AspectWheelEntry]:
 	var out: Array[AspectWheelEntry] = []
@@ -287,8 +292,7 @@ static func field_entries(plan: AttackPlan, field: int) -> Array[AspectWheelEntr
 		entry.hub_text = "%s: %d%s" % [element.identity.noun, entry.value, mark_text]
 		if own > 0 and f.climbs(id):
 			var next := _next_level_points(own)
-			if next > entry.value:
-				# First: the wheel's hub cuts a long line off at its end.
+			if next > entry.value and f.reachable(id, next):
 				entry.hub_text = "%d more for level %d · %s" % [next - own,
 						EdgeGoOff.level_for_points(next), entry.hub_text]
 		var refusal := f.refusal(id)

@@ -332,7 +332,16 @@ class Chooser extends RefCounted:
 	var wheel: AspectWheel = null
 	## The sockets a chooser may open on, each found by its
 	## [member InfusionSocket.index]. The host keeps it current.
-	var sockets: Array[InfusionSocket] = []
+	## An open chooser's wheel follows its socket ([signal InfusionSocket.moved]).
+	var sockets: Array[InfusionSocket] = []:
+		set(v):
+			for s in sockets:
+				if is_instance_valid(s) and s.moved.is_connected(place):
+					s.moved.disconnect(place)
+			sockets = v
+			for s in sockets:
+				if s != null and not s.moved.is_connected(place):
+					s.moved.connect(place)
 
 	var _plan: AttackPlan = null
 	var _stack: ArmedStack = null
@@ -387,7 +396,7 @@ class Chooser extends RefCounted:
 
 	## Put the wheel centred on the open socket, then slid to stay inside the
 	## viewport: a tray is bottom-anchored, so a centred wheel would lose its
-	## lower wedges off-screen. The host calls it again when its sockets move.
+	## lower wedges off-screen. Runs again whenever a socket moves.
 	func place() -> void:
 		var mode := open()
 		var s := socket_at(mode.socket) if mode != null else null

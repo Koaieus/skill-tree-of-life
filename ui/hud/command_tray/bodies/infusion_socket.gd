@@ -90,8 +90,13 @@ enum State { EMPTY, FILLED, LOCKED }
 ## The tooltip while [member disabled].
 @export var disabled_tooltip: String = ""
 ## Why the host takes no click just now, "" when it does: said in place of every
-## other tooltip, over whatever the socket still shows.
-var held_reason: String = ""
+## other tooltip, over whatever the socket still shows. It gates nothing: the
+## host ignores the click.
+var held_reason: String = "":
+	set(v):
+		if v != held_reason:
+			held_reason = v
+			_sync_pointer()
 ## How lit a filled socket's tint reads.
 @export var emissive_tier: Emissive.Tier = Emissive.Tier.LABEL:
 	set(v):
@@ -123,6 +128,18 @@ var _flash: float = 0.0:
 		queue_redraw()
 var _flash_tween: Tween = null
 var _hint: String = ""
+
+
+func _init() -> void:
+	set_notify_transform(true)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		# Reading it re-arms the notification: an unread transform is not
+		# announced a second time.
+		get_global_transform()
+		moved.emit()
 
 
 func _get_minimum_size() -> Vector2:
@@ -174,12 +191,20 @@ func _paint(p_state: State, identity: Identity, fill: float, line: String) -> vo
 	shown_id = identity.id if identity != null else &""
 	_fill = fill
 	_line = line
-	tooltip_text = _tooltip()
-	mouse_default_cursor_shape = CURSOR_ARROW if state == State.LOCKED or disabled else CURSOR_POINTING_HAND
+	_sync_pointer()
 	queue_redraw()
 
 
+## What the pointer is told here: the tooltip, and a hand only where a click does something.
+func _sync_pointer() -> void:
+	tooltip_text = _tooltip()
+	mouse_default_cursor_shape = CURSOR_ARROW if state == State.LOCKED or disabled \
+			or not held_reason.is_empty() else CURSOR_POINTING_HAND
+
+
 func _tooltip() -> String:
+	if not held_reason.is_empty():
+		return held_reason
 	if disabled:
 		return disabled_tooltip
 	match state:
