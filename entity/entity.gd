@@ -744,8 +744,9 @@ func begin_turn() -> void:
 	if stat_board == null:
 		turn_began.emit()
 		return
-	# The reload producer set, before the first-turn gate below: the
-	# opening turn has no income, but it may reload — the quiver starts empty.
+	# The reload producer set, before the first-turn gate below: the opening
+	# turn skips upkeep (but for the pools that fill on it), yet it may
+	# reload — the quiver starts empty.
 	_turn_start_leaves = navigator.get_leaf_nodes() if navigator != null \
 			else ([] as Array[SkillNode])
 	# Counted before the gate, so the tally stays honest about turns SERVED.
