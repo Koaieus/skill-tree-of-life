@@ -159,12 +159,6 @@ width. Verified on 4.7.1: inner width 292/292 under `RESERVE` where `AUTO` gives
 
 ## RangedBody (`ui/hud/command_tray/bodies/ranged_body.gd`)
 
-Each element card (fire, ice, lightning) labels its bin `stock/cap +gain`. The cap
-is `AmmoType.stock_cap` of that type's reload mint (`_bank_cap_of`). A type with
-`stock_cap_reloads == 0` shows no cap, so the plain pool and the goo card get none.
-For now that gate stands in for "is an element bin". The cap number lives on the
-`AmmoType`, so never restate it here.
-
 **The reach and stacks sockets** stand right of the cards (`RosterRow/Load`), each
 under a caption: `%ReachSocket` (the crystal, as the cast's shape socket) and
 `%StacksSocket`. They are the cast's `infusion_socket.tscn` and its wheel
