@@ -53,9 +53,13 @@ enum LoadResult { OK, MISSING, CORRUPT, VERSION_MISMATCH }
 ## 17: an entity row's `_R_VOLLEYS` went from one int to `[stable_id, count]`
 ##     pairs, and the board's stat set lost a volley stat; no row moved. Older
 ##     files are refused.
-const FORMAT_VERSION := 17
+## 18: the ammo types `fire`, `ice` and `lightning` are gone, and a quiver's
+##     `bins` name ammo ids: an older file restores arrows nothing can spend.
+##     No stat id and no other interned path went; no row moved. Older files
+##     are refused.
+const FORMAT_VERSION := 18
 ## The oldest file that still loads — see [constant FORMAT_VERSION].
-const MIN_FORMAT_VERSION := 17
+const MIN_FORMAT_VERSION := 18
 ## The single slot — mirrors [constant Settings.SAVE_PATH]'s `user://` home.
 const SLOT_PATH := "user://save.bin"
 const MAGIC := "STLS"
