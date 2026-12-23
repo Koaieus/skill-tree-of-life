@@ -19,7 +19,21 @@ extends GutTest
 ## The timer wraps [method RangedAttackPlan.resolve_against] alone, on a fresh
 ## shadow world a run, so the shadow's lazy node snapshots are in the number.
 ##
-## ROWS_PLACEHOLDER
+## [b]2026-12-23, Intel Xeon @ 2.10GHz, 4 cores shared (load 1.5 to 2.8)[/b],
+## median of 10. Both limits FAIL as recorded:
+## [codeblock]
+## case                        median ms   hits   record bytes   nodes   go-offs
+## A 30 arrows, no reach          1992.0    358          46964      27        78
+## B 30 arrows, Lightning 10     10516.9   5201         610136      91      1032
+## C 30 arrows, Fire 9           25554.4  10179        1164192      96      1501
+## D 15 arrows, Lightning 10      3574.1   1326         158504      47       256
+## B / D: 2.94
+## [/codeblock]
+## Costliest call: [method ElementRoster.shared], 1.88 s of a profiled 3.16 s
+## case D. It `load()`s its file, and with no other reference held here the
+## resource leaves the cache between calls, so each call reads it again.
+## With that roster, [TerrainRules] and [StatusRoster] held by a reference
+## (median of 3): A 196, B 2465, C 4664, D 657 ms, B / D 3.75.
 ##
 ## Numbers move with the machine AND with box load: record the CPU and `uptime`
 ## (both printed) beside any row you cite.
