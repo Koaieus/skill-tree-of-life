@@ -134,9 +134,10 @@ func remember_fields(plan: MagicAttackPlan, before: Dictionary) -> void:
 	last[plan.spell.id] = wish
 
 
-## Put back the remembered infusion of [param plan]'s spell, clamped by
-## [method clamp_infusion] (the aspects), and its shape and ride
-## ([method restore_fields]). The memory itself is only read. Nothing remembered leaves the plan as it is.
+## Put back the remembered infusion of [param plan]'s spell: its aspects,
+## clamped by [method clamp_infusion], and its shape and ride
+## ([method restore_fields]). The memory itself is only read. Nothing
+## remembered leaves the plan as it is.
 func restore_infusion(plan: MagicAttackPlan) -> void:
 	var magic := memory_for(plan.attacker).magic
 	if plan.spell == null:

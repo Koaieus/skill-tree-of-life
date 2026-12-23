@@ -504,6 +504,9 @@ func _arm_plan() -> MagicAttackPlan:
 		# put it back; the seed simply stays unaccepted.
 		if plan.source == null:
 			plan.set_target(caster_node)
+	# A standing plan keeps the shape and ride it was trimmed to; the pools may
+	# have been filled under it since (Reset, a cast's refill, a turn start).
+	_systems.armed_stack.restore_fields(plan)
 	infusion_sockets.bind(plan, _systems.armed_stack)
 	_refresh_load()
 	return plan
@@ -894,9 +897,6 @@ func _cast() -> void:
 	var plan := _arm_plan()
 	if plan == null:
 		return
-	# The plan was armed off the pools the last cast had just paid, so it may
-	# carry a trimmed shape and ride; they are full again now.
-	_systems.armed_stack.restore_fields(plan)
 	var errors := plan.validate()
 	if not errors.is_empty():
 		status_label.text = "%s · %s → refused: %s" \
