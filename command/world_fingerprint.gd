@@ -2,7 +2,8 @@ class_name WorldFingerprint
 extends RefCounted
 
 ## A cheap "do two peers hold the same world?" checksum. Folds ownership,
-## topology, ACCUMULATED per-node state and per-node statuses; never derived
+## topology, ACCUMULATED per-node state, per-node statuses, terrain and the
+## per-turn state of a node; never derived
 ## `StatBoard` totals. HP folds QUANTIZED to int. One `compute`; `describe` is
 ## diagnostics only. Reading ids through `Graph.get_stable_id` forces the mint.
 ## See docs/domain/determinism-probe.md
@@ -100,10 +101,26 @@ static func _terrain_rows(graph: Graph) -> Array:
 	return rows
 
 
+## One row per node holding per-turn state (a node that fired nothing and whose
+## regen gate is open is omitted, so a world without any folds as if this tier
+## did not exist): `[stable_id, shots_fired_this_turn, damaged_since_upkeep]`.
+## Plain ints: nothing quantizes.
+static func _turn_rows(graph: Graph) -> Array:
+	var rows: Array = []
+	for node in graph.get_skill_nodes():
+		var s := node.state
+		if s.shots_fired_this_turn == 0 and not s.damaged_since_upkeep:
+			continue
+		rows.append([graph.get_stable_id(node), s.shots_fired_this_turn,
+				int(s.damaged_since_upkeep)])
+	return rows
+
+
 static func compute(graph: Graph) -> int:
 	if graph == null:
 		return 0
-	var rows := _ownership_rows(graph) + _topology_rows(graph) + _accumulated_rows(graph) + _status_rows(graph) + _terrain_rows(graph)
+	var rows := _ownership_rows(graph) + _topology_rows(graph) + _accumulated_rows(graph) + _status_rows(graph) \
+			+ _terrain_rows(graph) + _turn_rows(graph)
 	return _fold_rows(rows)
 
 
@@ -119,11 +136,12 @@ static func describe(graph: Graph) -> String:
 	for node in nodes:
 		if node.owned_by != null:
 			owned += 1
-	return "%d nodes, %d owned, fp %d (own %d / topo %d / accum %d / status %d / terrain %d)" % [
+	return "%d nodes, %d owned, fp %d (own %d / topo %d / accum %d / status %d / terrain %d / turn %d)" % [
 		nodes.size(), owned, compute(graph),
 		_fold_rows(_ownership_rows(graph)),
 		_fold_rows(_topology_rows(graph)),
 		_fold_rows(_accumulated_rows(graph)),
 		_fold_rows(_status_rows(graph)),
 		_fold_rows(_terrain_rows(graph)),
+		_fold_rows(_turn_rows(graph)),
 	]
