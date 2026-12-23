@@ -20,6 +20,9 @@ const _ARROW := &"arrow"
 const _POISON := &"poison"
 const _FIRE_POINTS := 2
 const _STURDY := 1000.0
+## A leaf's shot: damage lands in whole hit points, rounded up, so an amount
+## whose half and quarter are whole is what shows a share of 0.5.
+const _DAMAGE := 4.0
 
 var _f: VolleyBoardFixture
 var _near: SkillNode
@@ -42,7 +45,7 @@ func before_each() -> void:
 	_deep = _f.add_node(&"deep", Vector2(3000, 0), _f.hostile, [_f.cluster[0]])
 	_deeper = _f.add_node(&"deeper", Vector2(6000, 0), _f.hostile, [_deep])
 	for leaf in _f.leaves:
-		VolleyBoardFixture.set_stat(leaf, &"ranged_damage", 1.0)
+		VolleyBoardFixture.set_stat(leaf, &"ranged_damage", _DAMAGE)
 		VolleyBoardFixture.set_stat(leaf, &"max_shots_per_leaf", 10.0)
 	var board := _f.attacker.stat_board
 	board.arrows.add(_ARROW, 30)
@@ -424,6 +427,7 @@ func test_no_arrow_after_the_kill_makes_a_copy_and_the_bill_is_paid_whole() -> v
 	_sturdy(_f.cluster + [_near])
 	VolleyBoardFixture.set_stat(_f.target, &"node_health", 2.0)
 	var bs := _battle_system()
+	var held := _held()
 	var hits := await _launched(bs, 7)
 	var arrows := _arrows(hits)
 	assert_eq(arrows.size(), 7, "the volley's 7 arrows")
@@ -433,7 +437,7 @@ func test_no_arrow_after_the_kill_makes_a_copy_and_the_bill_is_paid_whole() -> v
 	assert_lt(landed.size(), 7, "fixture: and the arrows after the kill were vetoed")
 	assert_eq(_marks(hits).size(), landed.size(),
 			"one go-off per arrow that landed, none for an arrow after the kill")
-	assert_eq(_held(), [5 - _FIRE_POINTS, 5, 5], "the reach was paid whole, once")
+	assert_eq(_held(), [held[0] - _FIRE_POINTS, held[1], held[2]], "the reach was paid whole, once")
 
 
 # ── 7 · a reach's copies use no leaf shot ───────────────────────────────────

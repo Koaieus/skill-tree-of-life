@@ -165,10 +165,11 @@ func _init() -> void:
 	mode = BattleSystem.AttackMode.RANGED
 
 
-## Wire form: the base fields plus the single target id. Firing positions are
-## DERIVED (every reaching leaf of the attacker's territory), so they are not
-## wire state — a peer rebuilding this plan re-derives the same schedule from
-## the same world.
+## Wire form: the base fields plus the single target id, the volley's ordered
+## `"ammo"` list and, when set, its reach and stacks under the cast's `"shape"`
+## and `"ride"` keys. Firing positions are DERIVED (every reaching leaf of the
+## attacker's territory), so they are not wire state — a peer rebuilding this
+## plan re-derives the same schedule from the same world.
 func to_dict(graph: Graph) -> Dictionary:
 	var d := super(graph)
 	d["target"] = graph.get_stable_id(target) if graph != null and target != null else 0
@@ -584,6 +585,15 @@ func resolve_against(world: CombatWorld) -> AttackOutcome:
 	# board once ([member HitLanding.gather_cache]). Dies with this compile.
 	var gather_cache: Dictionary = {}
 	var pierce_cache: Dictionary = {}
+	# The volley's reach, as carried (none on a scout shot): stamped on every
+	# arrow's own hit in the fields a cast's shape uses, so the gather spreads
+	# each arrow over the shape around the target, riders included, at the
+	# volley's share. Never shipped: a replay lands the recorded copies.
+	var carried := effective_elements()
+	var reach: Element = null
+	if carried.shape_points > 0:
+		reach = ElementRoster.shared().by_id(carried.shape_element)
+	var reach_share := HitGather.tunables.volley_shape_share if HitGather.tunables != null else 1.0
 	for rank_i in shot_count:
 		var shot: FiringShot = schedule[rank_i]
 		# Exact `<= 0.0`, not is_equal_approx: this guards a DIVISION, and a
@@ -597,6 +607,10 @@ func resolve_against(world: CombatWorld) -> AttackOutcome:
 		var hit := RangedDamageFormula.compute(attacker, shot.firing_node, shot.target, shot.ammo_type, pierce_cache)
 		hit.source = self
 		hit.structural_key = key
+		if reach != null:
+			hit.cast_shape = reach
+			hit.cast_shape_points = carried.shape_points
+			hit.cast_shape_share = reach_share
 		outcome.hits.append(hit)
 		# A typed arrow's riders are further hits for the same landing — same
 		# key, placed around it: its statuses just before it, its damage-shaped

@@ -72,7 +72,9 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   and Ice are cut point by point. The full load comes back as the pool
   recovers. No armed plan survives its player's turn end, so a turn start
   re-trims nothing.
-- A ranged volley and a melee swing bill `{}` and still read the count as
+- A ranged volley bills its reach and stacks, once at the launch
+  (`RangedAttackPlan.element_bill()`); a volley with no element, a scout shot
+  and a melee swing bill `{}`. A volley and a swing still read the count as
   their free per-attack cap (`AspectCurrency.cap_of`).
 - A harness with no turn loop funds the pools itself: the spell playground
   fills them on reset and before each cast
@@ -619,7 +621,30 @@ concentrate (#1813), not this section's.
 - **The feed.** `SpellResolver` stamps the cast's shape on each wave-0 head
   (`HitInstance.cast_shape`, `cast_shape_points`), so every seed of a
   multi-seed cast is shaped; later waves and every gather copy carry none
-  (`_clone` clears it). Arrows and blades have no walk and no shape.
+  (`_clone` clears it). Blades have no walk and no shape; an arrow has no
+  walk and carries its volley's reach, below.
+- **A volley's reach.** `RangedAttackPlan.resolve_against` stamps the volley's
+  reach (`effective_elements()`: its shape element and points, none on a scout
+  shot) on every arrow's own hit, in the same two fields. An arrow heads its
+  own span, so the route below is unchanged: each arrow lands on the target
+  and, through its own go-off, once on every node the shape reaches, its
+  riders with it (a poison arrow's copies carry its poison; an element
+  arrow's terrain reaches them through the batch). The arrow's `HOSTILE`
+  landing mask decides who takes a copy, so no node of the attacker or an
+  ally does. An arrow vetoed after the kill takes no part, and the launch
+  still pays the whole bill. Each arrow mints its own `BlastMark`: a reach on
+  a 30-arrow volley is 30 blasts on one node. Copies use no leaf shot.
+- **The volley's share.** The plan also stamps
+  `HitInstance.cast_shape_share` from `HitGatherTunables.volley_shape_share`
+  (`hit_gather_tunables.tres`; 1.0, tentative). `_go_off` multiplies it into
+  the share of every go-off the head's shape took part in, alone or summed
+  with the node's own band of that element, so all that go-off's copies, the
+  centre copy and the deeper reaches it parks included, land at the go-off's
+  share × the volley's: damage × both, riders and the head's terrain stacks
+  rounded up. Untouched: the arrow's own landing, the go-off's own damage, a
+  go-off of another element at the same node, a go-off a copy sets off at
+  another node, and a cast, whose heads keep 1.0. Never shipped: the copies
+  ride the record as hits.
 - **The route** (`HitGather`, at the head's own node, after the riders): the
   gather mints the shape as the head's one incoming party,
   `GoOffSource.shape(element, points)` (no read, no payer), unless the head
@@ -651,7 +676,8 @@ concentrate (#1813), not this section's.
 - Not built: the aim-time range preview of a shape (`MagicAttackPlan`, #1812's
   U2); a spell-authored shape default (parked).
 - Guards: `test/unit/elements/test_cast_shape_reach.gd`,
-  `test/unit/ui/test_readout_lines.gd`.
+  `test/unit/ui/test_readout_lines.gd`; a volley's reach and share,
+  `test/unit/attack/test_volley_reach_and_stacks.gd`.
 
 ## Ice on a cast: the concentrate (#1813)
 

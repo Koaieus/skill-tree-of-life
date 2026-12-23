@@ -797,7 +797,9 @@ func _source_at(h: _Hit, node: SkillNode) -> GoOffSource:
 ## a contributing copy was copied from ([member HitInstance.read_node]): a
 ## swing never writes to its source, cost or effect. A centre copy
 ## only when the node is primed. Copy alone, copy + node, shape alone and
-## shape + node are this one call.
+## shape + node are this one call. A go-off the head's shape took part in,
+## alone or summed with the node's band, lands all its copies at its share
+## times [member HitInstance.cast_shape_share]; its own damage is not scaled.
 func _go_off(h: _Hit, node: SkillNode, e: Element, read: TerrainRead, source: GoOffSource,
 		generation: int, spends: TerrainSettle.Batch, next: Array[Arrival]) -> void:
 	var own: ElementBand = read.band(e) if read != null else null
@@ -813,6 +815,11 @@ func _go_off(h: _Hit, node: SkillNode, e: Element, read: TerrainRead, source: Go
 			source if theirs != null else null)
 	if result == null:
 		return
+	# The head's stamped shape took part: every copy this go-off makes, the
+	# deeper reaches it parks included, lands at its share times the head's.
+	# The result is this call's own, so no other hit reads the scaled share.
+	if theirs != null and source.is_shape():
+		result.share *= h.head.cast_shape_share
 	if theirs != null and source.read != null and h.head.read_node != null:
 		result.effect.erase(h.head.read_node)
 	_spend(spends, node, e, result)
@@ -1103,6 +1110,7 @@ static func _clone(src: HitInstance, a: Arrival) -> HitInstance:
 	c.popped_vertex = null
 	c.cast_shape = null
 	c.cast_shape_points = 0
+	c.cast_shape_share = 1.0
 	c.hops_removed = 0
 	return c
 
