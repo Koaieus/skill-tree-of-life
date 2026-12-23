@@ -235,3 +235,141 @@ func test_highlights_follow_the_in_flight_plan_then_the_slot() -> void:
 	assert_true(during[0] is MeleeAttackPlan and during[0] != human,
 			"the AI's in-flight plan paints during its swing")
 	assert_eq(hc.provider, human, "the human's armed plan paints again after release")
+
+
+# The element bill ------------------------------------------------------------
+
+const _ELEMENTS: Array[StringName] = [&"fire", &"ice", &"lightning"]
+
+
+## [param element]'s pool on the AI caster, asserted present: a board without
+## one would let every pool assert below pass on nothing.
+func _pool(element: StringName) -> PoolStat:
+	var def := StatRegistry.facet_def(element, StatDef.Role.POOL)
+	var pool := _enemy.stat_board.get_stat(def.id) as PoolStat if def != null else null
+	assert_not_null(pool, "fixture: the caster has a %s pool" % element)
+	return pool
+
+
+## Make the caster's pools hold exactly these points. The fixture's
+## `start_turn` has already banked one income into each.
+func _hold(fire: int, ice: int, lightning: int) -> void:
+	var points := {&"fire": fire, &"ice": ice, &"lightning": lightning}
+	for element in _ELEMENTS:
+		var pool := _pool(element)
+		pool.deplete(pool.current)
+		pool.replenish(float(points[element]))
+		assert_eq(ElementPool.held(_enemy, element), int(points[element]),
+				"fixture: the %s pool holds %d" % [element, points[element]])
+
+
+func _held() -> Array[int]:
+	var out: Array[int] = []
+	for element in _ELEMENTS:
+		out.append(ElementPool.held(_enemy, element))
+	return out
+
+
+func _set_count(element: StringName, count: float) -> void:
+	_enemy.stat_board.facet(element, StatDef.Role.COUNT).base_value = count
+
+
+## A Spark the AI caster throws at the hostile's node, which this links into
+## reach: the swing tests above share the board and want it unlinked.
+func _spark() -> MagicAttackPlan:
+	_world.link(_nodes[1], _nodes[2])
+	var plan := _bs.new_plan(BattleSystem.AttackMode.MAGIC, _enemy) as MagicAttackPlan
+	plan.set_spell(TestSpells.SPARK)
+	plan.set_target(_nodes[2])
+	assert_true(plan.is_valid(), "fixture: the cast is valid: %s" % str(plan.validate()))
+	return plan
+
+
+## Launch [param plan] as the authority and return whether it went: a launch
+## spends its AP, a refusal spends nothing.
+func _launch_plan(plan: AttackPlan) -> bool:
+	var ap := _enemy.stat_board.action_points
+	var before := ap.available()
+	await _bs.launch_attack(plan)
+	await get_tree().process_frame
+	return ap.available() == before - plan.ap_cost() and not _bs.is_launching
+
+
+func test_a_cast_pays_its_forged_shape_from_the_pool_whatever_the_count() -> void:
+	_set_count(&"lightning", 1.0)
+	_hold(0, 0, 6)
+	var plan := _spark()
+	plan.set_shape(&"lightning", 6)
+	assert_true(await _launch_plan(plan), "6 held pays a 6-point shape at count 1")
+	assert_eq(_held(), [0, 0, 0], "and the launch empties the Lightning pool")
+
+
+func test_a_cast_the_pool_cannot_pay_is_refused_and_spends_nothing() -> void:
+	_set_count(&"lightning", 1.0)
+	_hold(0, 0, 5)
+	var plan := _spark()
+	plan.set_shape(&"lightning", 6)
+	assert_false(await _launch_plan(plan), "5 held cannot pay a 6-point shape")
+	assert_eq(_held(), [0, 0, 5], "a refused launch takes nothing from the pool")
+
+
+func test_a_shape_and_a_ride_of_one_element_are_paid_from_that_pool_alone() -> void:
+	_hold(5, 4, 2)
+	var plan := _spark()
+	plan.set_shape(&"fire", 2)
+	plan.set_ride(&"fire", 1)
+	assert_true(await _launch_plan(plan), "sanity: the cast launches")
+	assert_eq(_held(), [2, 4, 2], "3 from the Fire pool, the other two untouched")
+
+
+## The replay half alone, on a plan rebuilt from the command's dictionary: a
+## mirror's pools end where the authority's do (the test above).
+func test_a_replayed_cast_pays_the_same_bill() -> void:
+	_hold(5, 4, 2)
+	var plan := _spark()
+	plan.set_shape(&"fire", 2)
+	plan.set_ride(&"fire", 1)
+	var cmd := _bs.build_launch_command(plan)
+	assert_not_null(cmd, "sanity: the cast builds a command")
+	assert_true(_bs.prepare_launch_command(cmd), "sanity: the authority computes a record")
+	assert_eq(_held(), [5, 4, 2], "computing the record spends nothing")
+	var replay := LaunchAttackCommand.from_dict(cmd.to_dict())
+	assert_false(replay.computed_here, "sanity: the wire copy is a replay")
+	var applied: bool = await _bs.apply_launch_command(replay)
+	await get_tree().process_frame
+	assert_true(applied, "sanity: the replay applies")
+	assert_eq(_held(), [2, 4, 2], "the replay pays what the authority's launch pays")
+
+
+func test_arming_editing_and_cancelling_a_cast_never_touch_a_pool() -> void:
+	_hold(5, 4, 2)
+	var plan := _spark()
+	plan.set_shape(&"fire", 2)
+	plan.set_ride(&"ice", 3)
+	plan.set_shape(&"lightning", 1)
+	plan.set_ride(&"", 0)
+	assert_eq(plan.element_bill(), {&"lightning": 1} as Dictionary[StringName, int],
+			"sanity: the plan holds a bill")
+	plan.reset()
+	assert_eq(_held(), [5, 4, 2], "a plan that never launches spends nothing")
+
+
+func test_a_melee_swing_bills_no_pool() -> void:
+	_hold(5, 4, 2)
+	var launched: bool = await _launch(_melee_candidate(true))
+	assert_true(launched, "the swing is affordable as before")
+	assert_eq(_held(), [5, 4, 2], "and no pool pays for it")
+
+
+func test_a_ranged_volley_bills_no_pool() -> void:
+	_hold(5, 4, 2)
+	_world.link(_nodes[1], _nodes[2])
+	var plan := _bs.new_plan(BattleSystem.AttackMode.RANGED, _enemy) as RangedAttackPlan
+	plan.set_target(_nodes[2])
+	assert_true(plan.is_valid(), "fixture: the volley is valid: %s" % str(plan.validate()))
+	assert_eq(plan.element_bill().size(), 0, "a volley carries no bill")
+	var before := _enemy.volleys_launched_this_turn
+	await _bs.launch_attack(plan)
+	await get_tree().process_frame
+	assert_eq(_enemy.volleys_launched_this_turn, before + 1, "the volley is affordable as before")
+	assert_eq(_held(), [5, 4, 2], "and no pool pays for it")

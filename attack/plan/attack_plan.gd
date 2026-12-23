@@ -101,6 +101,16 @@ func aspect_overrun() -> int:
 	return 0
 
 
+## What this plan's launch takes from its attacker's element pools, element id
+## to points — refused by [method BattleSystem._can_afford] when
+## [method ElementPool.can_pay] says the pools are short, paid by
+## [method BattleSystem._commit] on every machine. `{}` for a plan that forges
+## no element.
+func element_bill() -> Dictionary[StringName, int]:
+	var none: Dictionary[StringName, int] = {}
+	return none
+
+
 ## Read the base fields back. Subclasses call this from their own
 ## `static from_dict` before filling in their mode-specific slots — see
 ## [AttackPlanCodec] for why the dispatch is not a static on this class.
