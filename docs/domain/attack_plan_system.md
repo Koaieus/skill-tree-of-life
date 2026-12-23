@@ -68,6 +68,9 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     leaves the addons only what is left of the pool. `validate()` refuses a
     reach on an element that takes no shape and a bill the pools cannot pay,
     each naming the element.
+  - **Landing.** `swing_context` hands the reach to `SwingContext`, and
+    `SwingResolve._land_batch` stamps it on every vertex contact, at
+    `HitGatherTunables.swing_shape_share`.
   - **Validity reads the pools, and the launch drains them.** A mirror's
     draw-only resim builds its context in `prepare_replay`, before `_commit`
     pays; built after, it would find the plan invalid and draw no blade.

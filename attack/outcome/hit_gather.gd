@@ -90,7 +90,7 @@ class _Hit:
 	var visited: Dictionary = {}
 	## Its head's incoming parties (ADR 0098), each when present: the blade
 	## copy [method HitInstance.go_off_source] answers, then its stamped
-	## shape, a cast's or a volley's reach ([member HitInstance.cast_shape]).
+	## shape, a cast's, or a volley's or a swing's reach ([member HitInstance.cast_shape]).
 	## Read once at the head's own node ([method _sources_at]); empty after.
 	var sources: Array[GoOffSource] = []
 

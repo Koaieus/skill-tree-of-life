@@ -330,8 +330,9 @@ const ICE_HELD := -1
 ## Never shipped: the walk reads it on the authority, before the record.
 var path_ends: bool = false
 ## The shape this head carries: a spell cast's (ADR 0084 §1), the element and
-## points [SpellResolver] hands each wave-0 seed head, or a volley's reach,
-## which [method RangedAttackPlan.resolve_against] stamps on every arrow. Read
+## points [SpellResolver] hands each wave-0 seed head, a volley's reach,
+## which [method RangedAttackPlan.resolve_against] stamps on every arrow, or a
+## swing's, which [SwingResolve] stamps on every vertex contact. Read
 ## once by [HitGather] at that head's own node ([method HitGather.stage_one]),
 ## as one of the head's incoming parties: listed beside the copy
 ## [method go_off_source] answers when the head has both. Null / 0 on every
@@ -343,7 +344,8 @@ var cast_shape_points: int = 0
 ## The share of what [member cast_shape] adds: a copy made by a go-off the
 ## shape took part in lands at the go-off's share times this ([HitGather]).
 ## [member HitGatherTunables.volley_shape_share] on an arrow of a volley with
-## a reach; 1.0 on a cast's head and on every other hit. Never shipped, as
+## a reach, [member HitGatherTunables.swing_shape_share] on a vertex contact of a
+## swing with one; 1.0 on a cast's head and on every other hit. Never shipped, as
 ## [member cast_shape].
 var cast_shape_share: float = 1.0
 ## The hops a cast's Ice shape cut off its walk ([method LoadBag.hops_removed]),
