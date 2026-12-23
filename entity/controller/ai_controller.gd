@@ -828,7 +828,7 @@ static func _elements_on(plan: AttackPlan) -> ElementFields:
 	if plan is MagicAttackPlan:
 		return (plan as MagicAttackPlan).infusion.fields
 	if plan is RangedAttackPlan:
-		return (plan as RangedAttackPlan).elements
+		return (plan as RangedAttackPlan).effective_elements()
 	if plan is MeleeAttackPlan:
 		return (plan as MeleeAttackPlan).elements
 	return ElementFields.new()

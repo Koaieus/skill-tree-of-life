@@ -1191,7 +1191,7 @@ func test_below_the_spend_tier_a_launch_carries_no_element() -> void:
 	assert_eq(_held(), [4, 2, 3] as Array[int], "and its pools are untouched")
 	for line in _launch_lines():
 		assert_false(line.contains(" reach=") or line.contains(" stacks="),
-				"its decide line is today's: %s" % line)
+				"its decide line names no load: %s" % line)
 
 
 func test_the_spend_tier_is_a_knob_above_the_default_tier() -> void:
@@ -1217,7 +1217,10 @@ func test_two_casts_in_one_turn_each_spend_what_the_pools_hold_then() -> void:
 	_enemy.get_spellbook().learn(_SPARK_SPELL)
 	await _turn_holding(1, 1, 1)
 
-	assert_gte(_loads.size(), 2, "fixture: two casts in the turn: %s" % str(_launches))
+	assert_gte(_loads.size(), 2, "fixture: two launches in the turn: %s" % str(_launches))
+	assert_eq(_launches.slice(0, 2),
+			[BattleSystem.AttackMode.MAGIC, BattleSystem.AttackMode.MAGIC] as Array[BattleSystem.AttackMode],
+			"fixture: both launches are casts")
 	assert_eq(_loads[0], " reach=fire:1 stacks=ice:1", "the first takes Fire, then Ice")
 	assert_eq(_loads[1], " reach=lightning:1", "the second takes what is left")
 	assert_eq(_held(), [0, 0, 0] as Array[int])
