@@ -1016,6 +1016,34 @@ func test_reloads_when_the_quiver_is_empty_then_fires_what_it_minted() -> void:
 			"and the reload's mint went out as a volley the same turn")
 
 
+## An archer out of plain arrows still has the volley it would compose: the
+## candidate filter judges the specials it carries.
+func test_a_quiver_of_specials_alone_still_offers_and_fires_a_volley() -> void:
+	_set_stock(0)
+	var quiver: Quiver = _enemy.stat_board.arrows
+	var poison := _AMMO_ROSTER.by_id(&"poison")
+	quiver.add(&"poison", 3, poison.max_stock)
+	var held := quiver.stock_of(&"poison")
+	var h0 := _nodes[2]
+	var plan := RangedAttackPlan.new()
+	plan.attacker = _enemy
+	plan.target = h0
+	assert_eq(_stock(), 0, "fixture: no plain arrow")
+	assert_gt(held, 0, "fixture: poison in stock")
+	assert_gt(plan.max_n(), 0, "fixture: a leaf in range has shots for it")
+
+	var offered := _ai._gather_ranged_candidates([h0] as Array[SkillNode])
+	assert_eq(offered.size(), 1, "the volley it would compose is a candidate")
+	if offered.is_empty():
+		return
+	assert_eq(offered[0].ammo.map(func(e: Dictionary) -> StringName: return e.type), [&"poison"])
+
+	var volleys := _enemy.volleys_at(h0)
+	assert_true(await _ai._execute_candidate(offered[0]), "and it launches")
+	assert_eq(quiver.stock_of(&"poison"), held - int(offered[0].ammo[0].count), "spending the poison")
+	assert_eq(_enemy.volleys_at(h0), volleys + 1)
+
+
 func test_fires_before_reloading_when_a_kill_is_on_the_table() -> void:
 	# Stock below the leaves' shot budget and a killable target: the volley
 	# goes first; the reload comes after.
