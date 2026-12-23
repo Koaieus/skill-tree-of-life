@@ -245,6 +245,7 @@ func test_a_reset_and_a_cleared_pivot_drop_the_reach_and_the_wheel() -> void:
 			func() -> void: _ctl.armed_stack.pop(_ctl.armed_stack.find(BladeMode))]:
 		_blade()
 		_pick(&"fire")
+		assert_eq(_reach(), [&"fire", 1], "fixture: the pick wrote a reach")
 		_press()
 		assert_true(_wheel().visible, "fixture: the wheel is open")
 		clear.call()
@@ -275,6 +276,7 @@ func test_off_turn_the_reach_stays_shown_but_takes_no_edit() -> void:
 	_blade()
 	_pick(&"fire")
 	_press()
+	assert_true(_wheel().visible, "fixture: the wheel is open")
 	# Handed over rather than ended: with one entity, end_turn() ticks back to it.
 	var tm := _bs.turn_manager
 	tm.adopt_turn(null, tm.turns_taken)
@@ -376,8 +378,9 @@ func test_an_unpayable_reach_says_why_the_blade_is_gone() -> void:
 
 func test_a_plan_with_no_blade_yet_gives_no_reason() -> void:
 	_fund(&"fire", 0)
-	_plan().set_pivot(_pivot)
-	_plan().set_reach(&"fire", 1)
+	assert_true(_plan().set_pivot(_pivot), "fixture: the pivot is taken")
+	assert_true(_plan().set_reach(&"fire", 1), "fixture: the reach is taken")
+	assert_false(_plan().is_valid(), "fixture: the plan has errors to keep quiet about")
 	assert_eq(_reason(), "", "the hint already says what to pick")
 
 
