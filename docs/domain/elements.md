@@ -680,8 +680,10 @@ concentrate (#1813), not this section's.
   shape. `_go_off` is the one path (ADR 0098): if the node's band of that
   element goes off, the shape widens it into one combined go-off with one
   centre copy, the node pays its solo cost, and every reached node takes the
-  effect. Otherwise the same call runs with an unprimed node: no cost, no
-  effect, no own damage, no centre copy (ADR 0086 §4). A Frozen node's mute
+  effect. Otherwise the same call runs with an unprimed node: no own damage
+  and no centre copy (ADR 0086 §4), and no cost and no effect unless a primed
+  copy of that element is listed, which pays its own solo bill and lands the
+  effect. A Frozen node's mute
   reads the node as unprimed, so there the shape runs alone. Its mark names
   the band's identity (Fire → Burning, Lightning → Shocked; tentative), so
   `BlastVFX.look_for` plays it in the element's look at the shaped size (a

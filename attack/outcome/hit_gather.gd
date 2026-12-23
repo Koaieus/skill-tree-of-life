@@ -812,6 +812,8 @@ func _go_off(h: _Hit, node: SkillNode, e: Element, read: TerrainRead, sources: A
 	var own: ElementBand = read.band(e) if read != null else null
 	if own != null and own.go_off == null:
 		own = null
+	if own == null and sources.is_empty():
+		return
 	var parties: Array[GoOffSource] = []
 	var theirs: ElementBand = null
 	var shaped := false
