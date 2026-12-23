@@ -1,11 +1,8 @@
 extends GutTest
 ## The concept→stat edge is read off StatDef.role (ADR 0054), never spelled.
 
-const _STATUSES := preload("res://effects/status_roster.tres")
-
-
 func test_status_ids_derive_from_the_facets() -> void:
-	for d in _STATUSES.statuses:
+	for d in StatusRoster.shared().statuses:
 		if d.identity == null:
 			continue
 		var res := StatRegistry.facet_def(d.identity.id, StatDef.Role.RESISTANCE)
