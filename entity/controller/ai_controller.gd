@@ -83,10 +83,17 @@ var last_magic_promoted_count: int = 0
 ## + enemy-weak-point and self-shape risk; WARLORD + kill-XP ("hunts the rich
 ## kill"). The same int also drives the melee handle ladder
 ## ([method AiBladeRollout._propose_blade_selections]). Names are placeholders.
+## One habit sits outside the scorer: from [member element_spend_tier] up every
+## launch carries the element load its pools afford ([AiElementLoad]).
 enum Tier { BRAWLER, FIGHTER, TACTICIAN, WARLORD }
 const DEFAULT_TIER := Tier.TACTICIAN
 ## The controller's single behavior-shaping knob — see [enum Tier].
 @export var ai_tier: Tier = DEFAULT_TIER
+## The lowest [member ai_tier] that spends its element pools: from this rung up
+## the attack the AI chose is launched with the largest reach and then the
+## stacks its pools afford ([method _element_load]), unscored. Tentative, easy
+## to change; it gates behaviour and draws nothing.
+@export var element_spend_tier: Tier = Tier.FIGHTER
 ## Seeded off [code]GameSession.config.seed[/code] (owner 2026-09-10:
 ## "AI only runs by authority so option 1 should be fine even for
 ## multiplayer") mixed with a per-ENTITY discriminator — every AI on the
@@ -760,11 +767,80 @@ func _arm_magic_plan(plan: MagicAttackPlan, candidate: AiCombatScorer.ScoredCand
 	_apply_infusion(plan, candidate.infusion)
 
 
+## The element load [param plan] is launched with: what the attacker's pools
+## afford on it as they stand ([method AiElementLoad.pick]). Read once per
+## launch, after the candidate's own fields are on the plan; the caller drops
+## it again if the plan stops validating under it.
+func _element_load(plan: AttackPlan) -> ElementFields:
+	return AiElementLoad.pick(entity, plan)
+
+
+## From [member element_spend_tier] up, put [method _element_load] on
+## [param plan] and return its decide-line suffix,
+## ` reach=<element>:<points> stacks=<element>:<points>`, each part only when
+## the plan took it; `""` below the tier or with nothing loaded. The launch
+## pays the bill ([method BattleSystem._commit]), not the AI.
+func _load_elements(plan: AttackPlan) -> String:
+	if ai_tier < element_spend_tier:
+		return ""
+	var load := _element_load(plan)
+	if load == null or load.bill().is_empty():
+		return ""
+	_put_elements(plan, load)
+	var on_plan := _elements_on(plan)
+	var suffix := ""
+	if on_plan.shape_points > 0:
+		suffix += " reach=%s:%d" % [on_plan.shape_element, on_plan.shape_points]
+	if on_plan.ride_points > 0:
+		suffix += " stacks=%s:%d" % [on_plan.ride_element, on_plan.ride_points]
+	return suffix
+
+
+## Write [param load] on [param plan] through the plan's own doors: a cast's
+## shape and ride, a volley's reach and stacks, a swing's reach (a swing takes
+## no stacks). An unset field clears its door, so empty fields take the whole
+## load off again.
+static func _put_elements(plan: AttackPlan, load: ElementFields) -> void:
+	if plan is MagicAttackPlan:
+		var cast := plan as MagicAttackPlan
+		cast.set_shape(load.shape_element, load.shape_points)
+		cast.set_ride(load.ride_element, load.ride_points)
+	elif plan is RangedAttackPlan:
+		var volley := plan as RangedAttackPlan
+		if load.shape_points > 0:
+			volley.set_reach(load.shape_element, load.shape_points)
+		else:
+			volley.clear_reach()
+		if load.ride_points > 0:
+			volley.set_stacks(load.ride_element, load.ride_points)
+		else:
+			volley.clear_stacks()
+	elif plan is MeleeAttackPlan:
+		var swing := plan as MeleeAttackPlan
+		if load.shape_points > 0:
+			swing.set_reach(load.shape_element, load.shape_points)
+		else:
+			swing.clear_reach()
+
+
+## The element fields [param plan] carries, read and never assigned.
+static func _elements_on(plan: AttackPlan) -> ElementFields:
+	if plan is MagicAttackPlan:
+		return (plan as MagicAttackPlan).infusion.fields
+	if plan is RangedAttackPlan:
+		return (plan as RangedAttackPlan).elements
+	if plan is MeleeAttackPlan:
+		return (plan as MeleeAttackPlan).elements
+	return ElementFields.new()
+
+
 ## Builds its OWN plan with [method BattleSystem.new_plan] and copies the scored
 ## candidate's target/source/spell onto it, rather than committing the throwaway
 ## plan [method _gather_ranged_candidates] / [method _gather_magic_candidates]
 ## scored against — and never through a seat's [ArmedStack], which holds the
 ## seated human's plan-in-progress: the AI neither arms, cancels nor reads it.
+## A load that went on ([method _load_elements]) is appended to
+## [param candidate]'s trace, the decide line.
 func _execute_candidate(candidate: AiCombatScorer.ScoredCandidate) -> bool:
 	var bs := battle_system
 	if bs == null or candidate == null:
@@ -798,10 +874,19 @@ func _execute_candidate(candidate: AiCombatScorer.ScoredCandidate) -> bool:
 				plan.toggle_temp_upgrade(node, clamp)
 		_:
 			return false
-	if not attack.is_valid():
+	# The load goes on the attack as it was chosen and never costs the AI that
+	# attack: a loaded plan that does not validate is launched without it.
+	var loaded := _load_elements(attack)
+	var valid := attack.is_valid()
+	if not valid and not loaded.is_empty():
+		_put_elements(attack, ElementFields.new())
+		loaded = ""
+		valid = attack.is_valid()
+	if not valid:
 		# Never launched, so its temp-upgrade addons would otherwise outlive it.
 		attack.reset()
 		return false
+	candidate.trace += loaded
 	# A plain call, and deliberately so: `launch_attack` IS the
 	# routing — it builds the [LaunchAttackCommand], submits it, and awaits that
 	# command's own `command_applied`. Building a command here instead would be
