@@ -128,10 +128,13 @@ func test_the_infusion_sockets_rebind_to_the_plan_armed_after_a_cast() -> void:
 	_panel._battle.instant_mutation = false
 	_panel.load_spell(_SPARK)
 	_panel._on_target_clicked(_node("d_hub"))
-	await _panel._cast()
 	var sockets: InfusionSockets = _panel.infusion_sockets
 	var stack: ArmedStack = _panel._systems.armed_stack
+	var cast_plan := stack.attack_plan()
+	assert_not_null(cast_plan, "fixture: a plan is armed before the cast")
+	await _panel._cast()
 	await wait_until(func() -> bool: return stack.attack_plan() != null and sockets.visible, 2.0)
+	assert_ne(stack.attack_plan(), cast_plan, "the cast launched: a refused one leaves its plan armed")
 	assert_true(sockets.visible, "the sockets vanish after a cast")
 	assert_eq(sockets._plan, stack.attack_plan(), "bound to the plan the stack now holds")
 
@@ -305,6 +308,7 @@ func test_the_infusion_survives_a_cast() -> void:
 	await _panel._cast()
 	assert_false(_panel.status_label.text.contains("refused"), "got: %s" % _panel.status_label.text)
 	var again: MagicAttackPlan = _panel._arm_plan()
+	assert_ne(again, plan, "the cast launched: a refused one leaves its plan armed")
 	assert_eq(again.infusion.points.get(&"poison", 0), 4)
 
 
