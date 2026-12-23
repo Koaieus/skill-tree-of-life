@@ -24,3 +24,15 @@ func test_the_status_roster_is_held() -> void:
 
 func test_the_terrain_rules_are_held() -> void:
 	_assert_held(TerrainRules.shared, TerrainRules.PATH)
+
+
+func test_the_aspect_roster_is_held() -> void:
+	_assert_held(AspectRoster.shared, AspectRoster.PATH)
+
+
+func test_the_identity_roster_is_held() -> void:
+	_assert_held(IdentityRoster.shared, IdentityRoster.PATH)
+
+
+func test_the_badge_frames_are_held() -> void:
+	_assert_held(BadgeFrames.shared, BadgeFrames.PATH)
