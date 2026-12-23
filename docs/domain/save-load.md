@@ -20,6 +20,19 @@ What is deliberately *not* saved: an AI's mid-turn controller state (it holds
 nothing beyond diagnostics counters; it re-decides from the saved world), and
 anything presentation-side.
 
+## Until a release, a bump is mechanical
+
+Owner, 2026-12-22: *"saves and format bumping: this comes up often in
+sessions, but is a non-issue at this stage. nobody has ever saved a game nor
+tried resuming outside of tests. we should forget about all that until a real
+/ serious release is to be done (or some explicit save bump is needed)"*.
+
+So a change to a snapshot row bumps `FORMAT_VERSION` and re-pins the hash,
+as the rule above says, and nothing more is owed: no migration, no care for
+an older save beyond what § The format already does by itself, and no
+design fork, risk or acceptance line about saves in a design pass or an
+issue. The mechanics stay because the same rows carry multiplayer sync.
+
 ## The format
 
 `network/save_file.gd`'s docblock is the contract: `"STLS"` | u32
