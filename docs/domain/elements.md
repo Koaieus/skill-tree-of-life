@@ -84,6 +84,19 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
 - A ranged volley bills its reach and stacks, once at the launch
   (`RangedAttackPlan.element_bill()`); a volley with no element and a
   scout shot bill `{}`.
+- **The volley's sockets.** The element sockets are not the cast's alone: the
+  ranged tray holds two instances of the same socket scene and one wheel
+  (`ranged_body.tscn`: `%ReachSocket`, `%StacksSocket`, `%ElementWheel`),
+  driven by the same `InfusionSockets.Chooser` through
+  `InfusionChoices.field_of`. The offer, the step and the refusal above are
+  the picker's and hold for both: the reach offers what
+  `RangedAttackPlan.can_reach_with` allows (Fire and Lightning), the stacks
+  all three, and each reads its points over what the other setting leaves of
+  its pool. The volley's wish is `VolleyPreference.fields`, one pair a seat
+  and not one a spell, kept by the cast's rule (`ArmedStack.write_wish`: only
+  the field an edit moved) and trimmed by the cast's trim
+  (`ArmedStack.clamp_fields`). The tray writes the trimmed pair to the armed
+  plan on every refresh, target or not, and holds it while a volley flies.
 - A melee swing bills its reach's points and the element cost of every
   temporary addon it carries, summed per element, once at the launch whatever
   it touches (`MeleeAttackPlan.element_bill()`). What the pool holds less the

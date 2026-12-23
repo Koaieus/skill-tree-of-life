@@ -411,6 +411,20 @@ func test_only_a_shape_that_goes_off_along_edges_climbs_by_level() -> void:
 		assert_false(ArmedStack.climbs_by_level(id), "'%s' steps a point at a time" % id)
 
 
+## The one rule a cast's wish and a volley's remembered settings are kept by.
+func test_an_edit_folds_only_the_field_that_moved_into_a_wish() -> void:
+	var wish := {"shape": {"id": "fire", "points": 4}, "ride": {"id": "ice", "points": 3}}
+	var trimmed := {"shape": {"id": "fire", "points": 2}, "ride": {"id": "ice", "points": 1}}
+	var stepped := {"shape": {"id": "fire", "points": 3}, "ride": {"id": "ice", "points": 1}}
+	ArmedStack.write_wish(wish, trimmed, stepped)
+	assert_eq(wish, {"shape": {"id": "fire", "points": 3}, "ride": {"id": "ice", "points": 3}},
+			"the shape moved: it alone is written, the ride's larger wish stands")
+	ArmedStack.write_wish(wish, stepped, stepped)
+	assert_eq(wish.size(), 2, "an edit that changed nothing writes nothing")
+	ArmedStack.write_wish(wish, stepped, {"shape": {"id": "fire", "points": 3}})
+	assert_eq(wish, {"shape": {"id": "fire", "points": 3}}, "an emptied field is forgotten")
+
+
 func test_a_volleys_wanted_settings_trim_as_a_casts_do() -> void:
 	var caster := _caster(0, 0, 5)
 	var wanted := ElementFields.new()

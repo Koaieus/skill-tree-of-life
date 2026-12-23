@@ -165,6 +165,39 @@ is `AmmoType.stock_cap` of that type's reload mint (`_bank_cap_of`). A type with
 For now that gate stands in for "is an element bin". The cap number lives on the
 `AmmoType`, so never restate it here.
 
+**The reach and stacks sockets** stand right of the cards (`RosterRow/Load`), each
+under a caption: `%ReachSocket` (the crystal, as the cast's shape socket) and
+`%StacksSocket`. They are the cast's `infusion_socket.tscn` and its wheel
+(`%ElementWheel`), authored in `ranged_body.tscn` and driven by one
+`InfusionSockets.Chooser`; the body builds none in code. A socket owns no state:
+it shows `InfusionChoices.field_of(plan, index)` and a pick writes through the
+plan's verbs.
+
+- **The memory.** `VolleyPreference.fields` is what the player picked. Only a taken
+  pick or a right-click clear writes it, and only for the socket that moved
+  (`_edit_elements`, `ArmedStack.write_wish`). A refused pick writes nothing.
+- **The carry.** Every `_refresh` writes `ArmedStack.clamp_fields(attacker, wish)`
+  to the armed plan, with or without a target (`_carry_elements`), by the law the
+  ammo follows: the body reads the preference and the clamp lives in the plan. The
+  stacks give way first, a Lightning reach falls to the level it can pay, and the
+  settings come back whole once the pool can pay them.
+- **The held refresh.** A pick steps from the plan and the plan announces it at
+  once, so `_edit_elements` holds `_refreshing` across the write. Without that the
+  announcement re-carries the preference as it stood and undoes the pick.
+- **A scout shot** disables both sockets (`InfusionSocket.disabled`): they read
+  empty, an open chooser closes, and the plan and the preference keep what they
+  hold.
+- **A volley in flight** has paid its bill. While `BattleSystem.is_launching` the
+  body carries nothing, repaints no socket and leaves `%Hint` as it stood, as the
+  bar holds its slices.
+
+**The info row.** `%Hint` prompts for a target and, once one is aimed, says why
+the volley cannot launch: the plan's first `validate()` error, else `Not enough
+AP` when `PlayerInputController.can_afford` refuses. A reason hides the "room for
+k more" line. `%LeavesLabel` takes the row's free width and clips, with the whole
+line in its tooltip, so the leaf count moves no minimum width
+(`test_many_leaves_stay_inside_the_tray_budget`).
+
 ## HeroSigilCard (`ui/hud/hero_sigil_card/`)
 
 Left column, top card: class emblem (spinning ring + glyph), level badge, entity

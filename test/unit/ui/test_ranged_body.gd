@@ -265,11 +265,9 @@ func _set_local(node: SkillNode, id: StringName, value: float, priority := 0) ->
 	node.add_local_modifier(m)
 
 
-## #1036: at a sensed-only target only scouts fly, so the composer reads every
-## other bin as empty — the default composition is all the scouts in stock and
-## validates, rather than opening on the mix error.
-func test_a_sensed_target_composes_scouts_only() -> void:
-	_attacker.stat_board.arrows.add(&"scout", 2)
+## A viewer fog in which `_target` is sensed and not seen: the plan that reads
+## it aims a scout shot.
+func _sensed_vision() -> VisionSystem:
 	_graph.add_edge(_near, _target)
 	for n in [_mid, _near, _mid_leaf, _far]:
 		_set_local(n, &"vision_range", 10.0)
@@ -282,6 +280,15 @@ func test_a_sensed_target_composes_scouts_only() -> void:
 	await get_tree().process_frame
 	vision._recompute()
 	assert_true(vision.is_sensed(_target) and not vision.is_visible(_target), "fixture: target is sensed-only")
+	return vision
+
+
+## #1036: at a sensed-only target only scouts fly, so the composer reads every
+## other bin as empty — the default composition is all the scouts in stock and
+## validates, rather than opening on the mix error.
+func test_a_sensed_target_composes_scouts_only() -> void:
+	_attacker.stat_board.arrows.add(&"scout", 2)
+	var vision: VisionSystem = await _sensed_vision()
 	_body.set_special(_POISON, 1)
 	assert_false(_body.fill(), "fixture: lowering poison past the base bin turns fill off")
 	assert_true(_counts().has(_POISON) and _counts().has(_ARROW), "control: without the viewer fog poison and base fire")
@@ -514,6 +521,49 @@ func test_the_prompt_comes_back_once_no_target_is_aimed() -> void:
 	_plan.reset()
 	assert_true(_hint().visible, "the prompt shows with no target")
 	assert_eq(_hint().text, prompt, "and reads as authored")
+
+
+## Every refusal takes the line, not the spent target's alone.
+func test_an_empty_quiver_says_why() -> void:
+	_attacker.stat_board.arrows.take(_ARROW, 9)
+	_attacker.stat_board.arrows.take(_POISON, 2)
+	var errors := _plan.validate()
+	assert_has(errors, RangedAttackPlan.ERR_NO_AMMO, "sanity: the plan refuses")
+	assert_true(_hint().visible, "the refusal shows")
+	assert_eq(_hint().text, errors[0], "in the plan's own words, its first")
+	assert_false(_capacity_hint().visible, "and takes the room line's place")
+	assert_false(_launch_button().enabled, "nothing launches")
+
+
+## The launch gate's own refusal: the plan has no objection, the seat no AP.
+func test_a_volley_the_seat_cannot_afford_says_why() -> void:
+	_attacker.stat_board.arrows.add(&"scout", 2)
+	var vision: VisionSystem = await _sensed_vision()
+	_plan.viewer_vision = vision
+	_plan.reset()
+	_plan.set_target(_target)
+	assert_eq(_plan.validate(), [] as Array[String], "fixture: the plan itself has no objection")
+	assert_gt(_plan.ap_cost(), 0, "fixture: this volley costs AP")
+	assert_false(_hint().visible, "affordable: no reason")
+	var ap: PoolStat = _attacker.stat_board.action_points
+	ap.deplete(ap.current)
+	_plan.state_changed.emit()
+	assert_false(_ctl.can_afford(_plan), "fixture: the seat cannot pay")
+	assert_true(_hint().visible, "the reason shows")
+	assert_eq(_hint().text, "Not enough AP")
+	assert_false(_launch_button().enabled, "nothing launches")
+
+
+## The commit counts a volley against its target before the arrows land: the
+## line holds while it flies and speaks once control is back.
+func test_the_line_holds_while_a_volley_flies() -> void:
+	_battle.is_launching = true
+	_spend_target()
+	assert_false(_hint().visible, "mid-flight the line is as it stood")
+	_battle.is_launching = false
+	_plan.state_changed.emit()
+	assert_true(_hint().visible, "control back: the reason shows")
+	assert_eq(_hint().text, String(RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT))
 
 
 ## The reason is the info row's longest line; it must fit the tray slot too.
