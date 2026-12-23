@@ -490,6 +490,7 @@ func test_7_an_arrow_head_lands_its_reach_at_its_share() -> void:
 		return
 	var at_full: DamageInstance = _on(full, whole[1])[0]
 	var at_half: DamageInstance = _on(cut, half[1])[0]
+	assert_gt(at_full.amount, 0.0, "fixture: a full-share copy hurts")
 	assert_almost_eq(at_half.amount, at_full.amount * 0.5, 0.001, "its copies land at half a cast's")
 
 
