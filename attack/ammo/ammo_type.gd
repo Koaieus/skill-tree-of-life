@@ -55,26 +55,13 @@ func per_reload_stat_id() -> StringName:
 ## A special's own bank cap: its bin holds at most this many, outside the
 ## quiver's shared capacity (owner, 2026-10-01: "Banks, capped at 999 per
 ## type"; ADR 0041). The base arrow ignores it — its cap is the `arrows` pool's
-## max. Owner tunes.
+## max. [method Entity.reload] and the AI's reload check hand it to
+## [method Quiver.add] / [method Quiver.room_for]. Owner tunes.
 @export_range(1, 9999) var max_stock: int = Quiver.DEFAULT_MAX_STOCK
-## A bin banks this many reloads' mint: the cap is `stock_cap_reloads × mint`
-## ([method stock_cap]). 0 keeps the flat [member max_stock]. An element arrow
-## sets it so a high count never banks a thousand arrows (tentative knob).
-@export_range(0, 20) var stock_cap_reloads: int = 0
 ## What this type's arrow looks like in flight — a [StatusArrow]-family scene
 ## (`ui/vfx/projectile/visual/`). Null → the volley coordinator's default
 ## [member ArrowVolleyCoordinator.visual_scene], today's plain [LightArrow].
 @export var visual_scene: PackedScene = null
-
-
-## This type's bin cap given its per-reload [param mint]: `stock_cap_reloads ×
-## mint` when that product is positive, else the flat [member max_stock] — a
-## zero `stock_cap_reloads` (or a zero [param mint]) still banks up to the flat
-## cap. Every [method Quiver.add] / [method Quiver.room_for] caller passes
-## this, never [member max_stock].
-func stock_cap(mint: int) -> int:
-	var scaled := stock_cap_reloads * mint
-	return scaled if scaled > 0 else max_stock
 
 
 ## The first non-null [method OnHitEffect.status_def] in [member on_hit_effects]

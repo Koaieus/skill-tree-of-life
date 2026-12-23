@@ -5,9 +5,8 @@ extends PoolStat
 ## The entity's ammo — the `arrows` stat on [EntityStatBoard]. One [PoolStat]
 ## (current = PLAIN stock, max = quiver capacity, from the modifier pipeline
 ## like any pool) plus per-[AmmoType] bins: the plain bin IS `current`, and
-## each special bin sits beside it, capped by its own type's per-bin cap —
-## flat `max_stock`, or `stock_cap_reloads × mint` when that product is
-## positive — rather than by capacity (ADR 0041). The identity
+## each special bin sits beside it, capped by its own type's
+## `max_stock` rather than by capacity (ADR 0041). The identity
 ## `current == bins[BASE_ID]` holds after every transfer below.
 ##
 ## The class IS the stat: there is no separate Quiver resource on [Entity].
@@ -32,8 +31,7 @@ signal bin_changed(type_id: StringName)
 ## `attack/` and may not name the roster.
 const BASE_ID: StringName = &"arrow"
 ## A special's cap when the caller passes none — the default of
-## `AmmoType.max_stock`, and so the flat cap of a type that sets no
-## `stock_cap_reloads`.
+## `AmmoType.max_stock`.
 const DEFAULT_MAX_STOCK := 999
 
 ## `{AmmoType.id: count}`, positive counts only. Exported so a shadow world's
