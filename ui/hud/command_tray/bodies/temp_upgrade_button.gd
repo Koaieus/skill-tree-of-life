@@ -155,7 +155,7 @@ func _ready() -> void:
 	_restyle()
 
 
-## The price strip's badges, in strip order (blade first, then each aspect) —
+## The price strip's badges, in strip order (blade first, then the rest) —
 ## what the card's face says it costs.
 func price_badges() -> Array[PriceBadge]:
 	var out: Array[PriceBadge] = []
@@ -166,8 +166,8 @@ func price_badges() -> Array[PriceBadge]:
 
 
 ## One badge per [member costs] entry: `blade_size` first, then every other
-## currency in dictionary order. An aspect stat resolves to its [Aspect]'s
-## identity glyph and hue; an id the roster does not know gets a bare count.
+## currency in dictionary order, wearing its [method _identity_of] glyph and hue;
+## an id no roster knows gets a bare count.
 ## Old badges are freed synchronously so a reader never sees a stale strip.
 func _rebuild_price_strip() -> void:
 	for child in _price_strip.get_children():
@@ -177,14 +177,22 @@ func _rebuild_price_strip() -> void:
 	if blades > 0:
 		var def := StatRegistry.get_def(&"blade_size")
 		_add_badge(blade_icon, def.tint_color if def != null else Color.WHITE, blades)
-	var roster := AspectRoster.shared()
 	for id in costs:
 		if id == &"blade_size":
 			continue
-		var aspect := roster.for_stat(id) if roster != null else null
-		var identity: Identity = aspect.identity if aspect != null else null
+		var identity := _identity_of(id)
 		_add_badge(identity.icon if identity != null else null,
 			identity.tint if identity != null else Color.WHITE, costs[id])
+
+
+## Who currency [param id] belongs to: the [Element] whose pool pays it, else the
+## [Aspect] whose stat caps it, else null.
+static func _identity_of(id: StringName) -> Identity:
+	var element := ElementRoster.shared().for_stat(id)
+	if element != null:
+		return element.identity
+	var aspect := AspectRoster.shared().for_stat(id)
+	return aspect.identity if aspect != null else null
 
 
 func _add_badge(glyph: Texture2D, hue: Color, amount: int) -> void:
@@ -260,14 +268,21 @@ func _restyle() -> void:
 	]
 
 
-## "2 blade nodes · 1 poison aspect" — blade_size first, then every other
-## currency by its stat id, spaced.
+## "2 blade nodes · 1 poison aspect · 1 Fire pool point" — blade_size first, then
+## every other currency: an element by its name, in points of its pool; the rest
+## by stat id, spaced.
 func _cost_text() -> String:
 	var parts: PackedStringArray = []
 	var blades: int = costs.get(&"blade_size", 0)
 	if blades > 0:
 		parts.append("%d blade node%s" % [blades, "" if blades == 1 else "s"])
 	for id in costs:
-		if id != &"blade_size":
+		if id == &"blade_size":
+			continue
+		var element := ElementRoster.shared().for_stat(id)
+		if element != null and element.identity != null:
+			parts.append("%d %s pool point%s" % [costs[id], element.identity.noun,
+					"" if costs[id] == 1 else "s"])
+		else:
 			parts.append("%d %s" % [costs[id], String(id).replace("_", " ")])
 	return " · ".join(parts)

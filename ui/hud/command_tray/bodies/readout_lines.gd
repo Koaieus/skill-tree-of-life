@@ -1,7 +1,7 @@
 class_name ReadoutLines
 extends RefCounted
 
-## The crucible readout's lines — one per aspect a cast lands, phrased as a
+## The tray readouts' lines. A cast's ([method lines]) are one per aspect it lands, phrased as a
 ## behaviour change: `+ applies 95 poison stacks per hit (15 innate + 80
 ## infused)`. Socketed aspects first, in socket order (the insertion order of
 ## [member Infusion.points]), then the spell's innate-only aspects in authored
@@ -9,24 +9,31 @@ extends RefCounted
 ## the points, [method Infusion.load_of] the load, [method
 ## StatusDef.stacks_per_hit] the per-hit fold and [InfusionExchange] the
 ## exchange text — nothing here derives a second number.
+##
+## Any plan's pool lines ([method pool_lines]) are one per element its bill
+## draws on: the points held back and what the pool keeps.
 
 
 ## What a line reads: an aspect, the cast's ride (an element's load, named by
 ## the terrain it plants), or its shape (the element, its points and the reach
-## they buy: [method shape_reach]).
-enum Kind { ASPECT, RIDE, SHAPE }
+## they buy: [method shape_reach]), or an element pool the plan draws on
+## ([method pool_lines]).
+enum Kind { ASPECT, RIDE, SHAPE, POOL }
 
 
-## One aspect, the ride or the shape in play.
+## One aspect, the ride, the shape or a drawn pool in play.
 class ReadoutLine extends RefCounted:
 	var kind: Kind = Kind.ASPECT
-	## The concept id (`&"poison"`); the element's for a ride or shape line.
+	## The concept id (`&"poison"`); the element's for a ride, shape or pool line.
 	var aspect_id: StringName = &""
 	## Index of the socket holding this aspect, −1 for an innate-only aspect.
 	var socket: int = -1
 	## Points the cast spends on this aspect, or on the forged ride or shape
-	## (0 when innate-only).
+	## (0 when innate-only); a POOL line's are the points held back.
 	var points: int = 0
+	## What a POOL line's pool keeps past [member points]; negative when the
+	## pool is short by that much. 0 else.
+	var pool_left: int = 0
 	## The spell's innate load of the concept, summed over its listed rows.
 	var innate: int = 0
 	## The load the spent points add: [method Infusion.gained].
@@ -61,6 +68,10 @@ class ReadoutLine extends RefCounted:
 	## The behaviour-change line, as [BadgeText] (`{poison:4}` is the hoverable
 	## concept token).
 	func text() -> String:
+		if kind == Kind.POOL:
+			return "{%s}: %d %s held back, %s" % [aspect_id, points,
+					"point" if points == 1 else "points",
+					"%d left in the pool" % pool_left if pool_left >= 0 else "%d short" % -pool_left]
 		if kind == Kind.SHAPE:
 			if not shape_refused.is_empty():
 				return "+ {%s} shape refused (%d points): %s" % [aspect_id, points, shape_refused]
@@ -80,9 +91,10 @@ class ReadoutLine extends RefCounted:
 				" + ".join(parts)]
 
 	## The socket's or forged ride's exchange line ([method
-	## InfusionExchange.line]); "" innate-only and for a shape (no shape row).
+	## InfusionExchange.line]); "" innate-only, for a shape (no shape row) and for
+	## a pool.
 	func exchange(spell: SpellDef) -> String:
-		if kind == Kind.SHAPE:
+		if kind == Kind.SHAPE or kind == Kind.POOL:
 			return ""
 		if kind == Kind.RIDE:
 			return InfusionExchange.line(spell, aspect_id, points) if points > 0 else ""
@@ -91,8 +103,10 @@ class ReadoutLine extends RefCounted:
 		return InfusionExchange.line(spell, aspect_id, points)
 
 	## The listed [AspectIntake] of [param spell] for this concept, or null;
-	## an Ice shape line's is the concentrate row.
+	## an Ice shape line's is the concentrate row. Null for a pool line.
 	func intake_of(spell: SpellDef) -> AspectIntake:
+		if kind == Kind.POOL:
+			return null
 		if kind == Kind.SHAPE and aspect_id == Infusion.ICE:
 			return Infusion.intake_of(spell, aspect_id, Infusion.RowKind.CONCENTRATE)
 		return Infusion.intake_of(spell, aspect_id)
@@ -119,6 +133,25 @@ static func preview(plan: MagicAttackPlan, socket: int, aspect_id: StringName) -
 		return for_infusion(null, null, null)
 	var points := plan.socket_points(plan.socket_order_with(socket, aspect_id))
 	return for_infusion(plan.spell, _board_of(plan), plan.infusion.rebuilt(plan.spell, points))
+
+
+## One line per element [param plan]'s launch would take points from
+## ([method AttackPlan.element_bill]), in bill order: held back, and
+## [method ElementPool.held] less that. Read it before the launch pays — after,
+## the bill is out of the pool already.
+static func pool_lines(plan: AttackPlan) -> Array[ReadoutLine]:
+	var out: Array[ReadoutLine] = []
+	if plan == null or plan.attacker == null:
+		return out
+	var bill := plan.element_bill()
+	for element in bill:
+		var line := ReadoutLine.new()
+		line.kind = Kind.POOL
+		line.aspect_id = element
+		line.points = bill[element]
+		line.pool_left = ElementPool.held(plan.attacker, element) - bill[element]
+		out.append(line)
+	return out
 
 
 ## The lines [param infusion] lands for [param spell] on [param board]'s fold.
