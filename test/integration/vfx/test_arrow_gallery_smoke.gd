@@ -6,7 +6,7 @@ extends GutTest
 ## every verdict preset, each preset producing the verdict it exists to show.
 ##
 ## Instant mutation: the beat clock is the game's, not what this asserts, and
-## 16 types x 5 presets on the reveal clock would blow the 15 s integration-tier budget.
+## 13 types x 5 presets on the reveal clock would blow the 15 s integration-tier budget.
 
 const _PANEL_PATH := "res://addons/arrow_gallery/arrow_gallery_panel.tscn"
 const _ROSTER_PATH := "res://attack/ammo/ammo_type_roster.tres"
@@ -97,17 +97,17 @@ func test_the_tooltip_mount_follows_the_rebuilt_graph() -> void:
 	assert_eq(mount.fan.get_viewport(), _panel._graph.get_viewport(), "inside the world viewport")
 
 
-## An element arrow's real bin cap (`stock_cap_reloads x mint`, 2 on a fresh
-## board) never clamps the sandbox volley.
-func test_the_volley_count_beats_an_element_bin_cap() -> void:
+## A special's own bin cap never clamps the sandbox volley.
+func test_the_volley_count_beats_a_bin_cap() -> void:
 	if _panel == null:
 		return
-	var fire := _type_index(&"fire")
-	assert_gt(fire, -1, "the roster carries fire")
-	var outcome: AttackOutcome = await _panel.fire(fire, _panel.Preset.NORMAL, 10)
+	var curse := _type_index(&"curse")
+	assert_gt(curse, -1, "the roster carries curse")
+	assert_lt(_panel.type_at(curse).max_stock, 10, "fixture: the volley is past the bin's cap")
+	var outcome: AttackOutcome = await _panel.fire(curse, _panel.Preset.NORMAL, 10)
 	assert_not_null(outcome, "fired")
 	if outcome != null:
-		assert_eq(_panel.arrows_of(outcome).size(), 10, "all ten fire arrows fly")
+		assert_eq(_panel.arrows_of(outcome).size(), 10, "all ten curse arrows fly")
 
 
 ## Fire keeps the board: a second type lands on the same target, carrying the
@@ -116,8 +116,8 @@ func test_fire_keeps_the_board_until_reset() -> void:
 	if _panel == null:
 		return
 	var graph: Graph = _panel._graph
-	var first: AttackOutcome = await _panel.fire(_type_index(&"fire"), _panel.Preset.NORMAL, 3)
-	var second: AttackOutcome = await _panel.fire(_type_index(&"ice"), _panel.Preset.NORMAL, 3)
+	var first: AttackOutcome = await _panel.fire(_type_index(&"poison"), _panel.Preset.NORMAL, 3)
+	var second: AttackOutcome = await _panel.fire(_type_index(&"sunder"), _panel.Preset.NORMAL, 3)
 	assert_not_null(first, "first volley fired")
 	assert_not_null(second, "second volley fired on the re-armed board")
 	assert_eq(_panel._graph, graph, "Fire never rebuilt the board")
@@ -125,7 +125,7 @@ func test_fire_keeps_the_board_until_reset() -> void:
 	assert_ne(_panel._graph, graph, "Reset rebuilt it")
 
 
-## A blasting type's single arrow is one arrow: single shots until the target's
+## A single arrow under Fire or Lightning stacks is one arrow: single shots until the target's
 ## band goes off, then that volley draws one arrow (its go-off's copies are the
 ## ring's, never arrows) and the board has a ring to draw them with.
 func test_a_blasting_arrow_draws_one_arrow_and_the_board_has_a_ring() -> void:
@@ -136,7 +136,8 @@ func test_a_blasting_arrow_draws_one_arrow_and_the_board_has_a_ring() -> void:
 		assert_not_null(_panel._sandbox.blast_vfx, "%s: the sandbox mounts a blast ring" % id)
 		var blasted: AttackOutcome = null
 		for shot in 12:
-			var outcome: AttackOutcome = await _panel.fire(_type_index(id), _panel.Preset.NORMAL, 1)
+			var outcome: AttackOutcome = await _panel.fire(
+					_type_index(AmmoTypeRoster.BASE_ID), _panel.Preset.NORMAL, 1, "d_target", _stack_index(_panel, id))
 			if outcome != null and outcome.hits.any(func(h: HitInstance) -> bool: return h.blast_mark != null):
 				blasted = outcome
 				break
@@ -196,6 +197,14 @@ func _type_index(id: StringName) -> int:
 	return -1
 
 
+## [param panel]'s stacks choice for element [param id] (choice 0 is none).
+func _stack_index(panel: Node, id: StringName) -> int:
+	for i in range(1, panel.stack_count()):
+		if panel.stack_at(i).id() == id:
+			return i
+	return -1
+
+
 ## The Ranged TAB (not the bare panel: the tab is what authors the readouts):
 ## after a volley, with the pointer elsewhere, what landed is shown unhovered —
 ## the bars on the target, the stuck fan on it with its effects up — and the
@@ -206,11 +215,10 @@ func test_the_ranged_tab_shows_what_a_volley_landed_on() -> void:
 	panel.instant = true
 	add_child_autofree(tab)
 	await wait_physics_frames(1)
-	var fire := -1
-	for i in panel.type_count():
-		if panel.type_at(i).id == &"fire":
-			fire = i
-	var outcome: AttackOutcome = await panel.fire(fire, panel.Preset.NORMAL, 3, "d_target")
+	var poison := _type_index(&"poison")
+	var heat := _stack_index(panel, &"fire")
+	assert_gt(heat, 0, "the picker carries Fire stacks")
+	var outcome: AttackOutcome = await panel.fire(poison, panel.Preset.NORMAL, 3, "d_target", heat)
 	assert_not_null(outcome, "fired")
 	var target: SkillNode = panel._nodes["d_target"]
 	assert_true(target.is_look_revealed(), "the target is in view")
@@ -222,5 +230,5 @@ func test_the_ranged_tab_shows_what_a_volley_landed_on() -> void:
 	if mount.fan._current_fan != null:
 		effects = mount.fan._current_fan.find_child("EffectReadout", true, false)
 	assert_true(effects != null and mount.fan._should_up(effects), "the effects unit is up")
-	await panel.fire(fire, panel.Preset.NORMAL, 1, "d_left")
+	await panel.fire(poison, panel.Preset.NORMAL, 1, "d_left", heat)
 	assert_eq(mount.fan._hovered_node, panel._nodes["d_left"], "the next volley's target takes the subject")

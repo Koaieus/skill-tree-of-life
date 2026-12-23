@@ -22,8 +22,6 @@ extends Resource
 @export var movers: Array[StatusDef] = []
 ## The attribute whose pool rolls this count ([code]Kind.ATTRIBUTE[/code]).
 @export var school: Identity = null
-## The element's arrow; each element def authors one.
-@export var ammo: AmmoType = null
 ## The look every arrow of a volley flies in while the volley carries this
 ## element's stacks, in the [member terrain] stack's tint; it replaces the
 ## arrow type's own look. Read by [ArrowVolleyCoordinator].
