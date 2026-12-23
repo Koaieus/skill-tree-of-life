@@ -186,8 +186,9 @@ static func from_dict(d: Dictionary, graph: Graph,
 	# stale one.
 	plan.spell = spell_catalog.by_id(StringName(d.get("spell", &""))) \
 			if spell_catalog != null else null
-	# Read ungated (ADR 0035): the host's only check is affordability, via
-	# aspect_overrun at launch.
+	# Read ungated (ADR 0035): the host's only check is affordability at launch
+	# — aspect_overrun for the aspects, element_bill against the pools for the
+	# shape and the ride.
 	plan.infusion = Infusion.for_cast(plan.spell, d.get("infusion", {}) as Dictionary)
 	plan.infusion.read_fields(d)
 	plan.source = graph.get_by_stable_id(int(d.get("source", 0))) if graph != null else null

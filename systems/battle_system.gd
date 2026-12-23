@@ -507,9 +507,8 @@ func _can_afford(plan: AttackPlan, outcome: AttackOutcome) -> bool:
 				% plan.aspect_overrun())
 		return false
 	var entity := plan.attacker
-	# The forged element points, against what the pools hold. The forge offers
-	# no pick a pool cannot pay; this is the backstop for a plan that arrives
-	# unpayable.
+	# The forged element points, against what the pools hold: the backstop for
+	# a plan that arrives unpayable.
 	var bill := plan.element_bill()
 	if not ElementPool.can_pay(entity, bill):
 		push_warning("BattleSystem.launch_attack: the element pools cannot pay %s" % str(bill))

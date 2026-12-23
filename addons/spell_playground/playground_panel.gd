@@ -1001,8 +1001,8 @@ func _replenish_caster() -> void:
 
 
 ## Fill every element pool on [param board]: a cast pays its forged shape and
-## ride points out of them at launch, and no turn start runs here to bank the
-## counts back.
+## ride points out of them at launch, and no turn start runs between casts to
+## bank the counts back.
 func _fund_element_pools(board: EntityStatBoard) -> void:
 	for element in ElementRoster.shared().elements:
 		if element == null or element.pool == null:
