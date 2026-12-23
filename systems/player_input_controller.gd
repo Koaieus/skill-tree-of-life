@@ -1128,8 +1128,8 @@ func temp_quickbar() -> TempQuickbar:
 
 
 ## The offered temp kinds the player could ever place right now: every one
-## whose aspect costs are all held above 0, in catalog order. What the quickbar
-## fills from and what its swap picker lists.
+## whose costs past blade size are all held above 0 ([method _temp_cost_held]),
+## in catalog order. What the quickbar fills from and what its swap picker lists.
 func available_temp_kinds() -> Array[PackedScene]:
 	var out: Array[PackedScene] = []
 	if battle_system == null:
@@ -1137,7 +1137,7 @@ func available_temp_kinds() -> Array[PackedScene]:
 	for scene in battle_system.temp_upgrade_kinds():
 		var held := true
 		for id in SkillNodeAddon.temp_costs_of(scene):
-			if id != &"blade_size" and AspectCurrency.cap_of(player, id) <= 0:
+			if id != &"blade_size" and _temp_cost_held(id) <= 0:
 				held = false
 				break
 		if held:
@@ -1145,9 +1145,29 @@ func available_temp_kinds() -> Array[PackedScene]:
 	return out
 
 
-## Per watched aspect stat id: `{stat, callable, last}` — the board [Stat]
-## subscribed to, the kept Callable (so it can be disconnected) and the cap last
-## seen, since [signal Stat.value_changed] carries no value.
+## What the player holds toward temp cost [param id]: an element cost's banked
+## points ([method ElementPool.held], what the swing pays from), any other
+## cost's live count.
+func _temp_cost_held(id: StringName) -> int:
+	var element := ElementRoster.shared().for_stat(id)
+	if element != null:
+		return ElementPool.held(player, element.id())
+	return AspectCurrency.cap_of(player, id)
+
+
+## The board stat whose changes move [method _temp_cost_held]: an element
+## cost's pool, any other cost's own stat. Null when the board lacks it.
+func _temp_cost_stat(id: StringName) -> Stat:
+	var element := ElementRoster.shared().for_stat(id)
+	if element != null:
+		return player.stat_board.get_stat(element.pool.id) if element.pool != null else null
+	return player.stat_board.get_stat(id)
+
+
+## Per watched temp cost id: `{stat, callable, last}` — the board [Stat]
+## subscribed to ([method _temp_cost_stat]), the kept Callable (so it can be
+## disconnected) and the amount last held, since [signal Stat.value_changed]
+## carries no value.
 var _aspect_watch: Dictionary = {}
 
 
@@ -1161,8 +1181,8 @@ func _on_attack_plan_opened(plan: AttackPlan) -> void:
 		bar.autofill(available_temp_kinds())
 
 
-## Subscribes to every aspect stat an offered kind costs, on the player's LIVE
-## board. Idempotent; re-binds a stat whose board was swapped (`Entity._ready`).
+## Subscribes to the stat behind every aspect and element cost of an offered
+## kind, on the player's LIVE board. Idempotent; re-binds a stat whose board was swapped (`Entity._ready`).
 func _watch_aspects() -> void:
 	if battle_system == null or player == null or player.stat_board == null:
 		return
@@ -1170,7 +1190,7 @@ func _watch_aspects() -> void:
 		for id in SkillNodeAddon.temp_costs_of(scene):
 			if id == &"blade_size":
 				continue
-			var stat := player.stat_board.get_stat(id)
+			var stat := _temp_cost_stat(id)
 			if stat == null:
 				continue
 			var entry: Dictionary = _aspect_watch.get(id, {})
@@ -1180,7 +1200,7 @@ func _watch_aspects() -> void:
 			var cb := _on_aspect_stat_changed.bind(id)
 			stat.value_changed.connect(cb)
 			_aspect_watch[id] = {&"stat": stat, &"callable": cb,
-					&"last": AspectCurrency.cap_of(player, id)}
+					&"last": _temp_cost_held(id)}
 
 
 func _unwatch_aspect(id: StringName) -> void:
@@ -1191,15 +1211,16 @@ func _unwatch_aspect(id: StringName) -> void:
 	_aspect_watch.erase(id)
 
 
-## An aspect going 0 → above 0 hands its now-placeable kinds to the quickbar.
+## An aspect count or an element pool going 0 → above 0 hands its now-placeable
+## kinds to the quickbar.
 func _on_aspect_stat_changed(id: StringName) -> void:
 	var entry: Dictionary = _aspect_watch.get(id, {})
 	if entry.is_empty():
 		return
-	var cap := AspectCurrency.cap_of(player, id)
+	var held := _temp_cost_held(id)
 	var was: int = entry[&"last"]
-	entry[&"last"] = cap
-	if was > 0 or cap <= 0:
+	entry[&"last"] = held
+	if was > 0 or held <= 0:
 		return
 	var kinds: Array[PackedScene] = []
 	for scene in available_temp_kinds():
