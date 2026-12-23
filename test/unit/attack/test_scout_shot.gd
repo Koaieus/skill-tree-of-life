@@ -184,6 +184,55 @@ func test_the_committed_record_carries_one_ap_and_the_entity_pays_it() -> void:
 	assert_eq(ap.current, ap_before - 1.0, "the entity paid 1 AP off the record")
 
 
+# ── The volley cap per target ───────────────────────────────────────────────
+
+func test_a_scout_shot_counts_no_volley_at_its_target() -> void:
+	var ctx: Dictionary = await _build()
+	var target: SkillNode = ctx.nodes.target
+	var attacker: Entity = ctx.attacker
+	var bs: BattleSystem = ctx.bs
+	_arm(ctx, target, {&"scout": 2})
+	var command := bs.build_launch_command((ctx.ctl as PlayerInputController).armed_stack.attack_plan())
+	assert_not_null(command, "the fixture plan must be launchable")
+	assert_true(bs.prepare_launch_command(command), "the scout shot survives validation")
+	assert_eq(int(command.record.get(AttackRecord.KEY_AP, -1)), 1, "sanity: this launch is the one that costs AP")
+	@warning_ignore("redundant_await")
+	await bs.apply_launch_command(command)
+	assert_eq(attacker.volleys_at(target), 0, "a scout shot is no volley at its target")
+
+
+func test_a_scout_shot_still_validates_at_a_spent_target() -> void:
+	var ctx: Dictionary = await _build()
+	var target: SkillNode = ctx.nodes.target
+	var attacker: Entity = ctx.attacker
+	var limit := int(attacker.stat_board.volleys_per_target.value)
+	assert_gt(limit, 0, "precondition: the board grants volleys at a target")
+	var spent: Dictionary[SkillNode, int] = {target: limit}
+	attacker.restore_volleys_by_target(spent)
+	var plan := _arm(ctx, target, {&"scout": 2})
+	assert_true(plan.is_scout_shot(), "sanity: the target is sensed-only")
+	assert_eq(plan.validate(), [] as Array[String], "the cap never refuses a scout shot")
+
+
+func test_a_replayed_scout_shot_counts_no_volley_and_still_costs_its_ap() -> void:
+	var ctx: Dictionary = await _build()
+	var target: SkillNode = ctx.nodes.target
+	var attacker: Entity = ctx.attacker
+	var bs: BattleSystem = ctx.bs
+	var ap: Stat = attacker.stat_board.action_points
+	_arm(ctx, target, {&"scout": 2})
+	var command := bs.build_launch_command((ctx.ctl as PlayerInputController).armed_stack.attack_plan())
+	assert_not_null(command, "the fixture plan must be launchable")
+	assert_true(bs.prepare_launch_command(command), "the scout shot survives validation")
+	var replay := LaunchAttackCommand.from_dict(command.to_dict())
+	assert_false(replay.computed_here, "sanity: the wire copy is a replay")
+	var ap_before: float = ap.current
+	var applied: bool = await bs.apply_launch_command(replay)
+	assert_true(applied, "sanity: the replay applies")
+	assert_eq(attacker.volleys_at(target), 0, "a peer counts no volley for a launch whose record carries AP")
+	assert_eq(ap.current, ap_before - 1.0, "and the entity still pays its 1 AP off the record")
+
+
 # ── pick_sensed ─────────────────────────────────────────────────────────────
 
 func test_pick_sensed_follows_the_armed_ranged_plan_with_scout_stock() -> void:

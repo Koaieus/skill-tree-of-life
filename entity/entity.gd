@@ -442,6 +442,15 @@ var _fired_nodes_this_turn: Array[SkillNode] = []
 ## turn does not refill the budget.
 var volleys_launched_this_turn: int = 0
 
+## Volleys this entity has launched at each target node this turn: what
+## [method RangedAttackPlan.validate] reads against the board's
+## `volleys_per_target`. A volley counts once, at the node it was aimed at and
+## at no other, whatever it hits; a scout shot never counts. One writer, the
+## launch commit through [method note_volley_at]; emptied in
+## [method begin_turn]. Per entity: one entity's volleys never spend a target
+## for another.
+var _volleys_at: Dictionary[SkillNode, int] = {}
+
 ## Whether this entity's core has moved this turn — the once-per-turn guard on
 ## the core's exertion ([method exert_core_move]). Reset in [method begin_turn].
 ## Derived from commands, so a mirror replaying the move reproduces it; NOT in
@@ -725,6 +734,34 @@ func get_turn_start_leaves() -> Array[SkillNode]:
 ## keeps a repeated decode idempotent.
 func restore_turn_start_leaves(leaves: Array[SkillNode]) -> void:
 	_turn_start_leaves = leaves.duplicate()
+
+
+## Volleys this entity has launched at [param target] this turn; 0 for a node
+## it never aimed at.
+func volleys_at(target: SkillNode) -> int:
+	return int(_volleys_at.get(target, 0))
+
+
+## One more volley at [param target]. The launch commit's door and nothing
+## else's: a test or a restore goes through
+## [method restore_volleys_by_target].
+func note_volley_at(target: SkillNode) -> void:
+	if target == null:
+		return
+	_volleys_at[target] = volleys_at(target) + 1
+
+
+## This turn's volley count per target node, for a reader that carries it
+## elsewhere by value.
+func get_volleys_by_target() -> Dictionary[SkillNode, int]:
+	return _volleys_at
+
+
+## Replace this turn's volley record wholesale: a restore for a world that
+## arrives partway through a turn, and a test's arrange step. Replacing, never
+## merging, keeps a repeated restore idempotent.
+func restore_volleys_by_target(counts: Dictionary[SkillNode, int]) -> void:
+	_volleys_at = counts.duplicate()
 
 
 ## The authority's cursor arrived as a RESULT ([method TurnManager.adopt_turn]):

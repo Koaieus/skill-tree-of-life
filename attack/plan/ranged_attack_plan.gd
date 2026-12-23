@@ -32,6 +32,7 @@ static func _roster() -> AmmoTypeRoster:
 const ERR_NO_AMMO := &'No arrows in the quiver'
 const ERR_NO_SHOTS := &'No firing leaf in range has shots left'
 const ERR_VOLLEY_LIMIT := &'Volley limit reached this turn'
+const ERR_TARGET_VOLLEY_LIMIT := &'This target has taken its volleys this turn'
 const ERR_SCOUT_ONLY := &'Only scout arrows can fire into fog'
 
 ## The viewer's fog, set by [method BattleSystem.mint_plan] from the controller's

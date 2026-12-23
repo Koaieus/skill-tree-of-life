@@ -198,8 +198,11 @@ func test_validate_third_state() -> void:
 	assert_has(p.validate(), RangedAttackPlan.ERR_NO_SHOTS)
 	_near.shots_fired_this_turn = 0
 	assert_true(p.validate().is_empty())
-	_attacker.volleys_launched_this_turn = int(_attacker.stat_board.volleys_per_turn.value)
-	assert_has(p.validate(), RangedAttackPlan.ERR_VOLLEY_LIMIT)
+	var target_cap := int(_attacker.stat_board.volleys_per_target.value)
+	assert_gt(target_cap, 0, "precondition: the board grants volleys at a target")
+	var at_cap: Dictionary[SkillNode, int] = {_target: target_cap}
+	_attacker.restore_volleys_by_target(at_cap)
+	assert_has(p.validate(), RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT)
 
 
 # ── Consumption at commit (#957 acceptance 2) ────────────────────────────
@@ -241,6 +244,7 @@ func test_launch_consumes_bins_leaf_shots_and_a_volley_slot_but_no_ap() -> void:
 	assert_eq(_mid_leaf.shots_fired_this_turn, 2)
 	assert_eq(_far.shots_fired_this_turn, 3, "1 before the volley + 2 fired")
 	assert_eq(_attacker.volleys_launched_this_turn, 1)
+	assert_eq(_attacker.volleys_at(_target), 1, "one volley, counted at the node it was aimed at")
 	assert_eq(_attacker.stat_board.action_points.available(), 2, "firing costs no AP")
 	for leaf in [_near, _mid_leaf, _far]:
 		assert_true(_attacker._fired_nodes_this_turn.has(leaf), "%s is in the firer's reset set" % leaf.name)

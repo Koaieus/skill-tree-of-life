@@ -1011,28 +1011,33 @@ func test_fires_before_reloading_when_a_kill_is_on_the_table() -> void:
 	assert_ne(h1.owned_by, _hostile, "H1 died")
 
 
-func test_never_exceeds_volleys_per_turn() -> void:
-	# Two killable hostile leaves, plenty of arrows and shots — but the volley
-	# counter is parked one below the cap once the turn has opened, so the
-	# first kill takes the last slot and the second is left on the table.
+func test_a_spent_target_gets_no_volley_while_the_other_hostile_does() -> void:
+	# Two killable hostile leaves, arrows and shots for both — but H1 has taken
+	# its volleys this turn, so only H2 is shot at.
 	await _grow_two_more_leaves()
+	_set_stock(12)
 	var h1: SkillNode = await _add_hostile_leaf("H1")
 	var h2: SkillNode = await _add_hostile_leaf("H2")
 	var per_arrow := _effective_per_arrow(h1)
 	_true_damage(h1, h1.get_current_hp() - per_arrow * 0.5)
 	_true_damage(h2, h2.get_current_hp() - per_arrow * 0.5)
-	var limit := int(_enemy.stat_board.volleys_per_turn.value)
-	assert_gt(limit, 1, "fixture: more than one slot, so the park is what binds")
+	var limit := int(_enemy.stat_board.volleys_per_target.value)
+	assert_gt(limit, 0, "precondition: the board grants volleys at a target")
 
 	# A non-zero delay parks take_turn on its opening beat, AFTER turn start
-	# reset the counter and BEFORE the first pick.
+	# emptied the record and BEFORE the first pick.
 	_ai.turn_delay = 0.01
 	_tm.start_turn(_enemy)
-	_enemy.volleys_launched_this_turn = limit - 1
+	var spent: Dictionary[SkillNode, int] = {h1: limit}
+	_enemy.restore_volleys_by_target(spent)
 	await _await_enemy_turn_end()
 
-	assert_eq(_launches.count(BattleSystem.AttackMode.RANGED), 1, "one slot left, one volley")
-	assert_eq(_enemy.volleys_launched_this_turn, limit, "at the cap, never past it")
-	assert_true(h1.owned_by != _hostile or h2.owned_by != _hostile, "the slot bought a kill")
-	assert_true(h1.owned_by == _hostile or h2.owned_by == _hostile, "and the other kill waits")
+	var volleys := _decisions.filter(func(d: String) -> bool: return d.begins_with("[RANGED"))
+	var at_h1 := volleys.filter(func(d: String) -> bool: return d.begins_with("[RANGED→H1]"))
+	var at_h2 := volleys.filter(func(d: String) -> bool: return d.begins_with("[RANGED→H2]"))
+	assert_eq(at_h1.size(), 0, "no volley at the spent target: %s" % str(volleys))
+	assert_gt(at_h2.size(), 0, "the other hostile is shot at: %s" % str(volleys))
+	assert_eq(_enemy.volleys_at(h1), limit, "the spent target's count never moved")
+	assert_eq(h1.owned_by, _hostile, "so its kill waits")
+	assert_ne(h2.owned_by, _hostile, "and the other kill was taken")
 	assert_ne(_tm.current_entity, _enemy, "and the turn ended cleanly")
