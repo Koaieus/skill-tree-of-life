@@ -986,6 +986,15 @@ func _on_initiative_ready() -> void:
 	add_to_group(READY_GROUP)
 
 
+## Set the readiness a snapshot carried ([EntitySnapshot]). Play never calls
+## it: the clock's crossing is what makes an entity ready.
+func restore_ready(ready_to_act: bool) -> void:
+	if ready_to_act:
+		add_to_group(READY_GROUP)
+	else:
+		remove_from_group(READY_GROUP)
+
+
 ## Listens for xp.replenished (pool crossed into full). Pool growth + current
 ## carry-over are handled by the def when it's a `GrowablePoolStatDef`; here
 ## we mint 1 SP via grant() (bumps both max and current), bump the `level` stat,

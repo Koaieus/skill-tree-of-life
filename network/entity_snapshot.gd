@@ -33,8 +33,9 @@ const _R_TURN_LEAVES := 13 ## Entity.get_turn_start_leaves() as stable_ids — p
 const _R_CORE_MOVED := 14 ## Entity.core_moved_this_turn — a mid-turn arrival must not exert a second time
 const _R_RING_SPENT := 15 ## Entity.ring_spent as Strings (ring cell names); the ring_points pool rides _R_BOARD
 const _R_SHOTS := 16 ## Entity.get_shots_fired() as [stable_id, count] pairs — pass 2 only
+const _R_READY := 17 ## In [constant Entity.READY_GROUP]: crossed its initiative cap, not yet served
 ## Row length: one past the last `_R_*` index.
-const _ROW_SIZE := 17
+const _ROW_SIZE := 18
 
 
 ## Build the payload for every [Entity] under `graph.entities_container`.
@@ -121,7 +122,8 @@ static func _prune_entities(graph: Graph, rows: Array) -> void:
 
 ## Pass 2 — the entity->node references, after [method GraphSnapshot.decode]
 ## has built the nodes: `core_location`, the turn-start leaves, the volleys per
-## target, the shots per leaf, and every effect a node granted. The
+## target, the shots per leaf, and every effect a node granted; plus who is
+## ready to act. The
 ## board is reconciled again afterwards so the modifiers those grants just put
 ## on it are recognised rather than churned; see this class's docblock.
 static func resolve_graph_refs(
@@ -145,6 +147,25 @@ static func resolve_graph_refs(
 		_grant_effects(e, graph, row as Array, res, true)
 		_restore_board(e, row as Array)
 	_restore_shots(graph, payload.get("entities", []) as Array)
+	_restore_ready(graph, payload.get("entities", []) as Array)
+
+
+## Who has crossed the initiative cap and still waits to be served. The clock
+## wraps at the crossing, so no board value says it. Replaces the group: every
+## entity leaves it, then the rows' join. Their order needs no carrying:
+## [method TurnManager.order_ready] derives it.
+static func _restore_ready(graph: Graph, rows: Array) -> void:
+	if rows.is_empty():
+		return
+	for e in entities_of(graph):
+		e.restore_ready(false)
+	for row in rows:
+		# Width-guarded like [constant _R_TURNS].
+		if (row as Array).size() <= _R_READY:
+			continue
+		var e := graph.get_by_entity_id(int(row[_R_ENTITY_ID]))
+		if e != null:
+			e.restore_ready(bool(row[_R_READY]))
 
 
 ## This turn's shots per leaf, by stable_id, for every entity at once: the
@@ -282,6 +303,7 @@ static func _encode_entity(
 		ring.append(String(cell))
 	row[_R_RING_SPENT] = ring
 	row[_R_SHOTS] = shots
+	row[_R_READY] = e.is_in_group(Entity.READY_GROUP)
 	return row
 
 

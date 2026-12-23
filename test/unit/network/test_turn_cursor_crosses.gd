@@ -177,9 +177,10 @@ func test_the_host_opening_turn_reaches_the_mirrors_own_p1() -> void:
 ## number, and host 48 / client 38 for the same run was #756's second symptom.
 ##
 ## [b]It deliberately does not assert WHICH entity ends up holding the turn.[/b]
-## Two worlds share one [SceneTree] here, and both
-## [method TurnManager._tick_until_ready] and [method TurnManager.tick] read
-## `Entity.GROUP` / `Entity.READY_GROUP` off that tree — so each peer's clock
+## Two worlds share one [SceneTree] here, and with no
+## [member TurnManager.entity_root] set both [method TurnManager._tick_until_ready]
+## and [method TurnManager.tick] read `Entity.GROUP` / `Entity.READY_GROUP` off
+## that tree — so each peer's clock
 ## replenishes the OTHER peer's entities too and their initiative values are
 ## fixture noise. The opening cursor (the test above) is not affected: it is
 ## named outright by the command. Asserting identity after a handoff needs two

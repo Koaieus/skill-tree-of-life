@@ -34,7 +34,10 @@ missing `+5 CON` moved every health bar that entity owns at once — silently
   and count, the shots each leaf fired (`get_shots_fired`, else a spent leaf
   refills) likewise, and the turn-start reload leaves (`get_turn_start_leaves`)
   by `stable_id`, all three resolved in pass 2 like `core_location`; and whether
-  the core has moved (`core_moved_this_turn`) — crosses BY VALUE.
+  the core has moved (`core_moved_this_turn`); and whether the entity waits in
+  `Entity.READY_GROUP` (its clock wrapped when it crossed the cap, so without
+  the flag it loses that turn), where a restore replaces the group — crosses BY
+  VALUE.
 - **Derived** — board totals, `Stat.bins`, aura contributions, vision — NEVER
   crosses. The receiver recomputes.
 

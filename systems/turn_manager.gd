@@ -312,8 +312,10 @@ func start_turn(entity: Entity) -> void:
 ## Take the authority's cursor as given — the resync half of "the mirror never
 ## starts a turn on its own". Sets what [method start_turn] sets and runs none of
 ## its upkeep (the payload is the world AFTER it); emits no [signal turn_ended]
-## for the displaced entity and no round signals; idempotent when the cursor
-## already agrees. `rounds < 0` leaves round state untouched.
+## for the displaced entity and no round signals; no [signal turn_started] when
+## the cursor already agrees. Always announces [signal forecast_changed]: the
+## forecast reads readiness, which the restore replaced without a signal.
+## `rounds < 0` leaves round state untouched.
 ## See docs/domain/turn-manager.md "adopt_turn".
 func adopt_turn(
 	entity: Entity, total_turns_taken: int, rounds: int = -1,
@@ -326,8 +328,13 @@ func adopt_turn(
 		_round_open = round_open
 		_round_waiting = waiting.duplicate()
 		_world_turn_progress = world_progress
-	if current_entity == entity:
-		return
+	if current_entity != entity:
+		_adopt_holder(entity)
+	forecast_changed.emit()
+
+
+## The cursor half of [method adopt_turn], for a holder that differs.
+func _adopt_holder(entity: Entity) -> void:
 	# The displaced entity's turn is over in the authority's world; only its
 	# flag follows — no finish_turn, see above.
 	if current_entity != null and is_instance_valid(current_entity):
@@ -340,7 +347,6 @@ func adopt_turn(
 	entity.remove_from_group(Entity.READY_GROUP)
 	entity.mark_turn_adopted()
 	turn_started.emit(entity)
-	forecast_changed.emit()
 
 
 ## End the current turn, then auto-tick until the next entity is ready and

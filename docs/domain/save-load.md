@@ -50,8 +50,9 @@ issue. The mechanics stay because the same rows carry multiplayer sync.
   (`_R_CHANNEL_TARGET`/`_R_CHANNEL_PROGRESS`) and `_R_STAKE_CEILING_LIFTS`
   (procgen ceiling lifts live on the node board, not in `_R_MODS`); a v7 row
   loads with no channel and its lifts re-derived from the stake; 18 → 19 is
-  another (`_R_SHOTS`: an 18 loads with nothing fired this turn), and so is 19 → 20
-  (`_R_DAMAGED`: a 19 loads with no node hit since its upkeep). A change
+  another (`_R_SHOTS`: an 18 loads with nothing fired this turn), and so are 19 → 20
+  (`_R_DAMAGED`: a 19 loads with no node hit since its upkeep) and 20 → 21
+  (`_R_READY`: a 20 loads with nobody waiting to be served). A change
   that moves or reshapes a column raises `MIN_FORMAT_VERSION` to the new
   version. So does a rename or removal of an interned `res://` path, a stat id
   or an ammo id (Sunder 11, Mark 12, Catalyst 15, the spike stats 16, the
