@@ -337,3 +337,20 @@ func test_a_forged_element_point_is_payable_cast_after_cast() -> void:
 				"cast %d: %s" % [i + 1, _panel.status_label.text])
 		assert_eq(ElementPool.held(_caster, &"fire"), int(pool.get_value()) - 1,
 				"cast %d paid its point out of a full pool" % [i + 1])
+
+
+## The wish outlives each launch's payment: every re-arm restores it over the
+## refilled pools instead of casting the load the last one was trimmed to.
+func test_a_wish_above_half_the_pool_casts_whole_every_time() -> void:
+	_panel.load_spell(_SPARK)
+	_panel._on_target_clicked(_node("d_hub"))
+	var plan: MagicAttackPlan = _panel._arm_plan()
+	var before := plan.infusion.fields_to_dict()
+	plan.set_shape(&"lightning", 6)
+	_panel._systems.armed_stack.remember_fields(plan, before)
+	for i in 3:
+		await _panel._cast()
+		assert_false(_panel.status_label.text.contains("refused"), _panel.status_label.text)
+		assert_eq(ElementPool.held(_caster, &"lightning"), 4, "cast %d paid 6 of 10" % [i + 1])
+	_panel._reset_state()
+	assert_eq(_panel._arm_plan().infusion.shape_points, 6, "a Reset puts the wish back")
