@@ -56,6 +56,13 @@ var swing_cw: bool = false: set = _set_swing_cw
 # this plan calls mirror_add / mirror_remove directly.
 var _blade_mirror: GraphMirror = null
 
+## The swing's **reach**, in the shape field; the ride stays unset, because a
+## swing's stacks are its addons. The swing pays for it, once, whatever it
+## contacts ([method element_bill]). Written through [method set_reach] and
+## [method clear_reach]. It clears wherever the pivot clears, so one set before
+## the first pivot survives arming it. Not remembered by [MeleeMemory].
+var elements: ElementFields = ElementFields.new()
+
 ## Timed gate fuses: gate -> t, a fraction of the hot window
 ## ([method hot_window_duration]) in 0..1. Plan INPUT, resolved with the swing
 ## on the shadow world — never live input during the replay
@@ -316,6 +323,20 @@ func toggle_member(node: SkillNode) -> bool:
 		return false
 	_notify_selection_changed()
 	return true
+
+
+# ── Reach ──────────────────────────────────────────────────────────────────
+
+func can_reach_with(_element: StringName) -> bool:
+	return false
+
+
+func set_reach(_element: StringName, _points: int) -> bool:
+	return false
+
+
+func clear_reach() -> bool:
+	return false
 
 
 # ── Reform ──────────────────────────────────────────────────────────

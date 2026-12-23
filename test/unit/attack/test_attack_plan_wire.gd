@@ -228,6 +228,27 @@ func test_a_rebuild_adopts_a_preview_addon_already_on_the_node() -> void:
 	plan.reset()
 
 
+## The reach crosses even when no catalog came to resolve the temps, and a
+## stray `"ride"` is not read: a swing's stacks are its addons.
+func test_a_melee_plan_round_trips_its_reach_and_no_ride() -> void:
+	var plan := MeleeAttackPlan.new()
+	plan.attacker = _attacker
+	plan.set_pivot(_nodes.A)
+	plan.toggle_member(_nodes.B)
+	var bare := plan.to_dict(_graph)
+	assert_false(bare.has("shape"), "no reach, no key")
+	assert_true(plan.set_reach(&"lightning", 3))
+	var d := plan.to_dict(_graph)
+	_assert_no_live_references(d)
+	assert_eq(d.get("shape"), {"id": "lightning", "points": 3})
+	d["ride"] = {"id": "fire", "points": 2}
+	var back := AttackPlanCodec.from_dict(d, _graph) as MeleeAttackPlan
+	assert_eq([back.elements.shape_element, back.elements.shape_points], [&"lightning", 3])
+	assert_eq(back.elements.ride_points, 0)
+	plan.clear_reach()
+	assert_eq(plan.to_dict(_graph), bare, "a cleared reach leaves today's dictionary")
+
+
 # ── Codec ───────────────────────────────────────────────────────────────────
 
 func test_the_codec_refuses_an_unknown_mode_rather_than_half_building() -> void:
