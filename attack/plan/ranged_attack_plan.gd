@@ -235,13 +235,8 @@ func can_reach_with(element: StringName) -> bool:
 ## whether the plan changed, emitting [signal state_changed] once when it did.
 ## Not gated by the pools — their say is [method validate]'s and the launch's.
 func set_reach(element: StringName, points: int) -> bool:
-	if not can_reach_with(element):
+	if not _write_reach(elements, element, points):
 		return false
-	if points <= 0:
-		return clear_reach()
-	if elements.shape_element == element and elements.shape_points == points:
-		return false
-	elements.set_shape(element, points)
 	state_changed.emit()
 	return true
 
@@ -249,9 +244,8 @@ func set_reach(element: StringName, points: int) -> bool:
 ## Drop the volley's reach. Returns whether there was one, emitting
 ## [signal state_changed] once when there was.
 func clear_reach() -> bool:
-	if elements.shape_points <= 0:
+	if not _drop_reach(elements):
 		return false
-	elements.set_shape(&"", 0)
 	state_changed.emit()
 	return true
 
@@ -533,12 +527,7 @@ func validate() -> Array[String]:
 	var carried := effective_elements()
 	if carried.shape_points > 0 and not can_reach_with(carried.shape_element):
 		errors.append(&'%s gives a volley no reach' % carried.shape_element)
-	var bill := carried.bill()
-	for element in bill:
-		var line: Dictionary[StringName, int] = {element: bill[element]}
-		if not ElementPool.can_pay(attacker, line):
-			errors.append(&'Not enough %s points (%d < %d)' \
-					% [element, ElementPool.held(attacker, element), bill[element]])
+	errors.append_array(_unpaid_lines())
 	return errors
 
 

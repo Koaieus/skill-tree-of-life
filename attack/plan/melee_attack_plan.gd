@@ -351,13 +351,8 @@ func can_reach_with(element: StringName) -> bool:
 ## pivot and is not gated by the pools — their say is [method validate]'s and
 ## the launch's.
 func set_reach(element: StringName, points: int) -> bool:
-	if not can_reach_with(element):
+	if not _write_reach(elements, element, points):
 		return false
-	if points <= 0:
-		return clear_reach()
-	if elements.shape_element == element and elements.shape_points == points:
-		return false
-	elements.set_shape(element, points)
 	_notify_selection_changed()
 	return true
 
@@ -365,9 +360,8 @@ func set_reach(element: StringName, points: int) -> bool:
 ## Drop the swing's reach. Returns whether there was one, emitting
 ## [signal state_changed] once when there was.
 func clear_reach() -> bool:
-	if elements.shape_points <= 0:
+	if not _drop_reach(elements):
 		return false
-	elements.set_shape(&"", 0)
 	_notify_selection_changed()
 	return true
 
@@ -482,12 +476,7 @@ func validate() -> Array[String]:
 	# points and the addons' — the pools can pay.
 	if elements.shape_points > 0 and not can_reach_with(elements.shape_element):
 		errors.append(&'%s gives a swing no reach' % elements.shape_element)
-	var bill := element_bill()
-	for element in bill:
-		var line: Dictionary[StringName, int] = {element: bill[element]}
-		if not ElementPool.can_pay(attacker, line):
-			errors.append(&'Not enough %s points (%d < %d)' \
-					% [element, ElementPool.held(attacker, element), bill[element]])
+	errors.append_array(_unpaid_lines())
 	return errors
 
 
@@ -552,10 +541,18 @@ func max_blades() -> int:
 func currency_cap(id: StringName) -> int:
 	if id == _BLADE_SIZE_ID:
 		return max_blades()
+	return held_toward(attacker, id)
+
+
+## What [param entity] holds toward temp cost [param id]: an element cost's
+## banked points ([method ElementPool.held], what the swing pays from), any
+## other cost's live count. Not for `blade_size`, which is read off a pivot
+## ([method max_blades]).
+static func held_toward(entity: Entity, id: StringName) -> int:
 	var element := _element_of(id)
 	if element != null:
-		return ElementPool.held(attacker, element.id())
-	return AspectCurrency.cap_of(attacker, id)
+		return ElementPool.held(entity, element.id())
+	return AspectCurrency.cap_of(entity, id)
 
 
 ## The element whose pool pays currency [param id], or null for `blade_size`

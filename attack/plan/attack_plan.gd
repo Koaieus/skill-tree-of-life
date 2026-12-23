@@ -111,6 +111,43 @@ func element_bill() -> Dictionary[StringName, int]:
 	return none
 
 
+## One error per [method element_bill] line [member attacker]'s pools cannot
+## pay, in the bill's order; empty = payable. For a subclass's [method validate].
+func _unpaid_lines() -> Array[String]:
+	var errors: Array[String] = []
+	var bill := element_bill()
+	for element in bill:
+		var line: Dictionary[StringName, int] = {element: bill[element]}
+		if not ElementPool.can_pay(attacker, line):
+			errors.append(&'Not enough %s points (%d < %d)' \
+					% [element, ElementPool.held(attacker, element), bill[element]])
+	return errors
+
+
+## The write behind a plan's `set_reach`: an [param element] that takes no
+## shape changes nothing, whatever the points; 0 points then drop the reach;
+## anything else sets it. Returns whether [param fields] changed; the plan
+## announces it.
+static func _write_reach(fields: ElementFields, element: StringName, points: int) -> bool:
+	if not HitGather.takes_shape(element):
+		return false
+	if points <= 0:
+		return _drop_reach(fields)
+	if fields.shape_element == element and fields.shape_points == points:
+		return false
+	fields.set_shape(element, points)
+	return true
+
+
+## The write behind a plan's `clear_reach`. Returns whether there was a reach
+## to drop; the plan announces it.
+static func _drop_reach(fields: ElementFields) -> bool:
+	if fields.shape_points <= 0:
+		return false
+	fields.set_shape(&"", 0)
+	return true
+
+
 ## Read the base fields back. Subclasses call this from their own
 ## `static from_dict` before filling in their mode-specific slots — see
 ## [AttackPlanCodec] for why the dispatch is not a static on this class.

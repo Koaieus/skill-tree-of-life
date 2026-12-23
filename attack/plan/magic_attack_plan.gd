@@ -364,12 +364,7 @@ func validate() -> Array[String]:
 				errors.append(&'Aim does not match its claimed targets')
 	elif target == null:
 		errors.append(&'No target selected')
-	var bill := element_bill()
-	for element in bill:
-		var line: Dictionary[StringName, int] = {element: bill[element]}
-		if not ElementPool.can_pay(attacker, line):
-			errors.append(&'Not enough %s points (%d < %d)' \
-					% [element, ElementPool.held(attacker, element), bill[element]])
+	errors.append_array(_unpaid_lines())
 	return errors
 
 

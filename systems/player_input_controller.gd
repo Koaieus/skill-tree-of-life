@@ -1128,7 +1128,7 @@ func temp_quickbar() -> TempQuickbar:
 
 
 ## The offered temp kinds the player could ever place right now: every one
-## whose costs past blade size are all held above 0 ([method _temp_cost_held]),
+## whose costs past blade size are all held above 0 ([method MeleeAttackPlan.held_toward]),
 ## in catalog order. What the quickbar fills from and what its swap picker lists.
 func available_temp_kinds() -> Array[PackedScene]:
 	var out: Array[PackedScene] = []
@@ -1137,7 +1137,7 @@ func available_temp_kinds() -> Array[PackedScene]:
 	for scene in battle_system.temp_upgrade_kinds():
 		var held := true
 		for id in SkillNodeAddon.temp_costs_of(scene):
-			if id != &"blade_size" and _temp_cost_held(id) <= 0:
+			if id != &"blade_size" and MeleeAttackPlan.held_toward(player, id) <= 0:
 				held = false
 				break
 		if held:
@@ -1145,17 +1145,7 @@ func available_temp_kinds() -> Array[PackedScene]:
 	return out
 
 
-## What the player holds toward temp cost [param id]: an element cost's banked
-## points ([method ElementPool.held], what the swing pays from), any other
-## cost's live count.
-func _temp_cost_held(id: StringName) -> int:
-	var element := ElementRoster.shared().for_stat(id)
-	if element != null:
-		return ElementPool.held(player, element.id())
-	return AspectCurrency.cap_of(player, id)
-
-
-## The board stat whose changes move [method _temp_cost_held]: an element
+## The board stat whose changes move [method MeleeAttackPlan.held_toward]: an element
 ## cost's pool, any other cost's own stat. Null when the board lacks it.
 func _temp_cost_stat(id: StringName) -> Stat:
 	var element := ElementRoster.shared().for_stat(id)
@@ -1200,7 +1190,7 @@ func _watch_aspects() -> void:
 			var cb := _on_aspect_stat_changed.bind(id)
 			stat.value_changed.connect(cb)
 			_aspect_watch[id] = {&"stat": stat, &"callable": cb,
-					&"last": _temp_cost_held(id)}
+					&"last": MeleeAttackPlan.held_toward(player, id)}
 
 
 func _unwatch_aspect(id: StringName) -> void:
@@ -1217,7 +1207,7 @@ func _on_aspect_stat_changed(id: StringName) -> void:
 	var entry: Dictionary = _aspect_watch.get(id, {})
 	if entry.is_empty():
 		return
-	var held := _temp_cost_held(id)
+	var held := MeleeAttackPlan.held_toward(player, id)
 	var was: int = entry[&"last"]
 	entry[&"last"] = held
 	if was > 0 or held <= 0:
