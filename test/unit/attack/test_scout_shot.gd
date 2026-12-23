@@ -285,9 +285,15 @@ func test_pick_sensed_follows_the_armed_ranged_plan_with_scout_stock() -> void:
 
 func test_pick_sensed_stays_off_without_scout_stock() -> void:
 	var ctx: Dictionary = await _build(0)
-	(ctx.ctl as PlayerInputController).arm_attack(BattleSystem.AttackMode.RANGED)
+	assert_true((ctx.ctl as PlayerInputController).arm_attack(BattleSystem.AttackMode.RANGED),
+			"fixture: ranged armed")
 	assert_false((ctx.vision as VisionSystem).pick_sensed, "no scouts, no sensed picking")
-	(ctx.ctl as PlayerInputController).arm_attack(BattleSystem.AttackMode.MELEE)
+
+
+func test_pick_sensed_stays_off_for_a_melee_plan_with_scout_stock() -> void:
+	var ctx: Dictionary = await _build()
+	assert_true((ctx.ctl as PlayerInputController).arm_attack(BattleSystem.AttackMode.MELEE),
+			"fixture: melee armed")
 	assert_false((ctx.vision as VisionSystem).pick_sensed, "a melee plan never picks sensed")
 
 
