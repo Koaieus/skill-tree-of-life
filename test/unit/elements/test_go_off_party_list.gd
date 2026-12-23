@@ -169,10 +169,12 @@ func _burning(over: int) -> BladeState:
 	return await _blade(func(src: SkillNode) -> void: _set_t(src, _t(src) + over))
 
 
-## An inert copy that holds [param e]: exactly T of it, in no band, so a bill
-## would show.
-func _laden(e: Element) -> BladeState:
-	return await _blade(func(src: SkillNode) -> void: _fill_to_t(src, e))
+## An inert copy that holds exactly T of both Charge and Heat, in no band, so a
+## bill on either would show.
+func _laden() -> BladeState:
+	return await _blade(func(src: SkillNode) -> void:
+		_fill_to_t(src, _light)
+		_fill_to_t(src, _fire))
 
 
 ## Bring [param n] to exactly T of [param e]: held, so a bill would show, and
@@ -301,9 +303,10 @@ func test_2_a_shape_beside_an_inert_copy_adds_no_stack_lands_no_centre_and_bills
 	var g := await _arms("b", Vector2.ZERO, 2, 3)
 	var x := g[0]
 	_fill_to_t(x, _light)
-	var s := await _laden(_light)
+	var s := await _laden()
 	var c0 := s.vertex_charge[1]
-	assert_gt(c0, 0, "fixture: the copy holds Charge")
+	var t0 := s.vertex_t[1]
+	assert_gt(mini(c0, t0), 0, "fixture: the copy holds Charge and Heat")
 	assert_eq(_edge.level_of(s.copy_read(1)), 0, "fixture: and is inert")
 	var before := _snap(g, _charge)
 	var all := _land(_contact(s, x, _light, 1))
@@ -312,6 +315,7 @@ func test_2_a_shape_beside_an_inert_copy_adds_no_stack_lands_no_centre_and_bills
 	assert_eq(_marks(all, x).size(), 1, "fixture: the shape goes off")
 	assert_eq(_on(all, x).size(), 1, "the head alone on its node: no centre copy")
 	assert_eq(s.vertex_charge[1], c0, "the copy's Charge is not billed")
+	assert_eq(s.vertex_t[1], t0, "nor its Heat")
 
 
 # 3 ─────────────────────────────────────────────────────────────────────────────
