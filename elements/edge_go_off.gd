@@ -66,14 +66,14 @@ func _power(base: int) -> int:
 
 
 func fire(node: SkillNode, read: TerrainRead) -> GoOffResult:
-	return fire_level_in(null, node, read, null)
+	return fire_level_in(null, node, read, [])
 
 
-func fire_with(world: CombatWorld, node: SkillNode, read: TerrainRead, source: GoOffSource) -> GoOffResult:
-	return fire_level_in(world, node, read, source)
+func fire_with(world: CombatWorld, node: SkillNode, read: TerrainRead, sources: Array[GoOffSource]) -> GoOffResult:
+	return fire_level_in(world, node, read, sources)
 
 
-## The incoming party's level: a copy's [method level_of] its read, a shape's
+## One incoming party's level: a copy's [method level_of] its read, a shape's
 ## [method level_for_points] its points; 0 for none.
 func level_from(source: GoOffSource) -> int:
 	if source == null:
@@ -83,31 +83,43 @@ func level_from(source: GoOffSource) -> int:
 	return level_for_points(source.points) if source.is_shape() else 0
 
 
-## The arc at the read's own level M plus the incoming party's N
-## ([method level_from], ADR 0084 §3, §4; ADR 0098): one go-off reaching every
-## node within M + N hops of [param node] (never [code]read.node[/code]: a
-## blade copy's read names none). Each primed party pays its solo cost: the
-## node [member GoOff.void_floor] nodeless plus 1 per node within M hops; a
-## copy with a payer its floor plus 1 per node within N hops
+## The arc at the read's own level M plus N, the levels of every incoming
+## party of [param sources] added up ([method level_from], ADR 0084 §3, §4;
+## ADR 0098): one go-off reaching every node within M + N hops of
+## [param node] (never [code]read.node[/code]: a blade copy's read names
+## none). Each primed party pays its solo cost: the node
+## [member GoOff.void_floor] nodeless plus 1 per node within M hops; the first
+## copy with a payer its floor plus 1 per node within its own level's hops
 ## ([member GoOffResult.incoming_cost]); a shape pays nothing. While a party is
 ## primed every reached node takes +1 Charge on the default, combined reach
-## included; a shape on an unprimed node only reaches. [param read] null is
+## included; shapes on an unprimed node only reach. [param read] null is
 ## an unprimed node. The reach is the global mirror's one BFS
 ## ([method GraphMirror.nodes_within]). [member GoOffResult.power] names
 ## M + N, the hops its [BlastMark] draws.
-func fire_level_in(_world: CombatWorld, node: SkillNode, read: TerrainRead, source: GoOffSource) -> GoOffResult:
+func fire_level_in(_world: CombatWorld, node: SkillNode, read: TerrainRead, sources: Array[GoOffSource]) -> GoOffResult:
 	var out := GoOffResult.new()
 	out.share = share
 	var own := level_of(read)
-	var incoming := level_from(source)
+	var incoming := 0
+	var copy_primed := false
+	var payer_level := 0
+	for s in sources:
+		var theirs := level_from(s)
+		if theirs <= 0:
+			continue
+		incoming += theirs
+		if s.read == null:
+			continue
+		copy_primed = true
+		if payer_level == 0 and s.pays():
+			payer_level = theirs
 	var level := own + incoming
 	if node == null or level <= 0:
 		return out
 	var graph := node.get_graph()
 	if graph == null or graph.navigator == null:
 		return out
-	var copy_primed := incoming > 0 and source.read != null
-	var copy_pays := copy_primed and source.pays()
+	var copy_pays := payer_level > 0
 	var lands := (own > 0 or copy_primed) and spent_charge_goes_to == SpentChargeGoesTo.REACHED_NODE
 	out.power = level
 	var mirror: GraphMirror = graph.navigator
@@ -130,7 +142,7 @@ func fire_level_in(_world: CombatWorld, node: SkillNode, read: TerrainRead, sour
 		out.reached.append(reach)
 		if d <= own:
 			out.cost[n] = 1
-		if copy_pays and d <= incoming:
+		if copy_pays and d <= payer_level:
 			out.incoming_at[n] = 1
 		if lands:
 			out.effect[n] = 1

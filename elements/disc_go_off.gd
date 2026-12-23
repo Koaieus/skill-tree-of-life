@@ -76,10 +76,10 @@ func fire_in(world: CombatWorld, node: SkillNode, read: TerrainRead) -> GoOffRes
 	return out
 
 
-func fire_with(world: CombatWorld, node: SkillNode, read: TerrainRead, source: GoOffSource) -> GoOffResult:
-	if source == null:
+func fire_with(world: CombatWorld, node: SkillNode, read: TerrainRead, sources: Array[GoOffSource]) -> GoOffResult:
+	if sources.is_empty():
 		return fire_in(world, node, read)
-	return fire_shaped_in(world, node, read, source)
+	return fire_shaped_in(world, node, read, sources)
 
 
 ## [param n]'s per-reached part on [param out]: 1 stack, and its +1 Heat on
@@ -90,7 +90,7 @@ func _pay_for(out: GoOffResult, n: SkillNode) -> void:
 		out.effect[n] = 1
 
 
-## The incoming party's power: a copy's excess over its threshold
+## One incoming party's power: a copy's excess over its threshold
 ## ([method power_at] its read), a shape's points × its element's per-point
 ## power ([method Element.shape_power]); 0 for none.
 func power_from(source: GoOffSource) -> float:
@@ -101,34 +101,50 @@ func power_from(source: GoOffSource) -> float:
 	return source.element.shape_power(source.points) if source.is_shape() else 0.0
 
 
-## Fire's add-up (ADR 0084 §3, §4; ADR 0098): the node's disc and the incoming
-## [param source] (a blade copy's excess, a cast's shape: [method power_from])
-## go off as ONE disc of [method shape_disc_radius] over both powers. Each
-## primed party pays its solo cost: [member GoOff.void_floor] plus 1 per
-## reached node inside its own [method radius_at] disc around [param node]
-## (the node's [member GoOffResult.cost] + nodeless; a copy with a payer its
-## [member GoOffResult.incoming_cost]); a shape pays nothing. While a party is
-## primed every node the combined disc reaches takes +1 Heat on the default.
-## Own damage reads the node's excess only. [param read] null is an unprimed
-## node; nothing on either side is no go-off. Whether a centre copy lands is
-## the caller's. [method fire_in] is the unshaped disc.
-func fire_shaped_in(world: CombatWorld, node: SkillNode, read: TerrainRead, source: GoOffSource) -> GoOffResult:
+## Fire's add-up (ADR 0084 §3, §4; ADR 0098): the node's disc and every
+## incoming party of [param sources] (a blade copy's excess, a stamped shape:
+## [method power_from]) go off as ONE disc of [method party_disc_radius], one
+## root per party with power and the node's own. Each primed party pays its
+## solo cost: [member GoOff.void_floor] plus 1 per reached node inside its own
+## [method radius_at] disc around [param node] (the node's
+## [member GoOffResult.cost] + nodeless; the first copy with a payer its
+## [member GoOffResult.incoming_cost], sized by its own power alone); a shape
+## pays nothing. While a party is primed every node the combined disc reaches
+## takes +1 Heat on the default. Own damage reads the node's excess only.
+## [param read] null is an unprimed node; no power on any side is no go-off.
+## Whether a centre copy lands is the caller's. [method fire_in] is the
+## unshaped disc.
+func fire_shaped_in(world: CombatWorld, node: SkillNode, read: TerrainRead, sources: Array[GoOffSource]) -> GoOffResult:
 	var out := GoOffResult.new()
 	out.share = share
 	if node == null:
 		return out
 	var excess := power_at(node, read, world)
-	var incoming := power_from(source)
-	if excess <= 0 and incoming <= 0.0:
+	# The roots in list order, the node's last.
+	var powers: Array[float] = []
+	var copy_primed := false
+	var copy_pays := false
+	var payer_power := 0.0
+	for s in sources:
+		var power := power_from(s)
+		if power <= 0.0:
+			continue
+		powers.append(power)
+		if s.read == null:
+			continue
+		copy_primed = true
+		if s.pays() and not copy_pays:
+			copy_pays = true
+			payer_power = power
+	if excess <= 0 and powers.is_empty():
 		return out
-	var copy_primed := incoming > 0.0 and source.read != null
-	var copy_pays := copy_primed and source.pays()
+	powers.append(float(excess))
 	var lands := (excess > 0 or copy_primed) and spent_heat_goes_to == SpentHeatGoesTo.REACHED_NODE
 	out.power = maxi(excess, 0)
-	out.reach = shape_disc_radius(incoming, excess, node.radius)
+	out.reach = party_disc_radius(powers, node.radius)
 	out.own_damage = damage_per_power * maxi(excess, 0)
 	var own := _set_of(_within(node, radius_at(node, excess))) if excess > 0 else {}
-	var theirs := _set_of(_within(node, radius_at(node, int(incoming)))) if copy_pays else {}
+	var theirs := _set_of(_within(node, radius_at(node, int(payer_power)))) if copy_pays else {}
 	for n in _within(node, out.reach):
 		out.reached.append(GoOffResult.Reach.new(n))
 		if own.has(n):
@@ -178,14 +194,24 @@ func disc_radius(power: float, node_radius: float) -> float:
 	return shape_disc_radius(0.0, power, node_radius)
 
 
-## The one radius function (ADR 0084 §2, §3): `A × (√shape_power + √excess +
-## B) × node_radius` over [member radius_a] and [member radius_b],
-## [param node_radius] being the ORIGIN node's (the disc's own node; a cast's
-## seed). Pure; each root reads its term floored at 0, so shape 0 is
-## [method disc_radius] and excess 0 is the shape alone. A reader that gates on
-## power does so itself.
+## The one radius function (ADR 0084 §2, §3): `A × (the sum of √power + B) ×
+## node_radius` over [member radius_a] and [member radius_b], one root per
+## party of the go-off ([param powers]: a shape's power, a copy's excess, the
+## node's own excess), [param node_radius] being the ORIGIN node's (the disc's
+## own node; a cast's seed). Pure; each root reads its term floored at 0, so a
+## party at 0 adds nothing. A reader that gates on power does so itself.
+func party_disc_radius(powers: Array[float], node_radius: float) -> float:
+	var roots := 0.0
+	for power in powers:
+		roots += sqrt(maxf(power, 0.0))
+	return radius_a * (roots + radius_b) * node_radius
+
+
+## [method party_disc_radius] of a shape and one excess: `A × (√shape_power +
+## √excess + B) × node_radius`. Shape 0 is [method disc_radius] and excess 0
+## is the shape alone.
 func shape_disc_radius(shape_power: float, excess: float, node_radius: float) -> float:
-	return radius_a * (sqrt(maxf(shape_power, 0.0)) + sqrt(maxf(excess, 0.0)) + radius_b) * node_radius
+	return party_disc_radius([shape_power, excess], node_radius)
 
 
 ## Every node whose hitbox touches the disc of [param reach] around

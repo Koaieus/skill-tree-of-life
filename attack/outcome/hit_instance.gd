@@ -332,9 +332,11 @@ var path_ends: bool = false
 ## The shape this head carries: a spell cast's (ADR 0084 §1), the element and
 ## points [SpellResolver] hands each wave-0 seed head, or a volley's reach,
 ## which [method RangedAttackPlan.resolve_against] stamps on every arrow. Read
-## once by [HitGather] at that head's own node ([method HitGather.stage_one]).
-## Null / 0 on every other hit (later waves, an arrow of a volley with no
-## reach, blades, copies). Never shipped: the gather runs on the authority,
+## once by [HitGather] at that head's own node ([method HitGather.stage_one]),
+## as one of the head's incoming parties: listed beside the copy
+## [method go_off_source] answers when the head has both. Null / 0 on every
+## hit nothing stamps (later waves, an arrow of a volley with no reach,
+## copies). Never shipped: the gather runs on the authority,
 ## and a replay lands its recorded terrain.
 var cast_shape: Element = null
 var cast_shape_points: int = 0
@@ -429,7 +431,8 @@ func draws_own_crit() -> bool:
 
 ## A second store this hit sets off beside its target node's, asked once by
 ## [method HitGather.stage_one] of a fresh head, never of a copy. Base: none.
-## A blade contact answers its vertex's copied terrain.
+## A blade contact answers its vertex's copied terrain. It is listed beside
+## the head's stamped shape ([member cast_shape]), never instead of it.
 func go_off_source() -> GoOffSource:
 	return null
 

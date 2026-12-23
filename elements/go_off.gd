@@ -22,7 +22,7 @@ extends Resource
 ## gather calls [method fire_with]; every reach at depth 1, at
 ## [member share], own damage 0. A subclass overrides [method _reach] for its
 ## shape, [method fire] for another law, or [method fire_with] to size the
-## reach by both parties.
+## reach over all its parties.
 
 ## The share of this go-off's copies, its centre copy included: damage × s,
 ## riders ceil(r × s). Tentative knob (#1798); 1 = the whole hit (ADR 0086 §1).
@@ -65,19 +65,21 @@ func fire_in(_world: CombatWorld, node: SkillNode, read: TerrainRead) -> GoOffRe
 	return fire(node, read)
 
 
-## The one go-off at [param node] with its two parties (ADR 0098): the node's
+## The one go-off at [param node] with all its parties (ADR 0098): the node's
 ## [param read] (null when the node is not primed in this element, or muted)
-## and the incoming [param source] (null when none contributes). Base: the
-## reach by shape alone, off the node's read or else the source's; the node
-## pays only when primed, a source with a payer pays its own floor plus 1 per
-## node reached; no effect. [method fire_in] when there is no source.
-func fire_with(world: CombatWorld, node: SkillNode, read: TerrainRead, source: GoOffSource) -> GoOffResult:
-	if source == null:
+## and the head's incoming [param sources] that contribute in this element
+## (empty when none does). Base: the reach by shape alone, off the node's read
+## or else the listed copy's ([method copy_in]); the node pays only when
+## primed, a copy with a payer pays its own floor plus 1 per node reached; no
+## effect. [method fire_in] when there is no source.
+func fire_with(world: CombatWorld, node: SkillNode, read: TerrainRead, sources: Array[GoOffSource]) -> GoOffResult:
+	if sources.is_empty():
 		return fire_in(world, node, read)
-	var out := fire_in(world, node, read if read != null else source.read)
+	var copy := copy_in(sources)
+	var out := fire_in(world, node, read if read != null or copy == null else copy.read)
 	if out == null:
 		return out
-	if source.pays() and source.read != null:
+	if copy != null and copy.pays():
 		for r in out.reached:
 			out.incoming_at[r.node] = 1
 		out.incoming_cost = floor_for(not out.reached.is_empty()) + out.incoming_at.size()
@@ -85,6 +87,15 @@ func fire_with(world: CombatWorld, node: SkillNode, read: TerrainRead, source: G
 		out.cost.clear()
 		out.nodeless_cost = 0
 	return out
+
+
+## The first of [param sources] that holds a copy (a read), or null. A head
+## lists at most one, and only a copy can pay ([method GoOffSource.pays]).
+static func copy_in(sources: Array[GoOffSource]) -> GoOffSource:
+	for s in sources:
+		if s != null and s.read != null:
+			return s
+	return null
 
 
 ## The shape: the other nodes this go-off reaches from [param node], by shape

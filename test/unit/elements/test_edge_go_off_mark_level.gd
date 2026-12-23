@@ -58,8 +58,9 @@ func test_the_result_names_its_level_as_power() -> void:
 
 ## A cast shape of [param points] as the incoming party: level
 ## [method EdgeGoOff.level_for_points] of it.
-func _shape(points: int) -> GoOffSource:
-	return GoOffSource.shape(Element.new(), points)
+func _shape(points: int) -> Array[GoOffSource]:
+	var out: Array[GoOffSource] = [GoOffSource.shape(Element.new(), points)]
+	return out
 
 
 func test_a_level_costs_the_fewest_points_that_buy_it() -> void:

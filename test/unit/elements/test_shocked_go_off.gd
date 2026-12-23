@@ -282,7 +282,8 @@ func test_an_added_level_is_one_go_off_paying_the_solo_cost() -> void:
 	var t := 3
 	var read := _read(t + 1, t)
 	var plain := arc.fire(c, read)
-	var zero := arc.fire_level_in(null, c, read, null)
+	var nobody: Array[GoOffSource] = []
+	var zero := arc.fire_level_in(null, c, read, nobody)
 	assert_eq(_reached(zero).keys(), _reached(plain).keys(), "N = 0 is the plain call")
 	assert_eq(zero.spend(), plain.spend(), "N = 0 spends as the plain call")
 	var added := arc.fire_level_in(null, c, read, _shape(1))
@@ -566,5 +567,6 @@ func test_a_burning_and_shocked_node_blasts_and_arcs_once_each() -> void:
 
 ## A cast shape of [param points] as the incoming party: level
 ## [method EdgeGoOff.level_for_points] of it.
-func _shape(points: int) -> GoOffSource:
-	return GoOffSource.shape(Element.new(), points)
+func _shape(points: int) -> Array[GoOffSource]:
+	var out: Array[GoOffSource] = [GoOffSource.shape(Element.new(), points)]
+	return out

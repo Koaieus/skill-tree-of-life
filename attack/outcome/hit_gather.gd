@@ -88,11 +88,11 @@ class _Hit:
 	var terrain: Dictionary = {}
 	## `SkillNode -> true`: the nodes this hit landed and read.
 	var visited: Dictionary = {}
-	## Its head's one incoming party (ADR 0098): a blade copy
-	## ([method HitInstance.go_off_source]) or its stamped shape, a cast's or
-	## a volley's reach ([member HitInstance.cast_shape]), or null. Read once
-	## at the head's own node ([method _source_at]); null after.
-	var source: GoOffSource = null
+	## Its head's incoming parties (ADR 0098), each when present: the blade
+	## copy [method HitInstance.go_off_source] answers, then its stamped
+	## shape, a cast's or a volley's reach ([member HitInstance.cast_shape]).
+	## Read once at the head's own node ([method _sources_at]); empty after.
+	var sources: Array[GoOffSource] = []
 
 
 ## One go-off the gather fired that reached a node: its mark, and what its
@@ -108,7 +108,7 @@ class _Fired:
 	var mark: BlastMark = null
 	## `SkillNode -> true`: the reached nodes whose entries it dropped.
 	var dropped: Dictionary = {}
-	## `(Element, int) -> void`: the incoming party's payer
+	## `(Element, int) -> void`: the paying party's payer
 	## ([member GoOffSource.spend]), billed its deeper nodes'
 	## [member GoOffResult.incoming_at] at release; else invalid.
 	var payer: Callable = Callable()
@@ -208,14 +208,16 @@ static func stage_one(group: Array[HitInstance], world: CombatWorld, queue: HitQ
 	var arrivals: Array[Arrival] = []
 	for h in order:
 		h.head.stamp_at_gather(world)
-		h.source = h.head.go_off_source()
-		if h.source == null and h.head.cast_shape != null and h.head.cast_shape_points > 0:
-			h.source = GoOffSource.shape(h.head.cast_shape, h.head.cast_shape_points)
+		var copy := h.head.go_off_source()
+		if copy != null:
+			h.sources.append(copy)
+		if h.head.cast_shape != null and h.head.cast_shape_points > 0:
+			h.sources.append(GoOffSource.shape(h.head.cast_shape, h.head.cast_shape_points))
 		gather._open_head(h, crit_rng)
 		# A head its gate refuses takes no part: no go-off, no spend, no copies.
 		h.head.resolve_gate(world)
 		if not h.head.landed():
-			h.source = null
+			h.sources = []
 			continue
 		var a := Arrival.new()
 		a.node = h.head.target
@@ -333,9 +335,9 @@ func _generation(arrivals: Array[Arrival], generation: int) -> Array[Arrival]:
 		var landing: Array = reading[node]
 		for h: _Hit in landing:
 			var muted: bool = fires != null and not (fires as Dictionary).has(h)
-			var source := _source_at(h, node)
+			var sources := _sources_at(h, node)
 			for e: Element in ElementRoster.shared().elements:
-				_go_off(h, node, e, null if muted else read, source, generation, spends, next)
+				_go_off(h, node, e, null if muted else read, sources, generation, spends, next)
 	_release(generation, spends, next)
 	_commit_booked(spends, TerrainSettle.seat(_seat_take))
 	_entries.append_array(bursts)
@@ -776,58 +778,75 @@ func _admits(node: SkillNode, before: TerrainRead, a: Arrival) -> bool:
 	return true
 
 
-## [param h]'s incoming party to fire with at [param node], or null: once, at
-## its head's own node, then spent.
-func _source_at(h: _Hit, node: SkillNode) -> GoOffSource:
-	if h.source == null or node != h.head.target:
-		return null
-	var out := h.source
-	h.source = null
+## [param h]'s incoming parties to fire with at [param node], or none: once,
+## at its head's own node, then spent.
+func _sources_at(h: _Hit, node: SkillNode) -> Array[GoOffSource]:
+	var out: Array[GoOffSource] = []
+	if node != h.head.target:
+		return out
+	out = h.sources
+	# A fresh list, never clear(): the caller holds the one handed out.
+	h.sources = []
 	return out
 
 
-## The one go-off path (ADR 0098): [param node]'s [param e] go-off with its two
+## The one go-off path (ADR 0098): [param node]'s [param e] go-off with all its
 ## parties — the node's [param read] (null when muted) where it sits in a band
-## of [param e] that goes off, and [param source] where it contributes in
-## [param e] ([method _band_of]) — fired once
-## ([method GoOff.fire_with]), the node's band's [GoOff] if primed, else the
-## party's. The node's cost comes off its store and the incoming party's
+## of [param e] that goes off, and each of [param sources] that contributes in
+## [param e] ([method _band_of]: a copy in a band that goes off, a shape of
+## that element) — fired once ([method GoOff.fire_with]), the node's band's
+## [GoOff] if primed, else the first contributing party's. The node's cost
+## comes off its store and the paying party's
 ## [member GoOffResult.incoming_cost] off its payer (deeper nodes' at
 ## [method _release]); the effect lands on the reached nodes, except the node
 ## a contributing copy was copied from ([member HitInstance.read_node]): a
 ## swing never writes to its source, cost or effect. A centre copy
-## only when the node is primed. Copy alone, copy + node, shape alone and
-## shape + node are this one call. A go-off the head's shape took part in,
-## alone or summed with the node's band, lands all its copies at its share
-## times [member HitInstance.cast_shape_share]; its own damage is not scaled.
-func _go_off(h: _Hit, node: SkillNode, e: Element, read: TerrainRead, source: GoOffSource,
+## only when the node is primed. A copy, a shape, both, and each of those
+## with the node are this one call, and what it records (its [BlastMark]
+## included) is recorded once for the summed go-off. A go-off the head's
+## shape took part in, alone or summed with the node's band or the copy, lands
+## all its copies at its share times [member HitInstance.cast_shape_share];
+## its own damage is not scaled.
+func _go_off(h: _Hit, node: SkillNode, e: Element, read: TerrainRead, sources: Array[GoOffSource],
 		generation: int, spends: TerrainSettle.Batch, next: Array[Arrival]) -> void:
 	var own: ElementBand = read.band(e) if read != null else null
 	if own != null and own.go_off == null:
 		own = null
-	var theirs: ElementBand = _band_of(source, e)
-	if theirs != null and theirs.go_off == null:
-		theirs = null
+	var parties: Array[GoOffSource] = []
+	var theirs: ElementBand = null
+	var shaped := false
+	var copied := false
+	var payer: GoOffSource = null
+	for s in sources:
+		var at := _band_of(s, e)
+		if at == null or at.go_off == null:
+			continue
+		parties.append(s)
+		if theirs == null:
+			theirs = at
+		shaped = shaped or s.is_shape()
+		copied = copied or s.read != null
+		if payer == null and s.pays():
+			payer = s
 	if own == null and theirs == null:
 		return
 	var band: ElementBand = own if own != null else theirs
-	var result := band.go_off.fire_with(_world, node, read if own != null else null,
-			source if theirs != null else null)
+	var result := band.go_off.fire_with(_world, node, read if own != null else null, parties)
 	if result == null:
 		return
 	# The head's stamped shape took part: every copy this go-off makes, the
 	# deeper reaches it parks included, lands at its share times the head's.
 	# The result is this call's own, so no other hit reads the scaled share.
-	if theirs != null and source.is_shape():
+	if shaped:
 		result.share *= h.head.cast_shape_share
-	if theirs != null and source.read != null and h.head.read_node != null:
+	if copied and h.head.read_node != null:
 		result.effect.erase(h.head.read_node)
 	_spend(spends, node, e, result)
 	var incoming := result.incoming_at_read()
-	if incoming > 0 and source.pays():
-		_pay(e, incoming, source)
+	if incoming > 0 and payer != null:
+		_pay(e, incoming, payer)
 	_append_reach(h, node, result, band.go_off, generation + 1, next, e, _named(e, band),
-			_pay.bind(source) if theirs != null and source.pays() else Callable(), own != null)
+			_pay.bind(payer) if payer != null else Callable(), own != null)
 
 
 ## [param n] stacks of [param e] off [param source]'s store through its payer,

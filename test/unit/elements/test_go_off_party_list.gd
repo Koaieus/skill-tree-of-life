@@ -382,7 +382,7 @@ func test_5_a_fire_shape_beside_a_shocked_copy_is_two_go_offs_and_both_lists_lan
 
 # 6 ─────────────────────────────────────────────────────────────────────────────
 func test_6_a_burning_copy_and_a_fire_shape_are_one_disc_of_both_roots() -> void:
-	var g := await _fan("f", Vector2.ZERO, 24)
+	var g := await _fan("f", Vector2.ZERO, 12)
 	var x := g[0]
 	var s := await _burning(9)
 	var c := _disc.power_at(null, s.copy_read(1))
@@ -409,7 +409,7 @@ func test_6_a_burning_copy_and_a_fire_shape_are_one_disc_of_both_roots() -> void
 
 
 func test_6_a_burning_node_adds_its_own_root_to_the_copy_and_the_shape() -> void:
-	var g := await _fan("g", Vector2.ZERO, 24)
+	var g := await _fan("g", Vector2.ZERO, 12)
 	var x := g[0]
 	_set_t(x, _t(x) + 4)
 	var n_excess := _disc.power_at(x, _read(x))
