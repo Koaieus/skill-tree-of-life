@@ -259,3 +259,46 @@ func test_pick_sensed_stays_off_without_scout_stock() -> void:
 	assert_false((ctx.vision as VisionSystem).pick_sensed, "no scouts, no sensed picking")
 	(ctx.ctl as PlayerInputController).arm_attack(BattleSystem.AttackMode.MELEE)
 	assert_false((ctx.vision as VisionSystem).pick_sensed, "a melee plan never picks sensed")
+
+
+# ── Elements ────────────────────────────────────────────────────────────────
+
+## A scout shot's reach and stacks are held and not in force: nothing carried,
+## nothing billed, nothing on the wire, and in force again at a visible node.
+func test_a_scout_shot_holds_its_elements_and_carries_none() -> void:
+	var ctx: Dictionary = await _build()
+	var attacker: Entity = ctx.attacker
+	var graph: Graph = ctx.graph
+	# Empty pools: a bill in force would be refused by validate.
+	for element: StringName in [&"fire", &"ice", &"lightning"]:
+		var def := StatRegistry.facet_def(element, StatDef.Role.POOL)
+		var pool := attacker.stat_board.get_stat(def.id) as PoolStat if def != null else null
+		assert_not_null(pool, "fixture: the attacker has a %s pool" % element)
+		if pool == null:
+			return
+		pool.deplete(pool.current)
+		assert_eq(ElementPool.held(attacker, element), 0, "fixture: the %s pool is empty" % element)
+	var plan := _arm(ctx, ctx.nodes.target, {&"scout": 2})
+	assert_true(plan.set_reach(&"fire", 3), "the verbs write on a scout shot")
+	assert_true(plan.set_stacks(&"ice", 2), "the verbs write on a scout shot")
+	assert_true(plan.is_scout_shot(), "sanity: the target is sensed-only")
+
+	var carried := plan.effective_elements()
+	assert_eq([carried.shape_points, carried.ride_points], [0, 0], "a scout shot carries no element")
+	assert_eq(plan.element_bill().size(), 0, "and bills none")
+	assert_eq(plan.validate(), [] as Array[String], "so empty pools refuse nothing")
+	assert_eq(plan.ap_cost(), 1, "the scout shot's price is unchanged")
+	assert_eq([plan.elements.shape_element, plan.elements.shape_points], [&"fire", 3], "the reach is held")
+	assert_eq([plan.elements.ride_element, plan.elements.ride_points], [&"ice", 2], "the stacks are held")
+
+	var d := plan.to_dict(graph)
+	assert_false(d.has("shape"), "a held reach stays off the wire")
+	assert_false(d.has("ride"), "held stacks stay off the wire")
+	var back := RangedAttackPlan.from_dict(d, graph)
+	autofree(back)
+	assert_eq([back.elements.shape_points, back.elements.ride_points], [0, 0], "the rebuilt plan holds no element")
+	assert_eq(back.element_bill().size(), 0, "and bills none")
+
+	assert_true(plan.set_target(ctx.nodes.near), "sanity: retargeted at a visible hostile")
+	assert_eq(plan.element_bill(), {&"fire": 3, &"ice": 2} as Dictionary[StringName, int],
+			"at a visible node the held settings are in force again")

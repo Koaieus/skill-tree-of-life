@@ -203,6 +203,33 @@ func reset() -> void:
 	state_changed.emit()
 
 
+var elements: ElementFields = ElementFields.new()
+
+
+func can_reach_with(_element: StringName) -> bool:
+	return false
+
+
+func set_reach(_element: StringName, _points: int) -> bool:
+	return false
+
+
+func clear_reach() -> bool:
+	return false
+
+
+func set_stacks(_element: StringName, _points: int) -> bool:
+	return false
+
+
+func clear_stacks() -> bool:
+	return false
+
+
+func effective_elements() -> ElementFields:
+	return ElementFields.new()
+
+
 ## The wind-up hangs off the leaves that actually FIRE — the arrows park there:
 ## the distinct origins of [param outcome]'s non-status hits, in hit order.
 ## With fewer shots than reaching leaves that is a strict subset of the rim
