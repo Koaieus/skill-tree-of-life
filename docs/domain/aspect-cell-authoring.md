@@ -20,8 +20,8 @@ Guard: `test/unit/aspects/test_aspect_roster.gd`.
   `stats_system/stat_def_roster.tres` — no board field: every entity board
   mints it at init, read as `board.facet(&"<concept>", StatDef.Role.COUNT)`
   (ADR 0054). The `manage-stats` skill is the checklist.
-- An aspect's is a **count**, read three ways: arrows minted per reload (flat off
-  the entity board, `Entity.reload_yield`), the per-swing cap on that
+- An aspect's is a **count**, read three ways: arrows minted per reload
+  (flat off the entity board, `Entity.reload_yield`), the per-swing cap on that
   concept's temp addons (`test_temp_upgrade_budget.gd`), and whatever
   infusion settles on (#1250). Potency stays `<family>_stacks_per_hit`.
 - Findable in play only once an attribute pool places it (#1249).

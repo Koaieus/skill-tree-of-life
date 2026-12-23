@@ -674,7 +674,8 @@ concentrate (#1813), not this section's.
   (`RangedDamageFormula.stacks_rider`: an `ApplyStatusEffect` of the element's
   `terrain` at power = the points) and `ride` runs it on every arrow's landing,
   after the ammo type's own riders: a point is a stack an arrow. No ammo type
-  carries a terrain rider, so this is a volley's only one. A poison arrow with Heat riding plants both. The row
+  carries a terrain rider, so this is a volley's only one. A poison arrow with
+  Heat riding plants both. The row
   is paired to its arrow and shares its `hit_key`, so a vetoed arrow plants
   nothing. It is a terrain rider, so with a reach on every reached node takes
   the stacks through the batch and no copy carries a row. Enough arrows prime
