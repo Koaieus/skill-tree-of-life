@@ -1390,6 +1390,9 @@ func swing_context(world: CombatWorld,
 	ctx.origin = source
 	ctx.hit_source = self
 	ctx.overlays_for = overlays_for
+	if elements.shape_points > 0:
+		ctx.reach = ElementRoster.shared().by_id(elements.shape_element)
+		ctx.reach_points = elements.shape_points
 	return ctx
 
 

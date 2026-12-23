@@ -34,6 +34,9 @@ var _d: SkillNode
 var _light: Element
 var _fire: Element
 var _was_tunables: HitGatherTunables
+## Where the free swing took V1 and V2 at its middle sample: every test's
+## board is the same, so it is swung once.
+var _spots: Array[Vector2] = []
 
 
 func before_each() -> void:
@@ -108,14 +111,16 @@ func _hostiles() -> Array[SkillNode]:
 
 ## X and Y moved onto points a swing that met nothing took V1 and V2 through.
 func _place_targets() -> void:
-	await _physics()
-	var free := _plan()
-	assert_eq(_contacts(free, _resolved(free)), [], "fixture: the free swing meets nothing")
-	var samples := free.last_trajectory.samples
-	var mid: PackedVector2Array = samples[roundi(samples.size() * 0.5)]
-	_x.global_position = mid[1]
-	_y.global_position = mid[2]
-	free.reset()
+	if _spots.is_empty():
+		await _physics()
+		var free := _plan()
+		assert_eq(_contacts(free, _resolved(free)), [], "fixture: the free swing meets nothing")
+		var samples := free.last_trajectory.samples
+		var mid: PackedVector2Array = samples[roundi(samples.size() * 0.5)]
+		_spots = [mid[1], mid[2]]
+		free.reset()
+	_x.global_position = _spots[0]
+	_y.global_position = _spots[1]
 	await _physics()
 
 

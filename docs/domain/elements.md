@@ -83,9 +83,11 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
 - A ranged volley bills its reach and stacks, once at the launch
   (`RangedAttackPlan.element_bill()`); a volley with no element and a
   scout shot bill `{}`.
-- A melee swing bills the element cost of every temporary addon it carries
-  (`MeleeAttackPlan.element_bill()`), and what the pool holds is what caps
-  them (`MeleeAttackPlan.currency_cap`).
+- A melee swing bills its reach's points and the element cost of every
+  temporary addon it carries, summed per element, once at the launch whatever
+  it touches (`MeleeAttackPlan.element_bill()`). What the pool holds less the
+  reach is what caps the addons (`MeleeAttackPlan.currency_cap`,
+  `currency_spent`).
 - A harness with no turn loop funds the pools itself: the spell playground
   fills them on reset and before each cast
   (`playground_panel.gd`, `_fund_element_pools`, through `ElementPool.fill`),
@@ -642,8 +644,8 @@ concentrate (#1813), not this section's.
 - **The feed.** `SpellResolver` stamps the cast's shape on each wave-0 head
   (`HitInstance.cast_shape`, `cast_shape_points`), so every seed of a
   multi-seed cast is shaped; later waves and every gather copy carry none
-  (`_clone` clears it). Blades have no walk and no shape; an arrow has no
-  walk and carries its volley's reach, below.
+  (`_clone` clears it). An arrow and a blade contact have no
+  walk; they carry their volley's or swing's reach, below.
 - **A volley's reach.** `RangedAttackPlan.resolve_against` stamps the volley's
   reach (`effective_elements()`: its shape element and points, none on a scout
   shot) on every arrow's own hit, in the same two fields. An arrow heads its
@@ -664,7 +666,17 @@ concentrate (#1813), not this section's.
   nothing. It is a terrain rider, so with a reach on every reached node takes
   the stacks through the batch and no copy carries a row. Enough arrows prime
   the target and set it off.
-- **The volley's share.** The plan also stamps
+- **A swing's reach.** `MeleeAttackPlan.swing_context` hands the plan's reach
+  to `SwingContext` (`reach`, `reach_points`) and `SwingResolve._land_batch`
+  stamps it on every vertex contact, in the same two fields. Each contact
+  spreads its own hit, and shapes that overlap each land: with X and Y
+  neighbours, one vertex on X and two on Y at Lightning 1 land three times on
+  each. A vertex touches a node at most once a swing. An edge contact makes no
+  hit and a refused contact spreads nothing. Copies land on hostile nodes
+  only, and an element addon's stacks reach every node its own vertex's
+  contact spreads to, through the batch. The reach is written on no vertex,
+  source node or board.
+- **The volley's share, and the swing's.** The volley's plan also stamps
   `HitInstance.cast_shape_share` from `HitGatherTunables.volley_shape_share`
   (`hit_gather_tunables.tres`; 1.0, tentative). `_go_off` multiplies it into
   the share of every go-off the head's shape took part in, alone or summed
@@ -674,7 +686,9 @@ concentrate (#1813), not this section's.
   rounded up. Untouched: the arrow's own landing, the go-off's own damage, a
   go-off of another element at the same node, a go-off a copy sets off at
   another node, and a cast, whose heads keep 1.0. Never shipped: the copies
-  ride the record as hits.
+  ride the record as hits. `HitGatherTunables.swing_shape_share` (1.0,
+  tentative) is the same factor for a swing, stamped by `_land_batch` with the
+  reach.
 - **The route** (`HitGather`, at the head's own node, after the riders): the
   gather lists the head's incoming parties, each when present: the copy its
   `go_off_source()` answers (a blade contact's), then the shape,
@@ -683,8 +697,7 @@ concentrate (#1813), not this section's.
   tentative): a shape adds to a primed copy of its own element into one
   go-off, fires beside a primed copy of another element as a second go-off,
   and beside a copy that is not primed goes off as if the head copied nothing.
-  At most one listed party pays, the copy. Nothing stamps a blade contact
-  until the swing's reach (#1896). `_shape_band` is the element's first band
+  At most one listed party pays, the copy. `_shape_band` is the element's first band
   holding a `DiscGoOff` or an `EdgeGoOff`, and an element with none is no
   shape. `_go_off` is the one path (ADR 0098): if the node's band of that
   element goes off, the shape widens it into one combined go-off with one
@@ -715,7 +728,8 @@ concentrate (#1813), not this section's.
   U2); a spell-authored shape default (parked).
 - Guards: `test/unit/elements/test_cast_shape_reach.gd`,
   `test/unit/ui/test_readout_lines.gd`; a volley's reach, stacks and share,
-  `test/unit/attack/test_volley_reach_and_stacks.gd`.
+  `test/unit/attack/test_volley_reach_and_stacks.gd`; a swing's reach and
+  share, `test/unit/attack/melee/test_swing_reach_lands.gd`.
 
 ## Ice on a cast: the concentrate (#1813)
 
