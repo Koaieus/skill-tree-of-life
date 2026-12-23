@@ -80,8 +80,9 @@ passes the negative index through). The wheel's wedges come from
   is greyed with "refused by <spell>". The shape socket's refusal is #1813's.
 
 A pick (`InfusionChoices.pick_element`) forges one point. Picking the same
-element again adds one more, up to the offer, and the chooser stays open across
-picks. A right-click clears the field. Hovering an element socket focuses its
+element again steps it, up to the offer: one more point, or for a Lightning
+shape the next level's points (1, 3, 6, 10). Each pick closes the chooser
+(`InfusionPickMode.pick`). A right-click clears the field. Hovering an element socket focuses its
 ride or shape line in the readout (`CrucibleReadout.focus_of`). The element
 wedges in the aspect chooser stay, shown but never pickable.
 
