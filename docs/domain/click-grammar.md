@@ -24,8 +24,8 @@ origin set, selecting targets   (pivot locked, picking members/target)
 - **Right-click** from "origin set" clears the origin **and everything built
   on it** (blade members, target) in one step, back to "mode armed, no
   origin". A second right-click exits the mode to idle. **Two pops, worst
-  case, from anywhere to idle**; three in Melee with a temp-upgrade card or a node menu
-  on top. There is no flat "cancel everything" shortcut.
+  case, from anywhere to idle**; three in Melee with a temp-upgrade card, a node menu
+  or the reach wheel on top, four with the wheel over an armed card. There is no flat "cancel everything" shortcut.
 - **Re-pivoting is pop-then-push**: right-click clears the pivot, left-click
   sets the new one. Right-click never re-pivots, so one button never means two
   things depending on the node under it.
@@ -81,6 +81,7 @@ re-fitted to what is left.
 |---|---|---|---|
 | `MassActionMode` | whatever is top | a distant-allocate / would-island-deallocate click awaits confirmation | the pending request |
 | `SpellPickMode` | `MagicMode` / `TargetMode` | the spell picker is open | nothing on the plan |
+| `InfusionPickMode` | `MagicMode` / `RangedMode` / `TargetMode` / `BladeMode` / `TempUpgradeMode` | an infusion or element socket's wheel is open | nothing on the plan |
 | `BladeNodeMenuMode` | `BladeMode` | a picked node's menu (un-pick + placeable temps) is open | nothing on the plan |
 | `TempUpgradeMode` | `BladeMode` | a temp-upgrade card (Clamp, Spikes…) is armed — only ever with a blade up (owner, 2026-09-30) | just the arm — never the pivot/members under it |
 | `BladeMode` | `MeleeMode` | a pivot is set | the pivot and every member |

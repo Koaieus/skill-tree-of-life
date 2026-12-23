@@ -382,8 +382,8 @@ func test_the_first_melee_plan_autofills_with_what_the_player_can_place() -> voi
 	for scene in available:
 		for id in SkillNodeAddon.temp_costs_of(scene):
 			if id != &"blade_size":
-				assert_gt(AspectCurrency.cap_of(_player, id), 0,
-						"a kind costing an aspect held at 0 is not placeable")
+				assert_gt(MeleeAttackPlan.held_toward(_player, id), 0,
+						"a kind whose cost is held at 0 is not placeable")
 
 
 func test_a_right_click_swap_puts_the_pick_in_that_slot_and_pins_it() -> void:
