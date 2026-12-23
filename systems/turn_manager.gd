@@ -316,6 +316,7 @@ func start_turn(entity: Entity) -> void:
 ## the cursor already agrees. Always announces [signal forecast_changed]: the
 ## forecast reads readiness, which the restore replaced without a signal.
 ## `rounds < 0` leaves round state untouched.
+## Leaves [constant Entity.READY_GROUP] alone: the payload already set it.
 ## See docs/domain/turn-manager.md "adopt_turn".
 func adopt_turn(
 	entity: Entity, total_turns_taken: int, rounds: int = -1,
@@ -342,9 +343,6 @@ func _adopt_holder(entity: Entity) -> void:
 	_current_entity = entity
 	if entity == null:
 		return
-	# The authority's acting entity has spent its readiness; a mirror that left
-	# it in the group would serve it again on the next `_tick_until_ready`.
-	entity.remove_from_group(Entity.READY_GROUP)
 	entity.mark_turn_adopted()
 	turn_started.emit(entity)
 
