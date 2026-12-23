@@ -1,15 +1,14 @@
 extends GutTest
 
 ## The ammo roster is the one place the volley order and the arrow set live:
-## it covers every authored type, ids are the agreed eight, and each special
-## mints its own `<concept>_aspect`.
+## it covers every authored type, ids are the agreed set, each special mints its
+## own `<concept>_aspect`, and no type is an element's.
 
 const _ROSTER := preload("res://attack/ammo/ammo_type_roster.tres")
 const _STATS := preload("res://stats_system/stat_def_roster.tres")
 const _DIR := "res://attack/ammo/types"
 const _IDS: Array[StringName] = [&"arrow", &"poison", &"scout", &"corruption",
-		&"curse", &"wither", &"sunder", &"blindness", &"greed", &"weakness", &"bleeding", &"mark", &"catalyst",
-		&"fire", &"ice", &"lightning"]
+		&"curse", &"wither", &"sunder", &"blindness", &"greed", &"weakness", &"bleeding", &"mark", &"catalyst"]
 
 
 func test_roster_covers_every_type_on_disk() -> void:
@@ -55,31 +54,20 @@ func test_statused_specials_order_below_base_and_scout_stays_last() -> void:
 	for t in _ROSTER.types:
 		if t.id == AmmoTypeRoster.BASE_ID or t.is_scout() or t.first_status_def() == null:
 			continue
-		var element := ElementRoster.shared().by_id(t.id)
-		if element != null:
-			assert_eq(t.first_status_def(), element.terrain, "%s carries its element's terrain status" % t.id)
-		else:
-			assert_eq(t.first_status_def().id, t.id, "%s carries its own status" % t.id)
+		assert_eq(t.first_status_def().id, t.id, "%s carries its own status" % t.id)
 		assert_lt(t.order, base.order, "%s volleys before the base arrow" % t.id)
 	assert_eq(_ROSTER.sorted().back().id, &"scout")
 
 
-## An arrow is an aspect subtype or an element, never both: each element's
-## type is its id, minting its COUNT facet, riding its terrain stack.
-func test_every_element_has_its_arrow() -> void:
-	for id in [&"fire", &"ice", &"lightning"]:
-		var t := _ROSTER.by_id(id)
-		assert_not_null(t, "%s arrow registered" % id)
-		if t == null:
-			continue
-		var element := ElementRoster.shared().by_id(id)
-		assert_not_null(element)
-		if element == null:
-			continue
-		assert_eq(t.per_reload_stat_id(), element.stat.id, "%s mints its element count" % id)
-		assert_eq(t.on_hit_effects.size(), 1, "%s rides one terrain stack" % id)
-		assert_eq(t.first_status_def(), element.terrain)
-		assert_eq(element.ammo, t, "Element.ammo points at %s's arrow" % id)
+## An element reaches a volley as its reach or its stacks, paid from the pool:
+## no arrow is an element's, and an element names no arrow.
+func test_no_arrow_is_an_elements() -> void:
+	assert_eq(_ROSTER.types.size(), 13, "the base arrow, the scout and the aspect arrows")
+	var elements := ElementRoster.shared().elements
+	assert_gt(elements.size(), 0, "fixture: the element roster is not empty")
+	for element in elements:
+		assert_null(_ROSTER.by_id(element.id()), "no %s arrow" % element.id())
+		assert_false(&"ammo" in element, "%s names no arrow" % element.id())
 
 
 ## The flare: the rider is splashed. A lone node has no neighbours to reach,

@@ -127,13 +127,26 @@ func test_special_arrows_are_flat_never_times_leaves() -> void:
 	assert_eq(w.quiver().stock_of(&"arrow"), 4 * w.per_leaf())
 	var catalyst := floori(w.player.stat_board.get_value(&"catalyst_aspect"))
 	assert_eq(w.quiver().stock_of(&"catalyst"), catalyst, "the starter Catalyst, flat too")
-	var elements := 0
-	for element in ElementRoster.shared().elements:
-		var count := floori(w.player.stat_board.get_value(element.stat.id))
-		assert_eq(w.quiver().stock_of(element.ammo.id), count, "%s's arrow, flat too" % element.id())
-		elements += count
-	assert_eq(w.quiver().total_stock(), 4 * w.per_leaf() + 1 + catalyst + elements)
+	assert_eq(w.quiver().total_stock(), 4 * w.per_leaf() + 1 + catalyst)
 	assert_eq(roundi(w.quiver().current), 4 * w.per_leaf(), "current is the plain bin alone")
+
+
+## An element's count pays its pool and never the quiver, however high it is.
+func test_an_element_count_mints_no_arrow() -> void:
+	var elements := ElementRoster.shared().elements
+	var counts: Dictionary = {}
+	for element in elements:
+		counts[element.stat.id] = 3.0
+	var w: World = await _build_world(1.0, counts)
+	for element in elements:
+		assert_eq(int(w.player.stat_board.get_value(element.stat.id)), 3, "fixture: %s reads 3" % element.stat.id)
+	var y: Dictionary = w.player.reload_yield()
+	w.applier.submit(_reload(w))
+	for element in elements:
+		assert_false(y.has(element.id()), "the yield has no %s key" % element.id())
+		assert_eq(w.quiver().stock_of(element.id()), 0, "no %s arrow enters the quiver" % element.id())
+	assert_eq(w.quiver().stock_of(&"arrow"), 4 * w.per_leaf(), "the base arrow mints as before")
+	assert_eq(w.quiver().stock_of(&"poison"), 1, "and so does an aspect arrow")
 
 
 func test_reload_is_refused_without_ap() -> void:
