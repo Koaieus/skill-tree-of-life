@@ -148,6 +148,47 @@ func test_a_blasting_arrow_draws_one_arrow_and_the_board_has_a_ring() -> void:
 		assert_eq(arrows.size(), 1, "%s: one arrow flies; its blast draws no more" % id)
 
 
+## The stacks picker offers none and every roster element, and a choice plays
+## the volley, whatever its arrow type, in that element's look.
+func test_a_stacks_choice_plays_the_volley_in_the_elements_look() -> void:
+	if _panel == null:
+		return
+	var elements := ElementRoster.shared().elements
+	assert_eq(_panel.stack_count(), elements.size() + 1, "none, and one choice per roster element")
+	assert_eq((_panel.get_node("%StackList") as OptionButton).item_count, elements.size() + 1, "all in the picker")
+	assert_null(_panel.stack_at(0), "the first choice is none")
+	for i in elements.size():
+		var element := elements[i]
+		assert_eq(_panel.stack_at(i + 1), element, "choice %d is %s" % [i + 1, element.id()])
+		for type_id: StringName in [AmmoTypeRoster.BASE_ID, &"poison"]:
+			var label := "%s under %s" % [type_id, element.id()]
+			_panel.reset(_panel.Preset.NORMAL)
+			var outcome: AttackOutcome = await _panel.fire(
+					_type_index(type_id), _panel.Preset.NORMAL, 3, "d_target", i + 1)
+			assert_not_null(outcome, "%s: the pools pay and it fires" % label)
+			assert_eq(_looks_in_flight(), _times(element.arrow_look, 3), "%s: every arrow in its look" % label)
+	_panel.reset(_panel.Preset.NORMAL)
+	await _panel.fire(_type_index(&"poison"), _panel.Preset.NORMAL, 3)
+	assert_eq(_looks_in_flight(), _times(_panel.type_at(_type_index(&"poison")).visual_scene, 3),
+			"none: the arrow type's own look")
+
+
+## The scene path of every arrow the live board is drawing.
+func _looks_in_flight() -> Array[String]:
+	var out: Array[String] = []
+	for node: Node in _panel._sandbox.attack_vfx.find_children("*", "", true, false):
+		if node is Projectile:
+			out.append(node.get_child(0).scene_file_path)
+	return out
+
+
+func _times(look: PackedScene, n: int) -> Array[String]:
+	var out: Array[String] = []
+	for i in n:
+		out.append(look.resource_path)
+	return out
+
+
 func _type_index(id: StringName) -> int:
 	for i in _panel.type_count():
 		if _panel.type_at(i).id == id:

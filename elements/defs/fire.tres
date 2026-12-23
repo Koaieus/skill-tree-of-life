@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="Element" load_steps=12 format=3]
+[gd_resource type="Resource" script_class="Element" load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://elements/element.gd" id="1_element"]
 [ext_resource type="Script" path="res://elements/element_band.gd" id="2_band"]
@@ -10,6 +10,7 @@
 [ext_resource type="Resource" path="res://identity/defs/burning.tres" id="7_primed"]
 [ext_resource type="Script" path="res://elements/disc_go_off.gd" id="8_disc"]
 [ext_resource type="Resource" path="res://attack/ammo/types/fire.tres" id="ammo_fire"]
+[ext_resource type="PackedScene" path="res://ui/vfx/projectile/visual/arrows/fire_arrow.tscn" id="arrow_look"]
 
 [sub_resource type="Resource" id="burning_disc"]
 script = ExtResource("8_disc")
@@ -45,5 +46,6 @@ pool = ExtResource("4b_pool")
 terrain = ExtResource("5_terrain")
 school = ExtResource("6_school")
 ammo = ExtResource("ammo_fire")
+arrow_look = ExtResource("arrow_look")
 decay_per_world_turn = 1
 bands = Array[ExtResource("2_band")]([SubResource("band_primed"), SubResource("band_overflow")])

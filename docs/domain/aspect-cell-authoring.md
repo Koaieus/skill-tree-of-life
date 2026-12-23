@@ -61,6 +61,14 @@ tentative). An arrow is an aspect subtype *or* an element, never both: the
 Catalyst goo is an aspect arrow. `Element.ammo` points at it. A volley may mix
 any number of elements; Heat × Cold netting on the node is the only price.
 
+**A volley's stacks take over the look.** While a volley carries an element's
+stacks (`RangedAttackPlan.effective_elements()`), `ArrowVolleyCoordinator`
+flies every arrow of it, base and aspect alike, in `Element.arrow_look`,
+tinted by the element's `terrain` status; the type's `visual_scene` and tint
+are not blended in. Author that look on the element def
+(`elements/defs/<element>.tres`). A reach alone changes no look, and a scout
+shot carries no stacks. The arrow gallery's Stacks picker shows each one.
+
 Guards: `test/unit/attack/test_ammo_type_roster.gd` (roster vs disk, ids,
 distinct mint stats, order invariants, own (or, for an element, its terrain)
 status, own scene per statused type), `test/unit/test_element_arrow_reload.gd`

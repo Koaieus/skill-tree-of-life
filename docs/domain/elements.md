@@ -97,6 +97,7 @@ One `elements/defs/<element>.tres` per element. The fields it shares with
 | `movers` | the sided movers; empty in v1 (Frostbite joins Ice with #1444) |
 | `school` | the attribute `Identity` whose pool rolls the count |
 | `ammo` | the element's arrow, `attack/ammo/types/<element>.tres` (minted from `stat`, rides `terrain`) |
+| `arrow_look` | the arrow scene (`ui/vfx/projectile/visual/arrows/<element>_arrow.tscn`) every arrow of a volley flies in while the volley carries this element's stacks, tinted by `terrain`; read by `ArrowVolleyCoordinator` |
 | `addon_scene`, `spells` | empty until #1804 and the spell cells |
 | `decay_per_world_turn` | terrain decay per world turn below the first band; 1 on all three (owner, 2026-11-11). Read by #1795 |
 | `bands` | `Array[ElementBand]`, ascending |
