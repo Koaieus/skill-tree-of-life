@@ -16,7 +16,6 @@ var _light: Element = null
 
 
 func before_each() -> void:
-	# Held: an unheld roster reloads its defs.
 	_light = ElementRoster.shared().by_id(&"lightning")
 
 

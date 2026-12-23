@@ -226,8 +226,8 @@ func test_a_copy_lands_on_its_heads_crit() -> void:
 # --- not about the go-off pay rule ----------------------------------------------
 
 ## Pins the pre-floor bill on Fire's and Lightning's shared defs (no floor, the
-## disc voids its per-reached Heat), holding both elements so the writes stay;
-## [method _unpin_pay_rule] restores it. The pay rule's own cases live in
+## disc voids its per-reached Heat). Those defs are one instance for the run, so
+## [method _unpin_pay_rule] must restore them. The pay rule's own cases live in
 ## `test/unit/elements/test_go_off_pay_rule.gd`.
 func _pin_pay_rule() -> Array:
 	var fire := ElementRoster.shared().by_id(&"fire")
