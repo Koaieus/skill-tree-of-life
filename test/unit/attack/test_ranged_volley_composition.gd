@@ -225,7 +225,7 @@ func _battle_system() -> BattleSystem:
 	return bs
 
 
-func test_launch_consumes_bins_leaf_shots_and_a_volley_slot_but_no_ap() -> void:
+func test_launch_consumes_bins_leaf_shots_and_counts_one_volley_but_no_ap() -> void:
 	_attacker.stat_board.action_points.base_value = 2.0
 	_attacker.stat_board.action_points.current = 2.0
 	var bs := _battle_system()

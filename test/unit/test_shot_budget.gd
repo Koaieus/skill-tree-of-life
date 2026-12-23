@@ -109,7 +109,7 @@ func test_another_entity_turn_end_does_not_reset() -> void:
 	assert_eq(_node.shots_fired_this_turn, 2, "not my turn end: no reset")
 
 
-func test_volleys_launched_resets_at_turn_start() -> void:
+func test_the_volley_record_resets_at_turn_start() -> void:
 	var spent: Dictionary[SkillNode, int] = {_node: 2}
 	_entity.restore_volleys_by_target(spent)
 	assert_eq(_entity.volleys_at(_node), 2, "arranged through the restore door")
@@ -118,7 +118,7 @@ func test_volleys_launched_resets_at_turn_start() -> void:
 	assert_eq(_entity.volleys_at(_node), 0, "the record per target is emptied at turn start")
 
 
-func test_volleys_launched_resets_even_on_first_turn() -> void:
+func test_the_volley_record_resets_even_on_first_turn() -> void:
 	# The turns_taken == 1 upkeep skip must not leave a stale counter behind.
 	var spent: Dictionary[SkillNode, int] = {_node: 2}
 	_entity.restore_volleys_by_target(spent)
