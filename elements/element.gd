@@ -13,6 +13,9 @@ extends Resource
 @export var identity: Identity = null
 ## The `<element>_element` count stat: its COUNT facet, no family parent.
 @export var stat: StatDef = null
+## The `<element>_pool` banked pool [member stat] pays into at turn start: its
+## POOL facet. Read and spent through [ElementPool], never directly.
+@export var pool: StatDef = null
 ## The one terrain stack (Heat, Cold, Charge) — side-less, read per node.
 @export var terrain: StatusDef = null
 ## The element's sided movers (Frostbite joins Ice with #1444). Empty in v1.

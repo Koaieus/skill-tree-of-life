@@ -1,9 +1,10 @@
-[gd_resource type="Resource" script_class="Element" load_steps=11 format=3]
+[gd_resource type="Resource" script_class="Element" load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://elements/element.gd" id="1_element"]
 [ext_resource type="Script" path="res://elements/element_band.gd" id="2_band"]
 [ext_resource type="Resource" path="res://identity/defs/fire.tres" id="3_identity"]
 [ext_resource type="Resource" path="res://stats_system/defs/fire_element.tres" id="4_stat"]
+[ext_resource type="Resource" path="res://stats_system/defs/fire_pool.tres" id="4b_pool"]
 [ext_resource type="Resource" path="res://effects/status/heat.tres" id="5_terrain"]
 [ext_resource type="Resource" path="res://identity/defs/strength.tres" id="6_school"]
 [ext_resource type="Resource" path="res://identity/defs/burning.tres" id="7_primed"]
@@ -40,6 +41,7 @@ burn_per_excess = 1.0
 script = ExtResource("1_element")
 identity = ExtResource("3_identity")
 stat = ExtResource("4_stat")
+pool = ExtResource("4b_pool")
 terrain = ExtResource("5_terrain")
 school = ExtResource("6_school")
 ammo = ExtResource("ammo_fire")

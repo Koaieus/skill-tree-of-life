@@ -51,6 +51,12 @@ enum PerTurnMode { NONE, REFILL, ADD, CUSTOM, HOST_ADD }
 ## is named for the mechanic rather than for the pool it fills.
 @export var per_turn_stat_id: StringName = &""
 
+## Whether this pool's upkeep also runs on its owner's FIRST turn, which every
+## other pool skips (an entity opens in the state it spawned in). True for a
+## pool that starts empty and must open holding one turn's income (the
+## element pools). Read by [method StatBoard.apply_first_turn_upkeep].
+@export var fills_on_first_turn: bool = false
+
 
 ## The stat id this pool's ADD / HOST_ADD upkeep reads, resolving the `<id>_per_turn`
 ## convention when no explicit [member per_turn_stat_id] is set.
