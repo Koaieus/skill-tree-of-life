@@ -12,6 +12,12 @@ extends Control
 ## Revisit with an HFlowContainer of PoolGauge strips if a run ever pushes
 ## a cap high enough to make single-row cells illegible.
 ##
+## Below them one row per [ElementRoster] element, in roster order: its badge, a
+## [PoolGauge] of what its pool has banked, and "+N", the count a turn start
+## adds. The two do not bound each other: 1 lit beside "+3" is 4 next turn.
+## Each has a row of its own because ten cells side by side fall under
+## [GaugeDensity]'s floor and would draw as smooth bars.
+##
 ## Root stays a plain Control; [method _get_minimum_size] forwards from
 ## "Margin" so a Container parent (HudRoot's LeftColumnSlot) sees this
 ## card's real size instead of the (0,0) a plain Control reports by
@@ -33,6 +39,9 @@ const _BUCKET_DESC := {
 @onready var _ap_gauge: PoolGauge = %APGauge
 @onready var _dp_gauge: PoolGauge = %DPGauge
 @onready var _mp_gauge: PoolGauge = %MPGauge
+## The element rows, `Badge` / `Gauge` / `Income` each, paired with
+## [member ElementRoster.elements] by place.
+@onready var _element_pools: Container = %ElementPools
 @onready var _sp_bar: CompositeBarGauge = %SPBar
 @onready var _sp_to_spend_value: Label = %SPToSpendValue
 @onready var _sp_wound_heal_label: Label = %WoundHealLabel
@@ -69,6 +78,7 @@ func _ready() -> void:
 		_sp_bar.segment_unhovered.connect(_on_segment_unhovered)
 	if _mp_gauge != null:
 		_mp_base_glow = _mp_gauge.glow_color
+	_dress_element_rows()
 
 
 func bind(board: StatBoard) -> void:
@@ -79,6 +89,7 @@ func bind(board: StatBoard) -> void:
 	_bind_cells(_ap_gauge, _board.action_points)
 	_bind_cells(_dp_gauge, _board.deallocation_points)
 	_bind_cells(_mp_gauge, _board.movement_points)
+	_bind_element_pools()
 	_bind_skill_points(_board.skill_points)
 
 
@@ -121,6 +132,38 @@ func _bind_cells(gauge: PoolGauge, pool: PoolStat) -> void:
 	gauge.begin_snap()
 	sync.call()
 	gauge.end_snap()
+
+
+## Give each element row its element's badge and tint.
+func _dress_element_rows() -> void:
+	var elements := ElementRoster.shared().elements
+	for i in mini(elements.size(), _element_pools.get_child_count()):
+		var identity := elements[i].identity
+		var row := _element_pools.get_child(i)
+		(row.get_node(^"Badge") as IdentityBadge).identity = identity
+		var gauge := row.get_node(^"Gauge") as PoolGauge
+		gauge.fill_color = identity.tint
+		gauge.glow_color = Color(identity.tint, gauge.glow_color.a)
+		(row.get_node(^"Income") as Label).modulate = identity.tint
+
+
+## Each element row to the board's pool ([member Element.pool]) and count
+## ([member Element.stat]).
+func _bind_element_pools() -> void:
+	var elements := ElementRoster.shared().elements
+	for i in mini(elements.size(), _element_pools.get_child_count()):
+		var row := _element_pools.get_child(i)
+		_bind_cells(row.get_node(^"Gauge") as PoolGauge,
+				_board.get_stat(elements[i].pool.id) as PoolStat)
+		_bind_income(row.get_node(^"Income") as Label, _board.get_stat(elements[i].stat.id))
+
+
+func _bind_income(label: Label, count: Stat) -> void:
+	if count == null:
+		return
+	var sync := func(): label.text = "+%d" % int(count.get_value())
+	_binds.link(count.value_changed, sync)
+	sync.call()
 
 
 func _bind_skill_points(sp: SkillPointStat) -> void:

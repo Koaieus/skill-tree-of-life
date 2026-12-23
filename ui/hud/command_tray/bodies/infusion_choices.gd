@@ -18,7 +18,10 @@ const CLEAR := &"__clear"
 ## Pick element [param id] in element socket [param field] ([constant SHAPE_SOCKET]
 ## or [constant RIDE_SOCKET]): a fresh element forges one point, a re-pick of
 ## the one already there one more, never past its offer ([method field_entries]'
-## `value`); [constant CLEAR] empties the socket. A greyed entry is a no-op. True iff the pick was taken.
+## `value`). A shape that goes off along edges (Lightning) steps to its next
+## level's points instead ([method EdgeGoOff.points_for_level]), and a level past
+## the offer is not taken. [constant CLEAR] empties the socket. A greyed entry is
+## a no-op. True iff the pick was taken.
 static func pick_element(plan: MagicAttackPlan, field: int, id: StringName) -> bool:
 	if plan == null or plan.spell == null:
 		return false
@@ -35,7 +38,14 @@ static func pick_element(plan: MagicAttackPlan, field: int, id: StringName) -> b
 	if entry == null or not entry.is_pickable():
 		return false
 	var current := _forged(plan.infusion, field)
-	var pts := mini(current[1] + 1 if current[0] == id else 1, entry.value)
+	var pts := 1
+	if current[0] == id:
+		if _steps_by_level(field, id):
+			pts = _next_level_points(current[1])
+			if pts > entry.value:
+				return false
+		else:
+			pts = mini(current[1] + 1, entry.value)
 	if field == SHAPE_SOCKET:
 		plan.set_shape(id, pts)
 	else:
@@ -51,6 +61,20 @@ static func _forged(infusion: Infusion, field: int) -> Array:
 	return [infusion.ride_element, infusion.ride_points] if infusion.ride_points > 0 else [&"", 0]
 
 
+## Whether a re-pick of [param id] in element socket [param field] climbs level
+## by level: a shape whose go-off runs along edges, whose effect moves only there.
+static func _steps_by_level(field: int, id: StringName) -> bool:
+	if field != SHAPE_SOCKET:
+		return false
+	var band := HitGather._shape_band(ElementRoster.shared().by_id(id))
+	return band != null and band.go_off is EdgeGoOff
+
+
+## The points of the level above the one [param points] buys.
+static func _next_level_points(points: int) -> int:
+	return EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(points) + 1)
+
+
 ## [param spell]'s authored default for element socket [param field] — what an
 ## unforged infusion answers ([method Infusion.shape_of] / [method Infusion.ride_of]).
 static func default_of(spell: SpellDef, field: int) -> StringName:
@@ -63,7 +87,9 @@ static func default_of(spell: SpellDef, field: int) -> StringName:
 ## forged here. `value` = what the element's pool holds
 ## ([method ElementPool.held]) less what the OTHER socket spends on it ([method Infusion.spent_on] less this socket's own),
 ## `checked` = forged here, `mark` = adds / replaces against [method default_of]
-## (none against an empty default), `disabled_reason` = the ride refused by the
+## (none against an empty default), `hub_text` = the noun and the value, led by
+## the points still missing when the forged shape's next level is past the value,
+## `disabled_reason` = the ride refused by the
 ## spell (rate 0; the ride socket only), or an Ice shape its concentrate row
 ## refuses (concentrate-kind rate 0; the shape socket only), else nothing left
 ## in the pool.
@@ -91,6 +117,12 @@ static func field_entries(plan: MagicAttackPlan, field: int) -> Array[AspectWhee
 			mark_text = " · %s %s" % ["adds to" if adds else "replaces",
 					default_element.identity.noun]
 		entry.hub_text = "%s: %d%s" % [element.identity.noun, entry.value, mark_text]
+		if own > 0 and _steps_by_level(field, id):
+			var next := _next_level_points(own)
+			if next > entry.value:
+				# First: the wheel's hub cuts a long line off at its end.
+				entry.hub_text = "%d more for level %d · %s" % [next - own,
+						EdgeGoOff.level_for_points(next), entry.hub_text]
 		if field == RIDE_SOCKET and Infusion.rate_of(spell, id) <= 0.0:
 			entry.disabled_reason = "refused by %s" % spell.name
 		elif field == SHAPE_SOCKET and id == Infusion.ICE \

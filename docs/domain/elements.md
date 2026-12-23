@@ -62,6 +62,13 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   the pool holds less what the plan's other field spends on that element
   (`InfusionChoices.field_entries`), and its text reads `points/held`
   (`InfusionSockets._show_field`).
+- **The forge's step.** A first pick forges 1 point; a re-pick of the same
+  element steps it (`InfusionChoices.pick_element`). A shape that goes off
+  along edges (Lightning) steps level by level, 1, 3, 6, 10
+  (`EdgeGoOff.points_for_level`, the only ladder), and a level the offer cannot
+  pay is not taken: the wedge stays lit and its text leads with the points
+  missing ("3 more for level 3"). A Fire or Ice shape and every ride step by
+  one.
 - **The wish and the trim.** `MagicMemory.last_fields` holds, per spell, the
   shape and ride the player forged. Only an edit in the forge writes it, one
   field at a time (`ArmedStack.remember_fields`); a trim, a launch and a disarm
