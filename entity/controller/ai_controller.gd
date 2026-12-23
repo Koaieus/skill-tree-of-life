@@ -537,7 +537,9 @@ func _gather_melee_candidates(visible_enemies: Array[SkillNode]) -> Array[AiComb
 
 ## Two-tier gated: [method AttackPlan.is_valid] is the cheap PASS
 ## 1 — no shadow world, no snapshot (see [method AttackPlan.validate]) — so
-## every reachable target is enumerated and cheaply ranked for free. Only the
+## every reachable target is enumerated and cheaply ranked for free. It judges
+## the largest volley [method _compose_volley] makes, the one PASS 2 resolves,
+## never the plan's plain-arrow default. Only the
 ## top [constant _CANDIDATE_GATE_K] then pay for the real
 ## [method AttackPlan.resolve] in PASS 2. `order.sort()` after the promotion
 ## restores fog-list order among the survivors: below the gate (the common
@@ -557,6 +559,7 @@ func _gather_ranged_candidates(visible_enemies: Array[SkillNode]) -> Array[AiCom
 		var plan := RangedAttackPlan.new()
 		plan.attacker = entity
 		plan.target = target
+		plan.ammo = _compose_volley(plan.max_n())
 		if plan.is_valid():
 			reachable.append(target)
 	var order := AiBladeRollout.top_k_indices(
