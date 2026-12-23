@@ -7,6 +7,11 @@ extends RefCounted
 ## adds up their [method bill]; what a shape or a ride does is the plan's.
 ## `&""` or 0 = none.
 
+## The most points [method read] takes into one field. A safety bound, not a
+## tunable: far past any pool, so a bill it cuts is still unpayable, and small
+## enough that two fields and a swing's temps sum without wrapping.
+const MAX_READ_POINTS := 1 << 30
+
 var shape_element: StringName = &""
 var shape_points: int = 0
 var ride_element: StringName = &""
@@ -71,9 +76,10 @@ func to_dict() -> Dictionary:
 
 
 ## Read [method to_dict]'s form back, through the two setters: an absent or
-## non-element entry leaves its field clear.
+## non-element entry leaves its field clear, as non-positive points do. Points
+## past [constant MAX_READ_POINTS] are read as that many.
 func read(d: Dictionary) -> void:
 	var shape: Dictionary = d.get("shape", {}) as Dictionary
 	var ride: Dictionary = d.get("ride", {}) as Dictionary
-	set_shape(StringName(shape.get("id", "")), int(shape.get("points", 0)))
-	set_ride(StringName(ride.get("id", "")), int(ride.get("points", 0)))
+	set_shape(StringName(shape.get("id", "")), mini(int(shape.get("points", 0)), MAX_READ_POINTS))
+	set_ride(StringName(ride.get("id", "")), mini(int(ride.get("points", 0)), MAX_READ_POINTS))
