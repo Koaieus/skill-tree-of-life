@@ -1038,6 +1038,8 @@ func test_a_quiver_of_specials_alone_still_offers_and_fires_a_volley() -> void:
 		return
 	assert_eq(offered[0].ammo.map(func(e: Dictionary) -> StringName: return e.type), [&"poison"])
 
+	# Adopted, not started: `start_turn` would run the AI's own turn.
+	_tm.adopt_turn(_enemy, 1)
 	var volleys := _enemy.volleys_at(h0)
 	assert_true(await _ai._execute_candidate(offered[0]), "and it launches")
 	assert_eq(quiver.stock_of(&"poison"), held - int(offered[0].ammo[0].count), "spending the poison")
