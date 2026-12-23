@@ -207,6 +207,11 @@ func test_cards_show_stock_and_gain_per_owned_type() -> void:
 	assert_eq(poison.gain, int(_attacker.stat_board.facet(&"poison", StatDef.Role.COUNT).get_value()))
 	assert_true(arrow.has_fill_toggle, "the base card carries the fill toggle")
 	assert_false(poison.has_fill_toggle, "specials do not")
+	for card in _body.cards():
+		var label := card.get_node("%StockLabel") as Label
+		assert_false(label.text.contains("/"), "%s shows its stock alone, no bin cap" % card.type.id)
+		assert_false(&"bin_cap" in card, "a card holds no bin cap")
+		assert_false(card.has_method(&"set_bin_cap"), "and takes none")
 
 
 func test_hot_seat_rebind_swaps_the_roster() -> void:

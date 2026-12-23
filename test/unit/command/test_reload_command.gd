@@ -131,6 +131,19 @@ func test_special_arrows_are_flat_never_times_leaves() -> void:
 	assert_eq(roundi(w.quiver().current), 4 * w.per_leaf(), "current is the plain bin alone")
 
 
+func test_a_special_bin_fills_to_its_types_max_stock() -> void:
+	const MINT := 4
+	var max_stock := (load("res://attack/ammo/types/curse.tres") as AmmoType).max_stock
+	assert_lt(MINT, max_stock, "fixture: one reload fits")
+	assert_gt(MINT * 2, max_stock, "fixture: two reloads do not")
+	var w: World = await _build_world(0.0, {&"curse_aspect": float(MINT)})
+	assert_gte(w.ap(), 2, "fixture: AP for two reloads")
+	w.applier.submit(_reload(w))
+	assert_eq(w.quiver().stock_of(&"curse"), MINT, "the whole mint banks")
+	w.applier.submit(_reload(w))
+	assert_eq(w.quiver().stock_of(&"curse"), max_stock, "then the bin is full")
+
+
 ## An element's count pays its pool and never the quiver, however high it is.
 func test_an_element_count_mints_no_arrow() -> void:
 	var elements := ElementRoster.shared().elements

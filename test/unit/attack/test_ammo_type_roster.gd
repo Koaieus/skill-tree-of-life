@@ -70,6 +70,13 @@ func test_no_arrow_is_an_elements() -> void:
 		assert_false(&"ammo" in element, "%s names no arrow" % element.id())
 
 
+## A special's bin is bounded by its type's [member AmmoType.max_stock] alone.
+func test_no_type_carries_a_mint_bound_cap() -> void:
+	for t in _ROSTER.types:
+		assert_false(&"stock_cap_reloads" in t, "%s has no mint-bound knob" % t.id)
+		assert_false(t.has_method(&"stock_cap"), "%s derives no cap from its mint" % t.id)
+
+
 ## The flare: the rider is splashed. A lone node has no neighbours to reach,
 ## so the target's own rider is the whole set here (the reach is
 ## test_splash_effect.gd's).
