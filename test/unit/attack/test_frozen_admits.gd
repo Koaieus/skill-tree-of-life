@@ -54,10 +54,12 @@ var _light_bands: Array[ElementBand] = []
 var _a: _TestGoOff
 var _b: _TestGoOff
 var _orig := 0
+var _was_tunables: HitGatherTunables = null
 var _mods: Array = []  # [NodeCombat, StatModifier]
 
 
 func before_each() -> void:
+	_was_tunables = HitGather.tunables
 	CombatWorld.reset_live()
 	_w = TestWorld.create(self)
 	_owner = _entity()
@@ -97,7 +99,7 @@ func after_each() -> void:
 		(m[0] as NodeCombat).remove_local_modifier(m[1])
 	_fire.bands = _fire_bands
 	_light.bands = _light_bands
-	HitGather.tunables = HitGather.DEFAULT_TUNABLES
+	HitGather.tunables = _was_tunables
 	CombatWorld.reset_live()
 
 
