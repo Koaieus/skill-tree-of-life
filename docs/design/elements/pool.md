@@ -124,6 +124,14 @@ for Ranged actually firing?"*. Reload stays the aspect verb. Owner,
 based on what arrows you got you can pick a target and set up a volley"*;
 the element is picked in that last step, with the quiver already known.
 
+So an element is banked in one place, the pool. The quiver holds arrows
+across turns and the pool holds points across turns, and nothing turns a
+point into an arrow. Owner, 2026-12-23: *"So no double ways of saving up
+fire reach or heat riders for ranged -- the fire pool is spent directly onto
+the volley instead of being used to add some kind of fire/heat arrow to the
+quiver."* What an archer can save of an element is bounded by the pool's
+cap, never by a quiver bin.
+
 - **The volley is the unit that pays**, not the arrow (owner, 2026-12-22,
   asked per arrow, per volley or part of one: *"per volley sounds best or..
   it depends"*).
