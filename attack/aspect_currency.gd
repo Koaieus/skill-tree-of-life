@@ -1,7 +1,7 @@
 class_name AspectCurrency
 extends RefCounted
 
-## The one board read behind every per-attack currency cap: a melee swing's
+## The one board read behind every per-attack aspect cap: a melee swing's
 ## `<concept>_aspect` temp costs and a cast's infusion caps (`<concept>_aspect`
 ## for depth, `infusion_slots` for breadth) all ask "how much of this stat may
 ## one attack spend", floored. A pooled budget — nothing is consumed.

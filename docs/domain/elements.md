@@ -44,7 +44,8 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   form (`"shape"` and `"ride"`, each `{id, points}`) and `bill()`: the forged
   points per element, a shape and a ride of one element summed, no zero lines.
   `Infusion` holds one (`Infusion.fields`) and `MagicAttackPlan.element_bill()`
-  returns its bill; `AttackPlan.element_bill()` is `{}` on every other plan.
+  returns its bill; a volley and a swing return theirs (below), and the
+  base `AttackPlan.element_bill()` is `{}`.
   What a spell is built with is never billed: a built-in ride and a built-in
   Ice shape are loaded by `Infusion.load_of` and `shape_load` without a point
   being forged, and only points forged on top of them enter the bill.
@@ -73,9 +74,11 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   recovers. No armed plan survives its player's turn end, so a turn start
   re-trims nothing.
 - A ranged volley bills its reach and stacks, once at the launch
-  (`RangedAttackPlan.element_bill()`); a volley with no element, a scout shot
-  and a melee swing bill `{}`. A volley and a swing still read the count as
-  their free per-attack cap (`AspectCurrency.cap_of`).
+  (`RangedAttackPlan.element_bill()`); a volley with no element and a
+  scout shot bill `{}`.
+- A melee swing bills the element cost of every temporary addon it carries
+  (`MeleeAttackPlan.element_bill()`), and what the pool holds is what caps
+  them (`MeleeAttackPlan.currency_cap`).
 - A harness with no turn loop funds the pools itself: the spell playground
   fills them on reset and before each cast
   (`playground_panel.gd`, `_fund_element_pools`, through `ElementPool.fill`),
