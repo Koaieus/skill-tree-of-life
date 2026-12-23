@@ -55,7 +55,7 @@ enum LoadResult { OK, MISSING, CORRUPT, VERSION_MISMATCH }
 ##     files are refused.
 ## 18: the ammo types `fire`, `ice` and `lightning` are gone, and a quiver's
 ##     `bins` name ammo ids: an older file restores arrows nothing can spend.
-##     No stat id and no other interned path went; no row moved. Older files
+##     No stat id and no interned path went; no row moved. Older files
 ##     are refused.
 const FORMAT_VERSION := 18
 ## The oldest file that still loads — see [constant FORMAT_VERSION].
