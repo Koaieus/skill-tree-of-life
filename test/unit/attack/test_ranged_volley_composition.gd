@@ -243,7 +243,6 @@ func test_launch_consumes_bins_leaf_shots_and_a_volley_slot_but_no_ap() -> void:
 	assert_eq(_near.shots_fired_this_turn, 3)
 	assert_eq(_mid_leaf.shots_fired_this_turn, 2)
 	assert_eq(_far.shots_fired_this_turn, 3, "1 before the volley + 2 fired")
-	assert_eq(_attacker.volleys_launched_this_turn, 1)
 	assert_eq(_attacker.volleys_at(_target), 1, "one volley, counted at the node it was aimed at")
 	assert_eq(_attacker.stat_board.action_points.available(), 2, "firing costs no AP")
 	for leaf in [_near, _mid_leaf, _far]:

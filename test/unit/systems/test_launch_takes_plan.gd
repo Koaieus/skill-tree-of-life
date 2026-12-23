@@ -368,8 +368,8 @@ func test_a_ranged_volley_bills_no_pool() -> void:
 	plan.set_target(_nodes[2])
 	assert_true(plan.is_valid(), "fixture: the volley is valid: %s" % str(plan.validate()))
 	assert_eq(plan.element_bill().size(), 0, "a volley carries no bill")
-	var before := _enemy.volleys_launched_this_turn
+	var before := _enemy.volleys_at(_nodes[2])
 	await _bs.launch_attack(plan)
 	await get_tree().process_frame
-	assert_eq(_enemy.volleys_launched_this_turn, before + 1, "the volley is affordable as before")
+	assert_eq(_enemy.volleys_at(_nodes[2]), before + 1, "the volley is affordable as before")
 	assert_eq(_held(), [5, 4, 2], "and no pool pays for it")

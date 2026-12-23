@@ -470,8 +470,7 @@ func _compute_record(plan: AttackPlan, command: LaunchAttackCommand) -> bool:
 ## outcome (a go-off's or a break's copies of an arrow) is ever billed. Bins
 ## drain from the plan's effective composition (the wire carries it
 ## explicitly); each scheduled leaf is marked fired and remembered on the firer
-## for its turn-end reset (`_fired_nodes_this_turn`); the volleys counter ticks
-## once.
+## for its turn-end reset (`_fired_nodes_this_turn`).
 func _consume_volley(plan: RangedAttackPlan) -> void:
 	var entity := plan.attacker
 	if entity == null:
@@ -491,7 +490,6 @@ func _consume_volley(plan: RangedAttackPlan) -> void:
 		leaf.mark_shot_fired(1)
 		if not entity._fired_nodes_this_turn.has(leaf):
 			entity._fired_nodes_this_turn.append(leaf)
-	entity.volleys_launched_this_turn += 1
 
 
 ## Can [param plan]'s attacker pay for [param outcome]? Reads the LIVE pools —

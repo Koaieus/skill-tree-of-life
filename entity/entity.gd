@@ -435,20 +435,14 @@ var is_taking_turn: bool = false
 ## regardless of who owns the node by then (a leaf lost mid-turn still belongs to this firer's budget).
 var _fired_nodes_this_turn: Array[SkillNode] = []
 
-## Volleys this entity has launched this turn, checked against the board's
-## `volleys_per_turn` by the plan side. Reset in
-## [method begin_turn]. Derived from commands, so mirrors reproduce it — and
-## also carried by [EntitySnapshot], so a resync or a load partway through a
-## turn does not refill the budget.
-var volleys_launched_this_turn: int = 0
-
 ## Volleys this entity has launched at each target node this turn: what
 ## [method RangedAttackPlan.validate] reads against the board's
 ## `volleys_per_target`. A volley counts once, at the node it was aimed at and
 ## at no other, whatever it hits; a scout shot never counts. One writer, the
 ## launch commit through [method note_volley_at]; emptied in
 ## [method begin_turn]. Per entity: one entity's volleys never spend a target
-## for another.
+## for another. Carried by [EntitySnapshot], so a resync or a load partway
+## through a turn leaves a spent target spent.
 var _volleys_at: Dictionary[SkillNode, int] = {}
 
 ## Whether this entity's core has moved this turn — the once-per-turn guard on
@@ -751,10 +745,10 @@ func note_volley_at(target: SkillNode) -> void:
 	_volleys_at[target] = volleys_at(target) + 1
 
 
-## This turn's volley count per target node, for a reader that carries it
-## elsewhere by value.
+## This turn's volley count per target node, by value: writing the returned
+## dictionary leaves the record alone.
 func get_volleys_by_target() -> Dictionary[SkillNode, int]:
-	return _volleys_at
+	return _volleys_at.duplicate()
 
 
 ## Replace this turn's volley record wholesale: a restore for a world that
@@ -788,9 +782,8 @@ func begin_turn() -> void:
 			else ([] as Array[SkillNode])
 	# Counted before the gate, so the tally stays honest about turns SERVED.
 	turns_taken += 1
-	# The volley budget is per turn, first turn included — above the
+	# The volleys per target are this turn's, first turn included — above the
 	# turns_taken == 1 upkeep skip on purpose.
-	volleys_launched_this_turn = 0
 	_volleys_at.clear()
 	core_moved_this_turn = false
 	if turns_taken > 1:

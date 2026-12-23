@@ -1,10 +1,9 @@
 extends GutTest
 
-## Pre-step for #955 (C1) / #956 (C2): the four shared ranged StatDefs and the
-## two intrinsic scalings they need to already work before either lands.
-## Not the full C1/C2 acceptance (Quiver, shot counters, commands) — just the
-## stat contract: the defs exist, the innate volleys_per_turn formula reads
-## through, and arrows_per_reload / max_shots_per_leaf scale by allocation
+## The shared ranged StatDefs and the intrinsic scalings they rely on. Not the
+## quiver, the shot counters or the commands — just the stat contract:
+## volleys_per_target is a plain scalar the default board carries, and
+## arrows_per_reload / max_shots_per_leaf scale by allocation
 ## level the same way addon_slots does (MULTIPLY-by-stake_level).
 
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
@@ -30,13 +29,6 @@ func before_each() -> void:
 func after_each() -> void:
 	if is_instance_valid(_node):
 		_node.free()
-
-
-func test_volleys_per_turn_reads_max_shots_per_leaf_by_default() -> void:
-	var board: EntityStatBoard = _BOARD.duplicate(true)
-	board.apply_intrinsics()
-	assert_eq(board.volleys_per_turn.value, 5.0,
-			"base 0 + ADD_BONUS(LinearFormula(max_shots_per_leaf)) == 5")
 
 
 func test_volleys_per_target_is_a_rostered_int_scalar_the_board_carries() -> void:

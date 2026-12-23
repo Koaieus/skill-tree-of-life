@@ -52,7 +52,7 @@ issue. The mechanics stay because the same rows carry multiplayer sync.
   loads with no channel and its lifts re-derived from the stake. A change
   that moves or reshapes a column raises `MIN_FORMAT_VERSION` to the new
   version. So does a rename of an interned `res://` path or a stat id (Sunder
-  11, Mark 12, Catalyst 15, the spike stats 16): an older file would `load()` a path that no
+  11, Mark 12, Catalyst 15, the spike stats 16, the per-turn volley cap 17): an older file would `load()` a path that no
   longer exists and drop its rows silently, or name stats this build no
   longer defines. The build `short_sha` is recorded for diagnostics only: a
   dev save survives a commit.
@@ -94,5 +94,5 @@ issue. The mechanics stay because the same rows carry multiplayer sync.
    this turn's upkeep (regen, income, `turns_taken`). A local human holder
    needs nothing — the HUD reacts to the `turn_started` `adopt_turn` emits.
 
-The per-turn fields that make a mid-turn save honest (`volleys_launched_this_turn`,
+The per-turn fields that make a mid-turn save honest (the volleys per target,
 the turn-start leaves) ride `EntitySnapshot`; see `docs/domain/entity-snapshot.md`.

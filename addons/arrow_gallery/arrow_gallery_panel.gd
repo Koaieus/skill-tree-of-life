@@ -252,7 +252,6 @@ func _rearm() -> void:
 	for name_ in _nodes:
 		if name_.begins_with("a_leaf"):
 			_nodes[name_].shots_fired_this_turn = 0
-	_attacker.volleys_launched_this_turn = 0
 	_attacker.restore_volleys_by_target({})
 	_attacker.stat_board.action_points.restore_to_full()
 

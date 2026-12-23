@@ -175,7 +175,6 @@ extends StatBoard
 ## each. Its own value is never read. Default 0.
 @export var aspects: ScalarStat
 @export var max_shots_per_leaf: ScalarStat	## Per-turn shot budget for a single leaf node. Node-local via get_local_value, scaled by allocation level (#956).
-@export var volleys_per_turn: ScalarStat	## Per-turn cap on ranged volleys an entity may launch. Innate ADD_BONUS reads board max_shots_per_leaf (#956).
 @export var volleys_per_target: ScalarStat	## Cap on ranged volleys an entity may launch at ONE target node in a turn; a scout shot never counts. The count per target is Entity.volleys_at.
 
 @export_group("Magic")

@@ -50,9 +50,12 @@ enum LoadResult { OK, MISSING, CORRUPT, VERSION_MISMATCH }
 ##     moved. Older files are refused.
 ## 16: the board's stat set lost `spikes`, `spike_regen` and `blunting`; no
 ##     row moved. Older files are refused.
-const FORMAT_VERSION := 16
+## 17: an entity row's `_R_VOLLEYS` went from one int to `[stable_id, count]`
+##     pairs, and the board's stat set lost a volley stat; no row moved. Older
+##     files are refused.
+const FORMAT_VERSION := 17
 ## The oldest file that still loads — see [constant FORMAT_VERSION].
-const MIN_FORMAT_VERSION := 16
+const MIN_FORMAT_VERSION := 17
 ## The single slot — mirrors [constant Settings.SAVE_PATH]'s `user://` home.
 const SLOT_PATH := "user://save.bin"
 const MAGIC := "STLS"

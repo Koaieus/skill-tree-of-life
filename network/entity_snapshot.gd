@@ -28,7 +28,7 @@ const _R_SCENE := 8      ## `scene_file_path` interned into `res`, -1 for none �
 const _R_NAME := 9       ## Entity.display_name — carried only so a materialized row is not nameless
 const _R_SPELL_IDS := 10 ## Array of indices into `spells`, or null — see [method _encode_spell_ids]
 const _R_TURNS := 11     ## Entity.turns_taken — see [method restore_turn_cursor]
-const _R_VOLLEYS := 12   ## Entity.volleys_launched_this_turn — a mid-turn arrival keeps the budget spent
+const _R_VOLLEYS := 12   ## Entity.get_volleys_by_target() as [stable_id, count] pairs — pass 2 only
 const _R_TURN_LEAVES := 13 ## Entity.get_turn_start_leaves() as stable_ids — pass 2 only
 const _R_CORE_MOVED := 14 ## Entity.core_moved_this_turn — a mid-turn arrival must not exert a second time
 const _R_RING_SPENT := 15 ## Entity.ring_spent as Strings (ring cell names); the ring_points pool rides _R_BOARD
@@ -136,6 +136,7 @@ static func resolve_graph_refs(
 			if node != null:
 				e.core_location = node
 		_restore_turn_start_leaves(e, graph, row as Array)
+		_restore_volleys(e, graph, row as Array)
 		_grant_effects(e, graph, row as Array, res, true)
 		_restore_board(e, row as Array)
 
@@ -153,6 +154,21 @@ static func _restore_turn_start_leaves(e: Entity, graph: Graph, row: Array) -> v
 		if node != null:
 			leaves.append(node)
 	e.restore_turn_start_leaves(leaves)
+
+
+## This turn's volleys per target, by stable_id. Replaced wholesale, an empty
+## record included: a resync must clear a target the authority holds unspent.
+## A target the graph no longer has is dropped. Width-guarded like
+## [constant _R_TURNS].
+static func _restore_volleys(e: Entity, graph: Graph, row: Array) -> void:
+	if row.size() <= _R_VOLLEYS or not row[_R_VOLLEYS] is Array:
+		return
+	var counts: Dictionary[SkillNode, int] = {}
+	for pair in (row[_R_VOLLEYS] as Array):
+		var node := graph.get_by_stable_id(int(pair[0]))
+		if node != null:
+			counts[node] = int(pair[1])
+	e.restore_volleys_by_target(counts)
 
 
 ## Bytes-per-entity at the CURRENT roster size — the sibling of
@@ -204,6 +220,11 @@ static func _encode_entity(
 	for n in e.get_turn_start_leaves():
 		if is_instance_valid(n) and graph.get_stable_id(n) != 0:
 			leaves.append(graph.get_stable_id(n))
+	var volleys: Array = []
+	var volleys_by_target := e.get_volleys_by_target()
+	for n in volleys_by_target:
+		if is_instance_valid(n) and graph.get_stable_id(n) != 0:
+			volleys.append([graph.get_stable_id(n), volleys_by_target[n]])
 	var row: Array
 	row.resize(_ROW_SIZE)
 	row[_R_SCENE] = table.intern(e.scene_file_path) if e.scene_file_path != "" else -1
@@ -218,7 +239,7 @@ static func _encode_entity(
 	row[_R_EFFECTS] = effects
 	row[_R_SPELL_IDS] = _encode_spell_ids(e.spellbook, spell_table)
 	row[_R_TURNS] = e.turns_taken
-	row[_R_VOLLEYS] = e.volleys_launched_this_turn
+	row[_R_VOLLEYS] = volleys
 	row[_R_TURN_LEAVES] = leaves
 	row[_R_CORE_MOVED] = e.core_moved_this_turn
 	var ring: Array = []
@@ -392,8 +413,6 @@ static func _decode_identity(e: Entity, row: Array, res: Array, spells: Array,
 	# slot decodes as "says nothing" rather than as 0.
 	if row.size() > _R_TURNS:
 		e.turns_taken = int(row[_R_TURNS])
-	if row.size() > _R_VOLLEYS:
-		e.volleys_launched_this_turn = int(row[_R_VOLLEYS])
 	if row.size() > _R_CORE_MOVED:
 		e.core_moved_this_turn = bool(row[_R_CORE_MOVED])
 	# Replaced, never appended: decode runs once per pass and must stay idempotent.

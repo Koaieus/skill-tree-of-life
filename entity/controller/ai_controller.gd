@@ -217,7 +217,7 @@ func take_turn() -> void:
 	# dent-then-finish fall out naturally instead of needing special-casing.
 	#
 	# Two economies: melee and magic cost AP; a volley costs
-	# 0 AP and spends arrows + per-leaf shots + a volley slot instead. So the
+	# 0 AP and spends arrows + per-leaf shots + a volley at its target instead. So the
 	# loop runs while EITHER can still act — at 0 AP only ranged is gathered —
 	# and the owner's fire-to-kill / reload policy (owner, 2026-09-18) sits
 	# in front of the pick: *"fires min(shots_left, arrows-to-kill + margin)
@@ -254,15 +254,15 @@ func take_turn() -> void:
 			# true since it awaited the call. Without this guard the loop would
 			# re-enumerate, re-pick the same candidate, and spin forever
 			# (synchronously, at turn_delay = 0). Break on no observed progress
-			# — AP for melee/magic, the volley counter for ranged — instead of
+			# — AP for melee/magic, the volleys at the target for ranged — instead of
 			# trusting the return value alone.
 			var ap_before: float = ap.current if ap != null else 0.0
-			var volleys_before := entity.volleys_launched_this_turn
+			var volleys_before := entity.volleys_at(best.target)
 			if not await _execute_candidate(best):
 				_decide("attack execution failed: %s" % best.trace)
 				break
 			var ap_now: float = ap.current if ap != null else 0.0
-			if ap_now >= ap_before and entity.volleys_launched_this_turn <= volleys_before:
+			if ap_now >= ap_before and entity.volleys_at(best.target) <= volleys_before:
 				_decide("attack committed but nothing was spent — stopping: %s" % best.trace)
 				break
 			_decide(best.trace)

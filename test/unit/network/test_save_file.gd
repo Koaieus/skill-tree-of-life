@@ -61,6 +61,10 @@ const _ROW_LAYOUT_PINS := {
 	# 16: the board lost `spikes`, `spike_regen` and `blunting`. No row moved,
 	# so the hash is 15's; older files are refused (MIN is 16).
 	16: "4bc004d19d93bf5ed8d09b9c486f4d0a84da50f75d2f70cfe6cfb88cd40fe51e",
+	# 17: `_R_VOLLEYS` went from one int to `[stable_id, count]` pairs, and the
+	# board lost a volley stat. No row moved, so the hash is 16's; older files
+	# are refused (MIN is 17).
+	17: "4bc004d19d93bf5ed8d09b9c486f4d0a84da50f75d2f70cfe6cfb88cd40fe51e",
 }
 
 
