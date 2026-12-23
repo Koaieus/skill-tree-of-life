@@ -1495,6 +1495,12 @@ func _reset_arm_on_turn_ended(entity: Entity) -> void:
 	armed_stack.clear_to_root()
 
 
+## The authority's world has landed under this seat ([method GameRoot._on_world_ready]).
+## An armed swing that still stands re-predicts against it.
+func on_world_landed() -> void:
+	pass
+
+
 func _on_ap_changed(_new_current: Variant) -> void:
 	_emit_gate_changed()
 

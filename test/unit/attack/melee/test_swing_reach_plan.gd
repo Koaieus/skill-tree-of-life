@@ -305,6 +305,22 @@ func test_a_new_reach_drops_the_prediction() -> void:
 	assert_null(plan.prediction(), "the reach is an input to the resolve")
 
 
+func test_a_moved_world_drops_the_prediction_and_keeps_the_swing() -> void:
+	TestPools.hold_all(self, _attacker, 5, 5, 5)
+	var plan := _plan()
+	assert_true(plan.set_reach(&"fire", 1), "fixture: a reach is set")
+	plan.refresh_prediction()
+	assert_not_null(plan.prediction(), "fixture: it predicted")
+	watch_signals(plan)
+	plan.world_moved()
+	assert_null(plan.prediction(), "the world is an input to the resolve")
+	assert_signal_emit_count(plan, "state_changed", 1, "the surfaces hear it once")
+	assert_eq(plan.blade_nodes, _members, "the blade stands")
+	assert_eq(_reach(plan), [&"fire", 1], "and so does the reach")
+	plan.refresh_prediction()
+	assert_not_null(plan.prediction(), "it predicts again")
+
+
 func test_a_plan_the_pools_cannot_pay_has_no_prediction() -> void:
 	TestPools.hold_all(self, _attacker, 3, 0, 0)
 	var plan := _plan()

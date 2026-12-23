@@ -1254,6 +1254,12 @@ func _invalidate_prediction() -> void:
 	_cancel_pending_prediction()
 
 
+## The world under this swing was replaced (a resync landed): the selection
+## stands, what it was predicted against does not.
+func world_moved() -> void:
+	pass
+
+
 ## Release the in-flight run and its shadow world. The run is simply dropped:
 ## it holds no handle on anything real (its landings went into the shadow), so
 ## letting it go IS the cancellation — nothing left alive can write a stale
