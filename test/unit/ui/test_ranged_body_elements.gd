@@ -139,10 +139,11 @@ func _wedge(index: int, id: StringName) -> AspectWheelEntry:
 	return null
 
 
+## The ids the open chooser on [param index] offers, sorted by name.
 func _offered(index: int) -> Array:
 	var ids := []
 	for e in InfusionChoices.entries(_plan, index):
-		ids.append(e.id)
+		ids.append(String(e.id))
 	ids.sort()
 	return ids
 
@@ -190,11 +191,11 @@ func test_the_reach_offers_fire_and_lightning_and_the_stacks_all_three() -> void
 	_press(_reach())
 	assert_true(_wheel().visible, "the reach socket's click opens the wheel")
 	assert_true(_reach().is_open, "marked open")
-	assert_eq(_offered(SHAPE), [_FIRE, _LIGHTNING], "Ice gives a volley no reach")
+	assert_eq(_offered(SHAPE), ["fire", "lightning"], "Ice gives a volley no reach")
 	assert_eq(_wheel().entry_count(), 2, "the wheel shows exactly those")
 	_press(_stacks())
 	assert_true(_stacks().is_open and not _reach().is_open, "the chooser moved to the stacks")
-	assert_eq(_offered(RIDE), [_FIRE, _ICE, _LIGHTNING], "the stacks take all three")
+	assert_eq(_offered(RIDE), ["fire", "ice", "lightning"], "the stacks take all three")
 	assert_eq(_wheel().entry_count(), 3)
 	_wheel().picked.emit(_ICE)
 	_press(_stacks())

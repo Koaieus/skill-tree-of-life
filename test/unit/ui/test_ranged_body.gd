@@ -521,6 +521,26 @@ func test_the_reason_stays_inside_the_tray_budget() -> void:
 	_spend_target()
 	await get_tree().process_frame
 	await get_tree().process_frame
+	assert_true(_hint().visible, "precondition: the reason is on the row being measured")
+	assert_lt(_body.get_combined_minimum_size().x, 891.0, "min width inside the tray slot")
+
+
+## The leaf line grows a term per reaching leaf: the row bounds it, so the
+## tray is no wider at thirteen leaves than at three.
+func test_many_leaves_stay_inside_the_tray_budget() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var at_three := _body.get_combined_minimum_size().x
+	for i in 10:
+		var leaf := _leaf(Vector2(300.0 + 20.0 * i, 200.0))
+		_alloc.force_allocate(_attacker, leaf)
+		_set_stat(leaf, &"range", 1000.0)
+	_plan.reset()
+	_plan.set_target(_target)
+	assert_eq(_body.leaf_readouts().size(), 13, "fixture: thirteen leaves reach")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(_body.get_combined_minimum_size().x, at_three, "the leaf count moves no minimum")
 	assert_lt(_body.get_combined_minimum_size().x, 891.0, "min width inside the tray slot")
 
 

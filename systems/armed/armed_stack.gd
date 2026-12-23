@@ -124,6 +124,17 @@ func remember_fields(plan: MagicAttackPlan, before: Dictionary) -> void:
 		return
 	var last := memory_for(plan.attacker).magic.last_fields
 	var wish: Dictionary = last.get(plan.spell.id, {})
+	write_wish(wish, before, after)
+	last[plan.spell.id] = wish
+
+
+## Fold a player's edit into [param wish], a remembered pair of element fields
+## in [method ElementFields.to_dict]'s form: [param before] and [param after]
+## are the plan's fields around the edit, in that form. Only a field that moved
+## is written (or erased, when the edit emptied it), so an edit of one field of
+## a trimmed plan leaves the other's larger wish alone. A cast's wish and a
+## volley's ([member VolleyPreference.fields]) are kept by this one rule.
+static func write_wish(wish: Dictionary, before: Dictionary, after: Dictionary) -> void:
 	for field in ["shape", "ride"]:
 		if after.get(field, {}) == before.get(field, {}):
 			continue
@@ -131,7 +142,6 @@ func remember_fields(plan: MagicAttackPlan, before: Dictionary) -> void:
 			wish[field] = after[field]
 		else:
 			wish.erase(field)
-	last[plan.spell.id] = wish
 
 
 ## Put back the remembered infusion of [param plan]'s spell: its aspects,

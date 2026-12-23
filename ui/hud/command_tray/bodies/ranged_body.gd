@@ -7,7 +7,10 @@ extends CommandTrayBodyBase
 ## type with stock or reload gain, in a [ReorderRow]: dragging a card sets the
 ## volley's FIRING order ([member VolleyPreference.order]); "Default order"
 ## empties it. The base card is baked into the scene and carries the fill
-## toggle, but reorders like any other; special cards are instanced.
+## toggle, but reorders like any other; special cards are instanced. Right of
+## the cards stand the volley's two element sockets, %ReachSocket and
+## %StacksSocket: the cast's socket scene and wheel (%ElementWheel), driven by
+## one [InfusionSockets.Chooser] through [method InfusionChoices.field_of].
 ##
 ## Composition rule: the player sets each SPECIAL's count; base arrows either
 ## FILL the remaining room (fill ON — the volley sits at max) or hold an
@@ -15,16 +18,29 @@ extends CommandTrayBodyBase
 ## is sticky for the run in the entity's [VolleyPreference] (fill, the
 ## per-type counts) and survives a new target; the body owns no sticky state.
 ## The clamp to the bins and to max lives in the plan only, never written back.
-## The body writes exactly one thing into the plan — [member
-## RangedAttackPlan.ammo], listed in the preference's card order — and submits
-## one command, [ReloadCommand] via [method PlayerInputController.request_reload].
+## The body writes two things into the plan, both read from the preference on
+## every refresh — [member RangedAttackPlan.ammo], listed in the preference's
+## card order, and the reach and stacks ([member VolleyPreference.fields]
+## trimmed to what the element pools hold, [method ArmedStack.clamp_fields]) —
+## and submits one command, [ReloadCommand] via
+## [method PlayerInputController.request_reload].
+##
+## The sockets: a pick or a right-click clear is the one thing that writes the
+## remembered settings, and only for the socket that moved; a trim never does,
+## so they come back whole as the pool recovers. They are carried, armed, with
+## or without a target. A scout shot carries no element: both sockets are
+## disabled and read empty, the plan and the preference keep what they hold. A
+## volley in flight has paid its bill, so nothing is trimmed, repainted or
+## refused against the pool it left until control returns.
 ##
 ## Readouts: `N / max` on the bar with the typed segments, notches at the wave
 ## boundaries, the per-leaf contribution ("2+2+1") read from the PLAN, each
 ## card's count / stock / `+gain`, a gentle "room for k more" while the volley
-## is below max, and the reload button's `⟳ Reload +yield −1 AP`. A target that
-## has taken its volleys this turn replaces the "room" line with the plan's own
-## refusal, on the line that otherwise prompts for a target. No kills text
+## is below max, and the reload button's `⟳ Reload +yield −1 AP`. A volley
+## that cannot launch says why on the line that otherwise prompts for a target
+## — the plan's first [method RangedAttackPlan.validate] error, else the AP it
+## lacks — and that reason replaces the "room" line. Each socket reads its
+## points over what the other setting leaves of its pool. No kills text
 ## anywhere (owner: "TMI").
 ##
 ## Input: scroll on the bar ±1 (Shift = ±wave), `M` back to max (fill ON),
@@ -34,6 +50,8 @@ extends CommandTrayBodyBase
 const _AMMO_CARD_SCENE := preload("res://ui/hud/command_tray/bodies/ammo_card.tscn")
 const _ROSTER: AmmoTypeRoster = preload("res://attack/ammo/ammo_type_roster.tres")
 const _BASE := AmmoTypeRoster.BASE_ID
+## The launch gate's own refusal: [method PlayerInputController.can_afford].
+const _NO_AP := "Not enough AP"
 
 @onready var _hint: Label = %Hint
 @onready var _leaves_label: Label = %LeavesLabel
@@ -46,6 +64,9 @@ const _BASE := AmmoTypeRoster.BASE_ID
 @onready var _reset_button: Button = %ResetButton
 @onready var _launch_button: LaunchAttackButton = %LaunchButton
 @onready var _flight_layer: ArrowFlightLayer = %ArrowFlightLayer
+@onready var _reach_socket: InfusionSocket = %ReachSocket
+@onready var _stacks_socket: InfusionSocket = %StacksSocket
+@onready var _wheel: AspectWheel = %ElementWheel
 
 var _special_cards: Array[AmmoCard] = []
 var _quiver: Quiver = null
@@ -59,12 +80,24 @@ var _stock_seen: Dictionary = {}
 var _was_launching := false
 ## `%Hint`'s authored text: what the line reads while no target is aimed.
 var _prompt := ""
+var _chooser := InfusionSockets.Chooser.new()
 
 
 func _ready() -> void:
 	_prompt = _hint.text
 	_base_card.setup(_ROSTER.base_type())
 	_base_card.set_meta(&"reorder_key", _BASE)
+	_wheel.visible = false
+	_chooser.wheel = _wheel
+	_reach_socket.index = InfusionChoices.SHAPE_SOCKET
+	_stacks_socket.index = InfusionChoices.RIDE_SOCKET
+	var sockets: Array[InfusionSocket] = [_reach_socket, _stacks_socket]
+	_chooser.sockets = sockets
+	for s in sockets:
+		s.toggled.connect(_chooser.toggle)
+		s.cleared.connect(_on_socket_cleared)
+	_wheel.picked.connect(_on_wheel_picked)
+	_wheel.dismissed.connect(_chooser.dismiss)
 
 
 func _on_bound() -> void:
@@ -128,6 +161,8 @@ func teardown() -> void:
 	if _row.order_changed.is_connected(_on_order_changed):
 		_row.order_changed.disconnect(_on_order_changed)
 	_disconnect_card(_base_card)
+	_chooser.dismiss()
+	_chooser.bind(null, null)
 	_flight_layer.clear()
 	_stock_seen.clear()
 	_was_launching = false
@@ -413,6 +448,67 @@ func _compose(plan: RangedAttackPlan) -> Array[Dictionary]:
 	return list
 
 
+## The remembered reach and stacks as [param plan] carries them: what the
+## element pools pay of [member VolleyPreference.fields] today, the stacks
+## given up first ([method ArmedStack.clamp_fields]). Reads the preference,
+## never writes it. A scout shot's plan holds them too and carries none
+## ([method RangedAttackPlan.effective_elements]).
+func _carry_elements(plan: RangedAttackPlan) -> void:
+	var wish := ElementFields.new()
+	wish.read(_pref().fields)
+	var kept := ArmedStack.clamp_fields(plan.attacker, wish)
+	if kept.shape_points > 0 and plan.can_reach_with(kept.shape_element):
+		plan.set_reach(kept.shape_element, kept.shape_points)
+	else:
+		plan.clear_reach()
+	if kept.ride_points > 0:
+		plan.set_stacks(kept.ride_element, kept.ride_points)
+	else:
+		plan.clear_stacks()
+
+
+## Each socket shows its field of [param plan]; on a scout shot both are
+## disabled and an open chooser closes. Null reads empty.
+func _paint_sockets(plan: RangedAttackPlan) -> void:
+	var scout := plan != null and plan.is_scout_shot()
+	if scout:
+		_chooser.dismiss()
+	for s in _chooser.sockets:
+		s.disabled = scout
+		s.show_field(InfusionChoices.field_of(plan, s.index))
+
+
+## A player's edit of a socket — [param edit] is the chooser's pick or clear,
+## answering whether the plan changed. The refresh is held across it: the
+## plan's own announcement would otherwise re-carry the preference as it stood
+## and undo the edit. A taken edit then writes the preference, for the field
+## that moved alone ([method ArmedStack.write_wish]); a refused one writes
+## nothing.
+func _edit_elements(edit: Callable) -> void:
+	var plan := _plan()
+	if plan == null or _refreshing:
+		return
+	var before := plan.elements.to_dict()
+	_refreshing = true
+	var taken: bool = edit.call()
+	_refreshing = false
+	if taken:
+		ArmedStack.write_wish(_pref().fields, before, plan.elements.to_dict())
+	_refresh()
+
+
+func _on_wheel_picked(id: StringName) -> void:
+	_edit_elements(_chooser.pick.bind(id))
+
+
+func _on_socket_cleared(index: int) -> void:
+	_edit_elements(_chooser.clear.bind(index))
+
+
+func _input(event: InputEvent) -> void:
+	_chooser.outside_click(event)
+
+
 func _counts_of(plan: RangedAttackPlan) -> Dictionary:
 	var out: Dictionary = {}
 	for entry in plan.ammo:
@@ -440,6 +536,14 @@ func _refresh() -> void:
 		_stock_seen.clear()
 	_was_launching = launching
 	var seen_before := _stock_seen.duplicate()
+	var armed := _plan()
+	_chooser.bind(armed, _armed_stack)
+	# A volley in flight has paid its bill: the pool it left trims nothing, and
+	# the sockets hold what they showed, as the bar holds its slices.
+	if not launching:
+		if armed != null:
+			_carry_elements(armed)
+		_paint_sockets(armed)
 	var plan := _aimed()
 	var old_list: Array[Dictionary] = []
 	var changed := false
@@ -517,16 +621,27 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 	for r in leaf_readouts():
 		parts.append("%d" % int(r.shots))
 	_leaves_label.text = ("%s · %d leaves in range" % [" + ".join(parts), parts.size()]) if has_target else "—"
+	# The row bounds the line (it clips): the whole of it is a hover away.
+	_leaves_label.tooltip_text = _leaves_label.text if has_target else ""
 	var errors: Array[String] = []
 	if has_target:
 		errors = plan.validate()
-	# The one refusal worded here: the others already have a readout.
-	var reason := String(RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT)
-	var spent := errors.has(reason)
-	_hint.visible = spent or not has_target
-	_hint.text = reason if spent else _prompt
-	# Informative only (owner: "0 pressure"): no colour, no blocking.
-	_capacity_hint.visible = has_target and not spent and n_now < cap
+	# No AP term in the plan's own say on purpose: `can_afford` is the gate
+	# that reads the plan's AP cost.
+	var affordable := _input_ctl == null or _input_ctl.can_afford(plan)
+	# Why the volley cannot launch: the plan's first refusal, else the AP it
+	# lacks. Held while a volley flies — its bill is paid, so the armed plan's
+	# say against the pool it left is not about it.
+	if not launching:
+		var reason := ""
+		if not errors.is_empty():
+			reason = errors[0]
+		elif has_target and not affordable:
+			reason = _NO_AP
+		_hint.visible = not reason.is_empty() or not has_target
+		_hint.text = _prompt if reason.is_empty() else reason
+		# Informative only (owner: "0 pressure"): no colour, no blocking.
+		_capacity_hint.visible = has_target and reason.is_empty() and n_now < cap
 	_capacity_hint.text = "room for %d more" % maxi(cap - n_now, 0)
 
 	var total_yield := 0
@@ -535,9 +650,6 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 	var can_act := _input_ctl == null or _input_ctl.can_player_act()
 	_reload_button.text = "⟳ Reload  +%d  −1 AP" % total_yield
 	_reload_button.disabled = not (can_act and _player != null and _player.can_reload())
-	# No AP term on purpose: a volley costs 0 AP (#957); `can_afford` is what
-	# says so, and it answers 0-AP true for ranged.
-	var affordable := _input_ctl == null or _input_ctl.can_afford(plan)
 	_launch_button.set_enabled(has_target and errors.is_empty() and can_act and affordable)
 
 
