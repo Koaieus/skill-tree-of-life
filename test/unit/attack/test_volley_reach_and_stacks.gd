@@ -3,7 +3,8 @@ extends GutTest
 ## A volley's reach at the resolve: every arrow's own hit carries the volley's
 ## reach, so each arrow lands on the target and once on every hostile node the
 ## shape reaches, riders included, at the go-off's share times
-## [member HitGatherTunables.volley_shape_share].
+## [member HitGatherTunables.volley_shape_share]. And its stacks: one more rider
+## on every arrow, planting the stack element's terrain at the points' power.
 ##
 ## Fixture: [VolleyBoardFixture] (three leaves on a hostile target with two
 ## hostile neighbours), armed with 30 arrows, 10 poison arrows and 5 points in
@@ -146,14 +147,17 @@ func _battle_system() -> BattleSystem:
 
 
 ## A plan minted by [param bs], aimed, firing [param arrows] base arrows with a
-## Fire reach, launched: the hits of the outcome the launch committed.
-func _launched(bs: BattleSystem, arrows: int) -> Array[HitInstance]:
+## Fire reach and [param stacks] points of Fire stacks, launched: the hits of
+## the outcome the launch committed.
+func _launched(bs: BattleSystem, arrows: int, stacks: int = 0) -> Array[HitInstance]:
 	var committed: Array[AttackOutcome] = []
 	bs.attack_committed.connect(func(o: AttackOutcome, _by: Entity) -> void: committed.append(o))
 	var plan := bs.new_plan(BattleSystem.AttackMode.RANGED, _f.attacker) as RangedAttackPlan
 	plan.set_target(_f.target)
 	plan.ammo = [{"type": _ARROW, "count": arrows}]
 	assert_true(plan.set_reach(&"fire", _FIRE_POINTS), "fixture: the reach is set")
+	if stacks > 0:
+		assert_true(plan.set_stacks(&"fire", stacks), "fixture: the stacks are set")
 	assert_true(plan.is_valid(), "fixture: the volley is valid: %s" % str(plan.validate()))
 	await bs.launch_attack(plan)
 	await get_tree().process_frame
@@ -234,6 +238,52 @@ func _poison_on(hits: Array[HitInstance], arrow: HitInstance, node: SkillNode) -
 		var s := h as StatusInstance
 		if s != null and s.def == _POISON_DEF and s.target == node and s.paired == arrow:
 			out.append(s)
+	return out
+
+
+## The rows in [param hits] planting [param e]'s terrain.
+func _terrain_rows(hits: Array[HitInstance], e: Element) -> Array[StatusInstance]:
+	var out: Array[StatusInstance] = []
+	for h in hits:
+		var s := h as StatusInstance
+		if s != null and s.def == e.terrain:
+			out.append(s)
+	return out
+
+
+## The rows of [param rows] paired to [param arrow].
+func _paired_to(rows: Array[StatusInstance], arrow: HitInstance) -> Array[StatusInstance]:
+	return rows.filter(func(s: StatusInstance) -> bool: return s.paired == arrow)
+
+
+## The Heat one arrow with a Fire reach and [param stacks] points of Fire
+## stacks leaves on the target and on each node the reach copied onto, read off
+## the shadow it landed in; asserts that no copy carries a Heat row.
+func _heat_after_one_arrow(stacks: int) -> Dictionary[SkillNode, int]:
+	var reached := _hostiles_in_disc(_FIRE_POINTS)
+	assert_true(reached.has(_near), "fixture: a hostile node is inside the disc")
+	_hold(_FIRE_POINTS + stacks, 5, 5)
+	var plan := _plan(1)
+	assert_true(plan.set_reach(&"fire", _FIRE_POINTS))
+	assert_true(plan.set_stacks(&"fire", stacks))
+	assert_true(plan.is_valid(), "fixture: the volley is valid: %s" % str(plan.validate()))
+	var read: Array[SkillNode] = [_f.target]
+	read.append_array(reached)
+	var world := CombatWorld.shadow()
+	for n in read:
+		assert_eq(world.combat_for(n).terrain_t(), 0, "fixture: %s starts with no Heat" % n.name)
+		assert_gt(world.combat_for(n).terrain_threshold(), stacks, "fixture: the stacks prime no node")
+	var hits := plan.resolve_against(world).hits
+	var out: Dictionary[SkillNode, int] = {}
+	for n in read:
+		out[n] = world.combat_for(n).terrain_t()
+	world.free_shadow()
+	for n in reached:
+		assert_eq(_copies_on(hits, _arrows(hits)[0], n).size(), 1, "fixture: the arrow copies onto %s" % n.name)
+	var rows := _terrain_rows(hits, _fire)
+	assert_eq(rows.size(), 1, "one Heat row, the arrow's own: no copy carries one")
+	for row in rows:
+		assert_eq(row.target, _f.target, "and it lands on the target")
 	return out
 
 
@@ -333,6 +383,57 @@ func test_a_poison_arrows_copies_carry_its_poison() -> void:
 				assert_eq(rows[0].power, ceilf(own[0].power * _disc.share), "at the go-off's share")
 
 
+# ── 4 · the stacks ride every arrow ─────────────────────────────────────────
+
+func test_a_point_of_stacks_plants_one_stack_with_every_arrow() -> void:
+	_sturdy([_f.target])
+	for points: int in [1, 3]:
+		var plan := _plan(10)
+		assert_true(plan.set_stacks(&"fire", points))
+		var hits := _resolved(plan)
+		var arrows := _arrows(hits)
+		var rows := _terrain_rows(hits, _fire)
+		assert_eq(arrows.size(), 10, "the volley's 10 arrows")
+		assert_eq(rows.size(), 10, "%d points: one Heat row an arrow" % points)
+		for arrow in arrows:
+			var own := _paired_to(rows, arrow)
+			assert_eq(own.size(), 1, "one Heat row paired to each arrow")
+			if own.size() == 1:
+				assert_eq(own[0].power, float(points), "a stack a point")
+				assert_ne(arrow.hit_key, 0, "an arrow with stacks keeps its key")
+				assert_eq(own[0].hit_key, arrow.hit_key, "and its row shares it")
+
+
+func test_a_poison_arrow_with_stacks_plants_its_poison_and_the_stacks() -> void:
+	_sturdy([_f.target])
+	var authored := _POISON_AMMO.on_hit_effects.size()
+	var plan := _plan(3, _POISON)
+	assert_true(plan.set_stacks(&"fire", 1))
+	var hits := _resolved(plan)
+	var arrows := _arrows(hits)
+	assert_eq(arrows.size(), 3, "the volley's 3 poison arrows")
+	for arrow in arrows:
+		assert_eq(_poison_on(hits, arrow, _f.target).size(), 1, "the arrow plants its poison")
+		assert_eq(_paired_to(_terrain_rows(hits, _fire), arrow).size(), 1, "and its Heat")
+	assert_eq(_POISON_AMMO.on_hit_effects.size(), authored, "the ammo type's own riders are untouched")
+
+
+func test_ice_stacks_plant_cold() -> void:
+	_sturdy([_f.target])
+	var ice := ElementRoster.shared().by_id(&"ice")
+	var plan := _plan(2)
+	assert_true(plan.set_stacks(&"ice", 1))
+	var rows := _terrain_rows(_resolved(plan), ice)
+	assert_eq(rows.size(), 2, "one Cold row an arrow")
+
+
+func test_a_reach_leaves_the_stacks_on_every_node_it_copies_onto() -> void:
+	_sturdy([_f.target])
+	var heat := _heat_after_one_arrow(1)
+	for n in heat:
+		assert_eq(heat[n], 1, "one stack's Heat on %s" % n.name)
+
+
 # ── 5 · the volley's shape share ────────────────────────────────────────────
 
 func test_the_volley_share_scales_every_copy_a_reach_makes_and_never_the_arrow() -> void:
@@ -383,6 +484,16 @@ func test_the_volley_share_rounds_a_copys_poison_up() -> void:
 			assert_gt(p, 1.0, "fixture: a poison power the half share can shrink")
 			assert_eq(rows[0].power, ceilf(p * _disc.share * 0.5),
 					"the copy's poison is ceil(p × share × volley share)")
+
+
+func test_the_volley_share_rounds_a_reached_nodes_stacks_up() -> void:
+	_sturdy([_f.target])
+	_volley_share(0.5)
+	for points: int in [1, 4]:
+		var heat := _heat_after_one_arrow(points)
+		for n in heat:
+			var want := points if n == _f.target else ceili(points * _disc.share * 0.5)
+			assert_eq(heat[n], want, "%d points of stacks leave %d on %s" % [points, want, n.name])
 
 
 func test_the_volley_share_leaves_a_casts_shape_copies_whole() -> void:
@@ -463,6 +574,33 @@ func test_no_arrow_after_the_kill_makes_a_copy_and_the_bill_is_paid_whole() -> v
 	assert_eq(_marks(hits).size(), landed.size(),
 			"one go-off per arrow that landed, none for an arrow after the kill")
 	assert_eq(_held(), [held[0] - _FIRE_POINTS, held[1], held[2]], "the reach was paid whole, once")
+
+
+func test_no_arrow_after_the_kill_plants_a_stack() -> void:
+	VolleyBoardFixture.set_stat(_f.target, &"node_health", 2.0)
+	var plan := _plan(7)
+	assert_true(plan.set_stacks(&"fire", 1))
+	var hits := _resolved(plan)
+	var rows := _terrain_rows(hits, _fire)
+	assert_eq(rows.size(), 7, "every arrow was loosed with its stacks")
+	var arrows := _arrows(hits)
+	var vetoed := arrows.filter(func(h: HitInstance) -> bool: return not h.landed())
+	assert_gt(vetoed.size(), 0, "fixture: the arrows after the kill were vetoed")
+	assert_lt(vetoed.size(), 7, "fixture: and an arrow landed")
+	for arrow in arrows:
+		for row in _paired_to(rows, arrow):
+			assert_eq(row.landed(), arrow.landed(), "a stack lands iff its arrow does")
+
+
+func test_the_stacks_are_paid_whole_with_the_reach_when_an_arrow_kills() -> void:
+	_sturdy(_f.cluster + [_near])
+	VolleyBoardFixture.set_stat(_f.target, &"node_health", 2.0)
+	var bs := _battle_system()
+	var held := _held()
+	var hits := await _launched(bs, 7, 1)
+	assert_false(_is_hostile(_f.target), "fixture: the target died")
+	assert_eq(_terrain_rows(hits, _fire).size(), 7, "every arrow was loosed with its stacks")
+	assert_eq(_held(), [held[0] - _FIRE_POINTS - 1, held[1], held[2]], "reach and stacks paid whole, once")
 
 
 # ── 7 · a reach's copies use no leaf shot ───────────────────────────────────
