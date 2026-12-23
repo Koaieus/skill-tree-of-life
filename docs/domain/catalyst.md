@@ -155,8 +155,9 @@ arrow whose one rider is an `ApplyStatusEffect` of Catalyst, its power folded
 through `catalyst_stacks_per_hit`; it plants as a poison arrow plants Poison. A
 planting hit is a hit: on a primed node it sets it off, and its copies carry
 the Catalyst rider over the disc. It lands no Heat, Cold or Charge, so the
-node's own Catalyst is neither converted nor lost. The element arrows as ammo
-are #1810's.
+node's own Catalyst is neither converted nor lost. No
+arrow type lands terrain; a volley's stacks do, on every arrow of it
+(`docs/domain/elements.md`, "A volley's stacks").
 
 ## The barrel
 

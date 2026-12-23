@@ -20,7 +20,7 @@ Guard: `test/unit/aspects/test_aspect_roster.gd`.
   `stats_system/stat_def_roster.tres` — no board field: every entity board
   mints it at init, read as `board.facet(&"<concept>", StatDef.Role.COUNT)`
   (ADR 0054). The `manage-stats` skill is the checklist.
-- It is a **count**, read three ways: arrows minted per reload (flat off
+- An aspect's is a **count**, read three ways: arrows minted per reload (flat off
   the entity board, `Entity.reload_yield`), the per-swing cap on that
   concept's temp addons (`test_temp_upgrade_budget.gd`), and whatever
   infusion settles on (#1250). Potency stays `<family>_stacks_per_hit`.
@@ -29,7 +29,8 @@ Guard: `test/unit/aspects/test_aspect_roster.gd`.
   `stats_system/defs/<element>_element.tres` (`fire_element`, shown "Fire
   attunement"), no family parent, the `stat` of
   `elements/defs/<element>.tres`, rolled in its school's pack (Fire STR, Ice
-  DEX, Lightning INT). See `docs/domain/elements.md`.
+  DEX, Lightning INT). None of the three reads above is its: it is the turn
+  start's income into the element's pool. See `docs/domain/elements.md`.
 
 ## Arrow (ranged column)
 
@@ -46,20 +47,16 @@ markers, the flare, every arrow's look — is `docs/design/aspect_matrix.md`
 | stats | `order` | volley position: lower fires and lands first, the base arrow sits at 100, scout last (120). A **marker** flies early (curse 40, mark 30, greed 5) |
 | | `damage_scale` | raw-damage multiplier before mitigation; markers 0.3, plain stacks 0.5 unless the row says otherwise (sunder 0.75), blindness and scout 0 |
 | | `max_stock` | the type's own bank cap, outside the shared quiver capacity (ADR 0041); 999 unless tuned (curse and corruption 6) |
-| | `stock_cap_reloads` | `0` keeps the flat `max_stock`; positive, the bin banks that many reloads' mint (`AmmoType.stock_cap(mint)`, which every `Quiver.add` / `room_for` caller passes: `Entity.reload`, `AIController._reload_has_room`; the arrow gallery deliberately stocks past it). `2` on the element arrows, `0` elsewhere (tentative) |
+| | `stock_cap_reloads` | `0` keeps the flat `max_stock`; positive, the bin banks that many reloads' mint (`AmmoType.stock_cap(mint)`, which every `Quiver.add` / `room_for` caller passes: `Entity.reload`, `AIController._reload_has_room`; the arrow gallery deliberately stocks past it). `0` on every type |
 | | `per_reload_stat_id()` | derived: the concept's COUNT facet (base arrow authors `base_per_reload_stat_id`) |
 | effect | `on_hit_effects` | `OnHitEffect` riders run in order on every landing arrow ([On-hit shelf](#on-hit-shelf)) — usually one `ApplyStatusEffect` of the concept's `effects/status/<concept>.tres`, its `power` the stacks per landing arrow before potency × (1 − resistance). A scout type is one `ApplyStatusEffect(scouted.tres)` rider with `damage_scale` 0 (`AmmoType.is_scout()`) |
 | looks | `visual_scene` | the type's own inherited scene of `ui/vfx/projectile/visual/status_arrow.tscn` under `ui/vfx/projectile/visual/arrows/<concept>_arrow.tscn`, picked per shot by `ArrowVolleyCoordinator` (#1351, #1352). A look is parts, not code ([Look shelf](#look-shelf)). `test_ammo_type_roster.gd` requires a statused type to fly its own scene |
 
-**An element's arrow** is the same recipe with the element's id
-(`fire` / `ice` / `lightning`): it mints the element's COUNT facet
-(`fire_element`, …) 1:1 per reload into its own bin beside the plain pool, its
-one rider is an `ApplyStatusEffect` of the element's `terrain` status (Heat /
-Cold / Charge, `power` 1.0), which `HitGather._land_riders` lands as terrain,
-and `stock_cap_reloads = 2`. Orders 3 / 4 / 6 (Fire / Lightning / Ice;
-tentative). An arrow is an aspect subtype *or* an element, never both: the
-Catalyst goo is an aspect arrow. `Element.ammo` points at it. A volley may mix
-any number of elements; Heat × Cold netting on the node is the only price.
+**No arrow is an element's.** The roster holds the base arrow, the scout and
+the aspect arrows (the Catalyst goo is one), and a reload mints nothing off an
+element's count. An element is a setting of the whole volley, a reach and
+stacks, paid once from its pool at the launch whatever the arrows
+(ADR 0104; `docs/domain/elements.md`), so it needs no cell here but its look.
 
 **A volley's stacks take over the look.** While a volley carries an element's
 stacks (`RangedAttackPlan.effective_elements()`), `ArrowVolleyCoordinator`
@@ -70,10 +67,9 @@ are not blended in. Author that look on the element def
 shot carries no stacks. The arrow gallery's Stacks picker shows each one.
 
 Guards: `test/unit/attack/test_ammo_type_roster.gd` (roster vs disk, ids,
-distinct mint stats, order invariants, own (or, for an element, its terrain)
-status, own scene per statused type), `test/unit/test_element_arrow_reload.gd`
-(the element bin and its cap),
-`test/unit/command/test_reload_command.gd`, `test/unit/vfx/test_arrow_parts.gd` (the parts),
+distinct mint stats, order invariants, own status, own scene per statused type,
+no element's arrow), `test/unit/command/test_reload_command.gd` (the mint, none
+off an element's count), `test/unit/vfx/test_arrow_parts.gd` (the parts),
 `test_status_arrow_visual.gd` (the lifecycle).
 
 ### On-hit shelf
@@ -195,7 +191,7 @@ only when a hook needs code. Lead-by example: `spike_ring_addon.tscn`.
 | addon-owned hooks | `on_turn_start()` (the owner's turn start, every owned node, host and mirror), `on_detached()` (after the carrier's ledger erase; runtime, non-temp) | for behaviour the addon itself describes on its carrier rather than an entity-wide `Effect`. Example: `catalyst_barrel_addon.gd` refills its carrier's charges to its barrel count and spends one on removal |
 | blade effect | `on_hit_effects`; `apply_to_blade(state, idx)` for code | optional — node-local stats are often enough (SpikeRing needs none). Any addon's authored `on_hit_effects` (usually one `ApplyStatusEffect`; a `SpellOnHitEffect` is refused) ride every contact its carrier's vertex lands — no subclass; the base `apply_to_blade` appends them to that vertex's rider list, so two addons on one carrier both apply. An override must call `super` |
 | looks | a `Visual` child on the `AddonVisual` base (#1212) and/or `get_emblem()`; `icon`, `tint`, `description` for the tooltip | an addon with no visual child is invisible outside its tooltip |
-| budget | `temp_placeable`, `temp_cost_blade_size` (≥ 1), `temp_cost_aspects` (`{&"<concept>_aspect": n}`, each > 0) | every currency is a pooled per-swing budget capped by the attacker's live stat; landed, guarded by `test_temp_upgrade_budget.gd`. Set `temp_placeable = true` explicitly: the script default `false` is not a design call — every addon is placeable unless its cell records a dated exclusion (`aspect_matrix.md` § The addon recipe, item 6) |
+| budget | `temp_placeable`, `temp_cost_blade_size` (≥ 1), `temp_cost_aspects` (`{&"<concept>_aspect": n}` or `{&"<element>_element": n}`, each > 0) | `blade_size` and an aspect cost are per-swing budgets capped by the attacker's live stat (`test_temp_upgrade_budget.gd`). An element cost is keyed by the element's count (`fire_element`) and drawn from its pool: what the pool holds less the swing's reach caps it (`MeleeAttackPlan.currency_cap`, `currency_spent`), and the launch pays it, whatever the blade touches (`test/unit/attack/melee/test_element_addon_bill.gd`). Set `temp_placeable = true` explicitly: the script default `false` is not a design call — every addon is placeable unless its cell records a dated exclusion (`aspect_matrix.md` § The addon recipe, item 6) |
 | role | `SkillNodeAddon.role`: offence / debuff / defence / utility, the job it does on a forged blade; never left `UNSET` (guarded by `test_temp_upgrade_catalog.gd`) | `docs/domain/temp-addon-shop.md` § Canonical order and roles |
 | procgen | an entry in each content pool's `AddonPolicy` (`procgen/modules/*/content.tres`), `weight`, `unique` | optional, lower priority |
 | customization | anything the contract lacks | a new hook, extra hitscans, perf work — named in the cell so it becomes its own unit |

@@ -119,7 +119,6 @@ One `elements/defs/<element>.tres` per element. The fields it shares with
 | `terrain` | the one terrain stack (`StatusDef`) |
 | `movers` | the sided movers; empty in v1 (Frostbite joins Ice with #1444) |
 | `school` | the attribute `Identity` whose pool rolls the count |
-| `ammo` | the element's arrow, `attack/ammo/types/<element>.tres` (minted from `stat`, rides `terrain`) |
 | `arrow_look` | the arrow scene (`ui/vfx/projectile/visual/arrows/<element>_arrow.tscn`) every arrow of a volley flies in while the volley carries this element's stacks, tinted by `terrain`; read by `ArrowVolleyCoordinator` |
 | `addon_scene`, `spells` | empty until #1804 and the spell cells |
 | `decay_per_world_turn` | terrain decay per world turn below the first band; 1 on all three (owner, 2026-11-11). Read by #1795 |
@@ -241,7 +240,7 @@ fingerprint) and `test_terrain_bands.gd` (the band sweep, the signal).
 - **Replication.**
   - `GraphSnapshot`: `_R_TERRAIN_T` = 20 and `_R_CHARGE` = 21
     (`_ROW_SIZE` 22). A shorter row decodes as 0.
-  - `SaveFile` is v15; anything older is refused (`network/save_file.gd`).
+  - `SaveFile` is v17; anything older is refused (`network/save_file.gd`).
   - `WorldFingerprint._terrain_rows` folds `[stable_id, t, charge]`. All-zero
     nodes are skipped, so a world without terrain folds as before.
 - **Display.** `TerrainBars` (`skill_node/terrain_bars.tscn`) on every
@@ -665,8 +664,8 @@ concentrate (#1813), not this section's.
   shot) on every arrow's own hit, in the same two fields. An arrow heads its
   own span, so the route below is unchanged: each arrow lands on the target
   and, through its own go-off, once on every node the shape reaches, its
-  riders with it (a poison arrow's copies carry its poison; an element
-  arrow's terrain reaches them through the batch). The arrow's `HOSTILE`
+  riders with it (a poison arrow's copies carry its poison; the volley's
+  stacks reach them through the batch). The arrow's `HOSTILE`
   landing mask decides who takes a copy, so no node of the attacker or an
   ally does. An arrow vetoed after the kill takes no part, and the launch
   still pays the whole bill. Each arrow mints its own `BlastMark`: a reach on
@@ -674,8 +673,8 @@ concentrate (#1813), not this section's.
 - **A volley's stacks.** `resolve_against` mints one rider from the stacks
   (`RangedDamageFormula.stacks_rider`: an `ApplyStatusEffect` of the element's
   `terrain` at power = the points) and `ride` runs it on every arrow's landing,
-  after the ammo type's own riders: a point is a stack an arrow, what one arrow
-  of that element plants. A poison arrow with Heat riding plants both. The row
+  after the ammo type's own riders: a point is a stack an arrow. No ammo type
+  carries a terrain rider, so this is a volley's only one. A poison arrow with Heat riding plants both. The row
   is paired to its arrow and shares its `hit_key`, so a vetoed arrow plants
   nothing. It is a terrain rider, so with a reach on every reached node takes
   the stacks through the batch and no copy carries a row. Enough arrows prime
