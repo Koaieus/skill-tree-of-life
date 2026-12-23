@@ -22,8 +22,10 @@ extends CommandTrayBodyBase
 ## Readouts: `N / max` on the bar with the typed segments, notches at the wave
 ## boundaries, the per-leaf contribution ("2+2+1") read from the PLAN, each
 ## card's count / stock / `+gain`, a gentle "room for k more" while the volley
-## is below max, and the reload button's `⟳ Reload +yield −1 AP`. No kills
-## text anywhere (owner: "TMI").
+## is below max, and the reload button's `⟳ Reload +yield −1 AP`. A target that
+## has taken its volleys this turn replaces the "room" line with the plan's own
+## refusal, on the line that otherwise prompts for a target. No kills text
+## anywhere (owner: "TMI").
 ##
 ## Input: scroll on the bar ±1 (Shift = ±wave), `M` back to max (fill ON),
 ## `ui_volley_fill` toggles fill, `Enter` launches; `R` (`ui_reload`) reloads.
@@ -55,9 +57,12 @@ var _orphan_pref: VolleyPreference = null
 ## layout yet, or its drop is the volley that just left.
 var _stock_seen: Dictionary = {}
 var _was_launching := false
+## `%Hint`'s authored text: what the line reads while no target is aimed.
+var _prompt := ""
 
 
 func _ready() -> void:
+	_prompt = _hint.text
 	_base_card.setup(_ROSTER.base_type())
 	_base_card.set_meta(&"reorder_key", _BASE)
 
@@ -512,9 +517,16 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 	for r in leaf_readouts():
 		parts.append("%d" % int(r.shots))
 	_leaves_label.text = ("%s · %d leaves in range" % [" + ".join(parts), parts.size()]) if has_target else "—"
-	_hint.visible = not has_target
+	var errors: Array[String] = []
+	if has_target:
+		errors = plan.validate()
+	# The one refusal worded here: the others already have a readout.
+	var reason := String(RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT)
+	var spent := errors.has(reason)
+	_hint.visible = spent or not has_target
+	_hint.text = reason if spent else _prompt
 	# Informative only (owner: "0 pressure"): no colour, no blocking.
-	_capacity_hint.visible = has_target and n_now < cap
+	_capacity_hint.visible = has_target and not spent and n_now < cap
 	_capacity_hint.text = "room for %d more" % maxi(cap - n_now, 0)
 
 	var total_yield := 0
@@ -526,7 +538,7 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 	# No AP term on purpose: a volley costs 0 AP (#957); `can_afford` is what
 	# says so, and it answers 0-AP true for ranged.
 	var affordable := _input_ctl == null or _input_ctl.can_afford(plan)
-	_launch_button.set_enabled(has_target and plan.is_valid() and can_act and affordable)
+	_launch_button.set_enabled(has_target and errors.is_empty() and can_act and affordable)
 
 
 ## The base card always; a special card per type with stock or reload gain.
