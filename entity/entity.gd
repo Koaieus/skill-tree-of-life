@@ -791,6 +791,7 @@ func begin_turn() -> void:
 	# The volley budget is per turn, first turn included — above the
 	# turns_taken == 1 upkeep skip on purpose.
 	volleys_launched_this_turn = 0
+	_volleys_at.clear()
 	core_moved_this_turn = false
 	if turns_taken > 1:
 		_apply_turn_upkeep()

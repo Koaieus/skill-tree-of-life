@@ -247,12 +247,13 @@ func _board_matches(preset: Preset, target_name: String) -> bool:
 
 
 ## Hand the attacker a fresh turn's budgets without ending its turn, so volleys
-## stack on one board: shots per leaf, the volley count, action points.
+## stack on one board: shots per leaf, the volley counts, action points.
 func _rearm() -> void:
 	for name_ in _nodes:
 		if name_.begins_with("a_leaf"):
 			_nodes[name_].shots_fired_this_turn = 0
 	_attacker.volleys_launched_this_turn = 0
+	_attacker.restore_volleys_by_target({})
 	_attacker.stat_board.action_points.restore_to_full()
 
 

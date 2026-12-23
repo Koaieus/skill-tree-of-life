@@ -250,25 +250,6 @@ func test_launch_consumes_bins_leaf_shots_and_a_volley_slot_but_no_ap() -> void:
 		assert_true(_attacker._fired_nodes_this_turn.has(leaf), "%s is in the firer's reset set" % leaf.name)
 
 
-func test_volley_limit_reached_fails_validate_with_the_volleys_reason() -> void:
-	# A sturdy target: five 1-arrow volleys must not kill it on the way.
-	_set_stat(_target, &"node_health", 1000.0)
-	var bs := _battle_system()
-	var limit := int(_attacker.stat_board.volleys_per_turn.value)
-	assert_gt(limit, 0, "precondition: the board grants volleys")
-	for i in limit:
-		var plan := bs.new_plan(BattleSystem.AttackMode.RANGED, bs.turn_manager.current_entity) as RangedAttackPlan
-		plan.set_target(_target)
-		plan.ammo = [{"type": _ARROW, "count": 1}]
-		assert_true(plan.is_valid(), "volley %d: %s" % [i, str(plan.validate())])
-		await bs.launch_attack(plan)
-	assert_eq(_attacker.volleys_launched_this_turn, limit)
-	var extra := bs.new_plan(BattleSystem.AttackMode.RANGED, bs.turn_manager.current_entity) as RangedAttackPlan
-	extra.set_target(_target)
-	extra.ammo = [{"type": _ARROW, "count": 1}]
-	assert_has(extra.validate(), RangedAttackPlan.ERR_VOLLEY_LIMIT)
-
-
 func test_a_target_that_dies_mid_volley_still_consumes_every_arrow() -> void:
 	# 3 dmg/leaf into the default 10 node_health: the 4th shot kills, shots
 	# 5..7 are vetoed duds — and still paid for.

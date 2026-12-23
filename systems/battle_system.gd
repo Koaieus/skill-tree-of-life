@@ -546,6 +546,12 @@ func _commit(plan: AttackPlan, outcome: AttackOutcome) -> void:
 		ap_pool.deplete(float(outcome.ap_cost))
 	if plan is RangedAttackPlan:
 		_consume_volley(plan as RangedAttackPlan)
+		# One volley against the node it was AIMED at, whatever it goes on to
+		# hit. A scout shot never counts: it is the only ranged launch that
+		# costs AP, and that cost rides the record to every machine. Noted
+		# here and not at the end: `_reset()` clears the target.
+		if entity != null and outcome.ap_cost <= 0:
+			entity.note_volley_at((plan as RangedAttackPlan).target)
 	var launched_spell: SpellDef = (plan as MagicAttackPlan).spell if plan is MagicAttackPlan else null
 	attack_launched.emit(plan.mode, launched_spell)
 	# The stage mounts BEFORE the commit signal (ADR 0027): the director

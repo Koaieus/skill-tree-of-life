@@ -31,7 +31,6 @@ static func _roster() -> AmmoTypeRoster:
 
 const ERR_NO_AMMO := &'No arrows in the quiver'
 const ERR_NO_SHOTS := &'No firing leaf in range has shots left'
-const ERR_VOLLEY_LIMIT := &'Volley limit reached this turn'
 const ERR_TARGET_VOLLEY_LIMIT := &'This target has taken its volleys this turn'
 const ERR_SCOUT_ONLY := &'Only scout arrows can fire into fog'
 
@@ -379,15 +378,15 @@ func validate() -> Array[String]:
 		errors.append(&'No firing position can reach target')
 		return errors
 	# The third state (#957): a volley needs shots left on a reaching leaf,
-	# arrows to fire, and a volley slot this turn.
+	# arrows to fire, and a volley left at this target this turn.
 	if _shots_available() <= 0:
 		errors.append(ERR_NO_SHOTS)
 	var quiver := _quiver()
 	if quiver == null or quiver.total_stock() <= 0:
 		errors.append(ERR_NO_AMMO)
-	if attacker.stat_board != null and attacker.stat_board.volleys_per_turn != null \
-			and attacker.volleys_launched_this_turn >= int(attacker.stat_board.volleys_per_turn.value):
-		errors.append(ERR_VOLLEY_LIMIT)
+	if not scout_shot and attacker.stat_board != null and attacker.stat_board.volleys_per_target != null \
+			and attacker.volleys_at(target) >= int(attacker.stat_board.volleys_per_target.value):
+		errors.append(ERR_TARGET_VOLLEY_LIMIT)
 	if not errors.is_empty():
 		return errors
 	var sum := 0
