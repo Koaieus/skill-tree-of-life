@@ -1,14 +1,15 @@
 class_name InfusionPickMode
 extends ArmedMode
 
-## One infusion socket's chooser is open: a leaf over an attack level (or the
-## [TargetMode] above it), opened by [method toggle]. It mirrors
+## One infusion socket's chooser is open: a leaf over an attack level or a step
+## above it ([TargetMode]; in melee [BladeMode] or the card armed on it), opened
+## by [method toggle]. It mirrors
 ## [SpellPickMode] — seat-local, never on the wire, never seen by the AI. Its
 ## one plan write is [method pick]'s — [method MagicAttackPlan.set_socket] on a
 ## cast's aspect socket, [method InfusionChoices.pick_element] on an element
 ## socket of any plan that has one — and either closes it; every other close
 ## (a pop on Esc or right-click, a click outside, a graph click, a spell swap,
-## this player's launch) leaves the plan as it was. Every close tolerates the
+## a cleared pivot, this player's launch) leaves the plan as it was. Every close tolerates the
 ## chooser already being gone.
 
 ## The attack level whose plan the chooser fills.
