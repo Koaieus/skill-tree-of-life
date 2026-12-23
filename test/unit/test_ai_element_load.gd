@@ -211,6 +211,9 @@ func test_the_pick_spends_nothing_and_writes_no_plan() -> void:
 
 
 func test_no_attacker_or_plan_picks_nothing() -> void:
+	TestPools.hold_all(self, _attacker, 4, 2, 3)
+	assert_false(AiElementLoad.pick(_attacker, _volley()).bill().is_empty(),
+			"fixture: the pools afford a load")
 	assert_true(AiElementLoad.pick(null, _volley()).bill().is_empty())
 	assert_true(AiElementLoad.pick(_attacker, null).bill().is_empty())
 	assert_true(AiElementLoad.pick(_attacker, _cast(null)).bill().is_empty())
