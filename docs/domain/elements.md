@@ -49,7 +49,8 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   What a spell is built with is never billed: a built-in ride and a built-in
   Ice shape are loaded by `Infusion.load_of` and `shape_load` without a point
   being forged, and only points forged on top of them enter the bill.
-- **Who refuses, who pays.** `BattleSystem._can_afford` refuses a launch whose
+- **Who refuses, who pays.** Each plan's `validate()` refuses a bill the pools
+  cannot pay; behind it `BattleSystem._can_afford` refuses a launch whose
   bill `ElementPool.can_pay` turns down, reading the attacker's real pools;
   `BattleSystem._commit` calls `ElementPool.pay` beside the AP spend. `_commit`
   runs on every machine from the plan that machine holds (the authority's own,

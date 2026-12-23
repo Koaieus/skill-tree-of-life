@@ -113,7 +113,8 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
 - **`MagicAttackPlan`** — pick the spell in the tray (`SpellPickMode`,
   `ui/spell_picker_bar`), then left-click a target directly; the cast-from node
   is auto-picked and stamped in the same click (no source-selection step).
-  Right-click pops target and source together. See `SpellTargetUnion`.
+  Right-click pops target and source together. `validate()` refuses a bill the
+  pools cannot pay, naming the element. See `SpellTargetUnion`.
 - **`SpellTargetUnion`** (`attack/targeting/spell_target_union.gd`) — the
   one shared answer to "what can this spell hit, from anywhere I own, and
   from where is each target best hit?" Unions every eligible caster's

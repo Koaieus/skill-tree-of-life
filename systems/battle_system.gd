@@ -404,7 +404,8 @@ func apply_launch_command(command: LaunchAttackCommand) -> bool:
 			return false
 	else:
 		# A replay decodes into the same local field and never touches the
-		# seat's armed plan: that is this seat's plan-in-progress, not the attacker's.
+		# seat's armed plan. When the launch was this seat's own (a client's, back
+		# from the host), [AttackArmMode] resets that plan once this one has flown.
 		plan = AttackPlanCodec.from_dict(command.plan, graph, temp_upgrade_catalog, spell_catalog)
 		if plan == null:
 			return false
