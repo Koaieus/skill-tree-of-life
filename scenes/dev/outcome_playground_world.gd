@@ -109,6 +109,7 @@ func arm(alloc: AllocationSystem, turn_manager: TurnManager = null) -> void:
 	CombatWorld.live().flush_removals()
 	for node in nodes.values():
 		node.refill(true)
+		node.state.damaged_since_upkeep = false
 	for entity in [attacker, defender]:
 		entity.is_dead = false
 		entity.core_location = null
