@@ -89,9 +89,9 @@ class _Hit:
 	## `SkillNode -> true`: the nodes this hit landed and read.
 	var visited: Dictionary = {}
 	## Its head's one incoming party (ADR 0098): a blade copy
-	## ([method HitInstance.go_off_source]) or a cast's shape
-	## ([member HitInstance.cast_shape]), or null. Read once at the head's own
-	## node ([method _source_at]); null after.
+	## ([method HitInstance.go_off_source]) or its stamped shape, a cast's or
+	## a volley's reach ([member HitInstance.cast_shape]), or null. Read once
+	## at the head's own node ([method _source_at]); null after.
 	var source: GoOffSource = null
 
 

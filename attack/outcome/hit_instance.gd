@@ -340,8 +340,8 @@ var cast_shape: Element = null
 var cast_shape_points: int = 0
 ## The share of what [member cast_shape] adds: a copy made by a go-off the
 ## shape took part in lands at the go-off's share times this ([HitGather]).
-## 1.0 on a cast's head and on every other hit; an arrow's is
-## [member HitGatherTunables.volley_shape_share]. Never shipped, as
+## [member HitGatherTunables.volley_shape_share] on an arrow of a volley with
+## a reach; 1.0 on a cast's head and on every other hit. Never shipped, as
 ## [member cast_shape].
 var cast_shape_share: float = 1.0
 ## The hops a cast's Ice shape cut off its walk ([method LoadBag.hops_removed]),

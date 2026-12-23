@@ -63,6 +63,7 @@ func before_each() -> void:
 	_was_tunables = HitGather.tunables
 	_poison_rider = _POISON_AMMO.on_hit_effects[0] as ApplyStatusEffect
 	_was_poison_power = _poison_rider.power
+	assert_eq(_poison_rider.def, _POISON_DEF, "fixture: the poison arrow's first rider plants poison")
 
 
 func after_each() -> void:
@@ -419,6 +420,30 @@ func test_the_volley_share_leaves_a_reachless_volley_at_a_primed_node_alone() ->
 	for h in _copies(hits):
 		assert_almost_eq(h.amount, arrow.amount * _disc.share, 0.0001,
 				"a primed node's own go-off copies at its share alone")
+
+
+func test_the_volley_share_scales_a_go_off_that_sums_the_reach_with_a_primed_node() -> void:
+	_sturdy([_f.target])
+	var slice := _c(_f.target)
+	slice.add_terrain(_fire, slice.terrain_threshold() + 2 - slice.terrain_t())
+	_volley_share(0.5)
+	var plan := _plan(1)
+	assert_true(plan.set_reach(&"fire", _FIRE_POINTS))
+	var hits := _resolved(plan)
+	var arrow := _arrows(hits)[0]
+	# Only the go-off at the target: one a copy sets off elsewhere is whole.
+	var summed: Array[HitInstance] = []
+	for h in _copies(hits):
+		if h.blast_mark.centre == _f.target:
+			summed.append(h)
+	assert_eq(_marks(summed).size(), 1, "fixture: the reach and the burning target go off once, summed")
+	assert_true(summed.any(func(h: HitInstance) -> bool: return h.target == _f.target),
+			"fixture: the primed target takes its centre copy, so its own band took part")
+	assert_true(summed.any(func(h: HitInstance) -> bool: return h.target == _near),
+			"fixture: and the go-off reaches the node beside it")
+	for h in summed:
+		assert_almost_eq(h.amount, arrow.amount * _disc.share * 0.5, 0.0001,
+				"every copy of the summed go-off, the centre copy included, lands at share × the volley's")
 
 
 # ── 6 · nothing after the kill ──────────────────────────────────────────────
