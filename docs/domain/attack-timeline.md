@@ -96,7 +96,9 @@ heals would spawn nothing while the player had spent the AP.
 The one entry it skips is skipped **by class**: a typed arrow's riders
 (`AmmoType.on_hit_effects`) ride `outcome.hits` as `StatusInstance`s right after
 its arrow — same origin, target and beat — and are not arrows, so they draw
-nothing. `BattleSystem._consume_volley` counts shots on the same distinction.
+nothing. `BattleSystem._consume_volley` reads no outcome row at all: it bills one
+shot per `FiringShot` of the plan's `get_firing_schedule()`, so a copy a go-off
+or a break appends is never billed.
 `AttackOutcome.damage_hits()` stays for the *scoring* passes (`AiCombatScorer`,
 `AiBladeRollout`) that want damage only; filter at the call site that means it,
 never in a render pass.

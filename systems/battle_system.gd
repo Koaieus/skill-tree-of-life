@@ -465,28 +465,27 @@ func _compute_record(plan: AttackPlan, command: LaunchAttackCommand) -> bool:
 ## The ranged volley's cost, paid HERE beside AP so every machine —
 ## authority and mirror alike — deducts it from the same rebuilt command. Owner
 ## (2026-09-18): *"a shot fired is a shot fired and a shot fired uses ammo"* —
-## consumption is per SHOT, never per landing, so a dud still costs (every hit
-## the resolve minted is in [param outcome], vetoed or not). Bins drain from the
-## plan's effective composition (the wire carries it explicitly); each hit's
-## origin leaf is marked fired and remembered on the firer for its turn-end
-## reset (the `_fired_nodes_this_turn` seam C2 authored for exactly this call);
-## the volleys counter ticks once.
-func _consume_volley(plan: RangedAttackPlan, outcome: AttackOutcome) -> void:
+## consumption is per SHOT, never per landing, so a dud still costs. A shot is
+## one [FiringShot] of the plan's schedule: nothing a landing adds to the
+## outcome (a go-off's or a break's copies of an arrow) is ever billed. Bins
+## drain from the plan's effective composition (the wire carries it
+## explicitly); each scheduled leaf is marked fired and remembered on the firer
+## for its turn-end reset (`_fired_nodes_this_turn`); the volleys counter ticks
+## once.
+func _consume_volley(plan: RangedAttackPlan) -> void:
 	var entity := plan.attacker
 	if entity == null:
 		return
+	# Both are read before anything is spent: each derives from the stock and
+	# the shots left, so a default volley read after a take bills short.
+	var schedule := plan.get_firing_schedule()
+	var composition := plan.effective_ammo()
 	var quiver: Quiver = entity.stat_board.arrows if entity.stat_board != null else null
 	if quiver != null:
-		for entry in plan.effective_ammo():
+		for entry in composition:
 			quiver.take(StringName(entry.type), int(entry.count))
-	for hit in outcome.hits:
-		# One shot per ARROW: a typed arrow's status hit shares its
-		# arrow's origin and must not burn a second shot. Skipped by CLASS,
-		# never by `kind` — a heal-flipped arrow (ADR 0012) is still a shot
-		# fired; a status never was one.
-		if hit is StatusInstance or hit is ExertInstance:
-			continue
-		var leaf := hit.origin
+	for shot in schedule:
+		var leaf := shot.firing_node
 		if leaf == null or not is_instance_valid(leaf):
 			continue
 		leaf.mark_shot_fired(1)
@@ -546,7 +545,7 @@ func _commit(plan: AttackPlan, outcome: AttackOutcome) -> void:
 	if ap_pool != null:
 		ap_pool.deplete(float(outcome.ap_cost))
 	if plan is RangedAttackPlan:
-		_consume_volley(plan as RangedAttackPlan, outcome)
+		_consume_volley(plan as RangedAttackPlan)
 	var launched_spell: SpellDef = (plan as MagicAttackPlan).spell if plan is MagicAttackPlan else null
 	attack_launched.emit(plan.mode, launched_spell)
 	# The stage mounts BEFORE the commit signal (ADR 0027): the director

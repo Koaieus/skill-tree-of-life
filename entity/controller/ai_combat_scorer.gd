@@ -224,9 +224,12 @@ static func score(mode: BattleSystem.AttackMode, outcome: AttackOutcome, target:
 
 
 
-## How many arrows of `outcome`, in landing order, it takes for the running total
+## How many arrows of `outcome`, in arrival order, it takes for the running total
 ## of post-mitigation damage on `target` to meet its CURRENT hp; `-1` if the volley
 ## falls short. For a core, node hp plus the owner's remaining `health`.
+## An arrow is a landing's head ([member HitInstance.is_head]); a copy a landing
+## made is none, but its damage counts on its arrow's beat, behind every arrow
+## sharing that beat. Needs a fresh resolve: a rebuilt outcome has no heads.
 ## See docs/domain/ai-controller.md
 static func arrows_to_kill(outcome: AttackOutcome, target: SkillNode, attacker: Entity = null) -> int:
 	if outcome == null or target == null:
@@ -241,13 +244,12 @@ static func arrows_to_kill(outcome: AttackOutcome, target: SkillNode, attacker: 
 		return -1
 	var running := 0.0
 	var count := 0
-	for hit in outcome.hits:
-		# By CLASS, not kind: a typed arrow's status rider (#495) is a
-		# separate StatusInstance behind the arrow, never an arrow — while a
-		# gated or heal-flipped arrow is still an arrow the quiver paid for.
+	for hit in OutcomeApplier.in_arrival_order(outcome.hits):
+		# Whatever the row's class: a typed arrow's status can head its landing.
+		if hit.is_head:
+			count += 1
 		if hit is StatusInstance or hit is ExertInstance:
 			continue
-		count += 1
 		if hit.target != target:
 			continue
 		if attacker != null and not AiRecon.is_ai_target(attacker, hit.target):

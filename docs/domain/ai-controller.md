@@ -70,7 +70,7 @@ behind a high-power dud (see the D5 rank-stability test). NOT tier-gated
 (`ai_tier` plays no part): this is a volume cut, not a behavior
 tuning knob, and it runs before `AIController.ai_tier` would apply to
 anything.
-How many arrows of `outcome`, in landing order, it takes for the
+How many arrows of `outcome`, in arrival order, it takes for the
 running total of damage on `target` to meet its CURRENT hp — the
 number a kill-sized volley carries (#958, owner: computed *"from the plan's
 resolve on the shadow world … never from a hand formula"*). Reads each hit
@@ -79,6 +79,13 @@ number the shadow world actually subtracted — so armour, duds and the
 seeded crit roll are all already in it. `-1` when the whole volley falls
 short (no kill on the table), so a caller sizing N can tell "fire
 everything" from "fire k".
+
+An arrow is a landing's head (`HitInstance.is_head`, whatever the row's
+class). A go-off's or a break's copy of an arrow is no head, so it is never
+counted, but its damage on `target` is, on the beat of the arrow that set it
+off. Arrows sharing that beat all count: the answer is the arrows loosed up to
+the beat the target dies on. Only a fresh resolve has heads; a rebuilt record
+does not.
 
 A CORE never depletes on node hp: past 0 every hit overflows into its
 owner's `health` pool (`NodeCombat.take_damage`), and the entity
