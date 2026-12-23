@@ -373,3 +373,105 @@ func test_a_ranged_volley_bills_no_pool() -> void:
 	await get_tree().process_frame
 	assert_eq(_enemy.volleys_at(_nodes[2]), before + 1, "the volley is affordable as before")
 	assert_eq(_held(), [5, 4, 2], "and no pool pays for it")
+
+
+# A client's own launch -------------------------------------------------------
+
+## A second seat, whose human plays the caster on turn: the client whose launch
+## comes back from the host as a decoded command.
+func _seat_the_caster() -> PlayerInputController:
+	return _ArmingCtl.make(self, _graph, _alloc, _bs, _tm, _enemy)
+
+
+## Arm [param ctl]'s magic level on a Spark at the hostile's node.
+func _arm_spark(ctl: PlayerInputController) -> MagicAttackPlan:
+	if _graph.edge_between(_nodes[1], _nodes[2]) == null:
+		_world.link(_nodes[1], _nodes[2])
+	ctl.armed_stack.select_spell(ctl.player, TestSpells.SPARK)
+	assert_true(ctl.arm_attack(BattleSystem.AttackMode.MAGIC), "fixture: magic arms")
+	var level := ctl.armed_stack.find(MagicMode) as MagicMode
+	assert_true(level.handle_left_click(_nodes[2]), "fixture: the click is taken")
+	var plan := level.plan() as MagicAttackPlan
+	assert_eq(plan.target, _nodes[2], "fixture: the armed cast is aimed")
+	return plan
+
+
+## Launch [param plan] the way a client sees its own launch land: resolved
+## elsewhere, applied here from the wire dictionary. Settles the deferred re-arm.
+func _land_from_the_wire(plan: AttackPlan) -> void:
+	var cmd := _bs.build_launch_command(plan)
+	assert_not_null(cmd, "sanity: the plan builds a command: %s" % str(plan.validate()))
+	assert_true(_bs.prepare_launch_command(cmd), "sanity: the authority computes a record")
+	var replay := LaunchAttackCommand.from_dict(cmd.to_dict())
+	assert_false(replay.computed_here, "sanity: the wire copy is a replay")
+	var applied: bool = await _bs.apply_launch_command(replay)
+	await get_tree().process_frame
+	assert_true(applied, "sanity: the replay applies")
+
+
+func test_a_clients_own_cast_re_mints_its_plan_and_re_fits_it_to_the_paid_pool() -> void:
+	_hold(5, 0, 0)
+	var ctl := _seat_the_caster()
+	var plan := _arm_spark(ctl)
+	var before := plan.infusion.fields_to_dict()
+	plan.set_shape(&"fire", 3)
+	ctl.armed_stack.remember_fields(plan, before)
+	await _land_from_the_wire(plan)
+	assert_eq(_held(), [2, 0, 0], "sanity: the replay paid the shape")
+	var fresh := ctl.armed_stack.attack_plan() as MagicAttackPlan
+	assert_not_null(fresh, "the arm stays up")
+	assert_ne(fresh, plan, "with a freshly minted plan")
+	assert_null(plan.target, "the launched plan is reset")
+	assert_null(fresh.target, "the fresh plan is untargeted")
+	assert_eq(fresh.infusion.fields.shape_element, &"fire", "the wished shape stays")
+	assert_eq(fresh.infusion.fields.shape_points, 2, "cut to what the launch left in the pool")
+
+
+func test_a_clients_own_swing_frees_its_temps_and_keeps_its_reform_slot() -> void:
+	var ctl := _seat_the_caster()
+	assert_true(ctl.arm_attack(BattleSystem.AttackMode.MELEE), "fixture: melee arms")
+	var plan := ctl.armed_stack.attack_plan() as MeleeAttackPlan
+	var level := ctl.armed_stack.find(MeleeMode) as MeleeMode
+	level.handle_left_click(_nodes[0])
+	ctl.armed_stack.top().handle_left_click(_nodes[1])
+	assert_eq(plan.blade_nodes, [_nodes[1]] as Array[SkillNode], "fixture: the blade is picked")
+	var kinds := plan.placeable_temp_kinds(_nodes[1], _CATALOG.offered())
+	assert_gt(kinds.size(), 0, "fixture: a temp upgrade fits the blade")
+	if kinds.is_empty():
+		return
+	assert_true(plan.apply_temp_upgrade(_nodes[1], kinds[0]), "fixture: the temp attaches")
+	await _land_from_the_wire(plan)
+	var fresh := ctl.armed_stack.attack_plan() as MeleeAttackPlan
+	assert_not_null(fresh, "the arm stays up")
+	assert_ne(fresh, plan, "with a freshly minted plan")
+	assert_null(plan.source, "the launched plan is reset")
+	for node in [_nodes[0], _nodes[1]] as Array[SkillNode]:
+		for addon in node.get_addons():
+			assert_false(addon.is_temporary, "no temp upgrade outlives the swing")
+	assert_false(ctl.armed_stack.memory_for(_enemy).melee.reform_slot.is_empty(),
+			"the swung blade was captured before the reset")
+
+
+func test_another_seats_cast_leaves_this_seats_cast_armed() -> void:
+	var ctl := _seat_the_caster()
+	var mine := _arm_spark(ctl)
+	# Same mode, another attacker: the caster's cast, seen from the seat that
+	# plays the third entity.
+	_tm.adopt_turn(_player, _tm.turns_taken)
+	_ctl.armed_stack.select_spell(_player, TestSpells.SPARK)
+	assert_true(_ctl.arm_attack(BattleSystem.AttackMode.MAGIC), "fixture: magic arms")
+	var theirs := _ctl.armed_stack.attack_plan()
+	assert_true(theirs is MagicAttackPlan, "fixture: a second magic plan stands")
+	await _land_from_the_wire(mine)
+	assert_eq(_ctl.armed_stack.attack_plan(), theirs, "another seat's launch re-mints nothing here")
+
+
+func test_a_cast_the_pool_cannot_pay_is_invalid() -> void:
+	_hold(2, 0, 0)
+	var plan := _spark()
+	plan.set_shape(&"fire", 2)
+	assert_true(plan.is_valid(), "2 held pays 2: %s" % str(plan.validate()))
+	plan.set_ride(&"fire", 1)
+	assert_eq(plan.element_bill(), {&"fire": 3} as Dictionary[StringName, int], "sanity: the bill")
+	assert_eq(plan.validate().size(), 1, "one refusal for the one short pool")
+	assert_string_contains(str(plan.validate()), "Not enough fire points (2 < 3)")
