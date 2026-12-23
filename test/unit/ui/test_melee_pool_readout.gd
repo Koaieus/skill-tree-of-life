@@ -1,6 +1,8 @@
 extends GutTest
 
-## The melee tray's pool readout: per element the armed swing draws on, the
+## The melee tray's reach socket (%ReachSocket), driven as a player drives it —
+## a socket click opens the wheel, a wheel pick writes the plan — and its pool
+## readout: per element the armed swing draws on, the
 ## points it holds back (reach plus addons) and what the pool keeps; the reason
 ## an unpayable blade is refused; and an element addon card's price in pool
 ## points. Driven through the plan's own verbs and the real launch.
@@ -124,6 +126,184 @@ func _heat_card() -> TempUpgradeButton:
 	return card
 
 
+func _socket() -> InfusionSocket:
+	return _body.get_node_or_null(^"%ReachSocket") as InfusionSocket
+
+
+func _wheel() -> AspectWheel:
+	return _body.get_node_or_null(^"%ElementWheel") as AspectWheel
+
+
+## False, on an assert, when the tray carries no socket or wheel.
+func _has_socket() -> bool:
+	assert_not_null(_socket(), "melee_body.tscn carries %ReachSocket")
+	assert_not_null(_wheel(), "melee_body.tscn carries %ElementWheel")
+	return _socket() != null and _wheel() != null
+
+
+func _press(button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = true
+	_socket()._gui_input(ev)
+
+
+func _pick(id: StringName) -> void:
+	_press()
+	assert_true(_wheel().visible, "the socket's click opens the wheel")
+	_wheel().picked.emit(id)
+	assert_false(_wheel().visible, "a pick closes the wheel")
+
+
+## The reach on the plan, as `[element, points]`.
+func _reach() -> Array:
+	return [_plan().elements.shape_element, _plan().elements.shape_points]
+
+
+# ── The reach socket ─────────────────────────────────────────────────────────
+
+func test_the_socket_waits_for_a_pivot_then_stands_empty() -> void:
+	if not _has_socket():
+		return
+	_fund(&"fire", 3)
+	assert_true(_socket().disabled, "no pivot: off, as the addon cards are")
+	assert_eq(_heat_card().state, TempUpgradeButton.State.UNAFFORDABLE)
+	_press()
+	assert_false(_wheel().visible, "and a click opens nothing")
+	_ctl.route_left_click(_pivot)
+	assert_false(_socket().disabled, "a pivot switches it on")
+	assert_eq(_socket().state, InfusionSocket.State.EMPTY)
+
+
+func test_the_wheel_offers_fire_and_lightning_and_no_ice() -> void:
+	if not _has_socket():
+		return
+	for id: StringName in [&"fire", &"ice", &"lightning"]:
+		_fund(id, 3)
+	_blade()
+	var ids := InfusionChoices.entries(_plan(), InfusionChoices.SHAPE_SOCKET).map(
+			func(e: AspectWheelEntry) -> StringName: return e.id)
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	assert_eq(ids, [&"fire", &"lightning"])
+	assert_null(InfusionChoices.field_of(_plan(), InfusionChoices.RIDE_SOCKET),
+			"a swing carries no stacks")
+
+
+func test_fire_steps_a_point_and_lightning_a_level() -> void:
+	if not _has_socket():
+		return
+	_fund(&"fire", 5)
+	_fund(&"lightning", 10)
+	_blade()
+	for points in [1, 2, 3]:
+		_pick(&"fire")
+		assert_eq(_reach(), [&"fire", points])
+		assert_eq(_socket().line_text(), "%d/5" % points)
+	assert_eq(_lines(), ["Fire: 3 points held back, 2 left in the pool"] as Array[String])
+	for points in [1, 3, 6, 10]:
+		_pick(&"lightning")
+		assert_eq(_reach(), [&"lightning", points])
+		assert_eq(_socket().shown_id, &"lightning")
+		assert_eq(_socket().line_text(), "%d/10" % points)
+	_press(MOUSE_BUTTON_RIGHT)
+	assert_eq(_plan().elements.shape_points, 0, "a right-click empties it")
+	assert_eq(_socket().state, InfusionSocket.State.EMPTY)
+
+
+func test_a_pick_past_what_the_addons_leave_is_refused_out_loud() -> void:
+	if not _has_socket():
+		return
+	_fund(&"fire", 2)
+	_fund(&"lightning", 2)
+	var plan := _blade()
+	assert_true(plan.toggle_temp_upgrade(_members[0], _HEAT), "fixture: Heat goes on")
+	watch_signals(Events)
+	_pick(&"fire")
+	assert_eq(_socket().line_text(), "1/1", "the socket reads what Heat leaves")
+	assert_signal_not_emitted(Events, "node_action_denied")
+	_pick(&"fire")
+	assert_eq(_reach(), [&"fire", 1], "Heat holds the other point")
+	assert_eq(_socket().line_text(), "1/1")
+	assert_signal_emitted_with_parameters(Events, "node_action_denied",
+			[_pivot, "temp_upgrade_denied_pool"])
+	assert_signal_emit_count(Events, "node_action_denied", 1)
+	_pick(&"lightning")
+	_pick(&"lightning")
+	assert_eq(_reach(), [&"lightning", 1], "level 2 costs 3 of a pool of 2")
+	assert_signal_emit_count(Events, "node_action_denied", 2)
+	_pick(InfusionChoices.CLEAR)
+	assert_eq(_plan().elements.shape_points, 0)
+	assert_signal_emit_count(Events, "node_action_denied", 2, "a clear is no refusal")
+
+
+func test_a_reset_and_a_cleared_pivot_drop_the_reach_and_the_wheel() -> void:
+	if not _has_socket():
+		return
+	_fund(&"fire", 2)
+	for clear: Callable in [
+			func() -> void: _ctl.armed_stack.reset_plan(),
+			func() -> void: _ctl.armed_stack.pop(_ctl.armed_stack.find(BladeMode))]:
+		_blade()
+		_pick(&"fire")
+		_press()
+		assert_true(_wheel().visible, "fixture: the wheel is open")
+		clear.call()
+		assert_null(_plan().source, "fixture: the pivot is gone")
+		assert_eq(_plan().elements.shape_points, 0)
+		assert_true(_socket().disabled)
+		assert_false(_wheel().visible)
+
+
+func test_the_wheel_takes_the_node_menus_place_and_keeps_the_cursor_badge() -> void:
+	if not _has_socket():
+		return
+	_fund(&"fire", 2)
+	_blade()
+	var badge := _ctl.get_armed_icon()
+	_ctl.route_left_click(_members[0])
+	assert_not_null(_ctl.armed_stack.find(BladeNodeMenuMode), "fixture: the menu is open")
+	_press()
+	assert_true(_wheel().visible)
+	assert_null(_ctl.armed_stack.find(BladeNodeMenuMode), "never two choosers at once")
+	assert_eq(_ctl.get_armed_icon(), badge, "the blade's badge stays")
+
+
+func test_off_turn_the_reach_stays_shown_but_takes_no_edit() -> void:
+	if not _has_socket():
+		return
+	_fund(&"fire", 3)
+	_blade()
+	_pick(&"fire")
+	_press()
+	# Handed over rather than ended: with one entity, end_turn() ticks back to it.
+	var tm := _bs.turn_manager
+	tm.adopt_turn(null, tm.turns_taken)
+	_ctl.player_can_act_changed.emit(false)
+	assert_false(_ctl.can_player_act(), "fixture: not the player's turn")
+	assert_false(_wheel().visible, "an open wheel closes")
+	assert_eq(_socket().line_text(), "1/3", "the reach stays shown")
+	_press()
+	assert_false(_wheel().visible, "a click opens nothing")
+	_press(MOUSE_BUTTON_RIGHT)
+	assert_eq(_reach(), [&"fire", 1], "nor empties it")
+
+
+func test_the_turn_start_income_is_in_the_tray_the_moment_the_turn_opens() -> void:
+	if not _has_socket():
+		return
+	_fund(&"fire", 1)
+	_blade()
+	_pick(&"fire")
+	var tm := _bs.turn_manager
+	tm.adopt_turn(null, tm.turns_taken)
+	tm.start_turn(_attacker)
+	var held := ElementPool.held(_attacker, &"fire")
+	assert_gt(held, 1, "fixture: the turn's upkeep banked fire")
+	assert_eq(_reach(), [&"fire", 1], "fixture: the blade stands")
+	assert_eq(_socket().line_text(), "1/%d" % held)
+	assert_eq(_lines(), ["Fire: 1 point held back, %d left in the pool" % (held - 1)] as Array[String])
+
+
 # ── The readout ──────────────────────────────────────────────────────────────
 
 func test_a_swing_that_draws_on_no_pool_shows_no_line() -> void:
@@ -219,14 +399,18 @@ func test_a_paid_launch_keeps_the_stranded_chip_and_holds_nothing_back() -> void
 	var seen: Array = []
 	_bs.attack_committed.connect(func(_outcome: AttackOutcome, _by: Entity) -> void:
 		_ctl.player_can_act_changed.emit(false)
-		seen.append([plan.is_valid(), scrubber.stranded_count(), _lines(), _reason()]))
+		seen.append([plan.is_valid(), scrubber.stranded_count(), _lines(), _reason(),
+				_socket().disabled]))
 	_bs.launch_attack(plan)
 	await wait_until(func() -> bool: return not _bs.is_launching, 5.0)
 	assert_eq(seen.size(), 1, "fixture: the swing committed")
 	if seen.is_empty():
 		return
+	assert_true(seen[0][4], "the socket takes no pick while its swing flies")
 	assert_false(seen[0][0], "fixture: the payment left the pool under the bill")
 	assert_eq(seen[0][1], 2, "the launched swing still strands them")
 	assert_eq(seen[0][2], [] as Array[String], "paid points are no longer held back")
 	assert_eq(seen[0][3], "", "a swing in flight is not refused")
 	assert_eq(scrubber.stranded_count(), 0, "the next blade starts clean")
+	assert_eq(_plan().elements.shape_points, 0, "and with no reach")
+	assert_true(_socket().disabled, "whose socket waits for a pivot")
