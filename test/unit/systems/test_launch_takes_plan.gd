@@ -1,9 +1,11 @@
 extends GutTest
 
 ## "Launch takes the plan": the AI launches a plan it built itself, a mirror
-## replays a plan it decoded, and neither ever touches the local seat's
-## [ArmedStack] — its attack level holds the seated human's plan-in-progress
-## and nobody else's. See [method BattleSystem.launch_attack].
+## replays a plan it decoded, and neither touches the local seat's
+## [ArmedStack] unless the launch is that seat's own: its attack level holds
+## the seated human's plan-in-progress and nobody else's, and a client's own
+## launch, which comes back decoded, re-mints it as the host's does.
+## See [method BattleSystem.launch_attack].
 
 const _PLAYER_FACTION := preload("res://entity/factions/player.tres")
 const _CATALOG := preload("res://attack/melee/temp_upgrade_catalog.tres")
