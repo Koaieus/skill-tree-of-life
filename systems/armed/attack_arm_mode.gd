@@ -12,11 +12,12 @@ extends ArmedMode
 ##
 ## The plan owns *which node*; the step levels above this one ([BladeMode],
 ## [TargetMode]) own *what the next click means*. Levels move on events, never
-## by watching the plan: when THIS level's plan was the one launched
-## ([signal BattleSystem.attack_launched]), its release
-## ([signal BattleSystem.in_flight_plan_changed] with null) mints a fresh plan,
-## so the arm stays up with an empty one. An AI's or a mirror's launch never
-## touches it.
+## by watching the plan: a launch in this mode by the seat's player
+## ([signal BattleSystem.attack_launched]) is this level's own, and its release
+## ([signal BattleSystem.in_flight_plan_changed] with null) mints a fresh plan
+## over the pools the launch paid, so the arm stays up with an empty one. The
+## plan in flight need not be this level's object: a client's own launch comes
+## back rebuilt from the wire. Another entity's launch never touches the level.
 
 const _MODE_STAT_ID := {
 	BattleSystem.AttackMode.MELEE: &"strength",
@@ -30,7 +31,9 @@ const _MODE_ICON := {
 }
 
 var mode: BattleSystem.AttackMode
-var _launched := false
+## This player's launch in this mode, while it flies; null otherwise. Either
+## [member _plan] itself or the copy a client rebuilt from the wire.
+var _flying: AttackPlan = null
 var _plan: AttackPlan = null
 
 
@@ -60,7 +63,7 @@ func on_popped() -> void:
 			bs.attack_launched.disconnect(_on_attack_launched)
 		if bs.in_flight_plan_changed.is_connected(_on_in_flight_plan_changed):
 			bs.in_flight_plan_changed.disconnect(_on_in_flight_plan_changed)
-	_launched = false
+	_flying = null
 	# The single teardown of a dropped plan: reset() frees its temp-upgrade
 	# addons. A plan mid-swing is BattleSystem's to release, never ours.
 	if _plan != null and (bs == null or bs.in_flight_plan != _plan):
@@ -125,17 +128,25 @@ func _on_plan_set() -> void:
 
 
 func _on_attack_launched(_mode: BattleSystem.AttackMode, _spell: SpellDef) -> void:
-	if _plan != null and ctl.battle_system.in_flight_plan == _plan:
-		_launched = true
+	var flying := ctl.battle_system.in_flight_plan
+	if _plan != null and flying != null and flying.mode == mode \
+			and flying.attacker == ctl.player:
+		_flying = flying
 
 
 ## Deferred: re-minting inside the release's own emission would hand listeners
 ## still queued behind this one a plan that appeared mid-teardown.
+## [BattleSystem] resets the plan that flew; a standing plan that launched as a
+## rebuilt copy is reset here, or its temp upgrades would outlive the swing.
 func _on_in_flight_plan_changed(p: AttackPlan) -> void:
-	if p != null or not _launched:
+	if p != null or _flying == null:
 		return
-	_launched = false
+	var flown := _flying
+	var spent := _plan
+	_flying = null
 	_set_plan(null)
+	if spent != null and spent != flown:
+		spent.reset()
 	_rearm.call_deferred()
 
 

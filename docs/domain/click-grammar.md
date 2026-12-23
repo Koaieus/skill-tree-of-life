@@ -69,9 +69,13 @@ under it and moves on events, never by watching the plan: this player's
 `BattleSystem.attack_launched` and the RESET button's
 `BattleSystem.plan_reset` pop it, `TargetMode` also pops on a
 `selected_spell_changed` that dropped the target, and a successful
-`reform_blade` pushes Blade. After a launch the arm itself stays: the slot's
-release (`attack_plan_changed` with null) re-requests its mode, so
-`[Manage, Melee]` stands with a fresh, empty plan.
+`reform_blade` pushes Blade. After a launch the arm itself stays: a launch
+in its mode by this seat's player is the arm's own, and the release
+(`BattleSystem.in_flight_plan_changed` with null) resets the launched plan and
+mints a fresh, empty one, so `[Manage, Melee]` stands. The match is by attacker
+and mode, never by plan object: a LAN client's own launch comes back as a plan
+rebuilt from the wire. The pools were paid at the launch, so the fresh cast is
+re-fitted to what is left.
 
 | Level | Sits on | Armed while | Pop clears |
 |---|---|---|---|
