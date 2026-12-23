@@ -13,7 +13,7 @@ extends GameRoot
 const _SANDBOX_BLADE_SIZE_BONUS := 4.0
 
 ## The counts the sandbox Player starts higher in, for instant testing of the
-## forge and the element arrows: the three element counts and Catalyst's.
+## forge and the element pools: the three element counts and Catalyst's.
 const _STARTER_COUNTS: Array[StringName] = [
 		&"fire_element", &"ice_element", &"lightning_element", &"catalyst_aspect"]
 

@@ -711,8 +711,8 @@ concentrate (#1813), not this section's.
   tentative): a shape adds to a primed copy of its own element into one
   go-off, fires beside a primed copy of another element as a second go-off,
   and beside a copy that is not primed goes off as if the head copied nothing.
-  At most one listed party pays, the copy. `_shape_band` is the element's first band
-  holding a `DiscGoOff` or an `EdgeGoOff`, and an element with none is no
+  At most one listed party pays, the copy. `HitGather.shape_band` is the element's
+  first band holding a `DiscGoOff` or an `EdgeGoOff`, and an element with none is no
   shape. `_go_off` is the one path (ADR 0098): if the node's band of that
   element goes off, the shape widens it into one combined go-off with one
   centre copy, the node pays its solo cost, and every reached node takes the
