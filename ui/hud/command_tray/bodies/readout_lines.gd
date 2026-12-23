@@ -45,7 +45,7 @@ class ReadoutLine extends RefCounted:
 	## A Lightning shape's level ([method EdgeGoOff.level_for_points]); 0 else.
 	var shape_level: int = 0
 	## Points a Lightning shape needs on top of [member points] for the next
-	## level; 0 else, and at the last level its caster's pool can bank.
+	## level; 0 else, and at the last level its caster's pool can bank at its current cap.
 	var shape_next_points: int = 0
 	## A Fire shape's disc radius in node radii ([method
 	## DiscGoOff.shape_disc_radius] of the shape alone at node radius 1); 0 else.
@@ -215,7 +215,7 @@ static func for_infusion(spell: SpellDef, board: StatBoard, infusion: Infusion,
 ## Fill [param line]'s (a SHAPE line's) reach off the pure functions the gather
 ## reads, by element — the one place a shape's effect is phrased: Lightning's
 ## level ([method EdgeGoOff.level_for_points]) and the points to the next, unless
-## [param caster]'s pool can never bank them ([method ElementPool.cap]);
+## [param caster]'s pool cannot bank them at its current cap ([method ElementPool.cap]);
 ## Fire's disc ([method DiscGoOff.shape_disc_radius] of the shape alone, at node
 ## radius 1, so in node radii — the seed's own radius scales it); Ice's cut and
 ## multiplier ([method LoadBag.hops_removed], [method LoadBag.multiplier] on

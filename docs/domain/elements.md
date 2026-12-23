@@ -68,7 +68,7 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   along edges (Lightning) steps level by level, 1, 3, 6, 10
   (`EdgeGoOff.points_for_level`, the only ladder), and a level the offer cannot
   pay is not taken: the wedge stays lit and its text leads with the points
-  missing ("3 more for level 3"). A Fire or Ice shape and every ride step by
+  missing ("3 more for level 3"), unless the pool's cap is below that level. A Fire or Ice shape and every ride step by
   one.
 - **The wish and the trim.** `MagicMemory.last_fields` holds, per spell, the
   shape and ride the player forged. Only an edit in the forge writes it, one

@@ -79,7 +79,7 @@ passes the negative index through). The wheel's wedges come from
 - **Refusal:** in the ride socket only, an element the spell trades at rate 0
   is greyed with "refused by <spell>". The shape socket's refusal is #1813's.
 - **The next level:** a Lightning wedge or readout line names the next level
-  only when the pool could ever bank it (`ElementPool.cap`), so the last
+  only when the pool could bank it at its current cap (`ElementPool.cap`), so the last
   reachable level promises nothing further.
 
 The chosen wedge's text sits in the wheel's hub, over the socket it opened on.

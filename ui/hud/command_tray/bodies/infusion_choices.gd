@@ -89,7 +89,7 @@ class Field extends RefCounted:
 	func budget(id: StringName) -> int:
 		return maxi(0, ElementPool.held(payer(), id) - spent_elsewhere(id))
 
-	## Whether the pool could ever bank [param points] of [param id]
+	## Whether the pool, at its current cap, could bank [param points] of [param id]
 	## ([method ElementPool.cap]), whatever it holds now.
 	func reachable(id: StringName, points: int) -> bool:
 		return points <= ElementPool.cap(payer(), id)
