@@ -199,6 +199,8 @@ func _notification(what: int) -> void:
 ## [method SkillNodeAddon.get_kind]) under `temps`, only when there
 ## are any, so an un-upgraded plan's dict is unchanged. Until launch the
 ## `is_temporary` addons they name exist only on the planning seat.
+##
+## The reach crosses as [ElementFields]' `"shape"`, only when set.
 func to_dict(graph: Graph) -> Dictionary:
 	var d := super(graph)
 	d["source"] = graph.get_stable_id(source) if graph != null and source != null else 0
@@ -228,6 +230,7 @@ func to_dict(graph: Graph) -> Dictionary:
 					temps.append([graph.get_stable_id(n), a.get_kind()])
 		if not temps.is_empty():
 			d["temps"] = temps
+	d.merge(elements.to_dict())
 	return d
 
 
@@ -246,6 +249,10 @@ func to_dict(graph: Graph) -> Dictionary:
 ## [method element_bill]). An identical `is_temporary` addon already on
 ## the node (the originating seat's own preview) is adopted, never stacked. A
 ## rebuilt plan owns the addons it names: [method reset] frees them.
+##
+## The reach is read as sent, ungated as the temps are: [method validate] is
+## what refuses one on an element that gives a swing none. A `"ride"` is not
+## read — a swing has no such field.
 static func from_dict(d: Dictionary, graph: Graph,
 		catalog: TempUpgradeCatalog = null) -> MeleeAttackPlan:
 	var plan := MeleeAttackPlan.new()
@@ -271,6 +278,9 @@ static func from_dict(d: Dictionary, graph: Graph,
 				graph.get_by_stable_id(int(entry[1])))
 		if gate != null:
 			plan._gate_fuses[gate] = float(entry[2])
+	# After the pivot, whose arming may clear a reach; before the temps, whose
+	# missing catalog returns early.
+	plan.elements.read({"shape": d.get("shape", {})})
 	var temps: Array = d.get("temps", [])
 	if not temps.is_empty() and catalog == null:
 		push_warning("MeleeAttackPlan.from_dict: no catalog, %d temp upgrade(s) dropped"
@@ -327,16 +337,39 @@ func toggle_member(node: SkillNode) -> bool:
 
 # ── Reach ──────────────────────────────────────────────────────────────────
 
-func can_reach_with(_element: StringName) -> bool:
-	return false
+## Whether [param element] can be this swing's reach: an id the roster knows
+## whose element has a band that takes a shape. Ice has none.
+func can_reach_with(element: StringName) -> bool:
+	return HitGather._shape_band(ElementRoster.shared().by_id(element)) != null
 
 
-func set_reach(_element: StringName, _points: int) -> bool:
-	return false
+## Set the swing's reach to [param points] of [param element], on the cast's
+## shape ladder. [method RangedAttackPlan.set_reach]'s contract, in its order:
+## an id [method can_reach_with] refuses changes nothing, whatever the points;
+## 0 points then clear the reach; anything else writes it. Returns whether the
+## plan changed, emitting [signal state_changed] once when it did. Needs no
+## pivot and is not gated by the pools — their say is [method validate]'s and
+## the launch's.
+func set_reach(element: StringName, points: int) -> bool:
+	if not can_reach_with(element):
+		return false
+	if points <= 0:
+		return clear_reach()
+	if elements.shape_element == element and elements.shape_points == points:
+		return false
+	elements.set_shape(element, points)
+	_notify_selection_changed()
+	return true
 
 
+## Drop the swing's reach. Returns whether there was one, emitting
+## [signal state_changed] once when there was.
 func clear_reach() -> bool:
-	return false
+	if elements.shape_points <= 0:
+		return false
+	elements.set_shape(&"", 0)
+	_notify_selection_changed()
+	return true
 
 
 # ── Reform ──────────────────────────────────────────────────────────
@@ -445,6 +478,16 @@ func validate() -> Array[String]:
 		errors.append(&'No source node selected')
 	if blade_nodes.is_empty():
 		errors.append(&'No blade nodes selected')
+	# A reach only on an element that takes a shape, and a bill — the reach's
+	# points and the addons' — the pools can pay.
+	if elements.shape_points > 0 and not can_reach_with(elements.shape_element):
+		errors.append(&'%s gives a swing no reach' % elements.shape_element)
+	var bill := element_bill()
+	for element in bill:
+		var line: Dictionary[StringName, int] = {element: bill[element]}
+		if not ElementPool.can_pay(attacker, line):
+			errors.append(&'Not enough %s points (%d < %d)' \
+					% [element, ElementPool.held(attacker, element), bill[element]])
 	return errors
 
 
@@ -521,11 +564,11 @@ static func _element_of(id: StringName) -> Element:
 	return ElementRoster.shared().for_stat(id)
 
 
-## The carried temps' element costs, summed per element id. Read off the
-## addons alone, never off what the pools hold: the plan outlives its own
-## payment.
+## The reach's points plus the carried temps' element costs, summed per element
+## id; the swing pays it once, whatever it contacts. Read off the plan's own
+## content, never off what the pools hold: the plan outlives its own payment.
 func element_bill() -> Dictionary[StringName, int]:
-	var bill: Dictionary[StringName, int] = {}
+	var bill := elements.bill()
 	for priced in temp_prices():
 		var costs: Dictionary = priced[1]
 		for id: StringName in costs:
@@ -536,9 +579,13 @@ func element_bill() -> Dictionary[StringName, int]:
 
 
 ## What the swing spends of currency [param id]: 1 `blade_size` per member plus
-## every carried temp's cost vector entry for [param id].
+## every carried temp's cost vector entry for [param id], plus the reach's
+## points when [param id] is its element's count stat.
 func currency_spent(id: StringName) -> int:
 	var total := blade_nodes.size() if id == _BLADE_SIZE_ID else 0
+	var element := _element_of(id)
+	if element != null:
+		total += elements.spent_on(element.id())
 	return total + _temp_spent(id)
 
 
@@ -878,6 +925,7 @@ func _set_pivot(node: SkillNode) -> void:
 
 func _clear_pivot() -> void:
 	_ensure_mirror()
+	var had_selection := source != null or not blade_nodes.is_empty()
 	# Mutate all plan state first, free addons last: remove_child fires
 	# _detach_addon synchronously (modifier removal touches stat-board
 	# signals), so a handler reacting to that mid-call must never see a
@@ -890,6 +938,9 @@ func _clear_pivot() -> void:
 		to_free.append(source)
 		_blade_mirror.mirror_remove(source)
 	source = null
+	# Arming the first pivot clears none, so a reach set ahead of it stays.
+	if had_selection:
+		elements.set_shape(&"", 0)
 	for n in to_free:
 		_free_temp_addons(n)
 
@@ -933,9 +984,10 @@ func _try_select_path(node: SkillNode) -> bool:
 
 
 func reset() -> void:
-	if source == null and blade_nodes.is_empty():
+	if source == null and blade_nodes.is_empty() and elements.shape_points <= 0:
 		return
 	_clear_pivot()
+	elements.set_shape(&"", 0)
 	_notify_selection_changed()
 
 
@@ -1105,7 +1157,12 @@ func prediction() -> SwingResult:
 ## kill cascades and changes a later defender's board mid-swing. That is one
 ## more entry on the list of accepted mispredicts, not a reason to show the
 ## player a roll that has not happened yet.
+##
+## An invalid plan has no prediction: a no-op.
 func refresh_prediction() -> void:
+	if not is_valid():
+		_cancel_pending_prediction()
+		return
 	# ONE implementation, driven to the end: an unbounded budget makes
 	# [method advance_prediction] bake the whole remaining swing in one call,
 	# which is exactly what this method used to do inline.
@@ -1192,7 +1249,7 @@ func prediction_duration() -> float:
 
 ## Drop the cached prediction, and CANCEL any slice run in flight. Called from
 ## every site that emits [signal HighlightProvider.state_changed] — the
-## selection, the swing direction and the temp-upgrade set are all inputs to the
+## selection, the swing direction, the reach and the temp-upgrade set are all inputs to the
 ## resolve.
 func _invalidate_prediction() -> void:
 	_prediction = null
@@ -1213,7 +1270,7 @@ func _cancel_pending_prediction() -> void:
 
 ## Drop the prediction and tell the surfaces. Every site in this plan that used
 ## to emit [signal HighlightProvider.state_changed] goes through here instead:
-## the selection, the swing direction and the temp-upgrade set are all inputs to
+## the selection, the swing direction, the reach and the temp-upgrade set are all inputs to
 ## the resolve, so "the state changed" and "the prediction is stale" are the same
 ## event and must never be able to drift apart.
 func _notify_selection_changed() -> void:

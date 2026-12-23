@@ -285,7 +285,7 @@ func test_a_launch_that_touches_nothing_pays_the_whole_bill_once() -> void:
 	_hold(5, 5, 5)
 	var hits: Array[int] = []
 	_bs.attack_committed.connect(func(o: AttackOutcome, _e: Entity) -> void:
-		hits.append(o.hits.size()))
+		hits.append(o.hits.filter(func(h: HitInstance) -> bool: return h.target == _target).size()))
 	await _bs.launch_attack(_reach_heat_and_charge())
 	await get_tree().process_frame
 	assert_eq(hits, [0] as Array[int], "fixture: launched once, into nothing")

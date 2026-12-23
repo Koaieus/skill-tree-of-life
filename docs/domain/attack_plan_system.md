@@ -56,6 +56,26 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
   runs `nodes_islanded_by_removing(node, pivot)` *before* the removal and
   cascade-prunes whatever islanded: the player gets a smaller blade, not a wall.
   Also carries the reform primitives below.
+  - **Reach.** `elements`, an `ElementFields` whose shape is the swing's
+    **reach**; its ride stays unset, because a swing's stacks are its addons.
+    `set_reach(element, points)`, `clear_reach()` and `can_reach_with(element)`
+    follow the volley's contract below. The reach clears wherever the pivot
+    clears (a re-pivot and a reform included) and is not remembered. One set
+    before the first pivot survives arming it; `reset()` drops it either way.
+  - **Bill.** `element_bill()` is the reach's points plus the element addons',
+    per element; the swing pays once at the launch, whatever it contacts.
+    `currency_spent` of an element's count id is that same number, so a reach
+    leaves the addons only what is left of the pool. `validate()` refuses a
+    reach on an element that takes no shape and a bill the pools cannot pay,
+    each naming the element.
+  - **Validity reads the pools, and the launch drains them.** A mirror's
+    draw-only resim builds its context in `prepare_replay`, before `_commit`
+    pays; built after, it would find the plan invalid and draw no blade.
+  - **Wire.** `"source"`, `"blade"`, `"blade_target"`, `"swing_cw"`, and only
+    when there are any `"fuses"`, `"temps"` (`[stable id, kind]` pairs) and the
+    reach under `"shape"` (`{id, points}`).
+  - **Not yet landing.** `swing_context` does not read the reach: a swing is
+    billed for it and no contact spreads.
 - **`RangedAttackPlan`** — left-click an enemy node sets the target (a different
   hostile node retargets directly); right-click pops it. Firing positions are
   derived from `attacker.navigator.get_leaf_nodes()`; a leaf whose per-node-board
