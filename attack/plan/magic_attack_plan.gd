@@ -573,7 +573,7 @@ func _rebuild_preview() -> void:
 			null, infusion)
 	preview_resolves += 1
 	_record_preview(outcome, graph)
-	_record_shape([preview_target], graph, caster)
+	_record_shape([preview_target], caster)
 
 
 func _clear_preview() -> void:
@@ -616,7 +616,7 @@ func _rebuild_aimed_preview() -> void:
 	world.free_shadow()
 	preview_resolves += 1
 	_record_preview(outcome, graph)
-	_record_shape(seeds, graph, source)
+	_record_shape(seeds, source)
 
 
 ## Reads [param outcome]'s timeline into the preview's hit set and edge list.
@@ -636,31 +636,22 @@ func _record_preview(outcome: AttackOutcome, graph: Graph) -> void:
 			_preview_edges.append(edge)
 
 
-## The cast shape's own reach at each of [param seeds] (ADR 0084 §1), off the
-## pure functions the gather reads, since the shadow walk's timeline carries no
-## shape landing: a Fire shape's disc ([method DiscGoOff.shape_disc_radius] of
-## the shape alone, the seed's radius) as a ring, a Lightning shape's
-## [method EdgeGoOff.level_for_points] hops ([method GraphMirror.nodes_within]
-## on the global mirror, the seed and [param caster] excluded, so a hovered
-## preview's would-be caster keeps its role) as PROPAGATION nodes. Never the
-## add-up with a primed seed (the riders that tip it land with the hit) nor a
-## node's own go-off; an element whose band takes no shape draws nothing.
-func _record_shape(seeds: Array[SkillNode], graph: Graph, caster: SkillNode) -> void:
-	var e := ElementRoster.shared().by_id(infusion.shape_of(spell))
-	var band := HitGather._shape_band(e)
-	var points := infusion.shape_points
-	if band == null or points <= 0:
+## The cast shape's own reach at each of [param seeds] (ADR 0084 §1), as
+## [ShapeReach] sizes it, since the shadow walk's timeline carries no shape
+## landing: a Fire shape's disc as a ring, a Lightning shape's hop ball as
+## PROPAGATION nodes, [param caster] excluded so a hovered preview's would-be
+## caster keeps its role.
+func _record_shape(seeds: Array[SkillNode], caster: SkillNode) -> void:
+	if infusion.shape_points <= 0:
 		return
+	var e := ElementRoster.shared().by_id(infusion.shape_of(spell))
 	for s in seeds:
-		if s == null:
-			continue
-		if band.go_off is DiscGoOff:
-			var reach := (band.go_off as DiscGoOff).shape_disc_radius(e.shape_power(points), 0.0, s.radius)
-			_preview_shape_rings.append(RangeVisual.Ring.new(s.global_position, reach))
-		elif band.go_off is EdgeGoOff and graph.navigator != null:
-			for n: SkillNode in graph.navigator.nodes_within(s, EdgeGoOff.level_for_points(points)):
-				if n != null and n != s and n != caster:
-					_preview_shape_nodes[n] = true
+		var reach := ShapeReach.of(e, infusion.shape_points, s)
+		if reach.ring != null:
+			_preview_shape_rings.append(reach.ring)
+		for n in reach.nodes:
+			if n != caster:
+				_preview_shape_nodes[n] = true
 
 
 ## One O(edges) pass building predecessor->target->Edge lookup, so

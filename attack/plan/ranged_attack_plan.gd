@@ -48,6 +48,11 @@ const ERR_SCOUT_ONLY := &'Only scout arrows can fire into fog'
 ## lever is BattleSystem's to pull on VisionSystem, not this plan's.
 var viewer_vision: VisionSystem = null
 
+## [method _reach]'s last answer and the inputs it was built from: the overlay
+## asks for a role per node per repaint, and one walk serves them all.
+var _reach_cache: ShapeReach = null
+var _reach_key: Array = []
+
 
 ## The quiver this plan draws from, or null on a board without one.
 func _quiver() -> Quiver:
@@ -390,6 +395,9 @@ func _ranks_before(a: SkillNode, b: SkillNode) -> bool:
 ## a reload contributor; its marker mutes on [method get_node_range_fill]
 ## 0). [code]ORIGIN[/code] means "will fire": in range of the target with a
 ## shot left, so a spent leaf never reads it.
+## A hostile node reads [code]PROPAGATION[/code] when a Lightning reach takes it
+## in ([method _reach]), else [code]IN_RANGE[/code]; one the viewer cannot see
+## reads neither, sensed or not, since a role would tell whose it is.
 func get_node_role(node: SkillNode) -> HighlightRole:
 	if node == null or attacker == null:
 		return HighlightRole.NONE
@@ -399,9 +407,36 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 		if get_firing_positions().has(node):
 			return HighlightRole.ORIGIN if _fires(node) else HighlightRole.CASTER
 		return HighlightRole.NONE
-	if node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE:
-		return HighlightRole.IN_RANGE
+	if node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE and _is_seen(node):
+		return HighlightRole.PROPAGATION if _reach().nodes.has(node) else HighlightRole.IN_RANGE
 	return HighlightRole.NONE
+
+
+## A Fire reach's disc on the committed target, as one ring; null otherwise.
+func get_range_visual() -> RangeVisual:
+	var ring := _reach().ring
+	if ring == null:
+		return null
+	var visual := RangeVisual.new()
+	visual.rings.append(ring)
+	return visual
+
+
+## What the volley's reach takes in around the committed [member target], the
+## reach alone; empty with no target, no reach, or on a scout shot (which
+## carries none). Geometry only: ownership and fog are read live per node.
+func _reach() -> ShapeReach:
+	var carried := effective_elements()
+	var key: Array = []
+	if target != null and carried.shape_points > 0:
+		# By instance id: a freed target would compare equal to none.
+		key = [target.get_instance_id(), target.global_position, target.radius,
+				carried.shape_element, carried.shape_points]
+	if _reach_cache == null or key != _reach_key:
+		_reach_key = key
+		_reach_cache = ShapeReach.new() if key.is_empty() else ShapeReach.of(
+				ElementRoster.shared().by_id(carried.shape_element), carried.shape_points, target)
+	return _reach_cache
 
 
 ## At the target when [param node] is an [code]ORIGIN[/code]; otherwise
@@ -516,8 +551,12 @@ func _is_valid_target(node: SkillNode) -> bool:
 		return false
 	if _is_sensed_only(node):
 		return true
-	return node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE \
-			and (viewer_vision == null or viewer_vision.is_visible(node))
+	return node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE and _is_seen(node)
+
+
+## Visible through [member viewer_vision]; no vision system means no fog.
+func _is_seen(node: SkillNode) -> bool:
+	return viewer_vision == null or viewer_vision.is_visible(node)
 
 
 ## Sensed but not visible through [member viewer_vision] — the scout shot.
