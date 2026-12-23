@@ -320,6 +320,16 @@ func test_a_new_reach_drops_the_prediction() -> void:
 	assert_null(plan.prediction(), "the reach is an input to the resolve")
 
 
+func test_a_plan_the_pools_cannot_pay_has_no_prediction() -> void:
+	_hold(3, 0, 0)
+	var plan := _plan()
+	assert_true(plan.apply_temp_upgrade(_members[0], _HEAT), "fixture: Heat is placed")
+	assert_true(plan.set_reach(&"fire", 3), "fixture: one Fire point short")
+	plan.refresh_prediction()
+	assert_null(plan.prediction(), "an invalid plan predicts nothing, and returns")
+	plan.reset()
+
+
 func test_a_launch_the_pools_cannot_pay_is_refused_and_spends_nothing() -> void:
 	_hold(3, 0, 1)
 	var plan := _reach_heat_and_charge()

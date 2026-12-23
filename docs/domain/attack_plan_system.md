@@ -74,8 +74,6 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
   - **Wire.** `"source"`, `"blade"`, `"blade_target"`, `"swing_cw"`, and only
     when there are any `"fuses"`, `"temps"` (`[stable id, kind]` pairs) and the
     reach under `"shape"` (`{id, points}`).
-  - **Not yet landing.** `swing_context` does not read the reach: a swing is
-    billed for it and no contact spreads.
 - **`RangedAttackPlan`** — left-click an enemy node sets the target (a different
   hostile node retargets directly); right-click pops it. Firing positions are
   derived from `attacker.navigator.get_leaf_nodes()`; a leaf whose per-node-board
