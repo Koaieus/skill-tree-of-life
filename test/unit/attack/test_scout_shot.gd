@@ -196,8 +196,8 @@ func test_a_scout_shot_counts_no_volley_at_its_target() -> void:
 	assert_not_null(command, "the fixture plan must be launchable")
 	assert_true(bs.prepare_launch_command(command), "the scout shot survives validation")
 	assert_eq(int(command.record.get(AttackRecord.KEY_AP, -1)), 1, "sanity: this launch is the one that costs AP")
-	@warning_ignore("redundant_await")
-	await bs.apply_launch_command(command)
+	var applied: bool = await bs.apply_launch_command(command)
+	assert_true(applied, "sanity: the launch applies")
 	assert_eq(attacker.volleys_at(target), 0, "a scout shot is no volley at its target")
 
 
@@ -231,6 +231,36 @@ func test_a_replayed_scout_shot_counts_no_volley_and_still_costs_its_ap() -> voi
 	assert_true(applied, "sanity: the replay applies")
 	assert_eq(attacker.volleys_at(target), 0, "a peer counts no volley for a launch whose record carries AP")
 	assert_eq(ap.current, ap_before - 1.0, "and the entity still pays its 1 AP off the record")
+
+
+## The rebuilt plan has no fog and is no scout shot, so a held setting that
+## reached the wire would be billed here.
+func test_a_replayed_scout_shot_pays_no_pool_for_the_elements_it_holds() -> void:
+	var ctx: Dictionary = await _build()
+	var attacker: Entity = ctx.attacker
+	var bs: BattleSystem = ctx.bs
+	var elements: Array[StringName] = [&"fire", &"ice"]
+	for element in elements:
+		var def := StatRegistry.facet_def(element, StatDef.Role.POOL)
+		var pool := attacker.stat_board.get_stat(def.id) as PoolStat if def != null else null
+		assert_not_null(pool, "fixture: the attacker has a %s pool" % element)
+		if pool == null:
+			return
+		pool.deplete(pool.current)
+		pool.replenish(5.0)
+		assert_eq(ElementPool.held(attacker, element), 5, "fixture: 5 %s held, so a bill would show" % element)
+	var plan := _arm(ctx, ctx.nodes.target, {&"scout": 2})
+	assert_true(plan.set_reach(&"fire", 3), "fixture: the reach is held")
+	assert_true(plan.set_stacks(&"ice", 2), "fixture: the stacks are held")
+	var command := bs.build_launch_command(plan)
+	assert_not_null(command, "the fixture plan must be launchable")
+	assert_true(bs.prepare_launch_command(command), "the scout shot survives validation")
+	var replay := LaunchAttackCommand.from_dict(command.to_dict())
+	assert_false(replay.computed_here, "sanity: the wire copy is a replay")
+	var applied: bool = await bs.apply_launch_command(replay)
+	assert_true(applied, "sanity: the replay applies")
+	for element in elements:
+		assert_eq(ElementPool.held(attacker, element), 5, "a peer pays no %s for a scout shot" % element)
 
 
 # ── pick_sensed ─────────────────────────────────────────────────────────────

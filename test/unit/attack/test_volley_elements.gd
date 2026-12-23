@@ -15,6 +15,19 @@ const _NPC_FACTION := preload("res://entity/factions/npc.tres")
 const _ELEMENTS: Array[StringName] = [&"fire", &"ice", &"lightning"]
 const _ARROW := &"arrow"
 
+## A volley whose [method validate] never refuses. validate judges the same
+## pools at the build, the prepare and the resolve, so this is what reaches the
+## launch's own backstop. [method judged] is the verdict it hides.
+class _Unjudged:
+	extends RangedAttackPlan
+
+	func validate() -> Array[String]:
+		return []
+
+	func judged() -> Array[String]:
+		return super.validate()
+
+
 var _graph: Graph
 var _alloc: AllocationSystem
 var _attacker: Entity
@@ -352,6 +365,72 @@ func test_a_launch_the_pools_cannot_pay_is_refused_and_spends_nothing() -> void:
 	await bs.launch_attack(plan)
 	await get_tree().process_frame
 	assert_eq(_ledger(), before, "no AP, no arrow, no leaf shot, no volley, no pool point")
+
+
+## A 5-arrow volley with a 3-point Fire reach that hides its own refusal.
+func _unjudged() -> _Unjudged:
+	var plan := _Unjudged.new()
+	autofree(plan)
+	plan.attacker = _attacker
+	plan.set_target(_target)
+	plan.ammo = [{"type": _ARROW, "count": 5}]
+	plan.set_reach(&"fire", 3)
+	return plan
+
+
+func test_the_launch_refuses_an_unpayable_volley_that_validate_let_through() -> void:
+	var bs := _battle_system()
+	_hold(2, 5, 5)
+	var plan := _unjudged()
+	var hidden := plan.judged()
+	assert_eq(hidden.size(), 1, "fixture: the pool is all validate would refuse: %s" % [hidden])
+	assert_string_contains(hidden[0].to_lower() if hidden.size() > 0 else "", "fire")
+	var cmd := bs.build_launch_command(plan)
+	assert_not_null(cmd, "fixture: the volley builds a command")
+	if cmd == null:
+		return
+	assert_false(bs.prepare_launch_command(cmd), "2 held cannot pay a 3-point reach")
+	assert_true(cmd.record.is_empty(), "and no record is written")
+	var before := _ledger()
+	await bs.launch_attack(plan)
+	await get_tree().process_frame
+	assert_eq(_ledger(), before, "no AP, no arrow, no leaf shot, no volley, no pool point")
+
+
+func test_the_launch_lets_the_same_volley_through_once_the_pool_can_pay() -> void:
+	var bs := _battle_system()
+	_hold(3, 5, 5)
+	var plan := _unjudged()
+	assert_eq(plan.judged(), [] as Array[String], "fixture: validate has nothing to hide")
+	var cmd := bs.build_launch_command(plan)
+	assert_not_null(cmd, "fixture: the volley builds a command")
+	if cmd != null:
+		assert_true(bs.prepare_launch_command(cmd), "3 held pays a 3-point reach")
+
+
+## The replay half alone, on a plan rebuilt from the command's dictionary: a
+## mirror's pools end where the authority's do (the launches below).
+func test_a_replayed_volley_pays_the_same_bill() -> void:
+	var bs := _battle_system()
+	_hold(5, 5, 5)
+	var plan := _armed(bs, 5)
+	plan.set_reach(&"fire", 3)
+	plan.set_stacks(&"ice", 2)
+	var cmd := bs.build_launch_command(plan)
+	assert_not_null(cmd, "fixture: the volley builds a command")
+	if cmd == null:
+		return
+	assert_true(bs.prepare_launch_command(cmd), "fixture: the authority computes a record")
+	assert_eq(_held(), [5, 5, 5], "computing the record spends nothing")
+	var stock := _attacker.stat_board.arrows.total_stock()
+	var replay := LaunchAttackCommand.from_dict(cmd.to_dict())
+	assert_null(replay.local_plan, "sanity: the wire copy carries no plan")
+	assert_false(replay.computed_here, "sanity: the wire copy is a replay")
+	var applied: bool = await bs.apply_launch_command(replay)
+	await get_tree().process_frame
+	assert_true(applied, "sanity: the replay applies")
+	assert_eq(_attacker.stat_board.arrows.total_stock(), stock - 5, "sanity: the volley's 5 arrows went")
+	assert_eq(_held(), [2, 3, 5], "the replay pays what the authority's launch pays")
 
 
 func _launch_fire_reach_and_ice_stacks(arrows: int) -> void:

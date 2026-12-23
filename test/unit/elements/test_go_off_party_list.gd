@@ -169,6 +169,20 @@ func _burning(over: int) -> BladeState:
 	return await _blade(func(src: SkillNode) -> void: _set_t(src, _t(src) + over))
 
 
+## An inert copy that holds [param e]: exactly T of it, in no band, so a bill
+## would show.
+func _laden(e: Element) -> BladeState:
+	return await _blade(func(src: SkillNode) -> void: _fill_to_t(src, e))
+
+
+## Bring [param n] to exactly T of [param e]: held, so a bill would show, and
+## not primed.
+func _fill_to_t(n: SkillNode, e: Element) -> void:
+	_c(n).add_terrain(e, _t(n) - _c(n).terrain_count(e))
+	assert_gt(_c(n).terrain_count(e), 0, "fixture: %s holds something to bill" % n.name)
+	assert_eq(_edge.level_of(_read(n)) + _disc.power_at(n, _read(n)), 0, "fixture: %s is not primed" % n.name)
+
+
 func _head(d: DamageInstance, at: SkillNode, amount := 1.0) -> Array[HitInstance]:
 	d.amount = amount
 	d.type = DamageInstance.Type.TRUE
@@ -286,22 +300,25 @@ func test_1_a_shape_beside_an_inert_copy_reaches_its_one_hop() -> void:
 func test_2_a_shape_beside_an_inert_copy_adds_no_stack_lands_no_centre_and_bills_nothing() -> void:
 	var g := await _arms("b", Vector2.ZERO, 2, 3)
 	var x := g[0]
-	var s := await _inert()
+	_fill_to_t(x, _light)
+	var s := await _laden(_light)
 	var c0 := s.vertex_charge[1]
-	var t0 := s.vertex_t[1]
+	assert_gt(c0, 0, "fixture: the copy holds Charge")
+	assert_eq(_edge.level_of(s.copy_read(1)), 0, "fixture: and is inert")
 	var before := _snap(g, _charge)
 	var all := _land(_contact(s, x, _light, 1))
 	for n: SkillNode in g:
 		assert_eq(_charge(n), before[n], "%s: no Charge added or taken" % n.name)
+	assert_eq(_marks(all, x).size(), 1, "fixture: the shape goes off")
 	assert_eq(_on(all, x).size(), 1, "the head alone on its node: no centre copy")
 	assert_eq(s.vertex_charge[1], c0, "the copy's Charge is not billed")
-	assert_eq(s.vertex_t[1], t0, "nor its Heat")
 
 
 # 3 ─────────────────────────────────────────────────────────────────────────────
 func test_3_a_shocked_copy_and_a_shape_are_one_go_off_at_two_hops() -> void:
 	var g := await _arms("c", Vector2.ZERO, 2, 4)
 	var x := g[0]
+	_fill_to_t(x, _light)
 	var s := await _shocked()
 	var c0 := s.vertex_charge[1]
 	assert_eq(_edge.level_of(s.copy_read(1)), 1, "fixture: the copy at L1")
@@ -384,6 +401,7 @@ func test_5_a_fire_shape_beside_a_shocked_copy_is_two_go_offs_and_both_lists_lan
 func test_6_a_burning_copy_and_a_fire_shape_are_one_disc_of_both_roots() -> void:
 	var g := await _fan("f", Vector2.ZERO, 12)
 	var x := g[0]
+	_fill_to_t(x, _fire)
 	var s := await _burning(9)
 	var c := _disc.power_at(null, s.copy_read(1))
 	assert_gt(c, 0, "fixture: the copy Burning")
@@ -438,6 +456,7 @@ func test_6_a_burning_node_adds_its_own_root_to_the_copy_and_the_shape() -> void
 func test_7_a_seed_head_with_a_shape_alone_only_reaches() -> void:
 	var g := await _arms("h", Vector2.ZERO, 2, 3)
 	var x := g[0]
+	_fill_to_t(x, _light)
 	var before := _snap(g, _charge)
 	var all := _land(_shaped(x, _light, 1))
 	var marks := _marks(all, x)
@@ -458,9 +477,13 @@ func test_7_an_arrow_head_lands_its_reach_at_its_share() -> void:
 	var cut := _land(_shaped(half[0], _light, 1, 0.5, 64.0))
 	var marks := _marks(cut, half[0])
 	assert_eq(marks.size(), 1, "one go-off")
+	assert_eq(_marks(full, whole[0]).size(), 1, "and one at the full share")
 	if marks.is_empty() or _marks(full, whole[0]).is_empty():
 		return
 	assert_true(_same(_copies_of(cut, marks[0]), _ball(half[0], 1)), "it reaches its 1 hop")
+	assert_eq([_on(full, whole[1]).size(), _on(cut, half[1]).size()], [1, 1], "a copy each on the first ring")
+	if _on(full, whole[1]).is_empty() or _on(cut, half[1]).is_empty():
+		return
 	var at_full: DamageInstance = _on(full, whole[1])[0]
 	var at_half: DamageInstance = _on(cut, half[1])[0]
 	assert_almost_eq(at_half.amount, at_full.amount * 0.5, 0.001, "its copies land at half a cast's")
@@ -469,6 +492,7 @@ func test_7_an_arrow_head_lands_its_reach_at_its_share() -> void:
 func test_7_a_blade_contact_with_no_shape_goes_off_on_its_copy_alone() -> void:
 	var g := await _arms("k", Vector2.ZERO, 2, 3)
 	var x := g[0]
+	_fill_to_t(x, _light)
 	var s := await _shocked()
 	var c0 := s.vertex_charge[1]
 	var ring := _ball(x, 1)

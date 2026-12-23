@@ -497,25 +497,32 @@ func test_the_volley_share_rounds_a_reached_nodes_stacks_up() -> void:
 
 
 func test_the_volley_share_leaves_a_casts_shape_copies_whole() -> void:
+	_sturdy([_f.target])
+	_f.attacker.stat_board.get_stat(&"crit_chance").base_value = 0.0
+	# Beside the target and in the attacker's territory, so a real cast reaches.
+	_f.add_node(&"caster", Vector2(300, -100), _f.attacker, [_f.target, _f.hub])
+	await get_tree().process_frame
 	_volley_share(0.5)
-	var head := DamageInstance.new()
-	head.amount = 1.0
-	head.type = DamageInstance.Type.TRUE
-	head.is_head = true
-	head.cast_shape = _fire
-	head.cast_shape_points = _FIRE_POINTS
-	head.target = _f.target
-	head.attacker = _f.attacker
-	var all: Array[HitInstance] = [head]
-	var span: Array[HitInstance] = [head]
-	HitGather.stage_one(span, CombatWorld.live(), HitQueue.over(all))
-	var on_near: Array[HitInstance] = []
-	for h in _copies(all):
-		if h.target == _near:
-			on_near.append(h)
-	assert_eq(on_near.size(), 1, "the cast's shape copies onto the node in its disc")
-	if on_near.size() == 1:
-		assert_almost_eq(on_near[0].amount, head.amount * _disc.share, 0.0001,
+	var plan := MagicAttackPlan.new()
+	autofree(plan)
+	plan.attacker = _f.attacker
+	plan.set_spell(TestSpells.SPARK)
+	assert_true(plan.set_target(_f.target), "fixture: the cast takes the target")
+	plan.set_shape(&"fire", _FIRE_POINTS)
+	assert_true(plan.is_valid(), "fixture: the cast is valid: %s" % str(plan.validate()))
+	var hits: Array[HitInstance] = plan.resolve().hits
+	var heads: Array[HitInstance] = hits.filter(func(h: HitInstance) -> bool:
+		return h is DamageInstance and h.cast_shape == _fire)
+	assert_eq(heads.size(), 1, "fixture: the cast's one seed carries the shape")
+	if heads.size() != 1:
+		return
+	var head := heads[0]
+	assert_eq(head.target, _f.target, "fixture: and lands on the target")
+	assert_gt(head.amount, 0.0, "fixture: with an amount a share can cut")
+	var copies := _copies_on(hits, head, _near)
+	assert_eq(copies.size(), 1, "the cast's shape copies onto the node in its disc")
+	if copies.size() == 1:
+		assert_almost_eq(copies[0].amount, head.amount * _disc.share, 0.0001,
 				"at the go-off's share alone")
 
 
