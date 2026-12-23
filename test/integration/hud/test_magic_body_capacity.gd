@@ -182,7 +182,7 @@ func test_an_unpayable_cast_shows_the_plans_own_reason() -> void:
 	assert_eq(_reason(), "Not enough AP", "a legal cast short of AP says so")
 
 
-func test_the_reason_never_grows_the_tray() -> void:
+func test_the_reason_stays_inside_the_tray_budget() -> void:
 	await _arm()
 	var plan := _plan()
 	plan.set_target(_n[3])
@@ -198,3 +198,25 @@ func test_the_reason_never_grows_the_tray() -> void:
 	var after := _body.get_combined_minimum_size()
 	assert_almost_eq(after.x, before.x, 0.5, "no wider")
 	assert_lt(after.y, 231.0, "inside the tray budget")
+
+
+func test_a_paid_cast_in_flight_is_not_refused() -> void:
+	await _arm()
+	var plan := _plan()
+	var bs := _ctl.battle_system
+	FastPresentation.on_battle_system(bs)
+	TestPools.hold(self, plan.attacker, &"fire", 3)
+	plan.set_ride(&"fire", 3)
+	assert_true(plan.set_target(_n[3]), "fixture: the target is taken")
+	assert_true(plan.is_valid(), "fixture: the pool pays the ride: %s" % str(plan.validate()))
+	var seen: Array = []
+	bs.attack_committed.connect(func(_outcome: AttackOutcome, _by: Entity) -> void:
+		_ctl.player_can_act_changed.emit(false)
+		seen.append([plan.is_valid(), _reason()]))
+	bs.launch_attack(plan)
+	await wait_until(func() -> bool: return not bs.is_launching, 5.0)
+	assert_eq(seen.size(), 1, "fixture: the cast committed")
+	if seen.is_empty():
+		return
+	assert_false(seen[0][0], "fixture: the payment left the pool under the bill")
+	assert_eq(seen[0][1], "", "a cast in flight is not refused")

@@ -178,9 +178,7 @@ func test_what_is_painted_is_what_the_volley_lands_on() -> void:
 	var plan := _plan()
 	_f.attacker.stat_board.arrows.add(&"arrow", 1)
 	plan.ammo = [{"type": &"arrow", "count": 1}]
-	var pool := _f.attacker.stat_board.get_stat(
-			StatRegistry.facet_def(&"lightning", StatDef.Role.POOL).id) as PoolStat
-	pool.replenish(3.0)
+	TestPools.hold(self, _f.attacker, &"lightning", 3)
 	for n: SkillNode in _f.nodes.values():
 		if n.ownership_bit(_f.attacker) == SkillNode.Ownership.HOSTILE:
 			VolleyBoardFixture.set_stat(n, &"node_health", 1000.0)

@@ -1,8 +1,7 @@
 class_name TestPools
 extends RefCounted
 ## Test fixture: sets what an entity's element pools hold, through the pool's
-## own verbs. The one writer of an element pool in an arrange step; read back
-## with [method ElementPool.held].
+## own verbs; read back with [method ElementPool.held].
 
 const _ELEMENTS: Array[StringName] = [&"fire", &"ice", &"lightning"]
 
