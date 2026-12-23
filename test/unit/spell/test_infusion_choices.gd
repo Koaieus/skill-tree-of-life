@@ -224,3 +224,54 @@ func test_with_no_ice_row_the_shape_socket_offers_ice() -> void:
 	var shape := _by_id(InfusionChoices.entries(plan, InfusionChoices.SHAPE_SOCKET))
 	for id in [&"fire", &"lightning", &"ice"]:
 		assert_eq((shape[id] as AspectWheelEntry).disabled_reason, "", "%s not greyed" % id)
+
+
+## The points element socket [param field] forges after each of [param picks]
+## successive picks of [param id].
+func _climb(plan: MagicAttackPlan, field: int, id: StringName, picks: int) -> Array[int]:
+	var out: Array[int] = []
+	for _i in picks:
+		InfusionChoices.pick_element(plan, field, id)
+		out.append(plan.infusion.shape_points if field == InfusionChoices.SHAPE_SOCKET
+				else plan.infusion.ride_points)
+	return out
+
+
+func _shape_entry(plan: MagicAttackPlan, id: StringName) -> AspectWheelEntry:
+	return _by_id(InfusionChoices.entries(plan, InfusionChoices.SHAPE_SOCKET))[id]
+
+
+func test_a_lightning_shape_steps_level_by_level() -> void:
+	var plan := _plan(_caster({&"lightning": 10}), _walk_spell(false))
+	assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, &"lightning", 4), [1, 3, 6, 10] as Array[int])
+
+
+func test_a_level_the_pool_cannot_pay_is_not_taken_and_the_entry_says_what_is_missing() -> void:
+	var plan := _plan(_caster({&"lightning": 5}), _walk_spell(false))
+	assert_false(_shape_entry(plan, &"lightning").hub_text.contains("more for"), "nothing forged yet")
+	InfusionChoices.pick_element(plan, InfusionChoices.SHAPE_SOCKET, &"lightning")
+	assert_false(_shape_entry(plan, &"lightning").hub_text.contains("more for"), "level 2 is payable")
+	InfusionChoices.pick_element(plan, InfusionChoices.SHAPE_SOCKET, &"lightning")
+	assert_eq(plan.infusion.shape_points, 3, "sanity: level 2")
+	assert_false(InfusionChoices.pick_element(plan, InfusionChoices.SHAPE_SOCKET, &"lightning"))
+	assert_eq(plan.infusion.shape_points, 3, "5 held cannot pay the 6 of level 3")
+	var entry := _shape_entry(plan, &"lightning")
+	assert_string_contains(entry.hub_text, "3 more for level 3")
+	assert_true(entry.checked and entry.is_pickable(), "still lit and checked")
+
+
+## A Lightning ride on the same pool counts against what the next level can take.
+func test_a_ride_on_the_same_pool_holds_the_next_level_back() -> void:
+	var plan := _plan(_caster({&"lightning": 6}), _walk_spell(false))
+	InfusionChoices.pick_element(plan, InfusionChoices.RIDE_SOCKET, &"lightning")
+	assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, &"lightning", 3), [1, 3, 3] as Array[int])
+
+
+func test_fire_and_ice_shapes_and_every_ride_step_by_one() -> void:
+	var held := {&"fire": 10, &"ice": 10, &"lightning": 10}
+	for id in [&"fire", &"ice"]:
+		var plan := _plan(_caster(held), _walk_spell(false))
+		assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, id, 3), [1, 2, 3] as Array[int], "%s shape" % id)
+	for id in [&"fire", &"ice", &"lightning"]:
+		var plan := _plan(_caster(held), _walk_spell(false))
+		assert_eq(_climb(plan, InfusionChoices.RIDE_SOCKET, id, 3), [1, 2, 3] as Array[int], "%s ride" % id)
