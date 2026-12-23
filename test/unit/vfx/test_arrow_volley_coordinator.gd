@@ -527,3 +527,123 @@ func test_a_gated_landing_plays_only_the_dud_beat() -> void:
 func test_a_live_damage_landing_plays_no_extra_beat() -> void:
 	assert_eq(_arrive(HitInstance.Kind.DAMAGE, 5.0, false), [],
 			"a live hit keeps the plain stick-and-fade")
+
+
+# -- the stacks' look ---------------------------------------------------------
+
+
+const _BASE_LOOK := "res://ui/vfx/projectile/visual/light_arrow.tscn"
+
+
+## A plan whose firing schedule is one base arrow and one poison arrow.
+class _ScheduledPlan extends RangedAttackPlan:
+	var shots: Array[FiringShot] = []
+	func get_firing_schedule() -> Array[FiringShot]:
+		return shots
+
+
+class _ScoutShotPlan extends RangedAttackPlan:
+	func is_scout_shot() -> bool:
+		return true
+
+
+func _look_coord() -> ArrowVolleyCoordinator:
+	var coord: ArrowVolleyCoordinator = _COORD_SCENE.instantiate()
+	coord.tempo = _windup_tempo()
+	add_child_autofree(coord)
+	return coord
+
+
+## A base arrow, then a poison arrow.
+func _mixed_outcome() -> AttackOutcome:
+	var outcome := AttackOutcome.new()
+	outcome.cadence = ScheduleEntry.Cadence.RAMP
+	for id: StringName in [AmmoTypeRoster.BASE_ID, &"poison"]:
+		var hit := _hit(float(outcome.hits.size()) * 0.5)
+		hit.ammo_type_id = id
+		outcome.hits.append(hit)
+	return outcome
+
+
+func _poison() -> AmmoType:
+	return ArrowVolleyCoordinator._ROSTER.by_id(&"poison")
+
+
+## Every arrow drawn by [param coord] flies [param element]'s look in its
+## stack's tint: a transparent tint would hide every part of the look.
+func _assert_flies_in(coord: ArrowVolleyCoordinator, element: Element, label: String) -> void:
+	var drawn := _projectiles(coord)
+	assert_eq(drawn.size(), 2, "%s: both arrows drawn" % label)
+	assert_not_null(element.arrow_look, "%s: the element has a look" % label)
+	if element.arrow_look == null:
+		return
+	for i in drawn.size():
+		var visual := drawn[i].get_child(0)
+		assert_eq(visual.scene_file_path, element.arrow_look.resource_path, "%s: arrow %d's look" % [label, i])
+		assert_eq(visual.get(&"status_tint"), element.terrain.tint, "%s: arrow %d's tint" % [label, i])
+
+
+## The base arrow flies the default and the poison arrow its own look.
+func _assert_flies_by_type(coord: ArrowVolleyCoordinator, label: String) -> void:
+	var drawn := _projectiles(coord)
+	assert_eq(drawn.size(), 2, "%s: both arrows drawn" % label)
+	if drawn.size() != 2:
+		return
+	assert_eq(drawn[0].get_child(0).scene_file_path, _BASE_LOOK, "%s: the base arrow's look" % label)
+	var typed := drawn[1].get_child(0)
+	assert_eq(typed.scene_file_path, _poison().visual_scene.resource_path, "%s: the poison arrow's look" % label)
+	assert_eq(typed.get(&"status_tint"), _poison().first_status_def().tint, "%s: the poison arrow's tint" % label)
+
+
+func test_a_volley_with_stacks_flies_every_arrow_in_the_elements_look() -> void:
+	for element in ElementRoster.shared().elements:
+		var plan := RangedAttackPlan.new()
+		assert_true(plan.set_stacks(element.id(), 1), "fixture: %s stacks set" % element.id())
+		var coord := _look_coord()
+		coord.outcome = _mixed_outcome()
+		coord.begin_windup(plan, _windup_tempo())
+		_assert_flies_in(coord, element, "%s, from the outcome" % element.id())
+
+
+func test_the_firing_schedule_flies_the_elements_look_too() -> void:
+	for element in ElementRoster.shared().elements:
+		var plan := _ScheduledPlan.new()
+		for type: AmmoType in [null, _poison()]:
+			var shot := RangedAttackPlan.FiringShot.new(_origin, _target)
+			shot.ammo_type = type
+			plan.shots.append(shot)
+		plan.set_stacks(element.id(), 1)
+		var coord := _look_coord()
+		coord.begin_windup(plan, _windup_tempo())
+		_assert_flies_in(coord, element, "%s, from the schedule" % element.id())
+
+
+## A zero draw parks nothing, so [method ArrowVolleyCoordinator.play] spawns
+## the arrows itself, with no plan in hand.
+func test_a_zero_draw_volley_flies_the_elements_look() -> void:
+	var element := ElementRoster.shared().by_id(&"fire")
+	var plan := RangedAttackPlan.new()
+	plan.set_stacks(&"fire", 1)
+	var tempo := _windup_tempo()
+	tempo.volley_draw_time = 0.0
+	var coord := _look_coord()
+	var outcome := _mixed_outcome()
+	coord.outcome = outcome
+	coord.begin_windup(plan, tempo)
+	coord.play(outcome)
+	_assert_flies_in(coord, element, "zero draw")
+
+
+func test_no_stacks_a_reach_alone_and_a_scout_shot_fly_the_types_looks() -> void:
+	var bare := RangedAttackPlan.new()
+	var reach := RangedAttackPlan.new()
+	assert_true(reach.set_reach(&"fire", 1), "fixture: a reach set")
+	var scout := _ScoutShotPlan.new()
+	assert_true(scout.set_stacks(&"fire", 1), "fixture: a scout shot holds stacks")
+	var plans: Dictionary[String, RangedAttackPlan] = {
+		"no stacks": bare, "a reach alone": reach, "a scout shot": scout}
+	for label in plans:
+		var coord := _look_coord()
+		coord.outcome = _mixed_outcome()
+		coord.begin_windup(plans[label], _windup_tempo())
+		_assert_flies_by_type(coord, label)
