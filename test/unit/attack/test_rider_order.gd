@@ -29,6 +29,22 @@ const _TURNS := 0.15
 # ── Ranged ───────────────────────────────────────────────────────────────────
 
 var _f: VolleyBoardFixture
+## The shared ammo type a test stripped of its riders, and the riders it had.
+var _stripped: AmmoType = null
+var _stripped_effects: Array[OnHitEffect] = []
+
+
+func after_each() -> void:
+	if _stripped != null:
+		_stripped.on_hit_effects = _stripped_effects
+		_stripped = null
+
+
+## Take [param ammo]'s riders off until [method after_each].
+func _strip(ammo: AmmoType) -> void:
+	_stripped = ammo
+	_stripped_effects = ammo.on_hit_effects
+	ammo.on_hit_effects = [] as Array[OnHitEffect]
 
 
 func _volley_fixture(armor: float, damage := 3.0) -> void:
@@ -96,12 +112,9 @@ func test_a_sunder_arrow_is_cut_by_the_armor_as_it_stood() -> void:
 	_f.attacker.stat_board.get_stat(&"crit_chance").base_value = 0.0
 	var broke_world := CombatWorld.shadow()
 	var broke := _arrow_of(_volley_in({_SUNDER: 1}, broke_world), _SUNDER)
-	var ammo := (broke as RangedDamageFormula.RangedHitInstance).ammo_type
-	var effects := ammo.on_hit_effects
-	ammo.on_hit_effects = [] as Array[OnHitEffect]
+	_strip((broke as RangedDamageFormula.RangedHitInstance).ammo_type)
 	var bare_world := CombatWorld.shadow()
 	var bare := _arrow_of(_volley_in({_SUNDER: 1}, bare_world), _SUNDER)
-	ammo.on_hit_effects = effects
 	assert_almost_eq(broke.effective_amount, bare.effective_amount, 0.001,
 		"the sunder lands after its own arrow, which meets the armor as it stood")
 	assert_gt(broke_world.combat_for(_f.target).get_status_power(_SUNDER), 0.0,
