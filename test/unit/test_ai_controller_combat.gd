@@ -1199,9 +1199,11 @@ func test_below_the_spend_tier_a_launch_carries_no_element() -> void:
 	await _turn_holding(4, 2, 3)
 
 	assert_gt(_launches.size(), 0, "fixture: it attacked")
+	assert_eq(_loads.size(), _launches.size(), "fixture: a load read per launch")
 	for load in _loads:
 		assert_eq(load, "", "a BRAWLER loads nothing")
 	assert_eq(_held(), [4, 2, 3] as Array[int], "and its pools are untouched")
+	assert_gt(_launch_lines().size(), 0, "fixture: its launches were decided aloud")
 	for line in _launch_lines():
 		assert_false(line.contains(" reach=") or line.contains(" stacks="),
 				"its decide line names no load: %s" % line)
@@ -1253,9 +1255,11 @@ func test_a_load_the_plan_refuses_is_dropped_and_the_attack_still_launches() -> 
 	await _turn_holding(4, 2, 3)
 
 	assert_true(_launches.has(BattleSystem.AttackMode.RANGED), "the volley still fired")
+	assert_eq(_loads.size(), _launches.size(), "fixture: a load read per launch")
 	for load in _loads:
 		assert_eq(load, "", "without the load it could not pay for")
 	assert_eq(_held(), [4, 2, 3] as Array[int], "nothing was spent")
+	assert_gt(_launch_lines().size(), 0, "fixture: its launches were decided aloud")
 	for line in _launch_lines():
 		assert_false(line.contains(" reach="), "its decide line names no load: %s" % line)
 	assert_ne(_tm.current_entity, _enemy, "and the turn went on to its end")
