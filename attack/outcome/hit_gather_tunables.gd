@@ -29,3 +29,11 @@ extends Resource
 ## there is nothing to redraw. It never scales the arrow's own landing, a
 ## go-off's own damage, or a cast's shape.
 @export_range(0.0, 1.0, 0.05) var volley_shape_share := 1.0
+
+## What a swing's reach adds, as a share (tentative, easy to change): the
+## swing's counterpart of [member volley_shape_share], stamped by
+## [SwingResolve] on every vertex contact of a swing with a reach. It scales
+## the copies of any go-off that reach took part in, one summed with a primed
+## vertex's copy included, never the contact's own landing or a go-off's own
+## damage.
+@export_range(0.0, 1.0, 0.05) var swing_shape_share := 1.0
