@@ -346,11 +346,20 @@ func test_the_host_refuses_a_decoded_plan_that_overspends_a_pool() -> void:
 	var plan := _reach_heat_and_charge()
 	var cmd := _bs.build_launch_command(plan)
 	assert_not_null(cmd, "fixture: payable where it was planned")
+	var sent := cmd.to_dict()
 	plan.reset()
-	cmd.local_plan = null
 	TestPools.hold_all(self, _attacker, 3, 0, 1)
-	assert_false(_bs.prepare_launch_command(cmd), "Fire is one short")
+	var short := LaunchAttackCommand.from_dict(sent)
+	assert_false(_bs.prepare_launch_command(short), "Fire is one short")
+	assert_true(short.record.is_empty(), "a refused command carries no record")
+	assert_false(await _bs.apply_launch_command(short), "and without one it is not applied")
 	assert_eq(_held(), [3, 0, 1] as Array[int])
+	# The control: the pool is all that refused it.
+	TestPools.hold_all(self, _attacker, 4, 0, 1)
+	var payable := LaunchAttackCommand.from_dict(sent)
+	assert_true(_bs.prepare_launch_command(payable), "the same decoded plan is taken once Fire covers it")
+	if payable.local_plan != null:
+		payable.local_plan.reset()
 
 
 func test_a_peer_that_rebuilds_the_command_reaches_the_same_pools() -> void:
