@@ -47,7 +47,10 @@ static func pick(attacker: Entity, plan: AttackPlan) -> ElementFields:
 	for element in ElementRoster.shared().elements:
 		if element != null:
 			ids.append(element.id())
-	var elsewhere := _spent_elsewhere(plan)
+	# Nothing on a volley or a cast: the pick replaces all their bill reads.
+	var elsewhere: Dictionary[StringName, int] = {}
+	if plan is MeleeAttackPlan:
+		elsewhere = (plan as MeleeAttackPlan).element_bill_beside_reach()
 	for id in ids:
 		if not _takes_reach(plan, spell, id):
 			continue
@@ -65,22 +68,6 @@ static func pick(attacker: Entity, plan: AttackPlan) -> ElementFields:
 			most = left
 			wish.set_ride(id, _fewest_for_the_same_load(spell, id, left))
 	return ArmedStack.clamp_fields(attacker, wish, elsewhere)
-
-
-## What [param plan] bills per element outside the fields a pick replaces: on a
-## swing its whole [method MeleeAttackPlan.element_bill] less its reach, as the
-## tray's reach socket counts it. Nothing on a volley or a cast, whose bill is
-## those fields alone.
-static func _spent_elsewhere(plan: AttackPlan) -> Dictionary[StringName, int]:
-	var out: Dictionary[StringName, int] = {}
-	var swing := plan as MeleeAttackPlan
-	if swing == null:
-		return out
-	out = swing.element_bill()
-	var reach := swing.elements
-	if reach.shape_points > 0:
-		out[reach.shape_element] -= reach.shape_points
-	return out
 
 
 ## Whether [param id] may be [param plan]'s reach. A volley and a swing answer

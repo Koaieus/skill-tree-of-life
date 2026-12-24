@@ -576,6 +576,15 @@ func element_bill() -> Dictionary[StringName, int]:
 	return bill
 
 
+## What the swing bills per element beside its reach: [method element_bill] less
+## [member elements]' shape. A new reach is paid from what this leaves.
+func element_bill_beside_reach() -> Dictionary[StringName, int]:
+	var bill := element_bill()
+	if elements.shape_points > 0:
+		bill[elements.shape_element] -= elements.shape_points
+	return bill
+
+
 ## What the swing spends of currency [param id]: 1 `blade_size` per member plus
 ## every carried temp's cost vector entry for [param id], plus the reach's
 ## points when [param id] is its element's count stat.

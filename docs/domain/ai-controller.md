@@ -161,8 +161,10 @@ The trim itself is `ArmedStack.clamp_fields`, the order a player's remembered
 load is fitted by. `AIController` owns the gate and the one call: it writes the
 pick through each plan's own doors (`set_shape` / `set_ride`, `set_reach` /
 `set_stacks`, `set_reach`) and never pays, since the launch pays
-`plan.element_bill()`. A loaded plan that fails `is_valid()` has its load
-cleared and launches as it was scored: a load never costs the AI its attack.
+`plan.element_bill()`. A swing's pick reads what its addons leave of the pools
+(`MeleeAttackPlan.element_bill_beside_reach`). A loaded plan that fails
+`is_valid()` has its load cleared and launches as it was scored: a load never
+costs the AI its attack.
 A launch with a load ends its decide line in ` reach=fire:4 stacks=lightning:3`,
 each part only when set; one without is unchanged. A fixture whose AI should
 launch bare zeroes its element counts or raises `element_spend_tier`.

@@ -190,7 +190,7 @@ class _SwingField extends Field:
 		return budget(id)
 
 	func spent_elsewhere(id: StringName) -> int:
-		return int(_plan.element_bill().get(id, 0)) - own(id)
+		return _plan.element_bill_beside_reach().get(id, 0)
 
 
 ## What [param fields] keeps for element socket [param socket], as
