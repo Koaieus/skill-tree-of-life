@@ -34,8 +34,8 @@ node it lands on spreads it. Owner, 2026-11-08, on Charge: *"Think that charge s
 reach" is infused it reintroduces "which one neighbor then?" While a system
 where "charge Level = 1" means you got enough to hit *all* nbs."* An attack
 can add a reach of its own: a cast's Fire or Lightning shape
-([casting.md](casting.md)), a volley's or a swing's reach setting
-([pool.md](pool.md)). What an
+([casting.md](casting.md)), a swing's reach setting
+([pool.md](pool.md)); a volley has none. What an
 element infusion does is an open set of uses (ADR 0070's swappable
 `LoadUse`; owner, 2026-11-08: *"spell infusions may also do bespoke stuff
 instead of simply adding riders, we are free to design what feels useful and
@@ -44,7 +44,7 @@ AoE spell ramps: its early hits warm the ground, its later hits blow it. A
 bespoke `shape` use is another, as Firecracker's blast waves and Ice
 concentrate are; it may shape the cast (Ice trading hops for payload at cast
 time). ADR 0075 records the threshold model, ADR 0084 a cast's shape and
-ADR 0104 a volley's and a swing's reach.
+ADR 0104 a swing's reach, ADR 0105 that a volley has none.
 
 **Sweep speed acts per contact** (owner, 2026-11-10, picked *option 1*, "seems
 best"): the temperature factor scales the speed the existing speed-to-damage

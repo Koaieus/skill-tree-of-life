@@ -17,9 +17,9 @@ might want to add -- poison, curse, greed, whatever (which don't modify
 reach)"*):
 
 - **Ride**: the cast's hits plant terrain (Heat, Cold, Charge), and a primed
-  node goes off when hit. This is everything above. A volley and a swing
-  each get a reach too, as one setting on the attack. A volley's stacks are
-  a second setting that rides every arrow, and a swing's are its element
+  node goes off when hit. This is everything above. A swing gets a reach
+  too, as one setting on the attack, and a volley none. A volley's stacks
+  are a setting that rides every arrow, and a swing's are its element
   addons ([pool.md](pool.md) § Ranged spends at the shot, by the volley; § A
   swing: reach on the swing, stacks as addons).
 - **Shape**: the element's points reshape the cast's own walk, at once, and

@@ -33,7 +33,12 @@ and **each reached node gets +1** of the element's terrain (*"a blast is hot.
 a discharge is charged."*), so the next decay tick works on 1 + D nodes. Cost
 and effect are separate (owner, 2026-11-20): the node's whole bill is voided,
 stopping at 0, and every reached node takes its +1 whether or not the payer
-covered it. **A blade vertex's primed copy is billed like a node at the hit
+covered it. **A node that already went off in this hit takes no +1, and the
+payer still pays for reaching it** (owner, 2026-12-24: *"B loses 1 Heat for
+catching A in its explosion but A doesn't receive it because it went off (via
+Fire) during that very Hit resolution."*; ADR 0105). Pass readings, tentative:
+a node going off in the same generation takes nothing either, and "went off"
+is read per element. **A blade vertex's primed copy is billed like a node at the hit
 node** (ADR 0098): the copy and the hit node are two parties of ONE go-off
 whose reach sums their sizes, every primed party pays its own solo bill (the
 floor plus 1 per node inside its own reach, measured from the hit node; the
@@ -63,7 +68,13 @@ degree-5 hub pays out as roughly 20 → 10 → 5 → 3 → 1, the volley (*"expl
 for size(F), size(F-1), …, size(1)"*) in topology-sized steps. Only the triggering hit's riders ride the copies. **Copies carry everything**, element
 stacks included, chained links flat (owner, 2026-11-08: *"everything rides
 yeah, LET IT RIDE! can change that later if it becomes too much"*); the spend,
-the cap and decay are the brakes.
+the cap and decay are the brakes. **A volley's stacks are the exception: only
+an arrow's own landing plants them** (owner, 2026-12-24;
+[pool.md](pool.md) § Ranged spends at the shot, by the volley), so a go-off an
+arrow sets off spreads its damage and the go-off's own +1, never the volley's
+stacks. **A chain has no depth limit** (owner, 2026-12-24: *"Yes unbounded"*):
+a go-off's victim that is itself primed goes off in the same hit, each node at
+most once.
 
 **Size.** Burning's disc is Euclidean, radius = A × (√power + B) × node
 radius with A = 2 and B = 1, power = the excess (owner, 2026-11-10, picked
@@ -110,8 +121,9 @@ each a tiny unit of play the rule must produce, all need the node primed:
    the size ladder.
 
 Reach reads the same for an arrow, a blade vertex and a spell hit: the struck
-node's own, widened by the attack's when it has one (a volley's or a swing's
-reach, [pool.md](pool.md); a cast's shape, [casting.md](casting.md)). **Planting** (a goo arrow laying Catalyst, an ice spell laying
+node's own, widened by the attack's when it has one (a swing's reach,
+[pool.md](pool.md); a cast's shape, [casting.md](casting.md); a volley has
+none). **Planting** (a goo arrow laying Catalyst, an ice spell laying
 Cold on a chokepoint — the player control #1716 asks for) is a ride row like
 any rider, and a planting hit is a hit: on a primed node it sets it off like
 any other.
