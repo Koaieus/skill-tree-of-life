@@ -172,13 +172,14 @@ width. Verified on 4.7.1: inner width 292/292 under `RESERVE` where `AUTO` gives
 under a caption: `%ReachSocket` (the crystal, as the cast's shape socket) and
 `%StacksSocket`. They are the cast's `infusion_socket.tscn` and its wheel
 (`%ElementWheel`), authored in `ranged_body.tscn` and driven by one
-`InfusionSockets.Chooser`; the body builds none in code. A socket owns no state:
-it shows `InfusionChoices.field_of(plan, index)` and a pick writes through the
-plan's verbs.
+`InfusionSockets.Chooser`; the body builds none in code. A socket owns no plan
+state: it shows `InfusionChoices.field_of(plan, index)`, or the remembered setting
+waiting behind an empty one, and a pick writes through the plan's verbs.
 
 - **The memory.** `VolleyPreference.fields` is what the player picked. Only a taken
-  pick or a right-click clear writes it, and only for the socket that moved
-  (`_edit_elements`, `ArmedStack.write_wish`). A refused pick writes nothing.
+  pick or a right-click clear (`_edit_elements`), or a right-click on a waiting
+  setting (`_on_socket_cleared`), writes it, each for the socket that moved alone
+  (`ArmedStack.write_wish`). A refused pick writes nothing.
 - **The carry.** Every `_refresh` writes `ArmedStack.clamp_fields(attacker, wish)`
   to the armed plan, with or without a target (`_carry_elements`), by the law the
   ammo follows: the body reads the preference and the clamp lives in the plan. The

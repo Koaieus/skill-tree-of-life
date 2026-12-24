@@ -359,17 +359,20 @@ func test_a_right_click_forgets_a_setting_the_pool_cannot_pay_for_good() -> void
 	assert_eq(_carried(), [_FIRE, 1, &"", 0], "nor does the next arm")
 
 
-## No action point, arrow or plan edit moves here: the pools alone repaint.
+## No action point, arrow or plan edit moves here: the pools alone repaint. The
+## wheel draws a wedge against the largest one, so Lightning holds the scale.
 func test_a_pool_change_alone_repaints_the_sockets_and_an_open_wheel() -> void:
 	TestPools.hold(self, _attacker, _FIRE, 3)
 	for _i in 3:
 		_pick(_reach(), _FIRE)
+	TestPools.hold(self, _attacker, _LIGHTNING, 3)
 	_press(_reach())
+	var wedge := _offered(SHAPE).find("fire")
+	var drawn := _wheel().fill_radius(wedge)
 	ElementPool.pay(_attacker, {&"fire": 2} as Dictionary[StringName, int])
 	assert_eq(_reach().line_text(), "1/1", "trimmed to what the pool holds now")
 	assert_true(_wheel().visible, "the wheel stays open")
-	_wheel().picked.emit(_FIRE)
-	assert_eq(_carried(), [_FIRE, 1, &"", 0], "and offers no more than that")
+	assert_lt(_wheel().fill_radius(wedge), drawn, "and its Fire wedge shrinks with the pool")
 	_body.teardown()
 	ElementPool.fill(_attacker)
 	assert_eq(_carried(), [_FIRE, 1, &"", 0], "a torn-down tray watches nothing")

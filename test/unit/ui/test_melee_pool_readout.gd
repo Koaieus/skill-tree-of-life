@@ -376,17 +376,25 @@ func test_an_unpayable_reach_says_why_the_blade_is_gone() -> void:
 	assert_eq(_reason(), "", "payable again")
 
 
-## No action point or plan edit moves here: the pool alone repaints.
+## No action point or plan edit moves here: the pool alone repaints. The wheel
+## draws a wedge against the largest one, so Lightning holds the scale.
 func test_a_pool_change_alone_repaints_the_tray_and_keeps_the_reach() -> void:
 	_fund(&"fire", 3)
 	var plan := _blade()
 	plan.set_reach(&"fire", 3)
 	assert_eq(_socket().line_text(), "3/3", "fixture: the reach is payable")
+	_fund(&"lightning", 3)
+	_press()
+	assert_true(_wheel().visible, "fixture: the wheel is open")
+	var wedge := InfusionChoices.entries(plan, InfusionChoices.SHAPE_SOCKET).map(
+			func(e: AspectWheelEntry) -> StringName: return e.id).find(&"fire")
+	var drawn := _wheel().fill_radius(wedge)
 	ElementPool.pay(_attacker, {&"fire": 2} as Dictionary[StringName, int])
 	assert_eq(_socket().line_text(), "3/1", "the socket reads the pool as it stands")
 	assert_eq(_lines(), ["Fire: 3 points held back, 2 short"] as Array[String])
 	assert_ne(_reason(), "", "the refusal is said")
 	assert_eq(_reach(), [&"fire", 3], "the swing's reach is not trimmed")
+	assert_lt(_wheel().fill_radius(wedge), drawn, "the open wheel's Fire wedge shrinks with the pool")
 
 
 func test_a_plan_with_no_blade_yet_gives_no_reason() -> void:
