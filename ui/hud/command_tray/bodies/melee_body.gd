@@ -317,7 +317,8 @@ func _refresh() -> void:
 	var max_blades := plan.max_blades() if plan != null else 1
 	var count := plan.blade_nodes.size() if plan != null else 0
 	var temp_total := plan.temp_upgrade_cost_total() if plan != null else 0
-	_hint.text = "Right-click a pivot, left-click to grow the blade up to %d connected nodes. The shape is copied and swung once." % max_blades
+	_hint.text = PROMPT_PIVOT % max_blades if plan != null and plan.source != null \
+			else PROMPT_NO_PIVOT
 
 	# Blade-region grid: used (red, bound to blade_nodes[i]) then unused
 	# (gray, unbound). Upgrade spend is a SEPARATE row below (#718) — the row

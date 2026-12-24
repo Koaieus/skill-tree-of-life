@@ -217,8 +217,8 @@ theme_override_constants/separation = 2
 
 [node name="Caption" type="Label" parent="BodyContent/Stack/RosterRow/Load/Reach"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
-modulate = Color(0.667, 0.714, 0.824, 0.6)
+theme_override_font_sizes/font_size = 11
+modulate = Color(0.667, 0.714, 0.824, 0.75)
 text = "Reach"
 horizontal_alignment = 1
 
@@ -236,8 +236,8 @@ theme_override_constants/separation = 2
 
 [node name="Caption" type="Label" parent="BodyContent/Stack/RosterRow/Load/Stacks"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
-modulate = Color(0.667, 0.714, 0.824, 0.6)
+theme_override_font_sizes/font_size = 11
+modulate = Color(0.667, 0.714, 0.824, 0.75)
 text = "Stacks"
 horizontal_alignment = 1
 
