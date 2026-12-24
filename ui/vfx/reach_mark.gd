@@ -66,8 +66,7 @@ func setup(reach: ShapeReach, tint: Color, attacker: Entity) -> void:
 
 
 func _draw() -> void:
-	# `at`, as the tray's shape ring: the two are the same ring before and
-	# after the launch.
+	# `at`, as the tray's shape ring: the same colour before and after the launch.
 	var color := Emissive.at(_tint, Emissive.stops(emissive_tier))
 	if ring != null:
 		_draw_ring(to_local(ring.position), ring.radius, color)
