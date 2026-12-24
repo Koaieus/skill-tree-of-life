@@ -234,7 +234,9 @@ cards and left of the socket, in this order. Each line is gone when it has nothi
 to say, the column with them, and a scout shot shows none.
 
 - `%StacksLine`: the stacks an arrow, the arrows, the total, from
-  `ReadoutLines.volley_stacks`; it needs a composed volley.
+  `ReadoutLines.volley_stacks`; it needs a composed volley. When the points buy
+  no whole stack (`volley_stacks_per_point` below 1) it says so instead
+  (`ReadoutLines.volley_too_few`).
 - `%PoolLines`: the bill, one line an element, from
   `ReadoutLines.fill_pool_lines`, which `MeleeBody` fills its own with.
 - `%PoolNotice`: a setting the pools cut short, in the cast's words

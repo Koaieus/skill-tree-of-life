@@ -240,12 +240,16 @@ func clear_stacks() -> bool:
 	return true
 
 
-## The stacks the volley carries: none on a scout shot, [member elements]
-## otherwise — the live fields, so read them here and write only through the
-## verbs. What the bill, the wire and every reader of a volley's elements go
-## through, never the raw field. Mirrors [method effective_ammo].
+## The stacks the volley carries: none on a scout shot, the ride of
+## [member elements] otherwise, never a shape. A fresh copy, so a write on it
+## changes nothing: write through the verbs. What the bill, the wire and every
+## reader of a volley's elements go through, never the raw field. Mirrors
+## [method effective_ammo].
 func effective_elements() -> ElementFields:
-	return ElementFields.new() if is_scout_shot() else elements
+	var out := ElementFields.new()
+	if not is_scout_shot():
+		out.set_ride(elements.ride_element, elements.ride_points)
+	return out
 
 
 ## The wind-up hangs off the leaves that actually FIRE — the arrows park there:

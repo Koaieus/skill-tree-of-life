@@ -230,13 +230,10 @@ class VolleyStacks extends RefCounted:
 
 ## What [param plan]'s stacks plant as composed: a point is one stack on every
 ## arrow. Null with no stacks carried (a scout shot carries none), no target aimed
-## or no arrow.
+## or no arrow, and with too few points for one stack ([method volley_too_few]).
 static func volley_stacks(plan: RangedAttackPlan) -> VolleyStacks:
-	if plan == null or plan.target == null or plan.n() <= 0:
-		return null
-	var carried := plan.effective_elements()
-	var status := status_of(null, carried.ride_element) if carried.ride_points > 0 else null
-	if status == null:
+	var status := _volley_status(plan)
+	if status == null or plan.stacks_per_arrow() <= 0:
 		return null
 	var out := VolleyStacks.new()
 	out.status = status
@@ -245,8 +242,21 @@ static func volley_stacks(plan: RangedAttackPlan) -> VolleyStacks:
 	return out
 
 
-static func volley_too_few(_plan: RangedAttackPlan) -> StatusDef:
-	return null
+## The status [param plan]'s points are for when they buy no stack of it
+## ([method RangedAttackPlan.stacks_per_arrow] is 0), though the launch bills
+## them. Null when they buy one, and wherever the volley carries nothing.
+static func volley_too_few(plan: RangedAttackPlan) -> StatusDef:
+	var status := _volley_status(plan)
+	return status if status != null and plan.stacks_per_arrow() <= 0 else null
+
+
+## The status of the element a composed volley at a target carries points of,
+## or null.
+static func _volley_status(plan: RangedAttackPlan) -> StatusDef:
+	if plan == null or plan.target == null or plan.n() <= 0:
+		return null
+	var carried := plan.effective_elements()
+	return status_of(null, carried.ride_element) if carried.ride_points > 0 else null
 
 
 ## "1 point", "3 points".

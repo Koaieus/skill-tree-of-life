@@ -723,6 +723,9 @@ func _say(line: BadgeLabel, text: String) -> void:
 
 
 func _stacks_text(plan: RangedAttackPlan) -> String:
+	var too_few := ReadoutLines.volley_too_few(plan)
+	if too_few != null:
+		return TOO_FEW_LINE % ("{%s}" % too_few.identity.id)
 	var stacks := ReadoutLines.volley_stacks(plan)
 	if stacks == null:
 		return ""
