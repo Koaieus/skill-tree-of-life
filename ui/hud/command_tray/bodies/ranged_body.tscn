@@ -152,18 +152,6 @@ layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 2
 
-[node name="ReachLine" type="RichTextLabel" parent="BodyContent/Stack/RosterRow/Readout"]
-unique_name_in_owner = true
-visible = false
-custom_minimum_size = Vector2(0, 17)
-layout_mode = 2
-mouse_filter = 1
-theme_type_variation = &"TierLabelRich"
-theme_override_font_sizes/normal_font_size = 12
-scroll_active = false
-autowrap_mode = 0
-script = ExtResource("11_label")
-
 [node name="StacksLine" type="RichTextLabel" parent="BodyContent/Stack/RosterRow/Readout"]
 unique_name_in_owner = true
 visible = false
@@ -205,43 +193,20 @@ scroll_active = false
 autowrap_mode = 0
 script = ExtResource("11_label")
 
-[node name="Load" type="HBoxContainer" parent="BodyContent/Stack/RosterRow"]
+[node name="Stacks" type="VBoxContainer" parent="BodyContent/Stack/RosterRow"]
+custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
 size_flags_vertical = 4
-theme_override_constants/separation = 6
-
-[node name="Reach" type="VBoxContainer" parent="BodyContent/Stack/RosterRow/Load"]
-custom_minimum_size = Vector2(80, 0)
-layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="Caption" type="Label" parent="BodyContent/Stack/RosterRow/Load/Reach"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 11
-modulate = Color(0.667, 0.714, 0.824, 0.75)
-text = "Reach"
-horizontal_alignment = 1
-
-[node name="ReachSocket" parent="BodyContent/Stack/RosterRow/Load/Reach" instance=ExtResource("9_socket")]
-unique_name_in_owner = true
-layout_mode = 2
-crystal = true
-empty_tooltip = "Click to give the volley a reach: each arrow's hit spreads from the target"
-disabled_tooltip = "A scout shot carries no element"
-
-[node name="Stacks" type="VBoxContainer" parent="BodyContent/Stack/RosterRow/Load"]
-custom_minimum_size = Vector2(80, 0)
-layout_mode = 2
-theme_override_constants/separation = 2
-
-[node name="Caption" type="Label" parent="BodyContent/Stack/RosterRow/Load/Stacks"]
+[node name="Caption" type="Label" parent="BodyContent/Stack/RosterRow/Stacks"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 modulate = Color(0.667, 0.714, 0.824, 0.75)
 text = "Stacks"
 horizontal_alignment = 1
 
-[node name="StacksSocket" parent="BodyContent/Stack/RosterRow/Load/Stacks" instance=ExtResource("9_socket")]
+[node name="StacksSocket" parent="BodyContent/Stack/RosterRow/Stacks" instance=ExtResource("9_socket")]
 unique_name_in_owner = true
 layout_mode = 2
 empty_tooltip = "Click to give the volley stacks: every arrow plants them where it lands"

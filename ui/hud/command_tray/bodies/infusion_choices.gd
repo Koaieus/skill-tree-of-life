@@ -10,7 +10,7 @@ extends RefCounted
 
 ## The shape socket's index: not one of the aspect sockets. Below −1, which
 ## stays "no socket" everywhere a socket index is read (a hover, a line). A
-## volley's or a swing's reach sits here.
+## swing's reach sits here; a volley has none.
 const SHAPE_SOCKET := -2
 ## The ride socket's index: not one of the aspect sockets. A volley's stacks
 ## sit here.
@@ -29,7 +29,8 @@ class Field extends RefCounted:
 	## [constant SHAPE_SOCKET] or [constant RIDE_SOCKET].
 	var socket: int = InfusionChoices.SHAPE_SOCKET
 
-	## What the plan's tray captions this socket; a volley's and a swing's word.
+	## What the plan's tray captions this socket: a swing's word for its reach,
+	## a volley's for its stacks.
 	func title() -> String:
 		return "Reach" if socket == InfusionChoices.SHAPE_SOCKET else "Stacks"
 
@@ -140,16 +141,17 @@ class _CastField extends Field:
 		return InfusionChoices.default_of(_plan.spell, socket)
 
 
-## A volley's reach (the shape socket) or stacks (the ride socket):
-## [method RangedAttackPlan.effective_elements], written by the plan's verbs.
-## The reach offers what [method RangedAttackPlan.can_reach_with] allows; a
-## scout shot carries no element, so neither socket offers any.
+## A volley's stacks, the ride socket:
+## [method RangedAttackPlan.effective_elements], written by
+## [method RangedAttackPlan.set_stacks] / [method RangedAttackPlan.clear_stacks].
+## A volley has no reach, so it has no shape socket; a scout shot carries no
+## element, so the socket then offers none.
 class _VolleyField extends Field:
 	var _plan: RangedAttackPlan
 
-	func _init(plan: RangedAttackPlan, p_socket: int) -> void:
+	func _init(plan: RangedAttackPlan) -> void:
 		_plan = plan
-		socket = p_socket
+		socket = InfusionChoices.RIDE_SOCKET
 
 	func fields() -> ElementFields:
 		return _plan.effective_elements()
@@ -158,18 +160,10 @@ class _VolleyField extends Field:
 		return _plan.attacker
 
 	func write(id: StringName, points: int) -> bool:
-		if socket == InfusionChoices.SHAPE_SOCKET:
-			return _plan.set_reach(id, points) if points > 0 else _plan.clear_reach()
 		return _plan.set_stacks(id, points) if points > 0 else _plan.clear_stacks()
 
-	func offers(id: StringName) -> bool:
-		if _plan.is_scout_shot():
-			return false
-		return socket != InfusionChoices.SHAPE_SOCKET or _plan.can_reach_with(id)
-
-	## Each setting reads what the other leaves of its pool.
-	func over(id: StringName) -> int:
-		return budget(id)
+	func offers(_id: StringName) -> bool:
+		return not _plan.is_scout_shot()
 
 
 ## A swing's reach, the shape socket: [member MeleeAttackPlan.elements]. The
@@ -236,8 +230,9 @@ static func watch_pools(payer: Entity, subs: SubBag, fn: Callable) -> void:
 
 ## Element socket [param field] ([constant SHAPE_SOCKET] or
 ## [constant RIDE_SOCKET]) of [param plan], or null when the plan has none
-## there. A cast with a spell and a volley have both; a swing has the shape
-## socket alone. The one place a plan kind joins the picker.
+## there. A cast with a spell has both; a volley has the ride socket alone
+## (its stacks) and a swing the shape socket alone (its reach). The one place
+## a plan kind joins the picker.
 static func field_of(plan: AttackPlan, field: int) -> Field:
 	if field != SHAPE_SOCKET and field != RIDE_SOCKET:
 		return null
@@ -246,7 +241,7 @@ static func field_of(plan: AttackPlan, field: int) -> Field:
 		return _CastField.new(cast, field) if cast.spell != null else null
 	var volley := plan as RangedAttackPlan
 	if volley != null:
-		return _VolleyField.new(volley, field)
+		return _VolleyField.new(volley) if field == RIDE_SOCKET else null
 	var swing := plan as MeleeAttackPlan
 	if swing != null and field == SHAPE_SOCKET:
 		return _SwingField.new(swing)

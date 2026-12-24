@@ -243,8 +243,8 @@ static func clamp_infusion(spell: SpellDef, attacker: Entity,
 ## on one element the ride gives way first. A shape
 ## that goes off along edges ([method climbs_by_level]) is cut to the highest
 ## level the pool pays in full ([method EdgeGoOff.points_for_level]), any other
-## point by point. No spell's: a cast's wish and a volley's remembered reach
-## and stacks are trimmed here alike.
+## point by point. No spell's: a cast's wish and a volley's remembered stacks
+## (a volley has no shape to cut) are trimmed here alike.
 static func clamp_fields(attacker: Entity, wanted: ElementFields,
 		spent_elsewhere: Dictionary[StringName, int] = {}) -> ElementFields:
 	var out := ElementFields.new()

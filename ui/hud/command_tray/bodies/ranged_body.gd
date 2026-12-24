@@ -8,9 +8,10 @@ extends CommandTrayBodyBase
 ## volley's FIRING order ([member VolleyPreference.order]); "Default order"
 ## empties it. The base card is baked into the scene and carries the fill
 ## toggle, but reorders like any other; special cards are instanced. Right of
-## the cards stand the volley's two element sockets, %ReachSocket and
-## %StacksSocket: the cast's socket scene and wheel (%ElementWheel), driven by
-## one [InfusionSockets.Chooser] through [method InfusionChoices.field_of].
+## the cards stands the volley's one element socket, %StacksSocket: the cast's
+## socket scene and wheel (%ElementWheel), driven by one
+## [InfusionSockets.Chooser] through [method InfusionChoices.field_of]. A
+## volley has no reach of its own, so the tray holds no socket for one.
 ##
 ## Composition rule: the player sets each SPECIAL's count; base arrows either
 ## FILL the remaining room (fill ON — the volley sits at max) or hold an
@@ -20,11 +21,11 @@ extends CommandTrayBodyBase
 ## The clamp to the bins and to max lives in the plan only, never written back.
 ## The body writes two things into the plan, both read from the preference on
 ## every refresh — [member RangedAttackPlan.ammo], listed in the preference's
-## card order, and the reach and stacks ([member VolleyPreference.fields]
-## trimmed to what the element pools hold, [method ArmedStack.clamp_fields]) —
+## card order, and the stacks ([member VolleyPreference.fields] trimmed to
+## what the element pool holds, [method ArmedStack.clamp_fields]) —
 ## and submits one command, [ReloadCommand] via
 ## [method PlayerInputController.request_reload].
-## The sockets' memory, carry, scout state and the hold while a volley flies:
+## The socket's memory, carry, scout state and the hold while a volley flies:
 ## `docs/domain/hud-widgets.md`, RangedBody.
 ##
 ## Readouts: `N / max` on the bar with the typed segments, notches at the wave
@@ -45,13 +46,9 @@ extends CommandTrayBodyBase
 const _AMMO_CARD_SCENE := preload("res://ui/hud/command_tray/bodies/ammo_card.tscn")
 const _ROSTER: AmmoTypeRoster = preload("res://attack/ammo/ammo_type_roster.tres")
 const _BASE := AmmoTypeRoster.BASE_ID
-## What the sockets say while a volley flies.
-const _HELD := "The volley is under way: its reach and stacks are set"
+## What the socket says while a volley flies.
+const _HELD := "The volley is under way: its stacks are set"
 ## The readout's lines, tentative texts. A name goes in as its [BadgeText] token.
-## Element, level, hops: a reach that climbs by level.
-const REACH_LEVEL_LINE := "%s reach: level %d, %s from the target"
-## Element, points: any other reach; the ring on the board carries its size.
-const REACH_POINTS_LINE := "%s reach: %s"
 ## Stacks an arrow with the status, arrows, stacks in all.
 const STACKS_LINE := "%s on each of %s (%d in all)"
 ## This volley, the target's limit.
@@ -68,11 +65,9 @@ const VOLLEYS_LINE := "volley %d of %d at this target"
 @onready var _reset_button: Button = %ResetButton
 @onready var _launch_button: LaunchAttackButton = %LaunchButton
 @onready var _flight_layer: ArrowFlightLayer = %ArrowFlightLayer
-@onready var _reach_socket: InfusionSocket = %ReachSocket
 @onready var _stacks_socket: InfusionSocket = %StacksSocket
 @onready var _wheel: AspectWheel = %ElementWheel
 @onready var _readout: VBoxContainer = %Readout
-@onready var _reach_line: BadgeLabel = %ReachLine
 @onready var _stacks_line: BadgeLabel = %StacksLine
 @onready var _pool_lines: VBoxContainer = %PoolLines
 @onready var _pool_notice: Label = %PoolNotice
@@ -100,9 +95,8 @@ func _ready() -> void:
 	_base_card.set_meta(&"reorder_key", _BASE)
 	_wheel.visible = false
 	_chooser.wheel = _wheel
-	_reach_socket.index = InfusionChoices.SHAPE_SOCKET
 	_stacks_socket.index = InfusionChoices.RIDE_SOCKET
-	var sockets: Array[InfusionSocket] = [_reach_socket, _stacks_socket]
+	var sockets: Array[InfusionSocket] = [_stacks_socket]
 	_chooser.sockets = sockets
 	for s in sockets:
 		s.toggled.connect(_on_socket_toggled)
@@ -468,24 +462,20 @@ func _compose(plan: RangedAttackPlan) -> Array[Dictionary]:
 	return list
 
 
-## The remembered reach and stacks as [param plan] carries them: what the
-## element pools pay of [member VolleyPreference.fields] today, the stacks
-## given up first ([method ArmedStack.clamp_fields]). Reads the preference,
-## never writes it. A scout shot's plan holds them too and carries none
+## The remembered stacks as [param plan] carries them: what the element pool
+## pays of [member VolleyPreference.fields] today
+## ([method ArmedStack.clamp_fields]). Reads the preference, never writes it.
+## A scout shot's plan holds them too and carries none
 ## ([method RangedAttackPlan.effective_elements]).
 func _carry_elements(plan: RangedAttackPlan) -> void:
 	var kept := ArmedStack.clamp_fields(plan.attacker, _remembered())
-	if kept.shape_points > 0 and plan.can_reach_with(kept.shape_element):
-		plan.set_reach(kept.shape_element, kept.shape_points)
-	else:
-		plan.clear_reach()
 	if kept.ride_points > 0:
 		plan.set_stacks(kept.ride_element, kept.ride_points)
 	else:
 		plan.clear_stacks()
 
 
-## Each socket shows its field of [param plan]; on a scout shot both are
+## The socket shows its field of [param plan]; on a scout shot it is
 ## disabled and an open chooser closes. Against the seat's memory a trimmed
 ## setting says so, and one the pool pays nothing of shows behind its empty
 ## socket, dimmed ([method InfusionSocket.show_field]). Null reads empty.
@@ -498,10 +488,14 @@ func _paint_sockets(plan: RangedAttackPlan) -> void:
 		s.show_field(InfusionChoices.field_of(plan, s.index), _remembered())
 
 
-## The reach and stacks the seat remembers, as a fresh copy.
+## The stacks the seat remembers, as fresh fields. The ride alone is read: a
+## volley has no reach, so a shape entry is never carried, shown or billed,
+## and takes no point from the stacks.
 func _remembered() -> ElementFields:
+	var kept := ElementFields.new()
+	kept.read(_pref().fields)
 	var out := ElementFields.new()
-	out.read(_pref().fields)
+	out.set_ride(kept.ride_element, kept.ride_points)
 	return out
 
 
@@ -700,15 +694,14 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 	_launch_button.set_enabled(has_target and errors.is_empty() and can_act and affordable)
 
 
-## What the volley's load does, in words: the reach, the stacks, each pool's
-## bill, a setting the pools cut short, the volleys left at the target. A line
-## with nothing to say is gone, and all are on a scout shot. While a volley
-## flies the lines hold as the sockets do, but the pools' go: the bill is paid.
+## What the volley's load does, in words: the stacks, each pool's bill, a
+## setting the pools cut short, the volleys left at the target. A line with
+## nothing to say is gone, and all are on a scout shot. While a volley flies
+## the lines hold as the socket does, but the pools' go: the bill is paid.
 func _paint_readout(plan: RangedAttackPlan, launching: bool) -> void:
 	var speaks := plan != null and not plan.is_scout_shot()
 	ReadoutLines.fill_pool_lines(_pool_lines, plan if speaks and not launching else null)
 	if not launching:
-		_say(_reach_line, _reach_text(plan) if speaks else "")
 		_say(_stacks_line, _stacks_text(plan) if speaks else "")
 		var trims: Array[InfusionSocket.Trim] = []
 		if speaks:
@@ -725,17 +718,6 @@ func _say(line: BadgeLabel, text: String) -> void:
 	line.badge_text = text
 	line.tooltip_text = line.plain_text()
 	line.visible = not text.is_empty()
-
-
-func _reach_text(plan: RangedAttackPlan) -> String:
-	var carried := plan.effective_elements()
-	if carried.shape_points <= 0:
-		return ""
-	var token := "{%s}" % carried.shape_element
-	if not ArmedStack.climbs_by_level(carried.shape_element):
-		return REACH_POINTS_LINE % [token, ReadoutLines.counted(carried.shape_points, "point")]
-	var level := EdgeGoOff.level_for_points(carried.shape_points)
-	return REACH_LEVEL_LINE % [token, level, ReadoutLines.counted(level, "hop")]
 
 
 func _stacks_text(plan: RangedAttackPlan) -> String:
@@ -757,7 +739,7 @@ func _volleys_text(plan: RangedAttackPlan) -> String:
 	return VOLLEYS_LINE % [taken + 1, limit] if taken > 0 and taken < limit else ""
 
 
-## What the sockets carry short of the seat's memory, the reach first.
+## What the socket carries short of the seat's memory.
 func _trims(plan: RangedAttackPlan) -> Array[InfusionSocket.Trim]:
 	var out: Array[InfusionSocket.Trim] = []
 	for s in _chooser.sockets:
