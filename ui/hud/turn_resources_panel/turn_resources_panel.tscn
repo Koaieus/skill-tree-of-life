@@ -201,21 +201,26 @@ cell_count = 3.0
 force_cells = true
 skew_degrees = -15.0
 
-[node name="ElementPools" type="VBoxContainer" parent="Margin/Content"]
+[node name="ElementPoolsGap" type="MarginContainer" parent="Margin/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/margin_top = 8
+
+[node name="ElementPools" type="VBoxContainer" parent="Margin/Content/ElementPoolsGap"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Fire" type="HBoxContainer" parent="Margin/Content/ElementPools"]
+[node name="Fire" type="HBoxContainer" parent="Margin/Content/ElementPoolsGap/ElementPools"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Badge" parent="Margin/Content/ElementPools/Fire" instance=ExtResource("6_badge")]
+[node name="Badge" parent="Margin/Content/ElementPoolsGap/ElementPools/Fire" instance=ExtResource("6_badge")]
 layout_mode = 2
 size_flags_vertical = 4
 size_px = 16
 
-[node name="Gauge" parent="Margin/Content/ElementPools/Fire" instance=ExtResource("3_gauge")]
+[node name="Gauge" parent="Margin/Content/ElementPoolsGap/ElementPools/Fire" instance=ExtResource("3_gauge")]
 custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -225,23 +230,26 @@ cell_count = 10.0
 force_cells = true
 skew_degrees = -15.0
 
-[node name="Income" type="Label" parent="Margin/Content/ElementPools/Fire"]
-custom_minimum_size = Vector2(22, 0)
+[node name="Banked" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Fire"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+text = "0"
+horizontal_alignment = 2
+
+[node name="Income" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Fire"]
+layout_mode = 2
 text = "+0"
 horizontal_alignment = 2
 
-[node name="Ice" type="HBoxContainer" parent="Margin/Content/ElementPools"]
+[node name="Ice" type="HBoxContainer" parent="Margin/Content/ElementPoolsGap/ElementPools"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Badge" parent="Margin/Content/ElementPools/Ice" instance=ExtResource("6_badge")]
+[node name="Badge" parent="Margin/Content/ElementPoolsGap/ElementPools/Ice" instance=ExtResource("6_badge")]
 layout_mode = 2
 size_flags_vertical = 4
 size_px = 16
 
-[node name="Gauge" parent="Margin/Content/ElementPools/Ice" instance=ExtResource("3_gauge")]
+[node name="Gauge" parent="Margin/Content/ElementPoolsGap/ElementPools/Ice" instance=ExtResource("3_gauge")]
 custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -251,23 +259,26 @@ cell_count = 10.0
 force_cells = true
 skew_degrees = -15.0
 
-[node name="Income" type="Label" parent="Margin/Content/ElementPools/Ice"]
-custom_minimum_size = Vector2(22, 0)
+[node name="Banked" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Ice"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+text = "0"
+horizontal_alignment = 2
+
+[node name="Income" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Ice"]
+layout_mode = 2
 text = "+0"
 horizontal_alignment = 2
 
-[node name="Lightning" type="HBoxContainer" parent="Margin/Content/ElementPools"]
+[node name="Lightning" type="HBoxContainer" parent="Margin/Content/ElementPoolsGap/ElementPools"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Badge" parent="Margin/Content/ElementPools/Lightning" instance=ExtResource("6_badge")]
+[node name="Badge" parent="Margin/Content/ElementPoolsGap/ElementPools/Lightning" instance=ExtResource("6_badge")]
 layout_mode = 2
 size_flags_vertical = 4
 size_px = 16
 
-[node name="Gauge" parent="Margin/Content/ElementPools/Lightning" instance=ExtResource("3_gauge")]
+[node name="Gauge" parent="Margin/Content/ElementPoolsGap/ElementPools/Lightning" instance=ExtResource("3_gauge")]
 custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -277,10 +288,13 @@ cell_count = 10.0
 force_cells = true
 skew_degrees = -15.0
 
-[node name="Income" type="Label" parent="Margin/Content/ElementPools/Lightning"]
-custom_minimum_size = Vector2(22, 0)
+[node name="Banked" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Lightning"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+text = "0"
+horizontal_alignment = 2
+
+[node name="Income" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Lightning"]
+layout_mode = 2
 text = "+0"
 horizontal_alignment = 2
 

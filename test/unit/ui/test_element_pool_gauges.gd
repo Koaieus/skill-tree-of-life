@@ -43,6 +43,27 @@ func _income(i: int) -> String:
 	return (_pools().get_child(i).get_node(^"Income") as Label).text
 
 
+func _label(i: int, label: String) -> Label:
+	return _pools().get_child(i).get_node(NodePath(label)) as Label
+
+
+func _badge_tier(i: int) -> Emissive.Tier:
+	return (_pools().get_child(i).get_node(^"Badge") as IdentityBadge).emissive_tier
+
+
+func _tooltip(i: int) -> String:
+	return (_pools().get_child(i) as Control).tooltip_text
+
+
+## [param label] of row [param i] burns its element's tint at [param stops].
+func _assert_lit(i: int, label: String, stops: float, why: String) -> void:
+	assert_eq(_label(i, label).modulate, Emissive.at(_elements()[i].identity.tint, stops), why)
+
+
+func _assert_inert(i: int, label: String, why: String) -> void:
+	assert_eq(_label(i, label).modulate, Emissive.neutral(Emissive.INERT), why)
+
+
 func _pool(entity: Entity, id: StringName) -> PoolStat:
 	return entity.stat_board.facet(id, StatDef.Role.POOL) as PoolStat
 
@@ -90,6 +111,59 @@ func test_a_gauge_shows_what_is_banked_and_what_a_turn_adds() -> void:
 		assert_eq(gauge.max_value, float(_CAP), "of the cap")
 		assert_eq(gauge.cell_count, float(_CAP), "as cells, not a smooth bar")
 		assert_eq(_income(i), "+3")
+
+
+func test_a_row_says_what_is_banked_and_previews_the_next_income() -> void:
+	var hero := await _hero(4, 3)
+	_panel.bind(hero.stat_board)
+	for i in _elements().size():
+		assert_eq(_label(i, "Banked").text, "4")
+		_assert_lit(i, "Banked", Emissive.VALUE, "points to spend are lit")
+		assert_eq(_gauge(i).preview_gain, 3.0, "the band is the next income")
+		assert_eq(_gauge(i).preview_color,
+				Color(_elements()[i].identity.tint, _panel.element_income_preview_alpha))
+		assert_eq(_income(i), "+3")
+		_assert_lit(i, "Income", Emissive.LABEL, "an income that will bank is lit")
+	hero.stat_board.facet(&"ice", StatDef.Role.COUNT).base_value = 5.0
+	assert_eq(_gauge(_index_of(&"ice")).preview_gain, 5.0, "the band follows the count")
+
+
+func test_an_income_the_cap_swallows_is_inert() -> void:
+	var hero := await _hero(_CAP, 3)
+	_panel.bind(hero.stat_board)
+	for i in _elements().size():
+		assert_eq(_income(i), "+3", "the count is still said")
+		_assert_inert(i, "Income", "a full pool banks none of it")
+		_pool(hero, _elements()[i].id()).deplete(1.0)
+		assert_eq(_label(i, "Banked").text, "9")
+		assert_eq(_income(i), "+3")
+		_assert_lit(i, "Income", Emissive.LABEL, "room for one lights it again")
+
+
+func test_an_element_the_hero_does_not_have_is_idle() -> void:
+	var hero := await _hero(0, 0)
+	_panel.bind(hero.stat_board)
+	for i in _elements().size():
+		assert_eq(_label(i, "Banked").text, "0")
+		assert_eq(_badge_tier(i), Emissive.Tier.INERT, "idle badge")
+		_assert_inert(i, "Banked", "nothing banked")
+		_assert_inert(i, "Income", "no income")
+		hero.stat_board.facet(_elements()[i].id(), StatDef.Role.COUNT).base_value = 1.0
+		_assert_lit(i, "Income", Emissive.LABEL, "an income alone lights its number")
+		_assert_inert(i, "Banked", "and still nothing is banked")
+		assert_eq(_badge_tier(i), Emissive.Tier.LABEL, "the row is live")
+
+
+func test_a_rows_tooltip_spells_the_pool_out() -> void:
+	var fire := _index_of(&"fire")
+	var hero := await _hero(4, 3)
+	_panel.bind(hero.stat_board)
+	assert_eq(_tooltip(fire), "Fire: 4 banked of 10, +3 at each turn start")
+	_pool(hero, &"fire").replenish(6.0)
+	assert_eq(_tooltip(fire),
+			"Fire: 10 banked of 10, full. +3 a turn is lost until some is spent")
+	hero.stat_board.facet(&"fire", StatDef.Role.COUNT).base_value = 0.0
+	assert_eq(_tooltip(fire), "Fire: 10 banked of 10, full.", "no income, nothing lost")
 
 
 ## The cells are the pool's cap, not the ten the scene authors.
@@ -144,10 +218,14 @@ func test_a_rebind_shows_the_other_heros_pools_snapped() -> void:
 		var spark: Variant = (gauge.material as ShaderMaterial).get_shader_parameter(&"spark_energy")
 		assert_eq(float(spark), 0.0, "no spark for the difference")
 		assert_eq(_income(i), "+1")
+		assert_eq(_label(i, "Banked").text, "2")
+		assert_eq(gauge.preview_gain, 1.0, "the band is the new hero's")
 	_pool(rich, &"fire").deplete(5.0)
 	rich.stat_board.facet(&"fire", StatDef.Role.COUNT).base_value = 7.0
 	assert_eq(_gauge(_index_of(&"fire")).current, 2.0, "the first hero's pool is let go")
 	assert_eq(_income(_index_of(&"fire")), "+1", "and its count")
+	assert_eq(_label(_index_of(&"fire"), "Banked").text, "2")
+	assert_eq(_gauge(_index_of(&"fire")).preview_gain, 1.0)
 
 
 ## The card's width is what the rest of it asks for, however large a count.
@@ -159,6 +237,8 @@ func test_the_gauges_do_not_widen_the_card() -> void:
 	assert_not_null(pools, "the panel has its element rows")
 	if pools == null:
 		return
+	for i in _elements().size():
+		assert_eq(_gauge(i).cell_count, float(_CAP), "cells beside the widest numbers")
 	var margin := _panel.get_node(^"%Margin") as MarginContainer
 	var with_pools := margin.get_combined_minimum_size().x
 	pools.visible = false

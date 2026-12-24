@@ -35,6 +35,27 @@ const _BUCKET_DESC := {
 	CompositeBarGauge.Bucket.STAKED: "Committed to a node's raised allocation cap.",
 }
 
+## Font size of an element row's two numbers, the points banked and the "+N".
+## Tentative.
+@export_range(8, 24) var element_number_font_px := 12:
+	set(v):
+		element_number_font_px = v
+		if is_node_ready():
+			_dress_element_rows()
+## Alpha of the next income's band over the element's tint. Tentative.
+@export_range(0.0, 1.0, 0.01) var element_income_preview_alpha := 0.25:
+	set(v):
+		element_income_preview_alpha = v
+		if is_node_ready():
+			_dress_element_rows()
+## Space above the element rows, added on top of the card's own separation, so
+## they do not read as part of Move. Tentative.
+@export_range(0, 32) var element_rows_gap_px := 8:
+	set(v):
+		element_rows_gap_px = v
+		if is_node_ready():
+			_dress_element_rows()
+
 @onready var _margin: MarginContainer = %Margin
 @onready var _ap_gauge: PoolGauge = %APGauge
 @onready var _dp_gauge: PoolGauge = %DPGauge
