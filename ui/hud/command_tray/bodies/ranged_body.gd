@@ -51,6 +51,8 @@ const _HELD := "The volley is under way: its stacks are set"
 ## The readout's lines, tentative texts. A name goes in as its [BadgeText] token.
 ## Stacks an arrow with the status, arrows, stacks in all.
 const STACKS_LINE := "%s on each of %s (%d in all)"
+## The status whose stacks the points set do not buy one of.
+const TOO_FEW_LINE := "%s: too few points to plant a stack"
 ## This volley, the target's limit.
 const VOLLEYS_LINE := "volley %d of %d at this target"
 

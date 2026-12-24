@@ -34,6 +34,7 @@ var _near: SkillNode
 var _target: SkillNode
 var _plan: RangedAttackPlan
 var _body: RangedBody
+var _was_tunables: HitGatherTunables
 
 
 func _set_stat(node: SkillNode, id: StringName, value: float) -> void:
@@ -54,6 +55,7 @@ func _set_local(node: SkillNode, id: StringName, value: float, priority := 0) ->
 
 
 func before_each() -> void:
+	_was_tunables = HitGather.tunables
 	_world = TestWorld.create(self)
 	_graph = _world.graph
 	_mid = _world.add_node(&"", Vector2(200, 0))
@@ -96,6 +98,10 @@ func before_each() -> void:
 	_plan.set_target(_target)
 
 
+func after_each() -> void:
+	HitGather.tunables = _was_tunables
+
+
 func _stacks() -> InfusionSocket:
 	return _body.get_node_or_null("%StacksSocket") as InfusionSocket
 
@@ -134,6 +140,13 @@ func _offered(index: int) -> Array:
 		ids.append(String(e.id))
 	ids.sort()
 	return ids
+
+
+## The stacks a point buys an arrow, on a copy of the tunables.
+func _knob(stacks_per_point: float) -> void:
+	var t := _was_tunables.duplicate() as HitGatherTunables
+	t.volley_stacks_per_point = stacks_per_point
+	HitGather.tunables = t
 
 
 ## What the seat remembers of the volley's settings.
@@ -559,6 +572,20 @@ func test_the_whole_readout_stays_inside_the_tray_budget() -> void:
 	assert_lt(min_size.y, 231.0)
 
 
+func test_points_too_few_to_plant_a_stack_say_so() -> void:
+	_knob(0.5)
+	TestPools.hold(self, _attacker, _ICE, 3)
+	_pick(_stacks(), _ICE)
+	assert_eq(_carried(), [_ICE, 1], "fixture: one point, half a stack")
+	assert_null(ReadoutLines.volley_stacks(_plan), "no arrow plants a stack")
+	var status := ElementRoster.shared().by_id(_ICE).terrain.identity.noun
+	assert_eq(_said("%StacksLine"), RangedBody.TOO_FEW_LINE % status)
+	assert_eq(_pool_said(), _bill_said(), "the point is billed all the same")
+	assert_false(_pool_said().is_empty())
+	_pick(_stacks(), _ICE)
+	assert_eq(_said("%StacksLine"), _stacks_text(_ICE, 1, _plan.n(), _plan.n()), "two points plant one")
+
+
 # ── 6: a scout shot ─────────────────────────────────────────────────────────
 
 func test_a_scout_shot_disables_the_stacks_socket_and_keeps_the_memory() -> void:
@@ -592,6 +619,9 @@ func test_a_scout_shot_disables_the_stacks_socket_and_keeps_the_memory() -> void
 	_press(_stacks())
 	assert_false(_wheel().visible, "its click opens nothing")
 	assert_eq(_plan.effective_elements().bill(), {} as Dictionary[StringName, int], "the shot carries none")
+	_knob(0.5)
+	assert_null(ReadoutLines.volley_too_few(_plan), "nor is it said to carry too few points")
+	HitGather.tunables = _was_tunables
 	assert_eq(_wish(), wish, "the preference is unchanged")
 	_plan.viewer_vision = null
 	_plan.reset()

@@ -245,6 +245,10 @@ static func volley_stacks(plan: RangedAttackPlan) -> VolleyStacks:
 	return out
 
 
+static func volley_too_few(_plan: RangedAttackPlan) -> StatusDef:
+	return null
+
+
 ## "1 point", "3 points".
 static func counted(count: int, noun: String) -> String:
 	return "%d %s" % [count, noun if count == 1 else noun + "s"]

@@ -119,6 +119,23 @@ func test_a_ranged_plan_writes_no_shape_and_drops_one_it_is_sent() -> void:
 	assert_false(back.to_dict(_graph).has("shape"), "nor does the rebuilt plan send it on")
 
 
+## No verb writes a volley's shape; one written straight into the field is
+## carried nowhere, and what the plan answers is a copy.
+func test_a_shape_written_into_a_ranged_plans_field_is_neither_sent_nor_billed() -> void:
+	var plan := RangedAttackPlan.new()
+	plan.attacker = _attacker
+	plan.target = _nodes.D
+	plan.set_stacks(&"fire", 2)
+	plan.elements.set_shape(&"lightning", 3)
+	assert_eq(plan.element_bill(), {&"fire": 2} as Dictionary[StringName, int], "the stacks alone are billed")
+	var d := plan.to_dict(_graph)
+	assert_false(d.has("shape"), "the wire holds no shape")
+	assert_eq(d.get("ride"), {"id": "fire", "points": 2}, "and holds the stacks")
+	plan.effective_elements().set_ride(&"ice", 1)
+	assert_eq([plan.elements.ride_element, plan.elements.ride_points], [&"fire", 2],
+			"a write on the answer does not reach the plan")
+
+
 # ── Magic ───────────────────────────────────────────────────────────────────
 
 func test_a_magic_plan_round_trips_source_target_and_spell() -> void:
