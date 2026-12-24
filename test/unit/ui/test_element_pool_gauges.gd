@@ -2,14 +2,22 @@ extends GutTest
 
 ## The turn panel's element gauges: one [PoolGauge] per [ElementRoster]
 ## element, lit cells = the points banked in its pool, "+N" = its count, the
-## income a turn start adds. The two numbers do not bound each other. How the
-## gauges look is judged in a running level, not here.
+## income a turn start adds. The two numbers do not bound each other. An armed
+## attack's bill is marked on the row until its launch pays it. How the gauges
+## look is judged in a running level, not here.
 
 const _PANEL := preload("res://ui/hud/turn_resources_panel/turn_resources_panel.tscn")
 ## The cap every test sets on the pools; the shipped def's value is a knob.
 const _CAP := 10
+const _ArmingCtl := preload("res://test/support/arming_ctl.gd")
+const _HEAT := preload("res://skill_node/addons/defs/heat_addon.tscn")
+const _COLD := preload("res://skill_node/addons/defs/cold_addon.tscn")
 
 var _panel: TurnResourcesPanel
+var _caster: Entity
+var _ctl: PlayerInputController
+## N0 and N1 the caster's, N2 a hostile's, in a line.
+var _nodes: Array[SkillNode] = []
 
 
 func before_each() -> void:
@@ -246,19 +254,167 @@ func test_the_gauges_do_not_widen_the_card() -> void:
 	assert_eq(with_pools, margin.get_combined_minimum_size().x)
 
 
+# ── The armed attack's bill ──────────────────────────────────────────────────
+
+func test_an_armed_cast_marks_what_its_launch_will_take() -> void:
+	await _arena()
+	_fund(5, 5, 9)
+	_panel.bind_input_ctl(_ctl)
+	_panel.bind(_caster.stat_board)
+	var plan := _arm(BattleSystem.AttackMode.MAGIC) as MagicAttackPlan
+	plan.set_shape(&"lightning", 6)
+	_assert_bill(&"lightning", 6.0, "9 → 3")
+	_assert_lit(_index_of(&"lightning"), "Banked", Emissive.VALUE, "a payable bill keeps the hue")
+	_assert_bill(&"fire", 0.0, "5")
+	_assert_bill(&"ice", 0.0, "5")
+	plan.set_shape(&"lightning", 3)
+	_assert_bill(&"lightning", 3.0, "9 → 6")
+	assert_eq(_gauge(_index_of(&"lightning")).current, 9.0, "editing costs nothing")
+	plan.set_shape(&"lightning", 0)
+	_assert_bill(&"lightning", 0.0, "9")
+	plan.set_shape(&"lightning", 6)
+	_assert_bill(&"lightning", 6.0, "9 → 3")
+	_ctl.armed_stack.cancel_attack()
+	_assert_bill(&"lightning", 0.0, "9")
+
+
+func test_a_volley_marks_its_reach_and_stacks_as_one_bill() -> void:
+	await _arena()
+	_fund(5, 5, 9)
+	_panel.bind_input_ctl(_ctl)
+	_panel.bind(_caster.stat_board)
+	var plan := _arm(BattleSystem.AttackMode.RANGED) as RangedAttackPlan
+	plan.set_reach(&"lightning", 3)
+	plan.set_stacks(&"lightning", 4)
+	var points := plan.element_bill()[&"lightning"]
+	assert_eq(points, 7, "fixture: reach plus stacks")
+	_assert_bill(&"lightning", float(points), "9 → %d" % (9 - points))
+
+
+func test_a_swing_marks_each_element_of_its_bill() -> void:
+	await _arena()
+	_fund(5, 5, 9)
+	_panel.bind_input_ctl(_ctl)
+	_panel.bind(_caster.stat_board)
+	var plan := _arm(BattleSystem.AttackMode.MELEE) as MeleeAttackPlan
+	assert_true(plan.set_pivot(_nodes[0]), "fixture: the pivot is taken")
+	assert_true(plan.toggle_member(_nodes[1]), "fixture: the blade is taken")
+	plan.set_reach(&"fire", 2)
+	assert_true(plan.toggle_temp_upgrade(_nodes[1], _HEAT), "fixture: Heat is carried")
+	assert_true(plan.toggle_temp_upgrade(_nodes[1], _COLD), "fixture: Cold is carried")
+	var bill := plan.element_bill()
+	assert_eq(bill.size(), 2, "fixture: two elements billed")
+	for id: StringName in bill:
+		_assert_bill(id, float(bill[id]), "5 → %d" % (5 - bill[id]))
+	_assert_bill(&"lightning", 0.0, "9")
+
+
+func test_a_bill_the_pool_cannot_pay_reads_short() -> void:
+	await _arena()
+	_fund(5, 5, 2)
+	_panel.bind_input_ctl(_ctl)
+	_panel.bind(_caster.stat_board)
+	var plan := _arm(BattleSystem.AttackMode.MAGIC) as MagicAttackPlan
+	plan.set_shape(&"lightning", 6)
+	var i := _index_of(&"lightning")
+	_assert_bill(&"lightning", _gauge(i).current, "4 short")
+	assert_eq(_label(i, "Banked").modulate, Emissive.at(Emissive.HARMFUL, Emissive.VALUE))
+	_pool(_caster, &"lightning").replenish(6.0)
+	_assert_bill(&"lightning", 6.0, "8 → 2")
+
+
+func test_another_heros_armed_plan_marks_nothing_here() -> void:
+	await _arena()
+	_fund(5, 5, 9)
+	var other := await _hero(7, 1)
+	_panel.bind_input_ctl(_ctl)
+	_panel.bind(other.stat_board)
+	var plan := _arm(BattleSystem.AttackMode.MAGIC) as MagicAttackPlan
+	plan.set_shape(&"lightning", 6)
+	_assert_bill(&"lightning", 0.0, "7")
+	_panel.bind(_caster.stat_board)
+	_assert_bill(&"lightning", 6.0, "9 → 3")
+	assert_eq(_gauge(_index_of(&"lightning")).shown_current, 9.0, "snapped, not swept")
+	_panel.bind(other.stat_board)
+	_assert_bill(&"lightning", 0.0, "7")
+
+
+## Whatever the rows say, their gauges stay one length, drawn as cells.
+func test_the_gauges_stay_one_length_beside_a_bill() -> void:
+	await _arena()
+	_fund(10, 5, 2)
+	_panel.bind_input_ctl(_ctl)
+	_panel.bind(_caster.stat_board)
+	await get_tree().process_frame
+	var width := _gauge(0).size.x
+	var plan := _arm(BattleSystem.AttackMode.MAGIC) as MagicAttackPlan
+	plan.set_shape(&"lightning", 10)
+	plan.set_ride(&"fire", 10)
+	_assert_bill(&"lightning", 2.0, "8 short")
+	await get_tree().process_frame
+	for i in _elements().size():
+		assert_eq(_gauge(i).size.x, width)
+		assert_eq(_gauge(i).cell_count, float(_CAP))
+
+
+func test_the_held_back_band_reaches_the_shader() -> void:
+	var gauge: PoolGauge = preload("res://ui/gauges/pool_gauge.tscn").instantiate()
+	gauge.reserve_dim = 0.3
+	add_child_autofree(gauge)
+	var mat := gauge.material as ShaderMaterial
+	assert_eq(mat.get_shader_parameter(&"reserve"), 0.0, "at rest: no band")
+	assert_eq(mat.get_shader_parameter(&"reserve_dim"), 0.3, "set before ready, pushed at it")
+	gauge.reserve = 2.0
+	gauge.reserve_edge = 0.5
+	assert_eq(mat.get_shader_parameter(&"reserve"), 2.0)
+	assert_eq(mat.get_shader_parameter(&"reserve_edge"), 0.5)
+
+
 func test_a_cast_drops_the_gauge_at_its_launch_and_not_before() -> void:
+	await _arena()
+	_arrange(_caster, &"fire", 5, 1)
+	_panel.bind_input_ctl(_ctl)
+	_panel.bind(_caster.stat_board)
+	var gauge := _gauge(_index_of(&"fire"))
+	if gauge == null:
+		return
+	var plan := _arm(BattleSystem.AttackMode.MAGIC) as MagicAttackPlan
+	plan.set_spell(TestSpells.SPARK)
+	plan.set_target(_nodes[2])
+	plan.set_shape(&"fire", 1)
+	plan.set_shape(&"fire", 3)
+	assert_true(plan.is_valid(), "fixture: the cast is valid: %s" % str(plan.validate()))
+	assert_eq(gauge.current, 5.0, "arming and editing leave the gauge alone")
+	_assert_bill(&"fire", 3.0, "5 → 2")
+	# Connected after the panel, so it reads the row as the payment left it,
+	# with the paid plan still armed.
+	var paid: Array = []
+	_pool(_caster, &"fire").current_changed.connect(func(_current) -> void:
+		paid.append([_ctl.armed_stack.attack_plan() == plan, gauge.reserve,
+				_label(_index_of(&"fire"), "Banked").text]))
+	await _ctl.battle_system.launch_attack(plan)
+	assert_eq(paid, [[true, 0.0, "2"]], "a paid bill is held back no longer")
+	assert_eq(gauge.current, 2.0, "the launch spends 3")
+	await get_tree().process_frame
+	_assert_bill(&"fire", 0.0, "2")
+
+
+# ── A world to arm in ────────────────────────────────────────────────────────
+
+func _arena() -> void:
 	var world := TestWorld.create(self)
-	var nodes: Array[SkillNode] = []
+	_nodes = []
 	for i in 3:
-		nodes.append(world.add_node(StringName("N%d" % i)))
-	world.link(nodes[0], nodes[1])
-	world.link(nodes[1], nodes[2])
+		_nodes.append(world.add_node(StringName("N%d" % i)))
+	world.link(_nodes[0], _nodes[1])
+	world.link(_nodes[1], _nodes[2])
 	var alloc := TestWorld.around(world.graph).allocator()
 	var tm := TurnManager.new()
 	add_child_autofree(tm)
 	var bs := BattleSystem.new()
 	FastPresentation.on_battle_system(bs)
 	bs.spell_catalog = TestSpells.CATALOG
+	bs.temp_upgrade_catalog = preload("res://attack/melee/temp_upgrade_catalog.tres")
 	bs.turn_manager = tm
 	bs.allocation_system = alloc
 	bs.graph = world.graph
@@ -271,32 +427,37 @@ func test_a_cast_drops_the_gauge_at_its_launch_and_not_before() -> void:
 	applier.turn_manager = tm
 	add_child_autofree(applier)
 	bs.command_applier = applier
-	var caster := _fighter(world, "Caster")
+	_caster = _fighter(world, "Caster")
 	var hostile := _fighter(world, "Hostile")
 	hostile.faction = preload("res://entity/factions/player.tres")
 	await get_tree().process_frame
-	alloc.force_allocate(caster, nodes[0])
-	caster.core_location = nodes[0]
-	alloc.force_allocate(caster, nodes[1])
-	alloc.force_allocate(hostile, nodes[2])
-	hostile.core_location = nodes[2]
+	alloc.force_allocate(_caster, _nodes[0])
+	_caster.core_location = _nodes[0]
+	alloc.force_allocate(_caster, _nodes[1])
+	alloc.force_allocate(hostile, _nodes[2])
+	hostile.core_location = _nodes[2]
 	for i in 3:
-		nodes[i].global_position = Vector2(100.0 * i, 0.0)
-	tm.start_turn(caster)
-	_arrange(caster, &"fire", 5, 1)
-	_panel.bind(caster.stat_board)
-	var gauge := _gauge(_index_of(&"fire"))
-	if gauge == null:
-		return
-	var plan := bs.new_plan(BattleSystem.AttackMode.MAGIC, caster) as MagicAttackPlan
-	plan.set_spell(TestSpells.SPARK)
-	plan.set_target(nodes[2])
-	plan.set_shape(&"fire", 1)
-	plan.set_shape(&"fire", 3)
-	assert_true(plan.is_valid(), "fixture: the cast is valid: %s" % str(plan.validate()))
-	assert_eq(gauge.current, 5.0, "arming and editing leave the gauge alone")
-	await bs.launch_attack(plan)
-	assert_eq(gauge.current, 2.0, "the launch spends 3")
+		_nodes[i].global_position = Vector2(100.0 * i, 0.0)
+	tm.start_turn(_caster)
+	_ctl = _ArmingCtl.make(self, world.graph, alloc, bs, tm, _caster)
+
+
+func _fund(fire: int, ice: int, lightning: int) -> void:
+	_arrange(_caster, &"fire", fire, 1)
+	_arrange(_caster, &"ice", ice, 1)
+	_arrange(_caster, &"lightning", lightning, 1)
+
+
+func _arm(mode: BattleSystem.AttackMode) -> AttackPlan:
+	assert_true(_ctl.arm_attack(mode), "fixture: the attack is armed")
+	return _ctl.armed_stack.attack_plan()
+
+
+## [param id]'s row holds back [param reserve] points and its number reads
+## [param text].
+func _assert_bill(id: StringName, reserve: float, text: String) -> void:
+	assert_eq(_gauge(_index_of(id)).reserve, reserve, "%s held back" % id)
+	assert_eq(_label(_index_of(id), "Banked").text, text)
 
 
 func _fighter(world: TestWorld, ent_name: String) -> Entity:

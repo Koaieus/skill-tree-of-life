@@ -149,6 +149,10 @@ var shown_current: float = 1.0:
 		preview_color = v
 		_push(&"preview_color", v)
 
+@export var reserve: float = 0.0
+@export_range(0.0, 1.0, 0.01) var reserve_dim: float = 0.45
+@export_range(0.0, 1.0, 0.01) var reserve_edge: float = 0.9
+
 @export_range(0.0, 4.0, 0.05) var shine_speed: float = 0.6:
 	set(v):
 		shine_speed = v
