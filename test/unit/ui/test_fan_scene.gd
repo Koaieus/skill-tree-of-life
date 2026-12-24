@@ -337,19 +337,9 @@ func _crossings(fan: Node) -> int:
 
 ## Measures ACTUAL polyline intersections, not pin order.
 ##
-## What survives is a placement detail, not a structural one: IdChip's panel
-## sits ~17px right of centre while its pin is near 12 o'clock, so its closing
-## diagonal clips Core's trunk. A hand-authored pass (nudging the panel, or its
-## per-unit `bend_start`) closes it — which is why this guards the count rather
-## than asserting zero.
-##
-## #621 added a second, same shape: EffectReadout's pin sits at ~6 o'clock,
-## far outside the other six units' ±60° arc, so [method
-## FanAnchorDriver.pin_angle]'s compression (`max_arc_degrees` unchanged, `step`
-## shrinks to fit the 7th slot) lands it right against whichever neighbour it
-## sorts next to — Core today — and their trunks clip. Same "placement detail,
-## not structural" bucket as the first one; a hand-authored nudge can close
-## this too, whenever someone's doing a geometry pass on the shipped fan.
+## The full fan has none today: the seven pins sit 20° apart, and EffectReadout's
+## (-40°, between NodeStats and IdChip) runs up and left to its panel, clear of
+## both neighbours. The bound of 2 is slack left from an older layout.
 func test_route_crossings_do_not_increase_on_the_full_fan() -> void:
 	var inst := _instantiate()
 	(inst as FanAnchorDriver).refresh()
