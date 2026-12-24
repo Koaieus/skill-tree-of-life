@@ -237,7 +237,7 @@ to say, the column with them, and a scout shot shows none.
 - `%VolleysLine`: which volley the next one is at the target, once one was spent
   there. At a spent target it is gone and `%Hint` carries the refusal.
 
-A flying volley holds them as it does the sockets, except the pool lines, which go:
+A flying volley holds them as it does the socket, except the pool lines, which go:
 the bill is paid. The column's width is authored and its own lines are one clipped
 row each (the notice two), the whole text in the tooltip, so nothing said moves the body's minimum
 width; only the card row gives way

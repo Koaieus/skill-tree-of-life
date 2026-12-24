@@ -207,8 +207,12 @@ func _rearm() -> void:
 # ── 1: the one socket ───────────────────────────────────────────────────────
 
 func test_an_armed_tray_holds_one_empty_stacks_socket_and_no_reach() -> void:
-	assert_null(_body.get_node_or_null("%ReachSocket"), "a volley has no reach: no socket for one")
-	assert_null(_body.get_node_or_null("%ReachLine"), "and no line that names one")
+	var sockets := _body.find_children("*", "InfusionSocket", true, false)
+	assert_eq(sockets.size(), 1, "a volley has no reach: the tray holds one element socket")
+	var lines := (_body.get_node("%Readout") as Control).get_children().map(
+			func(n: Node) -> String: return String(n.name))
+	assert_eq(lines, ["StacksLine", "PoolLines", "PoolNotice", "VolleysLine"],
+			"and its readout holds no line for one")
 	assert_not_null(_stacks(), "the tray holds a stacks socket")
 	if _stacks() == null:
 		return

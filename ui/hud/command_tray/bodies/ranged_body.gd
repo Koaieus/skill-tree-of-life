@@ -188,7 +188,7 @@ func _on_bin_changed(_type_id: StringName) -> void:
 	_refresh()
 
 
-## An element pool moved: the sockets and an open wheel's offers follow it.
+## An element pool moved: the socket and an open wheel's offers follow it.
 func _on_pool_changed() -> void:
 	_refresh()
 	_chooser.rebind()
@@ -522,7 +522,7 @@ func _on_wheel_picked(id: StringName) -> void:
 	_edit_elements(_chooser.pick.bind(id))
 
 
-## A volley in flight takes no edit: its sockets are held.
+## A volley in flight takes no edit: its socket is held.
 func _on_socket_toggled(index: int) -> void:
 	if not _is_own_launch_in_flight(BattleSystem.AttackMode.RANGED):
 		_chooser.toggle(index)
@@ -579,7 +579,7 @@ func _refresh() -> void:
 	for s in _chooser.sockets:
 		s.held_reason = _HELD if launching else ""
 	# A volley in flight has paid its bill: the pool it left trims nothing, and
-	# the sockets hold what they showed, as the bar holds its slices.
+	# the socket holds what it showed, as the bar holds its slices.
 	if not launching:
 		if armed != null:
 			_carry_elements(armed)
