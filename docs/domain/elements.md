@@ -83,7 +83,7 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
     volley's and a swing's trays have no such line and get the hub line only;
   - the filled socket's tooltip (`InfusionSocket.field_tooltip`): "Shape:
     Lightning, 6 points (level 3), 10 banked. …", the level only for a shape
-    that climbs. A volley's and a swing's say "Reach" and "Stacks", as their
+    that climbs. A swing's says "Reach" and a volley's "Stacks", as their
     trays caption them (`InfusionChoices.Field.title`).
 - **The wish and the trim.** `MagicMemory.last_fields` holds, per spell, the
   shape and ride the player forged. Only an edit in the forge writes it, one
@@ -106,22 +106,23 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   right-click forgets it (`ArmedStack.forget_field`). The tray's `%PoolNotice`
   names every field a pool is still short of. Nothing re-fits a standing cast
   when a pool gains; the socket then says to arm again.
-- A ranged volley bills its reach and stacks, once at the launch
+- A ranged volley bills its stacks, once at the launch
   (`RangedAttackPlan.element_bill()`); a volley with no element and a
-  scout shot bill `{}`.
-- **The volley's sockets.** The element sockets are not the cast's alone: the
-  ranged tray holds two instances of the same socket scene and one wheel
-  (`ranged_body.tscn`: `%ReachSocket`, `%StacksSocket`, `%ElementWheel`),
-  driven by the same `InfusionSockets.Chooser` through
-  `InfusionChoices.field_of`. The offer, the step and the refusal above are
-  the picker's and hold for both: the reach offers what
-  `RangedAttackPlan.can_reach_with` allows (Fire and Lightning), the stacks
-  all three, and each reads its points over what the other setting leaves of
-  its pool. The volley's wish is `VolleyPreference.fields`, one pair a seat
-  and not one a spell, kept by the cast's rule (`ArmedStack.write_wish`: only
-  the field an edit moved) and trimmed by the cast's trim
-  (`ArmedStack.clamp_fields`). The tray writes the trimmed pair to the armed
-  plan on every refresh, target or not, and holds it while a volley flies.
+  scout shot bill `{}`. A volley has no reach of its own (ADR 0105), so its
+  bill never holds a shape's points.
+- **The volley's socket.** The element sockets are not the cast's alone: the
+  ranged tray holds one instance of the same socket scene and one wheel
+  (`ranged_body.tscn`: `%StacksSocket`, `%ElementWheel`), driven by the same
+  `InfusionSockets.Chooser` through `InfusionChoices.field_of`, which answers
+  a volley a field for the ride socket and none for the shape socket. The
+  offer, the step and the refusal above are the picker's: the stacks offer
+  all three elements, a point a pick, and read their points over what the
+  pool holds. The volley's wish is `VolleyPreference.fields`, the ride alone,
+  one a seat and not one a spell, kept by the cast's rule
+  (`ArmedStack.write_wish`: only the field an edit moved) and trimmed by the
+  cast's trim (`ArmedStack.clamp_fields`). The tray writes the trimmed stacks
+  to the armed plan on every refresh, target or not, and holds them while a
+  volley flies.
 - A melee swing bills its reach's points and the element cost of every
   temporary addon it carries, summed per element, once at the launch whatever
   it touches (`MeleeAttackPlan.element_bill()`). What the pool holds less the
@@ -392,7 +393,7 @@ planted (§ Terrain's landing divert).
 `apply_look` gives the `BlastVisual` (`ui/vfx/blast_visual.gd`) that element's
 colour and a filled disc. `BlastVFX` keeps one live visual per centre node,
 go-off and attacker (`coalesce`, tentative): a repeat, such as the next arrow
-of a volley with a reach, calls the visual's `repulse`, which starts the fade
+of a volley landing on a node that is still primed, calls the visual's `repulse`, which starts the fade
 over, flashes, and lets the ring grow on from where it is; it lays no more
 rider layers. An edge go-off's `ArcLayer` does the same, without the flash.
 
@@ -695,20 +696,17 @@ concentrate (#1813), not this section's.
 - **The feed.** `SpellResolver` stamps the cast's shape on each wave-0 head
   (`HitInstance.cast_shape`, `cast_shape_points`), so every seed of a
   multi-seed cast is shaped; later waves and every gather copy carry none
-  (`_clone` clears it). An arrow and a blade contact have no
-  walk; they carry their volley's or swing's reach, below.
-- **A volley's reach.** `RangedAttackPlan.resolve_against` stamps the volley's
-  reach (`effective_elements()`: its shape element and points, none on a scout
-  shot) on every arrow's own hit, in the same two fields. An arrow heads its
-  own span, so the route below is unchanged: each arrow lands on the target
-  and, through its own go-off, once on every node the shape reaches, its
-  riders with it (a poison arrow's copies carry its poison; the volley's
-  stacks reach them through the batch). The arrow's `HOSTILE`
-  landing mask decides who takes a copy, so no node of the attacker or an
-  ally does. An arrow vetoed after the kill takes no part, and the launch
-  still pays the whole bill. Each arrow mints its own `BlastMark`: a reach on
-  a 30-arrow volley is 30 marks on one node, drawn as one re-pulsing disc
-  (§ Burning's disc). Copies use no leaf shot.
+  (`_clone` clears it). A blade contact has no walk; it carries its swing's
+  reach, below.
+- **A volley has no reach** (ADR 0105, superseding ADR 0104 for the volley).
+  `RangedAttackPlan` has no reach verb, reads no `"shape"` off the wire (one a
+  peer sends is dropped, never billed) and `resolve_against` stamps neither
+  field on an arrow's head. An arrow lands on its target, with its riders. Its
+  only copies are the ones a node's own go-off makes: an arrow that lands on a
+  primed node sets it off, and the copies of that go-off carry the arrow's
+  riders at the go-off's share (a poison arrow's copies carry its poison).
+  The arrow's `HOSTILE` landing mask decides who takes a copy, so no node of
+  the attacker or an ally does. An arrow vetoed after the kill takes no part.
 - **A volley's stacks.** `resolve_against` mints one rider from the stacks
   (`RangedDamageFormula.stacks_rider`: an `ApplyStatusEffect` of the element's
   `terrain` at power = the points) and `ride` runs it on every arrow's landing,
@@ -716,9 +714,8 @@ concentrate (#1813), not this section's.
   carries a terrain rider, so this is a volley's only one. A poison arrow with
   Heat riding plants both. The row
   is paired to its arrow and shares its `hit_key`, so a vetoed arrow plants
-  nothing. It is a terrain rider, so with a reach on every reached node takes
-  the stacks through the batch and no copy carries a row. Enough arrows prime
-  the target and set it off.
+  nothing, and the launch still pays the whole bill. Enough arrows prime the
+  target and set it off.
 - **A swing's reach.** `MeleeAttackPlan.swing_context` hands the plan's reach
   to `SwingContext` (`reach`, `reach_points`) and `SwingResolve._land_batch`
   stamps it on every vertex contact, in the same two fields. Each contact
@@ -729,19 +726,18 @@ concentrate (#1813), not this section's.
   only, and an element addon's stacks reach every node its own vertex's
   contact spreads to, through the batch. The reach is written on no vertex,
   source node or board.
-- **The volley's share, and the swing's.** The volley's plan also stamps
-  `HitInstance.cast_shape_share` from `HitGatherTunables.volley_shape_share`
-  (`hit_gather_tunables.tres`; 1.0, tentative). `_go_off` multiplies it into
-  the share of every go-off the head's shape took part in, alone or summed
-  with the node's own band of that element, so all that go-off's copies, the
-  centre copy and the deeper reaches it parks included, land at the go-off's
-  share × the volley's: damage × both, riders and the head's terrain stacks
-  rounded up. Untouched: the arrow's own landing, the go-off's own damage, a
-  go-off of another element at the same node, a go-off a copy sets off at
-  another node, and a cast, whose heads keep 1.0. Never shipped: the copies
-  ride the record as hits. `HitGatherTunables.swing_shape_share` (1.0,
-  tentative) is the same factor for a swing, stamped by `_land_batch` with the
-  reach.
+- **The swing's share.** `_land_batch` also stamps
+  `HitInstance.cast_shape_share` from `HitGatherTunables.swing_shape_share`
+  (`hit_gather_tunables.tres`; 1.0, tentative) with the reach. `_go_off`
+  multiplies it into the share of every go-off the head's shape took part in,
+  alone or summed with the node's own band of that element, so all that
+  go-off's copies, the centre copy and the deeper reaches it parks included,
+  land at the go-off's share × the swing's: damage × both, riders and the
+  head's terrain stacks rounded up. Untouched: the contact's own landing, the
+  go-off's own damage, a go-off of another element at the same node, a go-off
+  a copy sets off at another node, and every head that carries no swing's
+  reach (a cast's and an arrow's keep 1.0). Never shipped: the copies ride the
+  record as hits.
 - **The route** (`HitGather`, at the head's own node, after the riders): the
   gather lists the head's incoming parties, each when present: the copy its
   `go_off_source()` answers (a blade contact's), then the shape,
@@ -779,12 +775,12 @@ concentrate (#1813), not this section's.
   function, one branch per element.
 - **The aim-time drawing**: `ShapeReach.of(element, points, centre)` is the one
   helper a cast's shape (each seed, `MagicAttackPlan._record_shape`) and a
-  volley's reach (its target, `RangedAttackPlan._reach`) are drawn through, the
+  swing's reach (each predicted contact) are drawn through, the
   shape alone. `ShapeReach.nodes` is what the shape takes in, the centre
   excluded: Lightning's hop ball, and for Fire the answer of `DiscGoOff.within`,
   the query the disc's go-off runs at the strike. The plans turn those into
-  `HighlightRole.PROPAGATION` (a volley and a swing: hostile and seen; a cast:
-  seen). A swing has one shape per distinct node its completed prediction lands
+  `HighlightRole.PROPAGATION` (a swing: hostile and seen; a cast: seen; a
+  volley never answers it and draws no ring). A swing has one shape per distinct node its completed prediction lands
   a contact on, cached with the prediction (`MeleeAttackPlan._predicted_reaches`)
   and never resolved for the drawing. A contacted node keeps its own role, a
   contact in fog draws nothing, and past `reach_preview_max_rings` (8, tentative)
@@ -792,8 +788,7 @@ concentrate (#1813), not this section's.
   around a seed the viewer sees. Despite the name, the drawing does not end at
   the launch: `HighlightController` shows
   `BattleSystem.in_flight_plan` ahead of the seat's armed plan, any seat's, so the
-  overlays keep drawing what that plan answers until its release, and a volley's
-  `ReachMark` (`vfx-units.md`) stands on the same circle meanwhile. A plan with no
+  overlays keep drawing what that plan answers until its release. A plan with no
   `viewer_vision` (an AI's, or any rebuilt off the wire, which on a client includes the seat's own
   launch) gates nothing on fog.
   `ShapeReach.ring` is Fire's disc, a `RangeVisual.Ring` carrying the element's
@@ -802,13 +797,12 @@ concentrate (#1813), not this section's.
   three tentative knobs (`shape_ring_width` 3.0 px, `shape_ring_tier`
   `Emissive.Tier.LABEL`, `shape_ring_fill_alpha` 0.06), and a ring with none as
   the provider's range circle. Guards:
-  `test/unit/attack/test_ranged_reach_preview.gd`,
   `test/unit/attack/test_swing_reach_preview.gd`,
   `test/unit/attack/test_magic_attack_plan_shape_preview.gd`.
 - Not built: a spell-authored shape default (parked).
 - Guards: `test/unit/elements/test_cast_shape_reach.gd`,
-  `test/unit/ui/test_readout_lines.gd`; a volley's reach, stacks and share,
-  `test/unit/attack/test_volley_reach_and_stacks.gd`; a swing's reach and
+  `test/unit/ui/test_readout_lines.gd`; a volley's stacks, and that it has no
+  reach, `test/unit/attack/test_volley_stacks.gd`; a swing's reach and
   share, `test/unit/attack/melee/test_swing_reach_lands.gd`.
 
 ## Ice on a cast: the concentrate (#1813)

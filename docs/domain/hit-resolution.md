@@ -131,9 +131,9 @@ spends once per key.
   `GoOff.share`, times the head's `HitInstance.cast_shape_share` when the
   head's stamped shape took part in that go-off (`_go_off` scales its fresh
   `GoOffResult` before `_append_reach`, so the centre copy and the parked
-  deeper reaches take it too). That factor is 1.0 on every head but an arrow
-  of a volley with a reach (`HitGatherTunables.volley_shape_share`) and a
-  vertex contact of a swing with one (`swing_shape_share`); it never scales own damage. A
+  deeper reaches take it too). That factor is 1.0 on every head but a vertex
+  contact of a swing with a reach (`HitGatherTunables.swing_shape_share`); an
+  arrow's head carries no shape. It never scales own damage. A
   copy's damage still lands in whole hit points, so a share under 1.0 rounds
   up at the node. See [elements.md](elements.md) § "Cast shapes".
 - **`HitQueue`** (`attack/outcome/hit_queue.gd`) is the open worklist.
