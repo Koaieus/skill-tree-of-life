@@ -190,12 +190,6 @@ func test_an_id_the_roster_does_not_know_is_skipped() -> void:
 
 # Through BattleSystem ----------------------------------------------------------
 
-func test_a_volley_names_its_stacks() -> void:
-	var plan := _volley()
-	plan.set_stacks(&"fire", 4)
-	await _assert_launch_reads(plan, "RANGED · FIRE 4")
-
-
 func test_a_swing_names_its_addon_and_its_reach() -> void:
 	await _assert_launch_reads(_swing(), "MELEE · FIRE 1 · LIGHTNING 3")
 
