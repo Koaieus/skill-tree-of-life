@@ -126,7 +126,11 @@ Shocked; then *"the total reach is determined, gathering all AoE targets
 (Shocked / Burning) with incoming shape (Lghtn / Fire / ...) where
 possible"* — a disc of 2 from the spell plus 0 from the node, an arc of level
 1 from the node plus 0 from the spell, every node in either taking the
-payload at share, the +1 Charge included.
+payload at share. That payload is the hit's damage and aspect stacks, never
+the ride's Charge, which stays on the hit node (owner, 2026-12-24, below).
+Pass reading of this hit under that rule: the arc's nodes take the +1 Charge
+of the Shocked node's own go-off, and the disc's nodes take no Heat, the hit
+node not being Burning.
 
 **A landing a shape adds carries what a go-off copy carries** (owner,
 2026-11-10: *"same as what would happen if the cast had no reach but the node
@@ -138,7 +142,10 @@ stacks go, picked *Contact node only*: *"Elemental stacks should be limited
 to contact only, aspect stacks can still apply via go offs"*;
 [go-offs.md](go-offs.md) § The reach rule; ADR 0105). A Fire shape with Heat
 riders plants its Heat on the seed and lays damage and aspect stacks over the
-disc, and no Heat there unless the seed is primed (open with the owner:
+disc, and no Heat there: on a seed that is not primed the element is on the
+seed alone, and it spreads only once the seed burns, goes off and pays
+(owner, 2026-12-24, picked *Yes, contact only stands* over the shape sharing
+the seed's stacks and over 1 free on each covered node;
 [go-offs.md](go-offs.md) § The reach rule).
 
 ### What a point of shape buys: measured costs
