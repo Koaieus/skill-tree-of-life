@@ -556,7 +556,7 @@ func _refresh() -> void:
 	if _refreshing:
 		return
 	_refreshing = true
-	var launching := _battle_system != null and _battle_system.is_launching
+	var launching := _is_own_launch_in_flight(BattleSystem.AttackMode.RANGED)
 	if _was_launching and not launching:
 		# The volley's arrows went into the enemy: reseed, fly nothing back.
 		_stock_seen.clear()
@@ -639,8 +639,8 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 			shots.append(leaf.shots_left())
 		notches = wave_notches(shots, cap)
 	# A launching plan HOLDS the bar: the drained slices stay until the first
-	# refresh after control resumes (`is_launching` false before `_reset`).
-	var launching := _battle_system != null and _battle_system.is_launching
+	# refresh after control resumes.
+	var launching := _is_own_launch_in_flight(BattleSystem.AttackMode.RANGED)
 	_volley_bar.set_volley(n_now, cap, notches, segments, launching)
 
 	var parts: PackedStringArray = []

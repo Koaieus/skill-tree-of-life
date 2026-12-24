@@ -380,6 +380,23 @@ func test_a_pool_change_alone_repaints_the_sockets_and_an_open_wheel() -> void:
 	assert_eq(_carried(), [_FIRE, 1, &"", 0], "a torn-down tray watches nothing")
 
 
+## [param check] runs while the armed volley is in the air, its bill paid; back
+## once control is, on the fresh plan the level re-armed with, aimed again.
+func _fly_volley(check: Callable) -> void:
+	FastPresentation.on_battle_system(_battle)
+	assert_true(_plan.is_valid(), "fixture: the volley launches: %s" % str(_plan.validate()))
+	var ran: Array = []
+	_battle.attack_committed.connect(func(_outcome: AttackOutcome, _by: Entity) -> void:
+		ran.append(true)
+		check.call(), CONNECT_ONE_SHOT)
+	_battle.launch_attack(_plan)
+	await wait_until(func() -> bool: return not _battle.is_launching, 5.0)
+	assert_eq(ran.size(), 1, "fixture: the volley committed")
+	await get_tree().process_frame
+	_plan = _ctl.armed_stack.attack_plan() as RangedAttackPlan
+	assert_not_null(_plan, "fixture: the arm is back with a fresh plan")
+
+
 ## A volley in flight has paid its bill: the pool it left is no reason to cut
 ## the settings the arrows are flying with.
 func test_a_flying_volley_keeps_its_settings() -> void:
@@ -387,13 +404,11 @@ func test_a_flying_volley_keeps_its_settings() -> void:
 	for _i in 3:
 		_pick(_reach(), _FIRE)
 	var wish := _wish().duplicate(true)
-	_battle.is_launching = true
-	TestPools.hold(self, _attacker, _FIRE, 1)
-	_attacker.stat_board.arrows.take(&"arrow", 1)
-	assert_eq(_carried(), [_FIRE, 3, &"", 0], "the refresh a draining bin makes trims nothing mid-flight")
-	assert_eq(_reach().line_text(), "3/4", "and the socket holds what it showed")
-	_battle.is_launching = false
-	_attacker.stat_board.arrows.take(&"arrow", 1)
+	await _fly_volley(func() -> void:
+		assert_eq(ElementPool.held(_attacker, _FIRE), 1, "fixture: the reach is paid")
+		_attacker.stat_board.arrows.take(&"arrow", 1)
+		assert_eq(_carried(), [_FIRE, 3, &"", 0], "the refresh a draining bin makes trims nothing mid-flight")
+		assert_eq(_reach().line_text(), "3/4", "and the socket holds what it showed"))
 	assert_eq(_carried(), [_FIRE, 1, &"", 0], "control back: trimmed to the paid pool")
 	assert_eq(_wish(), wish, "the preference whole throughout")
 

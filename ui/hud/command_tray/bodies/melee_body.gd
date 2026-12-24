@@ -457,13 +457,8 @@ func _input(event: InputEvent) -> void:
 	_chooser.outside_click(event)
 
 
-## Whether this seat's swing is in the air: its bill is paid, so the armed plan's
-## [method MeleeAttackPlan.is_valid] and bill no longer say anything about it.
-## Asked by attacker, not by plan: a client's own launch flies as a rebuilt copy.
 func _is_swing_in_flight() -> bool:
-	var flying := _battle_system.in_flight_plan if _battle_system != null else null
-	return flying != null and flying.mode == BattleSystem.AttackMode.MELEE \
-			and flying.attacker == _player
+	return _is_own_launch_in_flight(BattleSystem.AttackMode.MELEE)
 
 
 const _POOL_LINE := preload("res://ui/hud/command_tray/bodies/crucible_readout_line.tscn")

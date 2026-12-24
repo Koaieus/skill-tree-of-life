@@ -315,12 +315,9 @@ func _refresh() -> void:
 
 ## Why the cast cannot launch: [method MagicAttackPlan.validate]'s errors,
 ## verbatim, else the AP it lacks. Nothing before a target or an aim is picked,
-## and nothing while this seat's cast flies: its bill is paid. Asked by
-## attacker, not by plan: a client's own launch flies as a rebuilt copy.
+## and nothing while this seat's cast flies.
 func _refresh_reason(plan: MagicAttackPlan) -> void:
-	var flying := _battle_system.in_flight_plan if _battle_system != null else null
-	var paid := flying != null and flying.mode == BattleSystem.AttackMode.MAGIC \
-			and flying.attacker == _player
+	var paid := _is_own_launch_in_flight(BattleSystem.AttackMode.MAGIC)
 	var errors: Array[String] = []
 	if plan != null and plan.spell != null and not paid \
 			and (not is_nan(plan.aim_angle) if plan.is_aimed() else plan.target != null):

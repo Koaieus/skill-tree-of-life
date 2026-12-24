@@ -556,14 +556,31 @@ func test_a_volley_the_seat_cannot_afford_says_why() -> void:
 	assert_false(_launch_button().enabled, "nothing launches")
 
 
+## [param check] runs while the armed volley is in the air, its bill paid; back
+## once control is, on the fresh plan the level re-armed with, aimed again.
+func _fly_volley(check: Callable) -> void:
+	FastPresentation.on_battle_system(_battle)
+	assert_true(_plan.is_valid(), "fixture: the volley launches: %s" % str(_plan.validate()))
+	var ran: Array = []
+	_battle.attack_committed.connect(func(_outcome: AttackOutcome, _by: Entity) -> void:
+		ran.append(true)
+		check.call(), CONNECT_ONE_SHOT)
+	_battle.launch_attack(_plan)
+	await wait_until(func() -> bool: return not _battle.is_launching, 5.0)
+	assert_eq(ran.size(), 1, "fixture: the volley committed")
+	await get_tree().process_frame
+	_plan = _ctl.armed_stack.attack_plan() as RangedAttackPlan
+	assert_not_null(_plan, "fixture: the arm is back with a fresh plan")
+
+
 ## The commit counts a volley against its target before the arrows land: the
 ## line holds while it flies and speaks once control is back.
 func test_the_line_holds_while_a_volley_flies() -> void:
-	_battle.is_launching = true
-	_spend_target()
-	assert_false(_hint().visible, "mid-flight the line is as it stood")
-	_battle.is_launching = false
-	_plan.state_changed.emit()
+	_body.set_n(4)
+	await _fly_volley(func() -> void:
+		_spend_target()
+		assert_false(_hint().visible, "mid-flight the line is as it stood"))
+	_plan.set_target(_target)
 	assert_true(_hint().visible, "control back: the reason shows")
 	assert_eq(_hint().text, String(RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT))
 
@@ -707,15 +724,15 @@ func test_a_rebind_flies_nothing() -> void:
 ## The first refresh after a launch recomposes against the spent quiver: the
 ## arrows that left must not fly back to the piles.
 func test_the_refresh_after_a_launch_flies_nothing_back() -> void:
-	var fired := _plan.ammo.duplicate()
-	_battle.is_launching = true
-	_attacker.stat_board.arrows.take(_ARROW, 4)
-	# The plan still lists the volley that fired when control resumes.
-	_plan.ammo = fired
-	_battle.is_launching = false
-	_flights().requested.clear()
-	_body.set_fill(true)
-	assert_eq(_counts()[_ARROW], 5, "the plan shrank to the spent bin")
+	_body.set_n(4)
+	var fired := int(_counts()[_ARROW])
+	var stock: int = _attacker.stat_board.arrows.stock_of(_ARROW)
+	await _fly_volley(func() -> void: _flights().requested.clear())
+	assert_eq(_attacker.stat_board.arrows.stock_of(_ARROW), stock - fired, "fixture: the arrows left")
+	assert_gt(stock - fired, 0, "fixture: some are left")
 	assert_eq(_flights().requested.size(), 0)
+	_plan.set_target(_target)
+	_body.set_fill(true)
+	assert_eq(_counts()[_ARROW], stock - fired, "the next volley is the spent bin's")
 	_attacker.stat_board.arrows.take(_ARROW, 1)
 	assert_eq(_requested(_ARROW, ArrowFlightLayer.TO_PILE), 1, "outside a launch a shrink flies again")
