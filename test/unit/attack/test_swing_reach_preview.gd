@@ -118,8 +118,9 @@ func _physics() -> void:
 	await get_tree().physics_frame
 
 
-func _plan(element: StringName = &"", points := 0) -> MeleeAttackPlan:
-	var plan := _bs.new_plan(BattleSystem.AttackMode.MELEE, _attacker) as MeleeAttackPlan
+func _plan(element: StringName = &"", points := 0, fog: VisionSystem = null) -> MeleeAttackPlan:
+	var plan := BattleSystem.mint_plan(
+			BattleSystem.AttackMode.MELEE, _attacker, fog) as MeleeAttackPlan
 	plan.set_pivot(_n["Source"])
 	for id: String in ["V1", "V2", "V3"]:
 		plan.toggle_member(_n[id])
@@ -265,6 +266,22 @@ func test_fog_hides_a_node_and_a_contacts_whole_shape() -> void:
 	if rings.size() == 1:
 		assert_eq(rings[0].position, _n["Y"].global_position)
 	plan.reset()
+
+
+## Minted as a seat's armed level mints it, never handed its fog by the test.
+func test_a_plan_minted_for_a_seat_draws_through_that_seats_fog() -> void:
+	var fog := _Fog.new()
+	autofree(fog)
+	fog.hidden = [_n["X"]]
+	for reach: Array in [[&"lightning", 1], [&"fire", _FIRE_POINTS]]:
+		var plan := _plan(reach[0], reach[1], fog)
+		plan.refresh_prediction()
+		assert_eq(plan.get_node_role(_n["X"]), _NONE, "%s: the fogged contact" % reach[0])
+		if reach[0] == &"fire":
+			assert_eq(_rings(plan).size(), 1, "only the seen contact has a ring")
+		else:
+			assert_eq(_painted(plan), ["C", "D"] as Array[String], "nor does its shape mark a node")
+		plan.reset()
 
 
 # ── Nothing to draw ─────────────────────────────────────────────────────────
