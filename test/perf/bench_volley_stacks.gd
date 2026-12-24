@@ -22,8 +22,8 @@ extends GutTest
 ## snapshots are in the number:
 ## [br]- landings: the rows of [member AttackOutcome.hits], not arrows;
 ## [br]- go-offs: the record's blast rows, one per go-off that reached a node: every
-## Charge go-off here, while a Fire disc too small to reach a neighbour spends
-## its Heat and is not in the count;
+## Charge go-off here, while a Fire disc that reaches no node spends its Heat
+## and is not in the count;
 ## [br]- resolve: [method RangedAttackPlan.resolve_against] alone;
 ## [br]- capture: [method AttackRecord.capture] and `var_to_bytes`;
 ## [br]- rebuild: `bytes_to_var` and [method AttackRecord.rebuild];
@@ -32,8 +32,7 @@ extends GutTest
 ##
 ## [b]2026-12-24, Intel Xeon @ 2.10GHz, 4 cores shared (load 1.1 to 1.9)[/b],
 ## the sixth smallest of 10 runs, Charge being `lightning`. Over the ceiling:
-## the resolve of 100 x 1, 100 x 2 and 30 x 10. The box's own speed swings by
-## half at the same load, and 100 x 1 has read 168 ms on it in a fast spell.
+## the resolve of 100 x 1, 100 x 2 and 30 x 10.
 ## [codeblock]
 ## element   arrows points landings go-offs resolve ms capture ms rebuild ms replay ms record bytes
 ## lightning     30      1      106       9       98.8        3.0        7.3      59.4        16664
