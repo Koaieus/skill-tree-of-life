@@ -321,7 +321,7 @@ func test_the_breakers_and_the_path_end_read_the_band_after_the_riders() -> void
 	_copy_from_h()
 	_set_cold(_f, _t(_f) + e)
 	out = _gather([_span(_h, tau * 0.5, {_fire.terrain: e})])
-	assert_eq(_cold(_f), _t(_f), "an absorbed copy's Heat thaws F")
+	assert_eq(_cold(_f), _t(_f) + e, "an absorbed copy plants none of the hit's Heat: F stays as Frozen as it was")
 	assert_eq(_entries(out, _f).size(), 0, "its damage and aspect riders still do not land")
 	assert_eq(_bursts(out), [], "no shatter, no burst")
 

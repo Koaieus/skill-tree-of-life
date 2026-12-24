@@ -301,7 +301,7 @@ func _whole_hit(disc: DiscGoOff) -> Array:
 	return [c, n, _land(_hit(c, 1))]
 
 
-func test_the_whole_hit_lands_once_per_channel_and_terrain_once_per_node() -> void:
+func test_the_whole_hit_lands_once_per_channel_and_its_terrain_on_the_hit_node_alone() -> void:
 	var disc := _disc()
 	if disc == null:
 		return
@@ -313,10 +313,10 @@ func test_the_whole_hit_lands_once_per_channel_and_terrain_once_per_node() -> vo
 	assert_eq(_poison_of(_on(got[2], c)), [_POISON, _POISON], "each with Poison")
 	assert_eq(_damage_of(_on(got[2], n)), [_RAW], "N takes one copy")
 	assert_eq(_poison_of(_on(got[2], n)), [_POISON], "with Poison")
-	assert_eq(_heat(n), 1 + 1, "N's Heat moves by h, plus the disc's +1")
+	assert_eq(_heat(n), 1, "N's Heat moves by the disc's +1 alone: a copy plants none of the hit's")
 	assert_eq(_heat(c), _t(c) + 1 + 1 - 1 - disc.void_floor, "C's Heat moves by h − 1 − the floor, never 2h − 1")
 	assert_eq(_heat_riders(_on(got[2], c)), 1, "C's centre landing carries no Heat rider: only the hit's own")
-	assert_eq(_heat_riders(_on(got[2], n)), 0, "N's copy lands its Heat in stage one, not as a later rider")
+	assert_eq(_heat_riders(_on(got[2], n)), 0, "N's copy carries no Heat rider")
 
 
 func test_the_own_damage_rides_the_centre_landing_and_every_copy() -> void:
@@ -332,7 +332,7 @@ func test_the_own_damage_rides_the_centre_landing_and_every_copy() -> void:
 
 # --- 4: chains ----------------------------------------------------------------
 
-func test_a_copys_heat_sets_off_the_next_node_one_generation_later() -> void:
+func test_a_go_offs_stack_sets_off_the_next_node_one_generation_later() -> void:
 	var disc := _disc()
 	if disc == null:
 		return
@@ -343,7 +343,7 @@ func test_a_copys_heat_sets_off_the_next_node_one_generation_later() -> void:
 	await _own([c, n, m])
 	_set_heat(c, _t(c) + 4 - 1)
 	_set_heat(n, _t(n) + 1 - 1)
-	assert_lt(2, _t(m) + 1, "fixture: M stays unprimed after its copy and the +1")
+	assert_lt(1, _t(m) + 1, "fixture: M stays unprimed after N's +1")
 	var all := _land(_hit(c, 1))
 	var from_c := _marks(all, n, c)
 	var from_n := _marks(all, m, n)
@@ -352,11 +352,11 @@ func test_a_copys_heat_sets_off_the_next_node_one_generation_later() -> void:
 	assert_true(_marks(all, c, n).is_empty(), "N's disc does not reach back to C")
 	if from_c.size() == 1 and from_n.size() == 1:
 		assert_eq(from_n[0].generation, from_c[0].generation + 1, "N's mark is one generation after C's")
-	assert_eq(_heat(m), 1 + 1, "M's Heat moves by h (copies carry everything) plus N's +1")
+	assert_eq(_heat(m), 1, "M's Heat is N's +1 alone: a copy plants none of the hit's")
 	assert_eq(_damage_of(_on(all, c)).size(), 2, "C: its hit and its centre landing")
 	assert_eq(_damage_of(_on(all, n)).size(), 2, "N: C's copy and its own centre landing")
 	assert_eq(_damage_of(_on(all, m)).size(), 1, "M: N's copy")
-	assert_eq(_heat(n), _t(n) + 1 - 1, "N lands its copy's Heat once, then spends 1 for M")
+	assert_eq(_heat(n), _t(n) + 1 - 1 - disc.void_floor, "N takes C's +1, then spends 1 for M and the floor")
 
 
 # --- 5b: the radius seam -------------------------------------------------------

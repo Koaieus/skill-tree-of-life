@@ -385,14 +385,14 @@ func _disc_onto_frozen_shocked(dmg_of_tau: float, crit: bool) -> Array:
 	return [b, f, g1, g2, _land([span])]
 
 
-func test_an_under_threshold_disc_copy_is_absorbed_and_its_charge_joins_the_trap() -> void:
+func test_an_under_threshold_disc_copy_is_absorbed_and_plants_no_charge_on_the_trap() -> void:
 	var got: Array = await _disc_onto_frozen_shocked(0.5, false)
 	var f: SkillNode = got[1]
 	var all: Array = got[4]
 	assert_eq(_takes(all, got[0]), 2, "fixture: B's disc went off")
 	assert_eq(_takes(all, f), 0, "F absorbs the copy")
 	assert_eq(_poisons(all, f), 0, "no Poison")
-	assert_eq(_charge(f), _t(f) + 1 + 1, "the copy's Charge lands and joins the trapped store")
+	assert_eq(_charge(f), _t(f) + 1, "the copy plants no Charge: the trapped store is as it was")
 	assert_eq(_cold(f), _t(f) + 1, "its Cold unchanged")
 	assert_eq(_bursts(all, f), 0, "no shatter")
 	assert_eq(_takes(all, got[2]) + _takes(all, got[3]), 0, "no arc")
@@ -405,7 +405,7 @@ func _assert_copy_breaks(crit: bool) -> void:
 	var tag := "crit" if crit else "D ≥ τ"
 	assert_eq(_takes(all, f), 2 + _b(), "%s: F takes the copy, the break's b and the arc's centre" % tag)
 	assert_eq(_bursts(all, f), 1, "%s: one burst" % tag)
-	assert_eq(_charge(f), _t(f) + 1 + 1 - 2, "%s: the copy's Charge lands once, then the arc spends 2" % tag)
+	assert_eq(_charge(f), _t(f) + 1 - 2, "%s: the copy plants no Charge, and the arc spends 2" % tag)
 	assert_eq(_takes(all, got[2]), 1, "%s: G1 takes the released arc's copy" % tag)
 	assert_eq(_takes(all, got[3]), 1, "%s: G2 takes the released arc's copy" % tag)
 
@@ -483,7 +483,7 @@ func test_a_frozen_node_in_both_reaches_broken_by_both_copies_shatters_once() ->
 
 
 # 4b ────────────────────────────────────────────────────────────────────────────
-func test_an_absorbed_disc_copys_heat_thaws_with_no_shatter() -> void:
+func test_an_absorbed_disc_copy_plants_no_heat_and_thaws_nothing() -> void:
 	var b := _at("B", Vector2.ZERO)
 	var e := 2
 	var h := e + 1
@@ -498,14 +498,14 @@ func test_an_absorbed_disc_copys_heat_thaws_with_no_shatter() -> void:
 	var all := _land([_hit(b, _tau(z) * 0.5, {_fire.terrain: h})])
 	assert_eq(_takes(all, z), 0, "Z absorbs the copy")
 	assert_eq(_poisons(all, z), 0, "no Poison")
-	assert_eq(_tt(z), t0 + h, "its Heat lands once")
-	assert_false(_frozen(z), "Z thawed")
-	assert_eq(_bursts(all, z), 0, "a thaw is no breaker: no burst")
-	assert_eq(cold - h, _cold(z), "no shatter spend")
+	assert_eq(_tt(z), t0, "none of the hit's Heat lands on Z")
+	assert_true(_frozen(z), "Z stays Frozen")
+	assert_eq(_bursts(all, z), 0, "no burst")
+	assert_eq(cold, _cold(z), "no shatter spend")
 
 
 # 5 ─────────────────────────────────────────────────────────────────────────────
-func test_a_cold_rider_on_a_shocked_node_lays_cold_on_every_arc_target_once() -> void:
+func test_a_cold_rider_on_a_shocked_node_lays_cold_on_the_hit_node_alone() -> void:
 	var g := _star("", 2)
 	await _own(g)
 	var s := g[0]
@@ -514,10 +514,10 @@ func test_a_cold_rider_on_a_shocked_node_lays_cold_on_every_arc_target_once() ->
 	_land([_hit(s, 1.0, {_ice.terrain: c})])
 	assert_eq(_tt(s), -c, "S: c once, not once per landing")
 	for n in g.slice(1):
-		assert_eq(_tt(n), -int(ceil(c * _edge.share)), "%s: ceil(c × share)" % n.name)
+		assert_eq(_tt(n), 0, "%s: none of the Cold rider" % n.name)
 
 
-func test_a_cold_rider_on_a_burning_node_that_stays_burning_lays_cold_over_the_disc() -> void:
+func test_a_cold_rider_on_a_burning_node_that_stays_burning_lays_no_cold_over_the_disc() -> void:
 	var b := _at("B", Vector2.ZERO)
 	var c := 1
 	var r := _r(b, 1)
@@ -528,7 +528,7 @@ func test_a_cold_rider_on_a_burning_node_that_stays_burning_lays_cold_over_the_d
 	var heat := _tt(b)
 	var all := _land([_hit(b, 1.0, {_ice.terrain: c})])
 	assert_eq(_takes(all, p), 1, "the disc reaches P")
-	assert_eq(_tt(p), -c, "P: c Cold")
+	assert_eq(_tt(p), 0, "P: none of the Cold rider")
 	assert_eq(_tt(b), heat - c - 1, "B: c once, then the disc's spend")
 
 
@@ -596,7 +596,7 @@ func test_burning_and_shocked_concatenated_the_whole_hit_counts() -> void:
 	assert_eq(_takes(all, got[3]), 1, "P, disc only: 1")
 	assert_eq(_tt(x), _t(x) + 1 - 2, "X: the Heat rider once, then the disc's spend for N and P")
 	for b: SkillNode in [got[1], got[2], got[3]]:
-		assert_eq(_tt(b), 1, "%s: Heat rises by exactly 1" % b.name)
+		assert_eq(_tt(b), 0, "%s: none of the Heat rider" % b.name)
 
 
 func test_burning_and_shocked_deduped_merges_the_both_reach_neighbour_only() -> void:
@@ -614,7 +614,7 @@ func test_burning_and_shocked_deduped_merges_the_both_reach_neighbour_only() -> 
 	assert_eq(poison.size(), 1, "one Poison row")
 	if poison.size() == 1:
 		assert_eq(poison[0].power, 2.0 * _POISON, "2p")
-	assert_eq(_tt(got[1]), 1, "N's Heat still rises by 1")
+	assert_eq(_tt(got[1]), 0, "N holds none of the Heat rider, merged or not")
 	assert_eq(_takes(all, got[2]), 1, "O unchanged")
 	assert_eq(_takes(all, got[3]), 1, "P unchanged")
 
@@ -646,7 +646,7 @@ func test_catalyst_under_frozen_makes_a_cold_hit_deepen() -> void:
 	assert_eq(_cold(n), cold + c + 3, "Cold c plus the 3 converted")
 
 
-func test_catalyst_under_frozen_converts_with_an_absorbed_copys_cold() -> void:
+func test_catalyst_under_frozen_is_left_alone_by_an_absorbed_copy() -> void:
 	var b := _at("B", Vector2.ZERO)
 	var c := 1
 	var r := _r(b, 1)
@@ -658,8 +658,8 @@ func test_catalyst_under_frozen_converts_with_an_absorbed_copys_cold() -> void:
 	var all := _land([_hit(b, _tau(n) * 0.5, {_ice.terrain: c})])
 	assert_eq(_takes(all, n), 0, "N absorbs the copy")
 	assert_eq(_poisons(all, n), 0, "no Poison")
-	assert_eq(_cold(n), cold + c + 3, "the copy's Cold lands and converts the store")
-	assert_eq(int(_c(n).get_status_power(&"catalyst")), 0, "Catalyst 0")
+	assert_eq(_cold(n), cold, "the copy plants no Cold, so nothing converts")
+	assert_eq(int(_c(n).get_status_power(&"catalyst")), 3, "the Catalyst row is as it was")
 
 
 # 8 ─────────────────────────────────────────────────────────────────────────────
@@ -681,7 +681,7 @@ func test_the_charge_of_a_frozen_shocked_node_reads_trapped_from_the_bands() -> 
 
 # 6b ────────────────────────────────────────────────────────────────────────────
 ## X Burning (Heat T + 2, +1 from the hit: excess 3) and Shocked; N its
-## neighbour, Burning at Heat T + 1 (+1 from the copy: excess 2), placed between
+## neighbour, Burning at Heat T + 1 (excess 1: a copy plants no Heat), placed between
 ## its own disc's reach and X's, so N's disc misses X; F alone inside N's disc,
 ## outside X's and off the arc.
 func test_a_burning_neighbour_reached_twice_goes_off_once() -> void:
@@ -704,7 +704,7 @@ func test_a_burning_neighbour_reached_twice_goes_off_once() -> void:
 	var all := _land([_hit(x, 1.0, {_fire.terrain: 1})])
 	assert_eq(_takes(all, n), 3, "N: two entries and its own disc's centre landing, once")
 	assert_eq(_takes(all, f), 1, "F: N's disc, once")
-	assert_eq(_tt(n), _t(n) + 1 + 1 - 1, "N: the Heat rider once, its disc's spend once, for F")
+	assert_eq(_tt(n), _t(n) + 1 - 1, "N: its disc's spend once, for F, and none of the Heat rider")
 	assert_eq(_takes(all, x), 3, "X: 1 + 1 per channel; N's disc misses X")
 
 

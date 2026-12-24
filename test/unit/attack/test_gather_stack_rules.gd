@@ -335,31 +335,32 @@ func test_a_node_that_went_off_through_fire_still_takes_an_arcs_charge() -> void
 	assert_eq(_charge(shot, _a), onto_a, "the arc's Charge lands on A: the rule is per element")
 
 
-## A burns through both arrows, holding the least Heat that leaves it burning
-## after one go-off (so its second disc is its smallest). Its stack primes B in
-## the first hit, B goes off and falls under its threshold; the second hit's
-## stack is B's to keep.
+## A arcs in both hits, holding the least Charge that leaves it Shocked after
+## one arc. Its stack primes B in the first hit, B arcs and falls under its
+## threshold; the second hit's stack is B's to keep.
 func test_the_next_arrows_hit_starts_clean() -> void:
 	var b := _beside(&"B", Vector2(50, 40))
 	await _settle()
-	var a0 := _t(_a) + 1
-	while a0 < _c(_a).terrain_cap() and a0 - _disc_at(_a, a0).spend() <= _t(_a):
-		a0 += 1
-	_set_heat(_a, a0)
-	_set_heat(b, _t(b))
+	VolleyBoardFixture.set_stat(_a, &"terrain_cap_k", 16.0)
+	var a0 := 0
+	for charge in range(_t(_a) + 1, _c(_a).terrain_cap() + 1):
+		if charge - _arc_at(_a, charge).spend() > _t(_a):
+			a0 = charge
+			break
+	assert_gt(a0, 0, "fixture: some Charge under A's cap leaves it Shocked after one arc")
+	_set_charge(_a, a0)
+	_set_charge(b, _t(b))
 	var one := _shoot(1)
-	assert_eq(_go_offs(one.hits, _a), 1, "fixture: A goes off in the first hit")
-	assert_eq(_go_offs(one.hits, b), 1, "fixture: and B, primed by A's stack")
-	var again := _disc_at(_a, _heat(one, _a))
-	var onto_b := int(again.effect.get(b, 0))
-	assert_gt(onto_b, 0, "fixture: A still burns after one arrow, B inside its disc")
-	assert_false(_heat(one, b) + onto_b > _t(b), "fixture: and its stack does not prime B again")
+	assert_eq(_centres(one.hits), ["B", "target"],
+			"fixture: A arcs in the first hit, and B after it, primed by A's stack")
+	var onto_b := int(_arc_at(_a, _charge(one, _a)).effect.get(b, 0))
+	assert_gt(onto_b, 0, "fixture: A is still Shocked after one arrow, with a stack for B")
+	assert_false(_charge(one, b) + onto_b > _t(b), "fixture: which does not prime B again")
 	var two := _shoot(2)
-	assert_eq(_go_offs(two.hits, _a), 2, "fixture: A goes off in both hits")
-	assert_eq(_go_offs(two.hits, b), 1, "fixture: B in the first alone")
-	assert_eq(_centres(two.hits), ["B", "target", "target"], "fixture: and no other node in either")
-	assert_eq(_heat(two, b), _heat(one, b) + onto_b,
-			"B went off in the first hit and takes the second hit's stack")
+	assert_eq(_centres(two.hits), ["B", "target", "target"],
+			"fixture: A arcs in both hits, B in the first alone, no other node in either")
+	assert_eq(_charge(two, b), _charge(one, b) + onto_b,
+			"B arced in the first hit and takes the second hit's stack")
 
 
 # ── A peer agrees ───────────────────────────────────────────────────────────

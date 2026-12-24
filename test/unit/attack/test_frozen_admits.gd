@@ -233,7 +233,7 @@ func _copy_from_h() -> void:
 
 
 # 1 ─────────────────────────────────────────────────────────────────────────────
-func test_a_copy_under_the_breaker_is_absorbed_and_lands_its_terrain() -> void:
+func test_a_copy_under_the_breaker_is_absorbed_and_plants_no_terrain() -> void:
 	assert_not_null(_fa, "both Ice bands carry a FrozenAdmits")
 	_copy_from_h()
 	var tau := _tau(_f)
@@ -241,14 +241,14 @@ func test_a_copy_under_the_breaker_is_absorbed_and_lands_its_terrain() -> void:
 	_set_cold(_f, cold)
 	var out := _gather([_span(_h, tau * 0.5, {_ice.terrain: 3, _POISON: 2})])
 	assert_eq(_entries(out, _f).size(), 0, "no entry on F: no damage, no aspect rider")
-	assert_eq(_cold(_f), cold + 3, "its Cold lands all the same")
+	assert_eq(_cold(_f), cold, "and none of its Cold")
 	assert_eq(_bursts(out), [], "and no burst")
 
 	_copy_from_h()
 	_set_cold(_f, cold)
 	out = _gather([_span(_h, tau * 0.5, {_fire.terrain: 1, _POISON: 2})])
 	assert_eq(_entries(out, _f).size(), 0, "a Heat copy is absorbed as well")
-	assert_eq(_cold(_f), cold - 1, "its Heat lands: T + e − h, still Frozen")
+	assert_eq(_cold(_f), cold, "and none of its Heat: still Frozen at T + e")
 
 
 # 2 ─────────────────────────────────────────────────────────────────────────────
@@ -266,7 +266,7 @@ func test_a_direct_hit_under_the_breaker_lands_once_and_breaks_nothing() -> void
 	_copy_from_h()
 	_set_cold(_f, cold)
 	_gather([_span(_h, tau * 0.5, {_ice.terrain: 2})])
-	assert_eq(_cold(_f), cold + 2, "an absorbed copy's Cold deepens it the same")
+	assert_eq(_cold(_f), cold, "an absorbed copy's Cold lands nowhere: the freeze is as it was")
 
 
 # 3 ─────────────────────────────────────────────────────────────────────────────
@@ -319,7 +319,7 @@ func test_an_unallocated_frozen_node_breaks_only_by_a_crit() -> void:
 	_set_cold(_f, cold)
 	var out := _gather([_span(_h, tau * 100.0, {_ice.terrain: 1})])
 	assert_eq(_entries(out, _f).size(), 0, "no holder, no flat breaker: absorbed whatever its damage")
-	assert_eq(_cold(_f), cold + 1, "its terrain riders still land")
+	assert_eq(_cold(_f), cold, "and it plants no terrain rider")
 
 	_copy_from_h()
 	_set_cold(_f, cold)
@@ -352,7 +352,7 @@ func test_the_whole_hit_at_a_frozen_node_absorbs_or_breaks_each_copy_alone() -> 
 	var out := _whole(tau * 0.5, false)
 	assert_eq(_entries(out, _h).size(), 2 * 2, "H takes 3: its own and a centre copy per channel")
 	assert_eq(_entries(out, _f).size(), 0, "both copies absorbed")
-	assert_eq(_cold(_f), _t(_f) + 3, "the Heat lands on F once")
+	assert_eq(_cold(_f), _t(_f) + 4, "none of the Heat lands on F")
 	assert_eq(_bursts(out), [], "no burst")
 
 	for crit in [false, true]:
@@ -363,8 +363,8 @@ func test_the_whole_hit_at_a_frozen_node_absorbs_or_breaks_each_copy_alone() -> 
 		assert_eq(_cold(_f), _t(_f), "one shatter to T (crit %s)" % crit)
 		assert_eq(_bursts(out).size(), 1, "one burst (crit %s)" % crit)
 		if _bursts(out).size() == 1:
-			assert_almost_eq(float(_bursts(out)[0]), _burst_of(_f, 3), 0.001,
-					"of the excess after the Heat: 3 (crit %s)" % crit)
+			assert_almost_eq(float(_bursts(out)[0]), _burst_of(_f, 4), 0.001,
+					"of the whole excess, 4: no Heat landed (crit %s)" % crit)
 
 
 func test_a_sibling_under_the_breaker_stays_absorbed_when_the_other_breaks() -> void:
@@ -412,7 +412,7 @@ func test_a_merged_dual_reach_is_one_arrival_at_its_summed_amount() -> void:
 	HitGather.tunables = HitGather.DEFAULT_TUNABLES
 	out = _whole(tau * 0.6, false)
 	assert_eq(_entries(out, _f).size(), 0, "off: two copies of D, each absorbed")
-	assert_eq(_cold(_f), _t(_f) + 3, "no break")
+	assert_eq(_cold(_f), _t(_f) + 4, "no break")
 
 
 # 3c ────────────────────────────────────────────────────────────────────────────
