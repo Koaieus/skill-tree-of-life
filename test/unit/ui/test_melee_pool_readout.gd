@@ -160,6 +160,28 @@ func _reach() -> Array:
 	return [_plan().elements.shape_element, _plan().elements.shape_points]
 
 
+# ── The prompt ───────────────────────────────────────────────────────────────
+
+func _prompt(body: MeleeBody) -> String:
+	return (body.get_node(^"%Hint") as Label).text
+
+
+func test_the_prompt_follows_the_pivot() -> void:
+	assert_eq(_prompt(_body), MeleeBody.PROMPT_NO_PIVOT, "no pivot yet")
+	_ctl.route_left_click(_pivot)
+	assert_eq(_plan().source, _pivot, "fixture: the click set the pivot")
+	assert_eq(_prompt(_body), MeleeBody.PROMPT_PIVOT % _plan().max_blades(), "a pivot set")
+	assert_true(_ctl.pop_armed_level(), "fixture: the right-click's pop is taken")
+	assert_null(_plan().source, "fixture: the pop dropped the pivot")
+	assert_eq(_prompt(_body), MeleeBody.PROMPT_NO_PIVOT, "the pivot dropped")
+
+
+func test_the_scene_authors_the_no_pivot_prompt() -> void:
+	var unbound := _MELEE_BODY.instantiate() as MeleeBody
+	autoqfree(unbound)
+	assert_eq(_prompt(unbound), MeleeBody.PROMPT_NO_PIVOT)
+
+
 # ── The reach socket ─────────────────────────────────────────────────────────
 
 func test_the_socket_waits_for_a_pivot_then_stands_empty() -> void:

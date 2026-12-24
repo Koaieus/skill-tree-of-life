@@ -10,6 +10,11 @@ extends CommandTrayBodyBase
 ## (%ElementWheel), driven by one [InfusionSockets.Chooser] through
 ## [method InfusionChoices.field_of]. It is per swing, never remembered.
 
+## The prompt while the armed plan has no pivot; the scene authors the same text.
+const PROMPT_NO_PIVOT := "Left-click one of your nodes to set the pivot."
+## The prompt once a pivot is set; takes [method MeleeAttackPlan.max_blades].
+const PROMPT_PIVOT := "Left-click connected nodes to grow the blade, up to %d. Right-click drops the pivot."
+
 @onready var _hint: Label = %Hint
 ## One [CrucibleReadoutLine] per element pool the swing draws on; hidden at none.
 @onready var _pool_lines: VBoxContainer = %PoolLines
