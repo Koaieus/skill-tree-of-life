@@ -16,7 +16,7 @@ const _COLD := preload("res://skill_node/addons/defs/cold_addon.tscn")
 var _panel: TurnResourcesPanel
 var _caster: Entity
 var _ctl: PlayerInputController
-## N0 and N1 the caster's, N2 a hostile's, in a line.
+## N0 and N1 the caster's and N2 a hostile's, in a line; N3 the caster's, off N1.
 var _nodes: Array[SkillNode] = []
 
 
@@ -296,12 +296,13 @@ func test_a_swing_marks_each_element_of_its_bill() -> void:
 	_fund(5, 5, 9)
 	_panel.bind_input_ctl(_ctl)
 	_panel.bind(_caster.stat_board)
+	_caster.stat_board.blade_size.base_value = 8.0
 	var plan := _arm(BattleSystem.AttackMode.MELEE) as MeleeAttackPlan
 	assert_true(plan.set_pivot(_nodes[0]), "fixture: the pivot is taken")
-	assert_true(plan.toggle_member(_nodes[1]), "fixture: the blade is taken")
+	assert_true(plan.toggle_member(_nodes[3]), "fixture: N1 and N3 are the blade")
 	plan.set_reach(&"fire", 2)
 	assert_true(plan.toggle_temp_upgrade(_nodes[1], _HEAT), "fixture: Heat is carried")
-	assert_true(plan.toggle_temp_upgrade(_nodes[1], _COLD), "fixture: Cold is carried")
+	assert_true(plan.toggle_temp_upgrade(_nodes[3], _COLD), "fixture: Cold is carried")
 	var bill := plan.element_bill()
 	assert_eq(bill.size(), 2, "fixture: two elements billed")
 	for id: StringName in bill:
@@ -404,10 +405,11 @@ func test_a_cast_drops_the_gauge_at_its_launch_and_not_before() -> void:
 func _arena() -> void:
 	var world := TestWorld.create(self)
 	_nodes = []
-	for i in 3:
+	for i in 4:
 		_nodes.append(world.add_node(StringName("N%d" % i)))
 	world.link(_nodes[0], _nodes[1])
 	world.link(_nodes[1], _nodes[2])
+	world.link(_nodes[1], _nodes[3])
 	var alloc := TestWorld.around(world.graph).allocator()
 	var tm := TurnManager.new()
 	add_child_autofree(tm)
@@ -434,10 +436,12 @@ func _arena() -> void:
 	alloc.force_allocate(_caster, _nodes[0])
 	_caster.core_location = _nodes[0]
 	alloc.force_allocate(_caster, _nodes[1])
+	alloc.force_allocate(_caster, _nodes[3])
 	alloc.force_allocate(hostile, _nodes[2])
 	hostile.core_location = _nodes[2]
 	for i in 3:
 		_nodes[i].global_position = Vector2(100.0 * i, 0.0)
+	_nodes[3].global_position = Vector2(100.0, 100.0)
 	tm.start_turn(_caster)
 	_ctl = _ArmingCtl.make(self, world.graph, alloc, bs, tm, _caster)
 

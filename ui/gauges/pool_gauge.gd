@@ -149,9 +149,26 @@ var shown_current: float = 1.0:
 		preview_color = v
 		_push(&"preview_color", v)
 
-@export var reserve: float = 0.0
-@export_range(0.0, 1.0, 0.01) var reserve_dim: float = 0.45
-@export_range(0.0, 1.0, 0.01) var reserve_edge: float = 0.9
+## The top of what is lit, held back for a spend that has not happened yet —
+## mirror of [member preview_gain] below `current`. The band spans
+## `current - reserve` to `current`, floored at `min_value`, in stat units, and
+## follows [member shown_current]. `0.0` is the resting state: no band.
+@export var reserve: float = 0.0:
+	set(v):
+		reserve = v
+		_push(&"reserve", v)
+
+## How far a held-back cell's fill drops toward [member empty_color]. Tentative.
+@export_range(0.0, 1.0, 0.01) var reserve_dim: float = 0.45:
+	set(v):
+		reserve_dim = v
+		_push(&"reserve_dim", v)
+
+## Alpha of a held-back cell's outline, in [member fill_color]. Tentative.
+@export_range(0.0, 1.0, 0.01) var reserve_edge: float = 0.9:
+	set(v):
+		reserve_edge = v
+		_push(&"reserve_edge", v)
 
 @export_range(0.0, 4.0, 0.05) var shine_speed: float = 0.6:
 	set(v):
@@ -310,6 +327,9 @@ func _push_all() -> void:
 	_push(&"drain_color", drain_color)
 	_push(&"preview_gain", preview_gain)
 	_push(&"preview_color", preview_color)
+	_push(&"reserve", reserve)
+	_push(&"reserve_dim", reserve_dim)
+	_push(&"reserve_edge", reserve_edge)
 	_push(&"shine_speed", shine_speed)
 	_push(&"cell_count", cell_count)
 	_push(&"force_cells", 1.0 if force_cells else 0.0)

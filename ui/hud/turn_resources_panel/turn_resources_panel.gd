@@ -16,7 +16,9 @@ extends Control
 ## [PoolGauge] of what its pool has banked, that number, and "+N", the count a
 ## turn start adds. The two do not bound each other: 1 beside "+3" is 4 next
 ## turn. The gauge's preview band is the part of "+N" the cap lets in; a "+N"
-## that will bank nothing draws inert.
+## that will bank nothing draws inert. The points an armed attack will take draw
+## held back until its launch, the number saying what that leaves, or how many
+## are short.
 ## Each has a row of its own because ten cells side by side fall under
 ## [GaugeDensity]'s floor and would draw as smooth bars.
 ##
@@ -80,6 +82,7 @@ const _BUCKET_DESC := {
 }
 
 var _board: StatBoard
+var _input_ctl: PlayerInputController
 var _legend_base_alpha: Dictionary[int, float] = {}
 var _mp_base_glow: Color = Color(0, 0, 0, 0)
 ## Everything this panel connects to the CURRENT hero's pools, released as a
@@ -121,8 +124,12 @@ func bind(board: StatBoard) -> void:
 ## move is being targeted — colocated feedback on the existing bar rather
 ## than a second standalone widget (the old [ContextPanel]'s [CoreMoveBody]
 ## rendered its own separate MP bar; this reacts on the one that's already
-## on-screen instead).
+## on-screen instead). Its armed attack is what the element rows show as held
+## back; the panel is re-bound when the controller moves.
 func bind_input_ctl(input_ctl: PlayerInputController) -> void:
+	if input_ctl != _input_ctl:
+		_input_ctl = input_ctl
+		bind(_board)
 	if input_ctl != null and not input_ctl.core_move_targeting_changed.is_connected(_on_core_move_targeting_changed):
 		input_ctl.core_move_targeting_changed.connect(_on_core_move_targeting_changed)
 
@@ -171,22 +178,28 @@ func _dress_element_rows() -> void:
 		gauge.fill_color = identity.tint
 		gauge.glow_color = Color(identity.tint, gauge.glow_color.a)
 		gauge.preview_color = Color(identity.tint, element_income_preview_alpha)
-		_size_number(row.get_node(^"Banked") as Label, "00")
-		_size_number(row.get_node(^"Income") as Label, "+00")
+		_size_number(row.get_node(^"Banked") as Label, ["00 → 00", "00 short"])
+		_size_number(row.get_node(^"Income") as Label, ["+00"])
 
 
-## [param label] at the knob's font size, never narrower than [param widest],
-## so the rows' gauges stay one length whatever their numbers.
-func _size_number(label: Label, widest: String) -> void:
+## [param label] at the knob's font size, never narrower than any of
+## [param widest], so the rows' gauges stay one length whatever their numbers.
+func _size_number(label: Label, widest: Array[String]) -> void:
 	label.add_theme_font_size_override(&"font_size", element_number_font_px)
-	label.custom_minimum_size.x = ceilf(label.get_theme_font(&"font").get_string_size(
-			widest, HORIZONTAL_ALIGNMENT_LEFT, -1, element_number_font_px).x)
+	var font := label.get_theme_font(&"font")
+	var width := 0.0
+	for text in widest:
+		width = maxf(width, font.get_string_size(
+				text, HORIZONTAL_ALIGNMENT_LEFT, -1, element_number_font_px).x)
+	label.custom_minimum_size.x = ceilf(width)
 
 
 ## Each element row to the board's pool ([member Element.pool]) and count
-## ([member Element.stat]).
+## ([member Element.stat]), and to the attack armed against that pool.
 func _bind_element_pools() -> void:
 	var elements := ElementRoster.shared().elements
+	var stack := _input_ctl.armed_stack if _input_ctl != null else null
+	var battle := _input_ctl.battle_system if _input_ctl != null else null
 	for i in mini(elements.size(), _element_pools.get_child_count()):
 		var row := _element_pools.get_child(i) as Control
 		var pool := _board.get_stat(elements[i].pool.id) as PoolStat
@@ -194,28 +207,64 @@ func _bind_element_pools() -> void:
 		_bind_cells(row.get_node(^"Gauge") as PoolGauge, pool)
 		if pool == null or count == null:
 			continue
-		var paint := _paint_element_row.bind(row, elements[i].identity, pool, count)
+		# A lambda, not a `bind()`: the rows share the last two signals, and a
+		# signal takes one method once whatever arguments are bound to it.
+		var paint := func(): _paint_element_row(row, elements[i], pool, count)
 		_binds.link(pool.current_changed, func(_current): paint.call())
 		_binds.link(pool.value_changed, paint)
 		_binds.link(count.value_changed, paint)
+		# Fires on a plan armed, swapped or dropped as well as on an edit.
+		if stack != null:
+			_binds.link(stack.attack_plan_state_changed, paint)
+		if battle != null:
+			_binds.link(battle.in_flight_plan_changed, func(_plan): paint.call())
 		paint.call()
 
 
 ## The one writer of what an element row says about its pool: both numbers and
-## how lit they are, the next income's band, the badge's tier, the tooltip.
-func _paint_element_row(row: Control, identity: Identity, pool: PoolStat, count: Stat) -> void:
+## how lit they are, the held-back band, the next income's, the badge's tier, the
+## tooltip.
+func _paint_element_row(row: Control, element: Element, pool: PoolStat, count: Stat) -> void:
+	var identity := element.identity
 	var banked := int(pool.current)
 	var cap := int(pool.value)
 	var income := int(count.get_value())
-	_paint_number(row.get_node(^"Banked") as Label, str(banked),
-			banked > 0, identity.tint, Emissive.VALUE)
+	var bill := _bill_line(element.id())
+	var number := row.get_node(^"Banked") as Label
+	if bill != null and bill.pool_left < 0:
+		_paint_number(number, "%d short" % -bill.pool_left, true, Emissive.HARMFUL, Emissive.VALUE)
+	else:
+		_paint_number(number, str(banked) if bill == null else "%d → %d" % [banked, bill.pool_left],
+				banked > 0, identity.tint, Emissive.VALUE)
 	_paint_number(row.get_node(^"Income") as Label, "+%d" % income,
 			banked < cap and income > 0, identity.tint, Emissive.LABEL)
+	var gauge := row.get_node(^"Gauge") as PoolGauge
+	gauge.reserve = float(mini(bill.points, banked)) if bill != null else 0.0
 	# The shader stops the band at the cap.
-	(row.get_node(^"Gauge") as PoolGauge).preview_gain = float(income)
+	gauge.preview_gain = float(income)
 	(row.get_node(^"Badge") as IdentityBadge).emissive_tier = \
 			Emissive.Tier.LABEL if banked > 0 or income > 0 else Emissive.Tier.INERT
 	row.tooltip_text = _element_row_tooltip(identity.noun, banked, cap, income)
+
+
+## What the armed attack holds back of [param element_id]'s pool, or null: none
+## armed, not this hero's, nothing billed, or already paid. A launch pays while
+## its plan is still armed; asked by attacker and mode, not by plan, since a
+## client's own launch flies as a rebuilt copy.
+func _bill_line(element_id: StringName) -> ReadoutLines.ReadoutLine:
+	if _input_ctl == null or _input_ctl.armed_stack == null:
+		return null
+	var plan := _input_ctl.armed_stack.attack_plan()
+	if plan == null or plan.attacker == null or plan.attacker.stat_board != _board:
+		return null
+	var battle := _input_ctl.battle_system
+	var flying := battle.in_flight_plan if battle != null else null
+	if flying != null and flying.mode == plan.mode and flying.attacker == plan.attacker:
+		return null
+	for line in ReadoutLines.pool_lines(plan):
+		if line.aspect_id == element_id:
+			return line
+	return null
 
 
 func _paint_number(label: Label, text: String, lit: bool, tint: Color, stops: float) -> void:
