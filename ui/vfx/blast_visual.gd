@@ -65,7 +65,7 @@ signal finished
 ## How much a re-pulse lifts the disc's opacity and the ring's stroke for a
 ## moment, as a share of each, so every arrival of a fast volley shows; repeats
 ## never add up. 0 = the fade starting over is all. Tentative, easy to change.
-@export_range(0.0, 1.0, 0.05) var repulse_flash: float = 0.6:
+@export_range(0.0, 1.0, 0.05) var repulse_flash: float = 0.25:
 	set(value):
 		repulse_flash = value
 		queue_redraw()
