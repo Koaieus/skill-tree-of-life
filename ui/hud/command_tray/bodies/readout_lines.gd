@@ -69,12 +69,18 @@ class ReadoutLine extends RefCounted:
 	var shape_multiplier: float = 1.0
 	## Why the spell refuses its Ice shape; "" when it takes it.
 	var shape_refused: String = ""
-	## The shape's reach as prose, appended to the line; "" for no reach.
+	## The shape's reach as prose, appended to the line, before [constant
+	## COVERED_CLAUSE] when it [method covers_nodes]; "" for no reach.
 	var shape_effect: String = ""
 
 	## `innate + infused` — the plan's [method Infusion.load_of] entry.
 	func total() -> int:
 		return innate + infused
+
+	## Whether the shape adds nodes around a landing (Fire's disc, Lightning's
+	## level); an Ice shape cuts the walk and adds none.
+	func covers_nodes() -> bool:
+		return shape_level > 0 or shape_radius > 0.0
 
 	## The behaviour-change line, as [BadgeText] (`{poison:4}` is the hoverable
 	## concept token).
@@ -86,7 +92,9 @@ class ReadoutLine extends RefCounted:
 			if not shape_refused.is_empty():
 				return "+ {%s} shape refused (%s): %s" % [aspect_id, ReadoutLines.counted(points, "point"), shape_refused]
 			var head := "+ shapes the cast with {%s} (%s)" % [aspect_id, ReadoutLines.counted(points, "point")]
-			return head if shape_effect.is_empty() else "%s: %s" % [head, shape_effect]
+			if shape_effect.is_empty():
+				return head
+			return "%s: %s%s" % [head, shape_effect, COVERED_CLAUSE if covers_nodes() else ""]
 		var parts: PackedStringArray = []
 		if innate > 0:
 			parts.append("%d innate" % innate)
@@ -95,7 +103,7 @@ class ReadoutLine extends RefCounted:
 		if kind == Kind.RIDE:
 			if infused > 0 or points > 0:
 				parts.append("%d forged" % infused)
-			return "+ plants {%s:%s} stacks per hit (%s)" % [_token_of_status(),
+			return RIDE_LINE % [_token_of_status(),
 					NumFmt.num(per_hit), " + ".join(parts)]
 		return "+ applies {%s:%s} stacks per hit (%s)" % [aspect_id, NumFmt.num(per_hit),
 				" + ".join(parts)]

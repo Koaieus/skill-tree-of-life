@@ -100,11 +100,16 @@ aspects first, socketed in socket order and then innate-only, then the shape
 line, then the ride line. The **ride line** is the cast's ride element, forged or
 else innate. A forged ride that replaces the spell's authored one leaves no line
 for the cleared one. The line names the terrain it plants, not the element:
-`+ plants {heat:N} stacks per hit (k innate + m forged)`. Its status comes from
-`Infusion.status_of` (the row's `plants`, else the element's terrain), and its
-exchange is the forged points' `InfusionExchange` line. The **shape line** shows
-only the element and its points (`+ shapes the cast with {fire} (N points)`). It
-has no status and no exchange until a shape row exists (#1812 / #1813).
+`+ plants {heat:N} stacks on each node the cast lands on (k innate + m forged)`
+(`RIDE_LINE`). Its status comes from `Infusion.status_of` (the row's `plants`,
+else the element's terrain), and its exchange is the forged points'
+`InfusionExchange` line. The **shape line** shows the element, its points and the
+reach they buy (`ReadoutLines.shape_reach`). A Fire or Lightning shape adds nodes
+around a landing, and those take no element stacks, so its line ends with
+`COVERED_CLAUSE`: `+ shapes the cast with {fire} (N points): a disc reaching R
+node radii out. Carries damage and aspect stacks, not the ride's`. An Ice shape
+reads its cut walk, or why the spell refuses it, and has no such clause. A shape
+line has no status and no exchange.
 `CrucibleReadoutLine` shows its aspect badge for aspect lines only. A ride or
 shape line shows no badge, because the ride-line badge (Heat or Fire) is an open
 owner call.

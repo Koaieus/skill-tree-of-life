@@ -76,7 +76,7 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 crystal = true
-empty_tooltip = "Click to give the swing a reach: each contact spreads from where it lands"
+empty_tooltip = "Click to give the swing a reach: each contact's damage and aspect stacks spread from where it lands; its Heat, Cold or Charge stays on the contact"
 disabled_tooltip = "Pick a pivot first"
 
 [node name="BladeRow" type="HBoxContainer" parent="BodyContent/Row/Info"]

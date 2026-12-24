@@ -400,7 +400,7 @@ static func terrain_rows(node: SkillNode) -> Array[Dictionary]:
 		out.append({"text": text, "tint": tint})
 		if band != null and band.go_off != null:
 			out.append({
-				"text": "Goes off: %d%% of the hit" % int(band.go_off.share * 100.0),
+				"text": GO_OFF_LINE % int(band.go_off.share * 100.0),
 				"tint": tint,
 			})
 	return out
