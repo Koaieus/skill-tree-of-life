@@ -238,6 +238,46 @@ func test_a_reach_leaves_an_addon_only_what_is_left_of_the_pool() -> void:
 	plan.reset()
 
 
+# The AI's pick beside the addons ------------------------------------------------
+
+## Pick a load for [param plan], put its reach on and hold the plan payable.
+func _pick_onto(plan: MeleeAttackPlan) -> Array:
+	var load := AiElementLoad.pick(_attacker, plan)
+	plan.set_reach(load.shape_element, load.shape_points)
+	assert_true(plan.is_valid(), "picked %s:%d: %s"
+			% [load.shape_element, load.shape_points, ", ".join(plan.validate())])
+	return [load.shape_element, load.shape_points]
+
+
+func test_a_pick_reads_what_the_addons_leave_of_the_pools() -> void:
+	TestPools.hold_all(self, _attacker, 4, 0, 1)
+	var plan := _heat_and_charge()
+	assert_eq(_pick_onto(plan), [&"fire", 3])
+	plan.reset()
+
+
+func test_a_reach_already_on_the_plan_does_not_count_against_the_pick() -> void:
+	TestPools.hold_all(self, _attacker, 4, 0, 1)
+	var plan := _reach_heat_and_charge()
+	assert_eq(_pick_onto(plan), [&"fire", 3])
+	plan.reset()
+
+
+func test_a_picked_lightning_reach_is_a_level_the_rest_of_the_pool_pays() -> void:
+	TestPools.hold_all(self, _attacker, 0, 0, 3)
+	var plan := _plan()
+	assert_true(plan.apply_temp_upgrade(_members[0], _CHARGE), "fixture: Charge is placed")
+	assert_eq(_pick_onto(plan), [&"lightning", 1], "2 are left, and level 2 costs 3")
+	plan.reset()
+
+
+func test_addons_that_take_the_whole_pool_leave_no_pick() -> void:
+	TestPools.hold_all(self, _attacker, 1, 0, 1)
+	var plan := _heat_and_charge()
+	assert_eq(_pick_onto(plan), [&"", 0])
+	plan.reset()
+
+
 func _count_id(element: StringName) -> StringName:
 	return StatRegistry.facet_def(element, StatDef.Role.COUNT).id
 
