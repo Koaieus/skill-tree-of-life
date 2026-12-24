@@ -62,12 +62,9 @@ The pass's table, which the owner agreed to on 2026-12-22:
   facets, and the pool's name). The pass's reading, which the option he
   then picked carried as its first fix: the cap is 30, flat, the knob it
   already is, since he calls an uncapped pool a smell in the same answer.
-  The pool stays a pool: what is banked never passes its cap. Replaced by
-  this: the pass's pick of 2026-12-22, a cap at the top rung of the ladder
-  (10), chosen so that every count reaches every rung by waiting and none
-  hoards past it (ADR 0103 holds that pick, ADR 0108 its end). The owner on
-  banked element stock, said of element arrows in a quiver: *"storing 1000
-  heat arrows sounds like bad juju"*.
+  The pool stays a pool: what is banked never passes its cap (ADR 0108).
+  The owner on banked element stock, said of element arrows in a quiver:
+  *"storing 1000 heat arrows sounds like bad juju"*.
 - **A run starts with one turn's income** (pass pick): an entity holds its
   count on its first turn, so an element can be thrown from turn one.
 - **A point is spent at the launch** (pass pick): loading an attack shows
