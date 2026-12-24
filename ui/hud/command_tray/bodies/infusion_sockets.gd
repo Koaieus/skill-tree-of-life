@@ -31,13 +31,17 @@ extends Control
 ## — so both take a pick at 0 `infusion_slots` and with every aspect socket full.
 ## Each shows its field ([method Infusion.shape_of] / [method Infusion.ride_of]):
 ## the forged points over what the element's pool holds, or "innate" for the spell's
-## authored default.
+## authored default; and, where the pools paid less than the wish
+## ([method ArmedStack.wish_of]), what was wished beside what is carried
+## ([method trims]).
 ##
 ## Positioned children report no minimum size, so [method _get_minimum_size]
 ## is the arc's bounding box.
 
 ## A locked ghost was tapped; [param threshold_line] is its unlock label ("INT 100").
 signal locked_tapped(threshold_line: String)
+## The sockets were painted anew, or hid: [method trims] is current.
+signal repainted
 
 ## Edge of each socket's ring. Tentative.
 @export_range(16, 96, 1, "suffix:px") var socket_px: int = 44:
@@ -104,6 +108,8 @@ const _SLOTS_STAT := &"infusion_slots"
 var _plan: MagicAttackPlan = null
 var _stack: ArmedStack = null
 var _chooser := Chooser.new()
+var _pool_subs := SubBag.new()
+var _trims: Array[InfusionSocket.Trim] = []
 var _sockets: Array[InfusionSocket] = []
 var _owned: int = 0
 var _ghost: String = ""
@@ -136,6 +142,8 @@ func bind(plan: MagicAttackPlan, stack: ArmedStack = null) -> void:
 		_plan = plan
 		if _plan != null:
 			_plan.state_changed.connect(_refresh)
+		_pool_subs.clear()
+		InfusionChoices.watch_pools(_caster(), _pool_subs, _refresh)
 	_stack = stack
 	_refresh()
 	_chooser.bind(_plan, _stack)
@@ -144,6 +152,11 @@ func bind(plan: MagicAttackPlan, stack: ArmedStack = null) -> void:
 ## Owned sockets (the ghost excluded).
 func socket_count() -> int:
 	return _owned
+
+
+## The element sockets carrying less than was wished, the shape's first.
+func trims() -> Array[InfusionSocket.Trim]:
+	return _trims
 
 
 ## The ghost's label, "" when there is none.
@@ -185,10 +198,17 @@ func _refresh() -> void:
 	var count := _owned + (0 if _ghost.is_empty() else 1)
 	if count != _sockets.size():
 		_rebuild(count)
+	_trims.clear()
 	if not visible:
+		repainted.emit()
 		return
-	_shape_socket.show_field(InfusionChoices.field_of(_plan, InfusionChoices.SHAPE_SOCKET))
-	_ride_socket.show_field(InfusionChoices.field_of(_plan, InfusionChoices.RIDE_SOCKET))
+	var wish := _stack.wish_of(_plan) if _stack != null else null
+	for s: InfusionSocket in [_shape_socket, _ride_socket]:
+		var field := InfusionChoices.field_of(_plan, s.index)
+		s.show_field(field, wish)
+		var trim := InfusionSocket.trim_of(field, wish)
+		if trim != null:
+			_trims.append(trim)
 	var order := _plan.infusion.points.keys()
 	for i in _owned:
 		var s := _sockets[i]
@@ -205,6 +225,7 @@ func _refresh() -> void:
 		_sockets[_owned].show_locked(_ghost)
 	_sync_held()
 	_chooser.mark_open()
+	repainted.emit()
 
 
 func _sync_held() -> void:
@@ -314,6 +335,11 @@ func _on_socket_locked_tapped(index: int) -> void:
 func _on_socket_cleared(index: int) -> void:
 	if _plan == null or not held_reason.is_empty():
 		return
+	if index < 0 and socket(index).is_remembered():
+		# Only the wish is there: the plan has no field to clear.
+		_stack.forget_field(_plan, index == InfusionChoices.RIDE_SOCKET)
+		_refresh()
+		return
 	var before := _plan.infusion.fields_to_dict()
 	if index < 0:
 		_chooser.clear(index)
@@ -330,10 +356,12 @@ func _on_wheel_picked(id: StringName) -> void:
 
 
 ## The player's edit is what the seat remembers of a shape and a ride
-## ([method ArmedStack.remember_fields]); an aspect edit moves neither.
+## ([method ArmedStack.remember_fields]); an aspect edit moves neither. The plan
+## announced the edit before the wish was written, so the sockets paint again.
 func _remember_edit(plan: MagicAttackPlan, before: Dictionary) -> void:
 	if _stack != null and plan != null:
 		_stack.remember_fields(plan, before)
+		_refresh()
 
 
 func _input(event: InputEvent) -> void:

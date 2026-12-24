@@ -131,15 +131,21 @@ func remember_fields(plan: MagicAttackPlan, before: Dictionary) -> void:
 ## The shape and ride the player last forged for [param plan]'s spell, as a
 ## fresh copy; empty when nothing is remembered. Read only: what the plan
 ## carries of it is [method restore_fields]'s.
-func wish_of(_plan: MagicAttackPlan) -> ElementFields:
-	return ElementFields.new()
+func wish_of(plan: MagicAttackPlan) -> ElementFields:
+	var out := ElementFields.new()
+	if plan != null and plan.spell != null:
+		out.read(memory_for(plan.attacker).magic.last_fields.get(plan.spell.id, {}))
+	return out
 
 
 ## Drop the wished shape of [param plan]'s spell, or its ride when
 ## [param ride]; the other field's wish stands. The player's way out of a wish
 ## the pools pay nothing of, which leaves the plan no field to clear.
-func forget_field(_plan: MagicAttackPlan, _ride: bool) -> void:
-	pass
+func forget_field(plan: MagicAttackPlan, ride: bool) -> void:
+	if plan.spell == null:
+		return
+	var wish: Dictionary = memory_for(plan.attacker).magic.last_fields.get(plan.spell.id, {})
+	wish.erase("ride" if ride else "shape")
 
 
 ## Fold a player's edit into [param wish], a remembered pair of element fields
@@ -187,9 +193,7 @@ func restore_fields(plan: MagicAttackPlan) -> void:
 		return
 	var last := memory_for(plan.attacker).magic.last_fields
 	if last.has(plan.spell.id):
-		var wish := ElementFields.new()
-		wish.read(last[plan.spell.id])
-		var fields := clamp_fields(plan.attacker, wish)
+		var fields := clamp_fields(plan.attacker, wish_of(plan))
 		plan.set_shape(fields.shape_element, fields.shape_points)
 		var refused := Infusion.rate_of(plan.spell, fields.ride_element) <= 0.0
 		plan.set_ride(fields.ride_element, 0 if refused else fields.ride_points)
@@ -262,8 +266,14 @@ static func clamp_fields(attacker: Entity, wanted: ElementFields,
 ## leaves [param wanted]'s shape whole, or its ride when [param ride]; 0 or less
 ## when it is payable today. A shape that climbs by level is priced at its
 ## level, and a ride waits for a shape on its own element, which is paid first.
-static func short_of(_attacker: Entity, _wanted: ElementFields, _ride: bool) -> int:
-	return 0
+static func short_of(attacker: Entity, wanted: ElementFields, ride: bool) -> int:
+	var shape_price := wanted.shape_points
+	if climbs_by_level(wanted.shape_element):
+		shape_price = EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(shape_price))
+	if not ride:
+		return shape_price - ElementPool.held(attacker, wanted.shape_element)
+	var ahead := shape_price if wanted.shape_element == wanted.ride_element else 0
+	return ahead + wanted.ride_points - ElementPool.held(attacker, wanted.ride_element)
 
 
 ## Whether a shape of [param element_id] climbs the level ladder

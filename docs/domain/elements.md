@@ -95,6 +95,16 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   and Ice are cut point by point. The full load comes back as the pool
   recovers. No armed plan survives its player's turn end, so a turn start
   re-trims nothing.
+- **A trimmed wish is shown.** The forge reads the wish through
+  `ArmedStack.wish_of` and hands it to its element sockets
+  (`InfusionSocket.show_field`'s second argument; `trim_of` is the one judge).
+  A socket carrying less reads "3 of 6 · 4 held", with a dim run to the wish
+  (`wish_alpha`) and the missing points in its tooltip
+  (`ArmedStack.short_of`: the shape is paid first, so a ride on its element
+  waits for it). A field given up whole shows its badge dimmed, and a
+  right-click forgets it (`ArmedStack.forget_field`). The tray's `%PoolNotice`
+  names every field a pool is still short of. Nothing re-fits a standing cast
+  when a pool gains; the socket then says to arm again.
 - A ranged volley bills its reach and stacks, once at the launch
   (`RangedAttackPlan.element_bill()`); a volley with no element and a
   scout shot bill `{}`.
