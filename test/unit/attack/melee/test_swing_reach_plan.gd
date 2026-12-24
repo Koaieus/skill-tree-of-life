@@ -278,6 +278,16 @@ func test_addons_that_take_the_whole_pool_leave_no_pick() -> void:
 	plan.reset()
 
 
+func test_the_trim_cuts_a_ride_by_what_is_spent_elsewhere() -> void:
+	TestPools.hold_all(self, _attacker, 4, 0, 0)
+	var wish := ElementFields.new()
+	wish.set_ride(&"fire", 4)
+	var spent: Dictionary[StringName, int] = {&"fire": 3}
+	assert_eq(ArmedStack.clamp_fields(_attacker, wish, spent).ride_points, 1)
+	spent[&"fire"] = 5
+	assert_eq(ArmedStack.clamp_fields(_attacker, wish, spent).ride_points, 0, "overspent")
+
+
 func _count_id(element: StringName) -> StringName:
 	return StatRegistry.facet_def(element, StatDef.Role.COUNT).id
 
