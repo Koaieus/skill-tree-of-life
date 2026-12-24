@@ -25,7 +25,8 @@ extends Resource
 ## reach over all its parties.
 
 ## The share of this go-off's copies, its centre copy included: damage × s,
-## riders ceil(r × s). Tentative knob (#1798); 1 = the whole hit (ADR 0086 §1).
+## aspect riders ceil(r × s); a copy carries none of the hit's element stacks.
+## Tentative knob (#1798); 1 = the whole hit (ADR 0086 §1).
 @export_range(0.0, 1.0, 0.05) var share := 1.0
 ## Whether the go-off lands one more copy on the node it goes off from (the
 ## whole hit, ADR 0086 §1). Tentative knob; #1799's disc sets it false.

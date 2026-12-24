@@ -285,16 +285,24 @@ func _a_beside_x() -> void:
 
 # ── Riders and terrain ──────────────────────────────────────────────────────
 
-func test_an_addons_stacks_ride_the_copies_of_its_own_vertex() -> void:
+## Only a contact's own landing plants its addon's stacks (ADR 0105): the nodes
+## its reach covers take the copy and none of the stacks.
+func test_an_addons_stacks_land_on_its_own_contact_and_ride_no_copy() -> void:
 	var plan := _plan(&"lightning", 1)
 	assert_true(plan.apply_temp_upgrade(_v[0], _HEAT), "fixture: Heat is on V1")
 	var world := CombatWorld.shadow()
-	_assert_met(plan, _resolved(plan, world))
+	var hits := _resolved(plan, world)
+	_assert_met(plan, hits)
 	var heat: Array[int] = []
 	for n in _hostiles():
 		heat.append(world.combat_for(n).terrain_t())
 	world.free_shadow()
-	assert_eq(heat, [1, 1, 1, 1, 0, 0] as Array[int], "X and the nodes one hop from it, once each")
+	for n: SkillNode in [_y, _a, _b]:
+		assert_true(_copies(hits).any(func(h: HitInstance) -> bool:
+			return h.target == n and h.blast_mark.centre == _x),
+				"fixture: the reach copies V1's contact onto %s" % n.name)
+	assert_eq(heat, [1, 0, 0, 0, 0, 0] as Array[int],
+			"X alone: the nodes one hop from it hold none of the addon's Heat")
 	plan.reset()
 
 
@@ -379,6 +387,89 @@ func test_a_fire_reach_goes_off_beside_a_shocked_copy() -> void:
 	_assert_met(plan, hits)
 	assert_eq(_marks(hits, _x).size(), 2, "the copy's arc and the reach's disc")
 	plan.reset()
+
+
+# ── A node that went off takes no stack back (ADR 0105) ─────────────────────
+
+func _set_heat(n: SkillNode, to: int) -> void:
+	var c := n.get_combat()
+	c.add_terrain(_fire, to - c.terrain_t())
+
+
+## [param n]'s own disc as it fires holding [param heat], on the live board
+## (left as it was).
+func _disc_at(n: SkillNode, heat: int) -> GoOffResult:
+	var c := n.get_combat()
+	var was := c.terrain_t()
+	_set_heat(n, heat)
+	var none: Array[GoOffSource] = []
+	var result := _fire.bands[0].go_off.fire_with(
+			CombatWorld.live(), n, TerrainRead.of(c, n), none)
+	_set_heat(n, was)
+	return result
+
+
+## A blade of V1 alone, V1's node Burning, so its vertex's copy fires at its
+## one contact, X. X and A are Burning too, each inside the other's own disc, A
+## outside V1's track. X must be: only a node's own band counts as gone off,
+## never the copy firing at it. Resolved on a shadow: its `outcome`, the
+## terrain it `left` and the Heat the rule `want`s on X and A.
+func _swing_on_two_burning() -> Dictionary:
+	_a.global_position = _x.global_position + _x.global_position.normalized() * _x.radius * 2.75
+	await _physics()
+	var x0 := _x.get_combat().terrain_threshold() + 3
+	var a0 := _a.get_combat().terrain_threshold() + 3
+	var from_x := _disc_at(_x, x0)
+	var onto_a := int(from_x.effect.get(_a, 0))
+	assert_gt(onto_a, 0, "fixture: A is inside X's disc")
+	var from_a := _disc_at(_a, a0 + onto_a)
+	assert_gt(int(from_a.cost.get(_x, 0)), 0, "fixture: X is inside A's disc, at a cost to A")
+	assert_gt(int(from_a.effect.get(_x, 0)), 0, "fixture: and A's go-off has a stack for it")
+	var want := {&"X": x0 - from_x.spend(), &"A": a0 + onto_a - from_a.spend()}
+	for id: StringName in want:
+		assert_gt(int(want[id]), 0, "fixture: %s's spend is not clamped" % id)
+	_set_heat(_x, x0)
+	_set_heat(_a, a0)
+	_set_heat(_v[0], _v[0].get_combat().terrain_threshold() + 2)
+
+	var plan := _bs.new_plan(BattleSystem.AttackMode.MELEE, _attacker) as MeleeAttackPlan
+	plan.set_pivot(_source)
+	plan.toggle_member(_v[0])
+	assert_eq(plan.validate(), [] as Array[String], "fixture: the swing is valid")
+	var world := CombatWorld.shadow()
+	var outcome := plan.resolve_against(world)
+	var left := _terrain(world)
+	world.free_shadow()
+	assert_eq(_contacts(plan, outcome.hits), [[1, "X"]], "fixture: V1 meets X and nothing else")
+	assert_eq(_heads(outcome.hits).size(), 1, "fixture: one hit, no spoke's beside it")
+	var centres: Array[String] = []
+	for n in _hostiles():
+		for mark in _marks(outcome.hits, n):
+			centres.append(String(n.name))
+	assert_eq(centres, ["X", "A"] as Array[String], "fixture: X goes off, and A after it, once each")
+	for mark in _marks(outcome.hits, _x):
+		assert_gt(mark.reach, from_x.reach, "fixture: V1's copy fires in X's go-off")
+	plan.reset()
+	return {"outcome": outcome, "left": left, "want": want}
+
+
+func test_a_burning_contact_that_went_off_takes_nothing_back_from_the_node_it_set_off() -> void:
+	var swing := await _swing_on_two_burning()
+	assert_eq(swing.left[&"X"][0], swing.want[&"X"], "X: its Heat less its own spend, nothing from A")
+	assert_eq(swing.left[&"A"][0], swing.want[&"A"],
+			"A: X's stack less its whole spend: it still pays for X")
+
+
+func test_a_peer_rebuilds_a_primed_swings_heat_off_the_record() -> void:
+	var swing := await _swing_on_two_burning()
+	assert_ne(swing.left, _terrain(CombatWorld.live()), "fixture: the swing moved some Heat")
+	var wired: Dictionary = bytes_to_var(var_to_bytes(AttackRecord.capture(swing.outcome, _graph)))
+	var peer := CombatWorld.shadow()
+	OutcomeApplier.apply(AttackRecord.rebuild(wired, _graph), peer)
+	var got := _terrain(peer)
+	peer.free_shadow()
+	for id: StringName in got:
+		assert_eq(got[id], swing.left[id], "%s: the replay lands the resolve's terrain" % id)
 
 
 # ── Host and peer ───────────────────────────────────────────────────────────

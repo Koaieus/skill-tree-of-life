@@ -75,7 +75,7 @@ head carries the gather's state:
 `terrain_ops` rides the record (the `tr_*` columns). An element rider stage one
 landed is `staged` (`FLAG_STAGED`). A gather **copy** is a property clone of
 its hit's span, `paired` to the head and never run through a stamper, so it is
-not on a spell's `ev.hits`. Its staged riders and non-payload kinds are
+not on a spell's `ev.hits`. It is `is_copy`, which ships (`FLAG_COPY`). Its staged riders and non-payload kinds are
 dropped.
 
 A **rider** is any hit with `paired` set or a `land_mask`
@@ -123,19 +123,38 @@ spends once per key.
   enters through `_append_reach`. With
   `HitGatherTunables.dedupe_dual_reach` on (`hit_gather_tunables.tres`;
   tentative, default off), `_join` merges two reaches of one hit on one node
-  in one generation into one entry: own damages summed, the first list's mark,
-  terrain at the larger share. The hit node is never merged. Stage two is the
+  in one generation into one entry: own damages summed, the first list's mark.
+  The hit node is never merged. Stage two is the
   drain itself: each entry is pushed as a copy of its hit's span at damage ×
-  s + own damage, riders ceil(r × s), one row per status id, and a shatter's
-  burst is pushed after its generation's entries. s is the go-off's
+  s + own damage, aspect riders ceil(r × s), one row per status id, and a
+  shatter's burst is pushed after its generation's entries. A copy carries
+  none of the hit's elemental riders (the two stack rules, next bullet). s is the go-off's
   `GoOff.share`, times the head's `HitInstance.cast_shape_share` when the
   head's stamped shape took part in that go-off (`_go_off` scales its fresh
   `GoOffResult` before `_append_reach`, so the centre copy and the parked
-  deeper reaches take it too). That factor is 1.0 on every head but an arrow
-  of a volley with a reach (`HitGatherTunables.volley_shape_share`) and a
-  vertex contact of a swing with one (`swing_shape_share`); it never scales own damage. A
+  deeper reaches take it too). That factor is 1.0 on every head but a vertex
+  contact of a swing with a reach (`HitGatherTunables.swing_shape_share`); an
+  arrow's head carries no shape. It never scales own damage. A
   copy's damage still lands in whole hit points, so a share under 1.0 rounds
   up at the node. See [elements.md](elements.md) § "Cast shapes".
+- **The two stack rules** (ADR 0105), the same for a volley, a swing and a
+  cast. A hit's status rows are **elemental** (the def is its element's own
+  `Element.terrain`: Heat, Cold, Charge; `_land_riders` lands them in stage
+  one and marks them `staged`) or **aspect** (every other status row,
+  `HitInstance.is_aspect_rider()`). *Contact only*: only a head's own landing
+  plants its elemental riders. A copy, made by a primed node's go-off, a
+  cast's shape or a swing's reach, joins its node's landing and is read, and
+  lands damage and aspect riders at its share in stage two, and no elemental
+  rider. *No stack back*: a go-off's effect (`GoOffResult.effect`, the stack
+  it moves onto each node it reaches) is not added to a node whose own band
+  of that element went off in the same hit (`_Hit.went_off`), in the first
+  ring (`_land_effects`, after the generation's last go-off) or a deeper one
+  (`_release`); the cost for that node is spent all the same. The set is per
+  element and per hit. A volley's stacks per arrow are
+  `RangedAttackPlan.stacks_per_arrow()`, the points ×
+  `HitGatherTunables.volley_stacks_per_point` (1.0, tentative) rounded down;
+  the bill stays the points. Detail: [elements.md](elements.md), "The two
+  stack rules".
 - **`HitQueue`** (`attack/outcome/hit_queue.gd`) is the open worklist.
   `HitQueue.over(hits, from)` orders `hits[from..]` by `in_arrival_order` and
   holds a cursor at the next hit to land. `push(hit)` appends to the record
@@ -344,7 +363,7 @@ Spill).
   heads' `terrain_ops` and gathers nothing twice.
 - **A Frozen node settles once per generation.** Ice's `FrozenAdmits` answers
   both `Admits` seams: on arrival it absorbs a copy that breaks nothing
-  (its terrain riders still land), and after the generation's riders it
+  (no entry; a copy plants no element stacks, the two stack rules above), and after the generation's riders it
   either shatters the node (each breaking arrival takes `break_channels` extra
   landings; one spend, one burst through `DotTick.mint`; every path walks on)
   or ends every path there. A thaw by the riders is no breaker: a node no
@@ -545,9 +564,9 @@ as for any status; `*_resistance` does not filter it. Greed neither slices nor
 spends on it: its payload hook reads only `debuff`-tagged defs, and the Heat,
 Cold and Charge defs carry none
 (`test_greed_landing.gd`). A head's own Heat, Cold or Charge rider lands in
-stage one, through this same `land_on`, and is `staged`. A gather copy's
-terrain never reaches `land_on`: the gather adds ceil(r × s) of the head's
-landed stacks through `TerrainSettle`. Every other def lands as a row,
+stage one, through this same `land_on`, and is `staged`. A gather copy carries no
+terrain rider: only the head's own landing plants one (the two stack rules
+above). Every other def lands as a row,
 unchanged. The
 bullet-by-bullet contract:
 [status-effects.md](status-effects.md) § "StatusInstance.land_on: which slice,
@@ -559,10 +578,10 @@ A node's Catalyst converts inside the gather's land step, not at a go-off:
 there is no aspect-hosted disc, and the only blast is a band's
 (Burning's, [elements.md](elements.md) § "Burning's disc (#1800)").
 `HitGather._convert_landing` runs once per node per land commit, over the
-Heat, Cold and Charge that the generation's arrivals land there (riders and
-copies' riders), summed so their order cannot change the split. A go-off's
-transfer (`GoOffResult.effect`) joins the spends instead and converts
-nothing; no go-off fills it yet (Shocked's Charge transfer, #1806). It calls
+Heat, Cold and Charge that the generation's heads land there (their own
+elemental riders; a copy plants none, ADR 0105), summed so their order cannot
+change the split. A go-off's transfer (`GoOffResult.effect`) joins the spends
+instead and converts nothing. It calls
 `CatalystStatus.convert` before the terrain write; the stacks it makes join that write, so they count toward the hit's own
 primed-ness and power, read after the riders land (ADR 0083 §1). The take
 rides as a row op on the hit (`HitInstance.row_ops`), so the authority's

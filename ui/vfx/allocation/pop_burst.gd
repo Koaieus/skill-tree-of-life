@@ -1,7 +1,7 @@
 @tool
 extends Node2D
-## Blade-pop burst: a sharp, short radial spray where a defender's spike pops an
-## incoming blade vertex. The spray itself is authored on `%Particles` in the
+## Blade-pop burst: a sharp, short radial spray where a defender's primed
+## state pops an incoming blade vertex. The spray itself is authored on `%Particles` in the
 ## scene; this root maps spike power to a spawn radius and owns the lifetime.
 ## Add it to its host FIRST, then [method play].
 

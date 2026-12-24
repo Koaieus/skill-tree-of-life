@@ -405,7 +405,7 @@ func test_the_adds_and_replaces_mark_stays_off_the_hub_line() -> void:
 	assert_eq((ride[&"lightning"] as AspectWheelEntry).hub_text, "Lightning 0 → 1 · 2 left")
 
 
-# ── A plan that is not a cast: a volley's reach and stacks ───────────────────
+# ── A plan that is not a cast: a volley's stacks ─────────────────────────────
 
 const _SHAPE := InfusionChoices.SHAPE_SOCKET
 const _RIDE := InfusionChoices.RIDE_SOCKET
@@ -427,92 +427,76 @@ func _ids(entries: Array[AspectWheelEntry]) -> Array:
 	return entries.map(func(e: AspectWheelEntry) -> StringName: return e.id)
 
 
-## The points [param plan] carries in element socket [param field] after each
-## of [param picks] successive picks of [param id].
-func _volley_climb(plan: RangedAttackPlan, field: int, id: StringName, picks: int) -> Array[int]:
+## The stacks [param plan] carries after each of [param picks] successive
+## picks of [param id] in its ride socket.
+func _volley_climb(plan: RangedAttackPlan, id: StringName, picks: int) -> Array[int]:
 	var out: Array[int] = []
 	for _i in picks:
-		InfusionChoices.pick_element(plan, field, id)
-		var carried := plan.effective_elements()
-		out.append(carried.shape_points if field == _SHAPE else carried.ride_points)
+		InfusionChoices.pick_element(plan, _RIDE, id)
+		out.append(plan.effective_elements().ride_points)
 	return out
 
 
-func test_a_volleys_reach_offers_fire_and_lightning_and_its_stacks_all_three() -> void:
+func test_a_volley_offers_all_three_elements_as_stacks_and_none_as_a_reach() -> void:
 	var plan := _volley(_caster({&"fire": 5, &"ice": 5, &"lightning": 5}))
-	assert_eq(_ids(InfusionChoices.entries(plan, _SHAPE)), [&"fire", &"lightning"],
-			"the reach: Ice takes no shape, so it is not offered")
+	assert_true(InfusionChoices.entries(plan, _SHAPE).is_empty(), "a volley has no reach to pick")
 	assert_eq(_ids(InfusionChoices.entries(plan, _RIDE)), [&"fire", &"ice", &"lightning"], "the stacks")
-	plan.set_reach(&"fire", 1)
 	plan.set_stacks(&"ice", 1)
-	assert_eq(_ids(InfusionChoices.entries(plan, _SHAPE)), [&"fire", &"lightning", InfusionChoices.CLEAR],
-			"a set reach offers its clear")
 	assert_eq(_ids(InfusionChoices.entries(plan, _RIDE)),
-			[&"fire", &"ice", &"lightning", InfusionChoices.CLEAR], "set stacks offer theirs")
+			[&"fire", &"ice", &"lightning", InfusionChoices.CLEAR], "set stacks offer their clear")
+	assert_true(InfusionChoices.entries(plan, _SHAPE).is_empty(), "and a loaded volley still no reach")
 
 
-func test_a_volleys_picks_step_as_the_casts_do() -> void:
+func test_a_volleys_stacks_step_a_point_a_pick() -> void:
 	var held := {&"fire": 10, &"ice": 10, &"lightning": 10}
-	assert_eq(_volley_climb(_volley(_caster(held)), _SHAPE, &"fire", 3), [1, 2, 3] as Array[int],
-			"a Fire reach, a point a pick")
-	assert_eq(_volley_climb(_volley(_caster(held)), _SHAPE, &"lightning", 4), [1, 3, 6, 10] as Array[int],
-			"a Lightning reach, level by level")
 	for id in [&"fire", &"ice", &"lightning"]:
-		assert_eq(_volley_climb(_volley(_caster(held)), _RIDE, id, 3), [1, 2, 3] as Array[int],
+		assert_eq(_volley_climb(_volley(_caster(held)), id, 3), [1, 2, 3] as Array[int],
 				"%s stacks, a point a pick" % id)
+	assert_eq(_volley_climb(_volley(_caster(held)), &"lightning", 4), [1, 2, 3, 4] as Array[int],
+			"Lightning stacks never climb by level")
 
 
-func test_a_volley_pick_the_pools_cannot_pay_beside_the_other_setting_is_refused() -> void:
-	var plan := _volley(_caster({&"fire": 2, &"lightning": 6}))
-	plan.set_stacks(&"lightning", 1)
-	assert_eq(_volley_climb(plan, _SHAPE, &"lightning", 2), [1, 3] as Array[int], "level 2 beside one stack")
-	watch_signals(plan)
-	assert_false(InfusionChoices.pick_element(plan, _SHAPE, &"lightning"),
-			"6 held less the stack cannot pay the 6 of level 3")
-	assert_eq(plan.elements.shape_points, 3, "the reach stands")
-	assert_signal_not_emitted(plan, "state_changed")
-	var bolt: AspectWheelEntry = _by_id(InfusionChoices.entries(plan, _SHAPE)).get(&"lightning")
-	assert_not_null(bolt, "the Lightning wedge")
-	if bolt != null:
-		assert_string_contains(bolt.hub_text, "3 more for level 3", true)
+func test_a_volley_pick_the_pool_cannot_pay_is_refused() -> void:
+	var plan := _volley(_caster({&"fire": 2}))
 	plan.set_stacks(&"fire", 2)
+	watch_signals(plan)
 	assert_false(InfusionChoices.pick_element(plan, _RIDE, &"fire"), "no third Fire point to take")
 	assert_eq(plan.elements.ride_points, 2, "the stacks stand")
-	var fire: AspectWheelEntry = _by_id(InfusionChoices.entries(plan, _SHAPE)).get(&"fire")
-	assert_not_null(fire, "the Fire wedge")
-	if fire != null:
-		assert_eq(fire.disabled_reason,
-				"no %s left" % ElementRoster.shared().by_id(&"fire").identity.noun)
-	assert_false(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the stacks hold every Fire point")
-	assert_eq(plan.elements.shape_element, &"lightning", "the reach is as it was")
+	assert_signal_not_emitted(plan, "state_changed")
+	var bolt: AspectWheelEntry = _by_id(InfusionChoices.entries(plan, _RIDE)).get(&"lightning")
+	assert_not_null(bolt, "the Lightning wedge")
+	if bolt != null:
+		assert_eq(bolt.disabled_reason,
+				"no %s left" % ElementRoster.shared().by_id(&"lightning").identity.noun)
+	assert_false(InfusionChoices.pick_element(plan, _RIDE, &"lightning"), "an empty pool gives no stacks")
+	assert_eq(plan.elements.ride_element, &"fire", "the stacks are as they were")
 
 
-func test_a_volleys_clear_goes_through_its_verbs() -> void:
+func test_a_volleys_clear_goes_through_its_verb() -> void:
 	var plan := _volley(_caster({&"fire": 5}))
-	plan.set_reach(&"fire", 2)
 	plan.set_stacks(&"fire", 1)
-	assert_true(InfusionChoices.pick_element(plan, _SHAPE, InfusionChoices.CLEAR), "the reach's clear")
-	assert_eq(plan.elements.shape_points, 0, "the reach is gone")
-	assert_eq(plan.elements.ride_points, 1, "the stacks stay")
-	assert_false(InfusionChoices.pick_element(plan, _SHAPE, InfusionChoices.CLEAR), "nothing left to clear")
 	assert_true(InfusionChoices.pick_element(plan, _RIDE, InfusionChoices.CLEAR), "the stacks' clear")
 	assert_eq(plan.elements.ride_points, 0, "the stacks are gone")
+	assert_false(InfusionChoices.pick_element(plan, _RIDE, InfusionChoices.CLEAR), "nothing left to clear")
 
 
-func test_each_volley_field_reads_what_the_other_leaves_and_a_casts_the_whole_pool() -> void:
-	var caster := _caster({&"fire": 5})
+func test_a_volley_has_a_stacks_field_and_no_reach_field() -> void:
+	var caster := _caster({&"fire": 5, &"lightning": 5})
 	var volley := _volley(caster)
-	volley.set_reach(&"fire", 2)
 	volley.set_stacks(&"fire", 1)
-	var reach := InfusionChoices.field_of(volley, _SHAPE)
+	assert_null(InfusionChoices.field_of(volley, _SHAPE), "a volley has no reach field")
 	var stacks := InfusionChoices.field_of(volley, _RIDE)
-	assert_not_null(reach, "a volley has a reach field")
 	assert_not_null(stacks, "a volley has a stacks field")
-	if reach == null or stacks == null:
+	if stacks == null:
 		return
-	assert_eq(reach.forged(), [&"fire", 2])
-	assert_eq(reach.over(&"fire"), 4, "5 held less the 1 the stacks take")
-	assert_eq(stacks.over(&"fire"), 3, "5 held less the 2 the reach takes")
+	assert_eq(stacks.socket, _RIDE, "on the ride socket")
+	assert_eq(stacks.title(), "Stacks")
+	assert_eq(stacks.forged(), [&"fire", 1])
+	assert_eq(stacks.over(&"fire"), 5, "nothing else of the volley draws on the pool")
+	assert_false(stacks.climbs(&"lightning"), "stacks never climb by level")
+	for id in [&"fire", &"lightning"]:
+		assert_false(InfusionChoices.pick_element(volley, _SHAPE, id), "a reach pick of %s is not taken" % id)
+	assert_eq(volley.elements.shape_points, 0, "and writes nothing")
 	var cast := _plan(caster, _walk_spell(false))
 	cast.set_shape(&"fire", 2)
 	cast.set_ride(&"fire", 1)
@@ -524,12 +508,12 @@ func test_each_volley_field_reads_what_the_other_leaves_and_a_casts_the_whole_po
 func test_a_scout_shot_offers_nothing_and_takes_no_pick() -> void:
 	var plan := ScoutVolley.new()
 	plan.attacker = _caster({&"fire": 5})
-	plan.elements.set_shape(&"fire", 2)
-	assert_true(InfusionChoices.entries(plan, _SHAPE).is_empty(), "no reach on a scout shot")
+	plan.elements.set_ride(&"fire", 2)
 	assert_true(InfusionChoices.entries(plan, _RIDE).is_empty(), "no stacks on a scout shot")
-	assert_false(InfusionChoices.pick_element(plan, _SHAPE, &"fire"))
-	assert_false(InfusionChoices.pick_element(plan, _SHAPE, InfusionChoices.CLEAR))
-	assert_eq(plan.elements.shape_points, 2, "what the volley was set to is kept")
+	assert_true(InfusionChoices.entries(plan, _SHAPE).is_empty(), "and no reach, as on any volley")
+	assert_false(InfusionChoices.pick_element(plan, _RIDE, &"fire"))
+	assert_false(InfusionChoices.pick_element(plan, _RIDE, InfusionChoices.CLEAR))
+	assert_eq(plan.elements.ride_points, 2, "what the volley was set to is kept")
 
 
 func test_no_plan_has_no_field() -> void:

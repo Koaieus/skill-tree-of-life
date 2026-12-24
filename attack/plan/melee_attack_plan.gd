@@ -345,8 +345,8 @@ func can_reach_with(element: StringName) -> bool:
 
 
 ## Set the swing's reach to [param points] of [param element], on the cast's
-## shape ladder. [method RangedAttackPlan.set_reach]'s contract, in its order:
-## an id [method can_reach_with] refuses changes nothing, whatever the points;
+## shape ladder. In this order: an id [method can_reach_with] refuses (unknown,
+## empty, or an element that takes no shape) changes nothing, whatever the points;
 ## 0 points then clear the reach; anything else writes it. Returns whether the
 ## plan changed, emitting [signal state_changed] once when it did. Needs no
 ## pivot and is not gated by the pools — their say is [method validate]'s and

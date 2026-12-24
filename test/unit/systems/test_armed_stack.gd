@@ -462,17 +462,15 @@ func test_an_edit_folds_only_the_field_that_moved_into_a_wish() -> void:
 	assert_eq(wish, {"shape": {"id": "fire", "points": 3}}, "an emptied field is forgotten")
 
 
-func test_a_volleys_wanted_settings_trim_as_a_casts_do() -> void:
+func test_a_volleys_wanted_stacks_trim_to_what_the_pool_holds() -> void:
 	var caster := _caster(0, 0, 5)
 	var wanted := ElementFields.new()
-	wanted.set_shape(&"lightning", 6)
-	wanted.set_ride(&"lightning", 4)
+	wanted.set_ride(&"lightning", 7)
 	var kept := ArmedStack.clamp_fields(caster, wanted)
 	var volley := RangedAttackPlan.new()
 	volley.attacker = caster
-	volley.set_reach(kept.shape_element, kept.shape_points)
 	volley.set_stacks(kept.ride_element, kept.ride_points)
-	assert_eq([volley.elements.shape_points, volley.elements.ride_points], [3, 2],
-			"the reach falls to the level it can pay, the stacks take what is left")
+	assert_eq([volley.elements.shape_points, volley.elements.ride_points], [0, 5],
+			"the stacks fall to the points the pool holds, never to a level")
 	assert_true(ElementPool.can_pay(caster, volley.element_bill()), "the trimmed volley is payable")
-	assert_eq([wanted.shape_points, wanted.ride_points], [6, 4], "what was wanted is not rewritten")
+	assert_eq(wanted.ride_points, 7, "what was wanted is not rewritten")

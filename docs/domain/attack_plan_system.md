@@ -58,10 +58,16 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
   Also carries the reform primitives below.
   - **Reach.** `elements`, an `ElementFields` whose shape is the swing's
     **reach**; its ride stays unset, because a swing's stacks are its addons.
-    `set_reach(element, points)`, `clear_reach()` and `can_reach_with(element)`
-    follow the volley's contract below. The reach clears wherever the pivot
-    clears (a re-pivot and a reform included) and is not remembered. One set
-    before the first pivot survives arming it; `reset()` drops it either way.
+    `set_reach(element, points)` and `clear_reach()` return whether the plan
+    changed, emitting `state_changed` once when it did;
+    `can_reach_with(element)` says whether an element takes a shape.
+    `set_reach`'s order is the contract: the id is judged first (one
+    `can_reach_with` refuses, an id the roster does not know or an element
+    with no shape-taking band, Ice, changes nothing, whatever the points),
+    then 0 points clear, then the write. The verbs are not gated by the pools. The
+    reach clears wherever the pivot clears (a re-pivot and a reform included)
+    and is not remembered. One set before the first pivot survives arming it;
+    `reset()` drops it either way.
   - **Bill.** `element_bill()` is the reach's points plus the element addons',
     per element; the swing pays once at the launch, whatever it contacts.
     `currency_spent` of an element's count id is that same number, so a reach
@@ -85,31 +91,32 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
   shot, so flat armour reads per hit and tracers can stagger.
   - **Fields.** `target`; `ammo`, the ordered `{type, count}` list (empty is
     the bare default, read through `effective_ammo()`); and `elements`, an
-    `ElementFields` whose shape is the volley's **reach** and whose ride is the
-    volley's **stacks**. The two may name different elements.
-  - **Element verbs.** `set_reach(element, points)`, `clear_reach()`,
-    `set_stacks(element, points)`, `clear_stacks()` and
-    `can_reach_with(element)`. Each takes an element id and returns whether the
-    plan changed, emitting `state_changed` once when it did. The order is the
-    contract: the id is judged first (an id the roster does not know, or for a
-    reach an element with no shape-taking band — Ice — changes nothing,
-    whatever the points), then 0 points clear, then the write. The verbs are
-    not gated by the pools.
+    `ElementFields` whose ride is the volley's **stacks**. Its shape stays
+    unset: a volley has no reach of its own (ADR 0105).
+  - **Element verbs.** `set_stacks(element, points)` and `clear_stacks()`, the
+    only two. Each returns whether the plan changed, emitting `state_changed`
+    once when it did. The order is the contract: the id is judged first (an
+    id the roster does not know changes nothing, whatever the points), then 0
+    points clear, then the write. The verbs are not gated by the pools.
   - **What the volley carries.** `effective_elements()`: empty on a scout shot,
-    `elements` otherwise. A scout shot holds its settings without carrying or
+    the ride of `elements` otherwise, as a fresh copy and never a shape (a write
+    on it changes nothing; the verbs write). A scout shot holds its stacks without carrying or
     paying for them, and they are in force again at a visible target. Every
     reader goes through it, never the raw field.
   - **Bill.** `element_bill()` is `effective_elements().bill()`: the volley
-    pays once at the launch, whatever its arrow count, a reach and stacks of
-    one element summed into one line. `validate()` refuses a reach on an
-    element that takes no shape and a bill the pools cannot pay, each naming
-    the element; `BattleSystem._can_afford` backs the second, `_commit` pays.
+    pays its stacks once at the launch, whatever its arrow count. `validate()`
+    refuses a bill the pools cannot pay, naming the element;
+    `BattleSystem._can_afford` backs it, `_commit` pays.
   - **Wire.** `"target"`, `"ammo"` (the effective list), and the effective
-    settings under `"shape"` and `"ride"`, each `{id, points}`, each only when
-    set. A scout shot's held settings stay off the wire.
-  - **Landing.** `resolve_against` stamps the reach on every arrow's own hit
-    and hands `RangedDamageFormula.ride` the stacks as one more rider for every
-    arrow. See `docs/domain/elements.md` § Cast shapes.
+    stacks under `"ride"` (`{id, points}`), only when set. A scout shot's held
+    stacks stay off the wire. `to_dict` writes no `"shape"` and `from_dict`
+    reads none: one a peer sends is dropped, never held and never billed.
+  - **Landing.** `resolve_against` hands `RangedDamageFormula.ride` the stacks
+    as one more rider for every arrow and stamps no shape on an arrow's head,
+    so an arrow's only copies are the ones a node's own go-off makes. See
+    `docs/domain/elements.md` § Cast shapes.
+  - **Preview.** `get_node_role` never answers `PROPAGATION` and
+    `get_range_visual` draws no reach ring.
 - **`MagicAttackPlan`** — pick the spell in the tray (`SpellPickMode`,
   `ui/spell_picker_bar`), then left-click a target directly; the cast-from node
   is auto-picked and stamped in the same click (no source-selection step).

@@ -316,7 +316,7 @@ func test_a_hit_tipping_past_t_arcs_both_neighbours_and_lands_the_whole_hit() ->
 	var y: SkillNode = got[0]
 	var x: SkillNode = got[1]
 	var z: SkillNode = got[2]
-	assert_lt(1 + 1, _t(y) + 1, "fixture: Y stays ≤ T after its rider and transfer")
+	assert_lt(1, _t(y) + 1, "fixture: Y stays ≤ T after the transfer")
 	var t_x := _t(x)
 	var all := _land(_hit(x, 1, true))
 	assert_eq(_landings(all, x), 2, "X: the hit and its arc's centre landing")
@@ -325,9 +325,8 @@ func test_a_hit_tipping_past_t_arcs_both_neighbours_and_lands_the_whole_hit() ->
 	assert_eq(_landings(all, z), 1, "Z takes one copy")
 	assert_eq(_curses(all, y), 1, "Curse once on each neighbour")
 	assert_eq(_charge(x), t_x + 1 - 2 - arc.void_floor, "X lands +1 once, then voids the floor and spends 1 per neighbour, under T")
-	var rider := int(ceil(1 * arc.share))
-	assert_eq(_charge(y), rider + 1, "Y: the copy's rider and the transferred stack")
-	assert_eq(_charge(z), rider + 1, "Z: the copy's rider and the transferred stack")
+	assert_eq(_charge(y), 1, "Y: the transferred stack alone, the copy plants no Charge")
+	assert_eq(_charge(z), 1, "Z: the transferred stack alone, the copy plants no Charge")
 
 
 func test_a_hit_leaving_charge_at_t_lands_plainly() -> void:
@@ -341,7 +340,7 @@ func test_a_hit_leaving_charge_at_t_lands_plainly() -> void:
 	assert_eq(_charge(got[2]), 0, "nothing reaches Z")
 
 
-func test_on_void_no_reached_node_gains_beyond_the_rider() -> void:
+func test_on_void_no_reached_node_gains_a_stack() -> void:
 	var arc := _edge()
 	if arc == null:
 		return
@@ -350,11 +349,11 @@ func test_on_void_no_reached_node_gains_beyond_the_rider() -> void:
 	var x: SkillNode = got[1]
 	var t_x := _t(x)
 	_land(_hit(x, 1))
-	assert_eq(_charge(got[2]), int(ceil(1 * arc.share)), "Z: the rider only")
+	assert_eq(_charge(got[2]), 0, "Z: no transfer, and the copy plants no Charge")
 	assert_eq(_charge(x), t_x + 1 - 2 - arc.void_floor, "X still pays the floor and 1 per neighbour")
 
 
-func test_an_absorbed_copy_still_lands_its_charge_and_the_transfer() -> void:
+func test_an_absorbed_copy_still_takes_the_transfer_and_plants_no_charge() -> void:
 	var arc := _edge()
 	if arc == null:
 		return
@@ -369,12 +368,12 @@ func test_an_absorbed_copy_still_lands_its_charge_and_the_transfer() -> void:
 	var all := _land(_hit(x, 1))
 	assert_eq(_landings(all, y), 0, "Y absorbs the arc's copy")
 	assert_eq(_charge(x), t_x + 1 - 2 - arc.void_floor, "X still spends 2 and the floor")
-	assert_eq(_charge(y), int(ceil(1 * arc.share)) + 1, "Y's Charge rises by the rider and the transfer")
+	assert_eq(_charge(y), 1, "Y's Charge rises by the transfer alone")
 
 
 # --- 1: the wire ---------------------------------------------------------------------
 
-func test_a_shocked_line_hands_back_every_stack_but_the_floor() -> void:
+func test_a_shocked_line_hands_no_stack_back_to_a_node_that_arced() -> void:
 	var g := _line(5)
 	await _own(g)
 	var before := {}
@@ -382,8 +381,12 @@ func test_a_shocked_line_hands_back_every_stack_but_the_floor() -> void:
 		_set_charge(n, _t(n) + 1)
 		before[n] = _charge(n)
 	var all := _land(_hit(g[2]))
-	for n in g:
-		assert_eq(_charge(n), before[n] - _edge().void_floor, "%s gives one stack per neighbour, gets one back, voids the floor" % n.name)
+	var arc_floor: int = _edge().void_floor
+	assert_eq(_charge(g[2]), before[g[2]] - 2 - arc_floor, "C arcs first: one stack per neighbour and the floor, nothing back")
+	for n: SkillNode in [g[1], g[3]]:
+		assert_eq(_charge(n), before[n] + 1 - 2 - arc_floor, "%s takes C's stack, gives one per neighbour, voids the floor" % n.name)
+	for n: SkillNode in [g[0], g[4]]:
+		assert_eq(_charge(n), before[n] + 1 - 1 - arc_floor, "%s takes its neighbour's stack, pays for that neighbour all the same, voids the floor" % n.name)
 	assert_eq(_landings(all, g[2]), 4, "C: the hit, its centre landing, B's and D's arcs back")
 	assert_eq(_landings(all, g[1]), 3, "B: C's arc, its centre landing, A's arc back")
 	assert_eq(_landings(all, g[3]), 3, "D likewise")
@@ -393,7 +396,7 @@ func test_a_shocked_line_hands_back_every_stack_but_the_floor() -> void:
 
 # --- 3: chains and the re-laid wire ---------------------------------------------------
 
-func test_a_charge_rider_relays_ceil_r_times_share_on_every_node_reached() -> void:
+func test_a_charge_rider_lands_on_the_hit_node_alone_at_any_share() -> void:
 	var arc := _edge()
 	if arc == null:
 		return
@@ -403,10 +406,10 @@ func test_a_charge_rider_relays_ceil_r_times_share_on_every_node_reached() -> vo
 		var g := _graph([[0, 1], [1, 2], [0, 3], [0, 4], [0, 5]])
 		await _own(g)
 		var r := 3
-		assert_lt(int(ceil(r * s)) + 1, _t(g[0]) + 1, "fixture: N0 stays ≤ T after its copy")
+		assert_lt(1, _t(g[0]) + 1, "fixture: N0 stays ≤ T after the transfer")
 		_set_charge(g[1], _t(g[1]) + 1 - r)
 		_land(_hit(g[1], r))
-		assert_eq(_charge(g[0]), int(ceil(r * s)) + 1, "share %s: ceil(r × s) plus the transfer" % s)
+		assert_eq(_charge(g[0]), 1, "share %s: the transfer alone, none of the rider" % s)
 
 
 func test_a_copy_on_a_shocked_neighbour_arcs_once_in_turn() -> void:
@@ -559,8 +562,8 @@ func test_a_burning_and_shocked_node_blasts_and_arcs_once_each() -> void:
 	assert_eq(_landings(all, z), 1, "Z, outside the disc: the arc's entry alone")
 	assert_eq(_curses(all, z), 1, "Z: one Curse")
 	assert_eq(_charge(x), t_x + 1 - 2 - _edge().void_floor, "X: its Charge rider once, then the floor and 1 per neighbour")
-	assert_eq(_charge(y), rider + 1, "Y: the Charge rider once plus the transferred stack")
-	assert_eq(_charge(z), rider + 1, "Z: the copy's rider and the transferred stack")
+	assert_eq(_charge(y), 1, "Y: the transferred stack alone")
+	assert_eq(_charge(z), 1, "Z: the transferred stack alone")
 	assert_eq(_combat(x).terrain_t(), t_x + 1 - 1 - (_fire_el.bands[0].go_off as DiscGoOff).void_floor,
 			"X: its Heat rider once, then the floor and 1 spent on Y")
 

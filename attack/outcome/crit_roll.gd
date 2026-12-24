@@ -119,7 +119,7 @@ static func _target_overlays(hit: HitInstance, world: CombatWorld) -> Array[Modi
 
 
 ## The tail-end arithmetic, called once per hit from [method HitInstance.land_on]
-## — after ranged's live offense re-read and after melee's spike-pop gate, so
+## — after ranged's live offense re-read and after melee's pop gate, so
 ## whatever number those settled on is the number that gets multiplied.
 ##
 ## A no-op for a normal hit ([member HitInstance.crit_multiplier] defaults to

@@ -73,9 +73,9 @@ script does) is the skill.
    `await RenderingServer.frame_post_draw`. This is the API the harness proved.
 11. **The worked example runs.** `ranged_probe.gd` in the skill's folder drives
    the Arrow Gallery tab through its own pickers: a volley of base arrows with
-   a Fire reach and Fire stacks, a shot as the reach lands, one after it, then
-   the terrain-bars readout OFF. It looks its choices up by id and ends in
-   `PROBE fail` when one is missing or no reach went off, so a renamed or
+   Fire stacks, enough to set the target off, a shot as it goes off, one after
+   it, then the terrain-bars readout OFF. It looks its choices up by id and ends in
+   `PROBE fail` when one is missing or there was no go-off, so a renamed or
    deleted type cannot leave it firing nothing and passing. The skill's *In
    this folder* line says what it fires and which shots it takes.
 

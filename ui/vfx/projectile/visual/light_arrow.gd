@@ -134,7 +134,7 @@ func _draw() -> void:
 	if _dud:
 		# A spent arrow reads as spent, not merely dimmer: pull most of the
 		# saturation out toward luminance, then sit at INERT so it is still
-		# visible but cannot bloom. Same language as a spike-popped blade
+		# visible but cannot bloom. Same language as a popped blade
 		# vertex dimming (docs/domain/attack-timeline.md, "Ranged").
 		var lum := base.get_luminance()
 		base = Color(lum, lum, lum, base.a).lerp(base, 0.25)

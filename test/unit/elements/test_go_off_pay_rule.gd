@@ -316,13 +316,13 @@ func test_a_wire_of_four_goes_off_once_each_and_voids_four() -> void:
 		_set_charge(g[i], t + 2)
 	var before := _sum(g, _charge)
 	_land(_hit(g[1]))
-	assert_eq(_charge(g[1]), t, "A: no longer Shocked")
-	assert_eq(_charge(g[2]), t + 1, "B")
-	assert_eq(_charge(g[3]), t + 1, "C")
+	assert_eq(_charge(g[1]), t - 1, "A: pays for B and takes nothing back, having arced")
+	assert_eq(_charge(g[2]), t, "B: A's stack, less the floor and one each for A and C, nothing back from C")
+	assert_eq(_charge(g[3]), t, "C likewise")
 	assert_eq(_charge(g[4]), t, "D: no longer Shocked")
 	assert_eq(_charge(g[0]), 1, "X takes +1")
 	assert_eq(_charge(g[5]), 1, "Y takes +1")
-	assert_eq(_sum(g, _charge), before - 4, "each of the four voids its floor")
+	assert_eq(_sum(g, _charge), before - 4 - 3, "each of the four voids its floor, and the three stacks spent on a node that had arced land nowhere")
 
 
 ## A cast shape of [param power] as the incoming party (a bare element whose

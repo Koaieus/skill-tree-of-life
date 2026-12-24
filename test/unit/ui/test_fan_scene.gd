@@ -17,18 +17,15 @@ const _FAN := preload("res://ui/tooltip_fan/fan.tscn")
 
 ## The units a HAND-AUTHORED, UNOWNED node's fan gates out: Owner needs an
 ## owning entity, Core needs to be one, ProcgenDebug (#292) needs a
-## `procgen_footprint` meta that only `GraphProcgen` stamps, and EffectReadout
-## (#621) needs a live aura/effect actually reaching the node — this bare
-## fixture carries none. Kept as names rather than derived from
-## `has_content()` so these tests state the expectation instead of restating
-## the implementation.
+## `procgen_footprint` meta that only `GraphProcgen` stamps. EffectReadout stays:
+## a clean node reads its primed threshold there. That leaves up to four units,
+## IdChip, NodeStats, Addons and EffectReadout. Kept as names rather than
+## derived from `has_content()` so these tests state the expectation instead of
+## restating the implementation.
 ##
 ## A *procgen* unowned node would additionally show ProcgenDebug; the fixture
-## here is the dev-sandbox / test-graph case. An unowned node CAN legitimately
-## show EffectReadout in real play (a hostile aura reaching unclaimed
-## territory) — it's suppressed here only because this fixture has no graph
-## content to source one from, not because the panel is owned-node-only.
-const _UNOWNED_SUPPRESSED := ["Owner", "Core", "ProcgenDebug", "EffectReadout"]
+## here is the dev-sandbox / test-graph case.
+const _UNOWNED_SUPPRESSED := ["Owner", "Core", "ProcgenDebug"]
 
 
 func _panel_rects(fan: Node) -> Array[Rect2]:
@@ -79,8 +76,27 @@ func test_refresh_converges_the_layout_with_no_overlap_and_no_obstacle_hit() -> 
 	var inst := _instantiate()
 	var driver := inst as FanAnchorDriver
 	driver.refresh()
-	var rects := _panel_rects(inst)
-	assert_eq(rects.size(), 7, "every unit participates standalone")
+	assert_eq(driver.units_in_fan_order().size(), 7, "every unit participates standalone")
+	_assert_the_layout_is_clear(driver)
+
+
+## The same guarantee on the layout an unowned node gets.
+func test_an_unowned_nodes_fan_converges_with_no_overlap_and_no_obstacle_hit() -> void:
+	var inst := _instantiate()
+	var driver := inst as FanAnchorDriver
+	driver.refresh()
+	_suppress(inst, _UNOWNED_SUPPRESSED)
+	assert_eq(driver.units_in_fan_order().size(), 4, "an unowned node's fan carries four units")
+	_assert_the_layout_is_clear(driver)
+
+
+## Every participating panel is apart from every other and off every obstacle.
+func _assert_the_layout_is_clear(driver: FanAnchorDriver) -> void:
+	var rects: Array[Rect2] = []
+	for unit in driver.units_in_fan_order():
+		var rect := FanAnchor.panel_rect_of(unit.get_node("%Panel") as FanPanel)
+		rect.position += (unit as Node2D).position
+		rects.append(rect)
 	for i in range(rects.size()):
 		for o in driver.obstacles():
 			assert_false(rects[i].intersects(o),
@@ -275,14 +291,14 @@ func test_pin_origins_run_left_to_right() -> void:
 
 
 func test_pin_origins_still_run_left_to_right_with_units_suppressed() -> void:
-	# The redistribution must not reorder anybody: gating two units out changes
+	# The redistribution must not reorder anybody: gating units out changes
 	# every survivor's slot, and getting that wrong would start two traces on
 	# each other's side of the node.
 	var inst := _instantiate()
 	(inst as FanAnchorDriver).refresh()
 	_suppress(inst, _UNOWNED_SUPPRESSED)
 	var xs := _pin_xs(inst)
-	assert_eq(xs.size(), 3, "an unowned node's fan should place three pins")
+	assert_eq(xs.size(), 4, "an unowned node's fan should place four pins")
 	for i in range(xs.size() - 1):
 		assert_lt(xs[i], xs[i + 1], "pin %d must sit left of pin %d (%s)" % [i, i + 1, xs])
 
@@ -321,35 +337,22 @@ func _crossings(fan: Node) -> int:
 
 ## Measures ACTUAL polyline intersections, not pin order.
 ##
-## What survives is a placement detail, not a structural one: IdChip's panel
-## sits ~17px right of centre while its pin is near 12 o'clock, so its closing
-## diagonal clips Core's trunk. A hand-authored pass (nudging the panel, or its
-## per-unit `bend_start`) closes it — which is why this guards the count rather
-## than asserting zero.
-##
-## #621 added a second, same shape: EffectReadout's pin sits at ~6 o'clock,
-## far outside the other six units' ±60° arc, so [method
-## FanAnchorDriver.pin_angle]'s compression (`max_arc_degrees` unchanged, `step`
-## shrinks to fit the 7th slot) lands it right against whichever neighbour it
-## sorts next to — Core today — and their trunks clip. Same "placement detail,
-## not structural" bucket as the first one; a hand-authored nudge can close
-## this too, whenever someone's doing a geometry pass on the shipped fan.
-func test_route_crossings_do_not_increase_on_the_full_fan() -> void:
+## The full fan has none: the seven pins sit 20° apart, and EffectReadout's
+## (-40°, between NodeStats and IdChip) runs up and left to its panel, clear of
+## both neighbours.
+func test_the_full_fan_is_crossing_free() -> void:
 	var inst := _instantiate()
 	(inst as FanAnchorDriver).refresh()
-	assert_lte(_crossings(inst), 2, "route crossings must not increase beyond the known 2")
+	assert_eq(_crossings(inst), 0, "the full fan's traces must never cross")
 
 
 ## The common case (#226's own note: unowned nodes dominate at ~2.2L owned out
-## of a ~150-node graph) must be genuinely clean, not merely no-worse. This is
-## the pre-#314 `unowned.tscn` guarantee, re-expressed against the mechanism
-## that replaced it: same three panels, reached by suppression rather than by a
-## separate scene.
+## of a ~150-node graph) must be genuinely clean, not merely no-worse.
 func test_an_unowned_nodes_fan_is_genuinely_crossing_free() -> void:
 	var inst := _instantiate()
 	(inst as FanAnchorDriver).refresh()
 	_suppress(inst, _UNOWNED_SUPPRESSED)
-	assert_eq(_crossings(inst), 0, "an unowned node's three traces must never cross")
+	assert_eq(_crossings(inst), 0, "an unowned node's four traces must never cross")
 
 
 # --- #314: the clock face is shared out among participating units only --------
@@ -361,20 +364,21 @@ func _angle_of_pin(unit: Node) -> float:
 
 
 func test_suppressing_units_tightens_the_spread_onto_the_survivors() -> void:
-	# Three participating units get 11/12/1 — the same slots three units would
-	# get in any other configuration. The reversal of the old "a suppressed
-	# panel keeps its pin" rule, stated as an assertion: if pins were held open,
-	# the survivors would sit at three of six wider slots instead.
+	# Four participating units sit one clock hour apart, centred on 12 — the same
+	# slots four units would get in any other configuration. If a suppressed
+	# panel kept its pin, the survivors would sit at four of the full fan's
+	# compressed slots instead.
 	var inst := _instantiate()
 	(inst as FanAnchorDriver).refresh()
 	_suppress(inst, _UNOWNED_SUPPRESSED)
 	var angles: Array[float] = []
 	for unit in (inst as FanAnchorDriver).units_in_fan_order():
 		angles.append(_angle_of_pin(unit))
-	assert_eq(angles.size(), 3, "three units should be participating")
-	assert_almost_eq(angles[0], -30.0, 0.5, "11 o'clock")
-	assert_almost_eq(angles[1], 0.0, 0.5, "12 o'clock")
-	assert_almost_eq(angles[2], 30.0, 0.5, "1 o'clock")
+	assert_eq(angles.size(), 4, "four units should be participating")
+	assert_almost_eq(angles[0], -45.0, 0.5, "half past 10")
+	assert_almost_eq(angles[1], -15.0, 0.5, "half past 11")
+	assert_almost_eq(angles[2], 15.0, 0.5, "half past 12")
+	assert_almost_eq(angles[3], 45.0, 0.5, "half past 1")
 
 
 func test_a_suppressed_unit_is_excluded_from_the_pin_order() -> void:
@@ -402,10 +406,8 @@ func test_units_participate_by_default_so_the_editor_shows_the_full_spread() -> 
 
 ## The unit whose slot actually MOVES when Owner and Core are gated out.
 ##
-## Not IdChip: it sits dead centre on 12 o'clock in both the full spread and the
-## three-pin one, so easing is unobservable there. NodeStats is the outermost
-## survivor — it moves from the left end of the full spread to the -30 degree end
-## of a three-pin one.
+## NodeStats is the outermost survivor: it moves from the left end of the full
+## spread to the -45 degree end of the four-pin one.
 const _SLIDING_UNIT := "NodeStats"
 
 

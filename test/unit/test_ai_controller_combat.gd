@@ -1103,7 +1103,8 @@ func test_a_spent_target_gets_no_volley_while_the_other_hostile_does() -> void:
 
 # ---------------------------------------------------------------------------
 # The AI spends its element pools: from `element_spend_tier` up, the attack it
-# chose is launched with the largest reach and then the stacks its pools afford
+# chose is launched with the largest reach and then the stacks its pools afford;
+# a volley has no reach of its own and takes stacks alone
 # ---------------------------------------------------------------------------
 
 const _ELEMENTS: Array[StringName] = [&"fire", &"ice", &"lightning"]
@@ -1115,6 +1116,7 @@ class _Overloader extends AIController:
 	func _element_load(_plan: AttackPlan) -> ElementFields:
 		var load := ElementFields.new()
 		load.set_shape(&"fire", 99)
+		load.set_ride(&"fire", 99)
 		return load
 
 
@@ -1162,15 +1164,16 @@ func _only_a_swing_connects() -> void:
 	await get_tree().physics_frame
 
 
-func test_a_volley_launches_with_the_reach_and_stacks_the_pools_afford() -> void:
+func test_a_volley_launches_with_the_stacks_the_pools_afford_and_no_reach() -> void:
 	await _turn_holding(4, 2, 3)
 
 	assert_eq(_launches[0], BattleSystem.AttackMode.RANGED, "fixture: the first launch is a volley")
-	assert_eq(_loads[0], " reach=fire:4 stacks=lightning:3", "the launched volley's load")
-	assert_eq(_held_after[0], [0, 2, 0] as Array[int], "the launch paid for it")
+	assert_eq(_loads[0], " stacks=fire:4", "the launched volley's load: its largest pool, as stacks")
+	assert_eq(_held_after[0], [0, 2, 3] as Array[int], "the launch paid for it")
 	var lines := _launch_lines()
-	assert_true(lines[0].ends_with(" reach=fire:4 stacks=lightning:3"),
+	assert_true(lines[0].ends_with(" stacks=fire:4"),
 			"the decide line ends in the load: %s" % lines[0])
+	assert_false(lines[0].contains(" reach="), "and names no reach on a volley: %s" % lines[0])
 
 
 func test_a_cast_launches_with_the_shape_and_ride_the_pools_afford() -> void:
@@ -1223,7 +1226,7 @@ func test_the_spend_tier_is_a_knob_down_to_the_lowest_tier() -> void:
 	_ai.element_spend_tier = AIController.Tier.BRAWLER
 	await _turn_holding(4, 2, 3)
 
-	assert_eq(_loads[0], " reach=fire:4 stacks=lightning:3", "a BRAWLER at the knob loads")
+	assert_eq(_loads[0], " stacks=fire:4", "a BRAWLER at the knob loads")
 
 
 ## It does not save up: each launch takes what the pools hold as it launches.
@@ -1261,7 +1264,8 @@ func test_a_load_the_plan_refuses_is_dropped_and_the_attack_still_launches() -> 
 	assert_eq(_held(), [4, 2, 3] as Array[int], "nothing was spent")
 	assert_gt(_launch_lines().size(), 0, "fixture: its launches were decided aloud")
 	for line in _launch_lines():
-		assert_false(line.contains(" reach="), "its decide line names no load: %s" % line)
+		assert_false(line.contains(" reach=") or line.contains(" stacks="),
+				"its decide line names no load: %s" % line)
 	assert_ne(_tm.current_entity, _enemy, "and the turn went on to its end")
 
 
@@ -1301,22 +1305,6 @@ func test_full_pools_and_empty_pools_gather_the_same_candidates() -> void:
 	assert_true(empty.any(func(line: String) -> bool:
 		return line.begins_with("%d " % BattleSystem.AttackMode.MAGIC)), "fixture: a cast was scored")
 	assert_eq(_held(), [10, 10, 10] as Array[int], "and scoring spends nothing")
-
-
-## A volley's reach never lands on the AI's own node: N1 is one hop from the
-## target, as the hostile core is, and only the core takes the copy.
-func test_a_volleys_reach_lands_on_no_node_of_the_ais_own_side() -> void:
-	var h1: SkillNode = await _add_hostile_leaf()
-	_add_edge(_nodes[1], h1)
-	await get_tree().process_frame
-	await _turn_holding(0, 0, 1)
-
-	assert_eq(_loads[0], " reach=lightning:1", "fixture: the volley carries a one-hop reach")
-	var names := _landings.map(func(l: Array) -> String: return l[0])
-	assert_has(names, "H1", "fixture: the volley landed on its target")
-	assert_has(names, "N2", "fixture: the reach copied onto the hostile node one hop out")
-	for landing in _landings:
-		assert_eq(int(landing[1]) & _FRIENDLY, 0, "no landing on the AI's side: %s" % str(landing))
 
 
 ## A swing's reach never lands on the AI's own node: the blade node N1 is one

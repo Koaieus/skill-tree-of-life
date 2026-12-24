@@ -19,10 +19,11 @@ var base_count: int = 0
 ## to the bins in the composed plan only; a launch that empties a bin leaves
 ## the choice here untouched.
 var special_counts: Dictionary[StringName, int] = {}
-## The wanted reach and stacks, in [method ElementFields.to_dict]'s form (as
+## The wanted stacks, in [method ElementFields.to_dict]'s form (as
 ## [member MagicMemory.last_fields] keeps one spell's): what the player last
-## picked in the tray's two element sockets. Only a pick or a clear there
-## writes it ([method ArmedStack.write_wish]); a trim, a launch and a scout
-## shot leave it alone. Each compose carries what the pools can pay of it
+## picked in the tray's stacks socket, so the ride entry alone; a volley has no
+## reach to remember. Only a pick or a clear there writes it
+## ([method ArmedStack.write_wish]); a trim, a launch and a scout shot leave it
+## alone. Each compose carries what the pool can pay of it
 ## ([method ArmedStack.clamp_fields]).
 var fields: Dictionary = {}

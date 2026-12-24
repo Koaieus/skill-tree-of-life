@@ -358,7 +358,7 @@ func test_land_converted_stacks_count_toward_the_hits_own_priming() -> void:
 	assert_eq(int(nc.get_status_power(_def.id)), 0, "the row ends at 0")
 
 
-func test_land_a_copys_heat_rider_converts_the_reached_nodes_catalyst() -> void:
+func test_land_a_copy_plants_no_heat_and_leaves_the_reached_nodes_catalyst() -> void:
 	var pair: Array[SkillNode] = await _pair(1.0)
 	var n := pair[0]
 	var m := pair[1]
@@ -371,8 +371,8 @@ func test_land_a_copys_heat_rider_converts_the_reached_nodes_catalyst() -> void:
 	mc.apply_status(_def, 3.0)
 	var hits := _land(_hit_on(n, {_fire: 2}))
 	assert_gt(_on(hits, m).size(), 0, "fixture: N's disc reached M")
-	assert_eq(mc.terrain_t(), rider + 3 + 1, "the copy's Heat rider, M's 3 Catalyst converted, and the disc's +1")
-	assert_eq(int(mc.get_status_power(_def.id)), 0, "copies are hits: M's row is taken")
+	assert_eq(mc.terrain_t(), 1, "the disc's +1 alone: the copy plants no Heat, so nothing converts")
+	assert_eq(int(mc.get_status_power(_def.id)), 3, "M's Catalyst row is as it was")
 
 
 # ── Acceptance 2: the settle routine called directly ─────────────────────────

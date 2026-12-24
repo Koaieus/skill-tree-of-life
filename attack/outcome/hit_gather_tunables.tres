@@ -5,5 +5,5 @@
 [resource]
 script = ExtResource("1_tunables")
 dedupe_dual_reach = false
-volley_shape_share = 1.0
 swing_shape_share = 1.0
+volley_stacks_per_point = 1.0

@@ -53,9 +53,9 @@ markers, the flare, every arrow's look — is `docs/design/aspect_matrix.md`
 
 **No arrow is an element's.** The roster holds the base arrow, the scout and
 the aspect arrows (the Catalyst goo is one), and a reload mints nothing off an
-element's count. An element is a setting of the whole volley, a reach and
+element's count. An element is a setting of the whole volley, its
 stacks, paid once from its pool at the launch whatever the arrows
-(ADR 0104; `docs/domain/elements.md`), so it needs no cell here but its look.
+(ADR 0105; `docs/domain/elements.md`), so it needs no cell here but its look.
 
 **A volley's stacks take over the look.** While a volley carries an element's
 stacks (`RangedAttackPlan.effective_elements()`), `ArrowVolleyCoordinator`

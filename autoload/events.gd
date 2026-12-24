@@ -80,12 +80,11 @@ signal entity_dying(entity: Entity)
 ## AllocationSystem, so the despawn never races the node strip.
 signal entity_died(entity: Entity)
 
-## A defender's spike popped an incoming enemy blade vertex (#170) — the hostile
+## A defender's primed state popped an incoming enemy blade vertex — the hostile
 ## vertex died on contact (and severed whatever it dragged off the handle). Fired
-## from the live swing at the contact moment. [param defender] is the spiked node
+## from the live swing at the contact moment. [param defender] is the node
 ## that popped it, [param attacker] whose blade it was, [param position] the
-## contact point. VFX hooks listen to play the pop burst; a future spike-reload
-## system (#189) can count charges off this without touching the detection.
+## contact point. VFX hooks listen to play the pop burst.
 signal blade_vertex_popped(defender: SkillNode, attacker: Entity, position: Vector2)
 
 ## A Frozen node's ice broke ([member HitInstance.ice_cues]): [param excess] is

@@ -244,6 +244,9 @@ const FLAG_STAGED := 4
 ## the holder's pool through [method DotTick.mint], as the live landing did,
 ## never as damage on the node.
 const FLAG_BURST := 8
+## A go-off's copy or a break's extra landing ([member HitInstance.is_copy]):
+## a peer's coordinator draws no arrow for it.
+const FLAG_COPY := 16
 
 
 
@@ -530,6 +533,8 @@ static func capture(outcome: AttackOutcome, graph: Graph) -> Dictionary:
 			f |= FLAG_STAGED
 		if HitGather.is_burst(hit):
 			f |= FLAG_BURST
+		if hit.is_copy:
+			f |= FLAG_COPY
 		r.flags.append(f)
 		r.crit_tiers.append(hit.crit_tier)
 		r.hp_before.append(hit.hp_before)
@@ -887,6 +892,7 @@ static func rebuild(d: Dictionary, graph: Graph, rate: float = -1.0) -> AttackOu
 					hit.ice_cues.append([_node_of(r.ice_nodes[at], graph), r.ice_excess[at]])
 			ice_at += r.ice_counts[i]
 		hit.staged = (r.flags[i] & FLAG_STAGED) != 0
+		hit.is_copy = (r.flags[i] & FLAG_COPY) != 0
 		hit.gated = gated
 		hit.structural_key = r.structural[i]
 		hit.target = _node_of(r.targets[i], graph)

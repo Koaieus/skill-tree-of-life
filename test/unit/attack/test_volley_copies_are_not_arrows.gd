@@ -194,3 +194,47 @@ func test_arrows_to_kill_counts_the_arrows_up_to_the_one_that_finishes_a_broken_
 	await _board(200.0, STURDY)
 	_prime(&"ice", 8)
 	_assert_counts_the_arrows_that_landed(_resolve(ARROWS), STURDY)
+
+
+## The hits of [param outcome] the coordinator draws as arrows.
+func _drawn(outcome: AttackOutcome) -> int:
+	return outcome.hits.filter(func(h: HitInstance) -> bool:
+		return ArrowVolleyCoordinator.is_arrow(h)).size()
+
+
+## [param outcome] broke the target and draws its own arrows only, as resolved
+## and as a peer rebuilds it from the wire.
+func _assert_draws_only_its_arrows(outcome: AttackOutcome) -> void:
+	assert_gt(_leaf_rows(outcome), ARROWS, "fixture: the break landed an arrow again")
+	assert_eq(_blast_marked(outcome), 0, "fixture: with no blast mark on the extra landings")
+	assert_eq(_drawn(outcome), ARROWS, "the authority draws the arrows it fired")
+	var wired: Dictionary = bytes_to_var(var_to_bytes(AttackRecord.capture(outcome, _f.graph)))
+	var rebuilt := AttackRecord.rebuild(wired, _f.graph)
+	assert_eq(_leaf_rows(rebuilt), _leaf_rows(outcome), "a peer lands every extra landing")
+	assert_eq(_drawn(rebuilt), ARROWS, "a peer draws the arrows that were fired")
+
+
+func test_a_break_by_bare_arrows_draws_only_the_arrows() -> void:
+	await _board(200.0, STURDY)
+	_prime(&"ice", 8)
+	var outcome := _resolve(ARROWS)
+	assert_true(outcome.hits.all(func(h: HitInstance) -> bool: return h.hit_key == 0),
+			"fixture: no hit carries a landing key to tell a copy by")
+	_assert_draws_only_its_arrows(outcome)
+
+
+func test_a_break_by_arrows_carrying_stacks_draws_only_the_arrows() -> void:
+	await _board(200.0, STURDY)
+	TestPools.hold_all(self, _f.attacker, 5, 5, 5)
+	_prime(&"ice", 8)
+	var plan := RangedAttackPlan.new()
+	autofree(plan)
+	plan.attacker = _f.attacker
+	plan.set_target(_f.target)
+	plan.ammo = [{"type": AmmoTypeRoster.BASE_ID, "count": ARROWS}]
+	assert_true(plan.set_stacks(&"ice", 1), "fixture: the stacks are set")
+	assert_true(plan.is_valid(), str(plan.validate()))
+	var outcome := plan.resolve()
+	assert_true(outcome.hits.any(func(h: HitInstance) -> bool: return h.hit_key != 0),
+			"fixture: the arrows carry a rider")
+	_assert_draws_only_its_arrows(outcome)

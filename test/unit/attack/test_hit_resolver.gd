@@ -357,8 +357,8 @@ func test_stage_one_gathers_every_reached_node_before_any_payload_lands() -> voi
 	assert_eq(_poison(_copies(outcome, _n1)), [2.0], "and its aspect rider ceil(3 × 0.5)")
 	assert_eq(_damage(_copies(outcome, _n2)), [_D * 0.5], "the second generation is flat, never s²")
 	assert_eq(_poison(_copies(outcome, _n2)), [2.0], "its rider too: ceil(3 × 0.5), never ceil(3 × 0.25)")
-	assert_eq(_fire_of(_n1), _t(_n1) + 1 + 2, "N1's store moves by ceil(4 × 0.5), once, in stage one")
-	assert_eq(_fire_of(_n2), 2, "N2's by ceil(4 × 0.5), flat")
+	assert_eq(_fire_of(_n1), _t(_n1) + 1, "N1's store takes none of the hit's Heat rider")
+	assert_eq(_fire_of(_n2), 0, "nor N2's")
 
 
 # 2 ─────────────────────────────────────────────────────────────────────────────
@@ -453,20 +453,20 @@ func test_the_hit_that_tips_a_node_over_T_sets_it_off_itself() -> void:
 
 
 # 4 ─────────────────────────────────────────────────────────────────────────────
-func test_an_absorbed_copy_makes_no_entry_but_lands_its_terrain() -> void:
+func test_an_absorbed_copy_makes_no_entry_and_plants_no_terrain_and_its_node_is_still_read() -> void:
 	_goff.share = 0.5
 	_goff.reach_of = {_h: [_n1], _n1: [_n2]}
 	_admits.refuse = {_n1: true}
 	_c(_n1).add_terrain(_light, _t(_n1) + 1)
 	_set_fire(_h, _t(_h) + 1)
-	_set_fire(_n1, _t(_n1))
+	_set_fire(_n1, _t(_n1) + 1)
 	var outcome := _gather([_span(_h, 2, 3)])
 	assert_eq(_admits.calls.map(func(c: Dictionary) -> SkillNode: return c.node), [_n1],
 			"asked once, about H's copy on N1; never about N1's centre copy")
-	assert_eq(_admits.calls.map(func(c: Dictionary) -> int: return c.count), [_t(_n1)],
-			"handed N1's store before the generation's riders")
+	assert_eq(_admits.calls.map(func(c: Dictionary) -> int: return c.count), [_t(_n1) + 1],
+			"handed N1's store")
 	assert_eq(_fired_at(_n1, "count"), [_t(_n1) + 1],
-			"the absorbed copy's rider ceil(2 × 0.5) primes N1, read after it landed")
+			"the absorbed copy plants no rider: N1, primed beforehand, is read at its own store")
 	assert_eq(_damage(_copies(outcome, _n1)), [_D * 0.5],
 			"N1 takes its own centre copy only: the absorbed copy made no entry")
 	assert_eq(_poison(_copies(outcome, _n1)), [2.0], "no aspect rider from the absorbed copy either")
@@ -509,13 +509,13 @@ func test_a_node_lands_and_goes_off_once_per_hit() -> void:
 	assert_eq(_poison(_copies(outcome, _h)), [2.0], "carrying its aspect rider")
 	assert_eq(_fire_of(_h), _t(_h) + 1 + 1 - 1,
 			"H's rider lands once (the returning copy's does not); H pays 1 for N1")
-	assert_eq(_fire_of(_n1), _t(_n1) + 1 + 1 - 1, "N1's default spend counts H, already visited")
+	assert_eq(_fire_of(_n1), _t(_n1) + 1 - 1, "N1's default spend counts H, already visited; H's copy plants no Heat on it")
 
 	_goff.transfer_of = {_n1: 1}
 	_set_fire(_h, _t(_h) + 1)
 	_set_fire(_n1, _t(_n1) + 1)
 	_gather([_span(_h, 1, 2)])
-	assert_eq(_fire_of(_h), _t(_h) + 1 + 1, "N1's transfer raises H by 1 beyond its own rider: uncapped")
+	assert_eq(_fire_of(_h), _t(_h) + 1 + 1 - 1, "N1's transfer does not come back to H, which went off in this hit")
 
 	_goff.transfer_of = {}
 	_goff.log.clear()
@@ -536,7 +536,7 @@ func test_a_transfer_commits_with_the_spend_before_the_next_admit() -> void:
 	var outcome := _gather([_span(_h, 1)])
 	assert_eq(_admits.calls.map(func(c: Dictionary) -> int: return c.count), [1],
 			"N2's admit is handed its store with the transfer already in")
-	assert_eq(_fire_of(_n2), 2, "the transfer and the absorbed copy's rider both land")
+	assert_eq(_fire_of(_n2), 1, "the transfer lands; the absorbed copy plants no rider")
 	assert_eq(_copies(outcome, _n2).size(), 0, "the absorbed copy makes no entry")
 
 
@@ -582,7 +582,7 @@ func test_the_whole_hit_takes_one_landing_per_channel_at_both_dedupe_settings() 
 		assert_eq(_landed(only_a, _n3), [[], []], "only A: N3 takes none" + why)
 		assert_eq(_fire_of(_h), _t(_h) + 1 - 2, "H: its own rider once, then A's spend of 2" + why)
 		for n: SkillNode in [_n1, _n2]:
-			assert_eq(_fire_of(n), 1, "%s takes the terrain rider once%s" % [n.name, why])
+			assert_eq(_fire_of(n), 0, "%s takes none of the terrain rider%s" % [n.name, why])
 
 		var both := _dual(dedupe, true)
 		assert_eq(_landed(both, _h), [[_D, _D], [3.0, 3.0]],
@@ -596,7 +596,7 @@ func test_the_whole_hit_takes_one_landing_per_channel_at_both_dedupe_settings() 
 			assert_eq(_landed(both, _n2), [[_D, _D], [3.0, 3.0]], "both, concatenate: N2 takes 2" + why)
 		assert_eq(_fire_of(_h), _t(_h) + 1 - 2, "H: its own rider once, then A's spend" + why)
 		for n: SkillNode in [_n1, _n2, _n3]:
-			assert_eq(_fire_of(n), 1, "%s takes the terrain rider once, N2 t not 2t%s" % [n.name, why])
+			assert_eq(_fire_of(n), 0, "%s takes none of the terrain rider%s" % [n.name, why])
 
 		var none := _dual(dedupe, false, [])
 		assert_eq(_landed(none, _h), [[], []], "A reaching no other node: no centre copy" + why)
@@ -923,8 +923,8 @@ func test_a_generation_reads_every_node_before_the_next_admits() -> void:
 	_gather([_span(_h, 1, 2), _span(_n1, 1, 2)])
 	assert_eq(_seq, ["fire:H", "read:N1:0", "admit:N1:1", "read:N1:1"],
 			"every generation-0 read before any generation-1 admit; each admit before its node's read")
-	assert_eq(adm.reads.map(func(r: Dictionary) -> int: return r.count), [1, 2],
-			"F is read at 1 over Y alone, then at 2 over X's copy")
+	assert_eq(adm.reads.map(func(r: Dictionary) -> int: return r.count), [1, 1],
+			"F is read at 1 over Y alone, and at 1 again over X's copy, which plants nothing")
 	assert_eq(adm.admits.map(func(r: Dictionary) -> int: return r.count), [1],
 			"X's copy is admitted against the store generation 0 left")
 
@@ -1061,18 +1061,18 @@ func test_a_deep_reach_lands_a_generation_later_and_drops_behind_an_ended_ring()
 	assert_eq(adm.admits.map(func(r: Dictionary) -> int: return r.count), [1, 1],
 			"Z's admit is handed its store with the transfer already in")
 	assert_eq([_damage(_entries(out, z)), _poison(_entries(out, z))], [[_D], [2.0]], "Z takes one landing")
-	assert_eq([_fire_of(z), _fire_of(_h)], [2, s + 1 - 2], "Z: transfer + rider; P spends both nodes")
+	assert_eq([_fire_of(z), _fire_of(_h)], [1, s + 1 - 2], "Z: the transfer alone; P spends both nodes")
 
 	_light.bands[0].admits = null
 	out = _hop(adm, [_n1], [])
 	assert_eq([_damage(_entries(out, z)), _poison(_entries(out, z)), _fire_of(z), _fire_of(_h)],
-			[[_D], [2.0], 2, s + 1 - 2], "a null Admits on Y runs the same")
+			[[_D], [2.0], 1, s + 1 - 2], "a null Admits on Y runs the same")
 	_light.bands[0].admits = adm
 
 	out = _hop(adm, [_n1], [_n1])
 	assert_eq(_seq, ["fire:H", "admit:N1:1", "read:N1:1"], "Y ends the paths: Z is never asked")
 	assert_eq(_entries(out, z).size(), 0, "Z takes no entry")
-	assert_eq([_fire_of(z), _fire_of(_h), _fire_of(_n1)], [0, s + 1 - 1, 2],
+	assert_eq([_fire_of(z), _fire_of(_h), _fire_of(_n1)], [0, s + 1 - 1, 1],
 			"no rider and no transfer reach Z, and only Y's cost commits")
 
 	out = _hop(adm, [_n1, _n3], [_n1])

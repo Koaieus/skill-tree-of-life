@@ -131,14 +131,14 @@ func _t(n: SkillNode) -> int:
 	return n.get_combat().terrain_threshold()
 
 
-func test_both_discs_reach_n_and_its_heat_lands_once() -> void:
+func test_both_discs_reach_n_and_neither_copy_plants_the_hits_heat() -> void:
 	var got: Array = await _fixture(false)
 	var n: SkillNode = got[1]
 	var on_n := _on(got[2], n)
 	assert_eq(_damage_entries(on_n), 2, "N takes one entry per disc")
 	assert_eq(on_n.filter(func(h: HitInstance) -> bool: return h is StatusInstance and h.def.id == &"poison").size(), 2,
 			"each with Poison")
-	assert_eq(n.get_combat().terrain_t(), 1, "Heat lands once: one copy's ceil(h × s), not the sum")
+	assert_eq(n.get_combat().terrain_t(), 0, "none of the hit's Heat: a copy plants no stack, from either disc")
 
 
 func test_burning_adds_one_centre_entry_and_the_exempt_second_disc_none() -> void:

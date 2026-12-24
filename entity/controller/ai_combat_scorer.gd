@@ -28,7 +28,7 @@ const _ENEMY_WEAK_WEIGHT := 5.0
 ## SP-turns lost per popped node (wound now, heals ~1/turn — see
 ## [member SkillPointStat.wound]). On from TACTICIAN; melee (slice C,
 ## [AiBladeRollout]) is the first real source of a nonzero [param popped_nodes]
-## into [method score] — a real defensive-spike pop count, not the blade's
+## into [method score] — a real count of vertices popped, not the blade's
 ## node-selection size.
 const _SHAPE_RISK_WEIGHT := 10.0
 ## What a DOOR is worth to a boxed-in attacker (#604). Applies only while
@@ -130,7 +130,7 @@ class ScoredCandidate:
 ## [b]Read, never re-derive[/b] (#692). This used to re-run
 ## [method Mitigation.apply] over each hit's `amount`, which is the
 ## PRE-gate number: melee pre-filters nothing at resolve (#502), so a blade
-## vertex a defensive spike popped — and every vertex the pop severed from the
+## vertex a primed defender popped — and every vertex the pop severed from the
 ## handle — is still in [member AttackOutcome.hits] carrying full damage it
 ## never dealt, and the AI happily banked EV for a swing that landed nothing.
 ## The same held for a ranged dud ([member HitInstance.gated]) and for crits
@@ -158,8 +158,8 @@ static func expected_damage(outcome: AttackOutcome, attacker: Entity = null) -> 
 ## Score one resolved candidate. [param popped_nodes] is the count of the
 ## attacker's own blade vertices this candidate ACTUALLY lost executing (0 for
 ## ranged/magic, which never reshape the attacker's own territory). Merely
-## selecting nodes for a blade doesn't wound them — only a defender's
-## defensive-spike pop does (see [BladePopResolver]) — so melee (slice C)
+## selecting nodes for a blade doesn't wound them — only a primed
+## defender's pop does (see [BladePopResolver]) — so melee (slice C)
 ## passes [member AttackOutcome.popped_nodes] (the real per-swing pop count
 ## [MeleeAttackPlan.resolve] already computes), not blade_nodes.size().
 ##

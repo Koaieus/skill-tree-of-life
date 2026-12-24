@@ -179,14 +179,12 @@ func _arm_ranged(fire: int) -> void:
 	assert_not_null(_ranged_level(), "precondition: ranged armed")
 
 
-func test_the_chooser_opens_retargets_and_closes_over_a_ranged_level() -> void:
+func test_the_chooser_opens_and_closes_over_a_ranged_level() -> void:
 	_arm_ranged(5)
-	assert_true(InfusionPickMode.toggle(_ranged_level(), InfusionChoices.SHAPE_SOCKET), "opens")
+	assert_true(InfusionPickMode.toggle(_ranged_level(), InfusionChoices.RIDE_SOCKET), "opens")
 	assert_not_null(_picker(), "the chooser is open")
 	if _picker() == null:
 		return
-	assert_eq(_picker().socket, InfusionChoices.SHAPE_SOCKET)
-	assert_true(InfusionPickMode.toggle(_ranged_level(), InfusionChoices.RIDE_SOCKET), "another socket: retargets")
 	assert_eq(_picker().socket, InfusionChoices.RIDE_SOCKET)
 	assert_eq(_ctl.armed_stack.branch().filter(func(m: ArmedMode) -> bool: return m is InfusionPickMode).size(), 1,
 			"one chooser at a time")
@@ -197,17 +195,28 @@ func test_the_chooser_opens_retargets_and_closes_over_a_ranged_level() -> void:
 
 func test_a_pick_over_a_ranged_level_writes_the_volley_and_says_whether_it_was_taken() -> void:
 	_arm_ranged(1)
-	InfusionPickMode.toggle(_ranged_level(), InfusionChoices.SHAPE_SOCKET)
+	InfusionPickMode.toggle(_ranged_level(), InfusionChoices.RIDE_SOCKET)
 	assert_not_null(_picker(), "the chooser is open")
 	if _picker() == null:
 		return
 	assert_true(_picker().pick(&"fire"), "taken")
 	assert_null(_picker(), "a pick closes it")
-	assert_eq([_volley().elements.shape_element, _volley().elements.shape_points], [&"fire", 1])
-	InfusionPickMode.toggle(_ranged_level(), InfusionChoices.SHAPE_SOCKET)
+	assert_eq([_volley().elements.ride_element, _volley().elements.ride_points], [&"fire", 1])
+	InfusionPickMode.toggle(_ranged_level(), InfusionChoices.RIDE_SOCKET)
 	assert_false(_picker().pick(&"fire"), "the pool holds no second point")
 	assert_null(_picker(), "a refused pick closes it too")
-	assert_eq(_volley().elements.shape_points, 1, "the reach stands")
+	assert_eq(_volley().elements.ride_points, 1, "the stacks stand")
+
+
+## A volley has no shape socket: a chooser asked for one takes no pick.
+func test_a_reach_pick_over_a_ranged_level_is_never_taken() -> void:
+	_arm_ranged(5)
+	InfusionPickMode.toggle(_ranged_level(), InfusionChoices.SHAPE_SOCKET)
+	if _picker() != null:
+		assert_false(_picker().pick(&"fire"), "a volley has no reach to pick")
+	assert_null(_picker(), "and no chooser stays open")
+	assert_eq(_volley().elements.shape_points, 0, "the volley carries none")
+	assert_true(_volley().element_bill().is_empty(), "and bills none")
 
 
 func test_a_cast_pick_says_it_was_taken() -> void:

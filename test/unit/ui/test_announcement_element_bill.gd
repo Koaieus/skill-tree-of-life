@@ -190,12 +190,6 @@ func test_an_id_the_roster_does_not_know_is_skipped() -> void:
 
 # Through BattleSystem ----------------------------------------------------------
 
-func test_a_volley_names_its_reach() -> void:
-	var plan := _volley()
-	plan.set_reach(&"fire", 4)
-	await _assert_launch_reads(plan, "RANGED · FIRE 4")
-
-
 func test_a_swing_names_its_addon_and_its_reach() -> void:
 	await _assert_launch_reads(_swing(), "MELEE · FIRE 1 · LIGHTNING 3")
 
@@ -211,13 +205,13 @@ func test_a_launch_with_no_element_reads_the_bare_word() -> void:
 func test_the_knob_off_restores_the_bare_word() -> void:
 	_layer.announce_element_bill = false
 	var plan := _volley()
-	plan.set_reach(&"fire", 4)
+	plan.set_stacks(&"fire", 4)
 	await _assert_launch_reads(plan, "RANGED")
 
 
 func test_a_replayed_volley_reads_the_same() -> void:
 	var plan := _volley()
-	plan.set_reach(&"fire", 4)
+	plan.set_stacks(&"fire", 4)
 	await _assert_replay_reads(plan, "RANGED · FIRE 4", {&"fire": 4})
 
 
@@ -231,17 +225,15 @@ func test_a_replayed_cast_reads_the_same() -> void:
 			{&"fire": 3, &"ice": 2})
 
 
-## A wish larger than the pools is trimmed to them; the callout names the
-## trimmed points, the ones that left the pools, though both are empty by then.
+## A wish larger than the pool is trimmed to it; the callout names the trimmed
+## points, the ones that left the pool, though it is empty by then.
 func test_a_trimmed_volley_reads_what_the_pools_paid() -> void:
 	TestPools.hold_all(self, _attacker, 4, 5, 2)
 	var wish := ElementFields.new()
-	wish.set_shape(&"fire", 9)
 	wish.set_ride(&"lightning", 9)
 	var fields := ArmedStack.clamp_fields(_attacker, wish)
 	var plan := _volley()
-	plan.set_reach(fields.shape_element, fields.shape_points)
 	plan.set_stacks(fields.ride_element, fields.ride_points)
 	var before := _held()
-	await _assert_launch_reads(plan, "RANGED · FIRE 4 · LIGHTNING 2")
-	assert_eq(_paid(before), {&"fire": 4, &"lightning": 2} as Dictionary[StringName, int])
+	await _assert_launch_reads(plan, "RANGED · LIGHTNING 2")
+	assert_eq(_paid(before), {&"lightning": 2} as Dictionary[StringName, int])

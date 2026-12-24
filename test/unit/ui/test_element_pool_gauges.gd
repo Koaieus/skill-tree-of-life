@@ -278,16 +278,15 @@ func test_an_armed_cast_marks_what_its_launch_will_take() -> void:
 	_assert_bill(&"lightning", 0.0, "9")
 
 
-func test_a_volley_marks_its_reach_and_stacks_as_one_bill() -> void:
+func test_a_volley_marks_its_stacks_as_its_bill() -> void:
 	await _arena()
 	_fund(5, 5, 9)
 	_panel.bind_input_ctl(_ctl)
 	_panel.bind(_caster.stat_board)
 	var plan := _arm(BattleSystem.AttackMode.RANGED) as RangedAttackPlan
-	plan.set_reach(&"lightning", 3)
 	plan.set_stacks(&"lightning", 4)
 	var points := plan.element_bill()[&"lightning"]
-	assert_eq(points, 7, "fixture: reach plus stacks")
+	assert_eq(points, 4, "fixture: the stacks are the whole bill")
 	_assert_bill(&"lightning", float(points), "9 → %d" % (9 - points))
 
 

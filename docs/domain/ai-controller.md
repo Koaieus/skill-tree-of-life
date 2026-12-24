@@ -142,15 +142,17 @@ static, tier-blind) owns the pick, in this order:
 1. **The reach.** Fire or Lightning, whichever spends more points on a rung
    that does something: every Fire point counts, a Lightning reach sits on its
    ladder (1, 3, 6 or 10 points). A tie goes to the earlier `ElementRoster`
-   element. Ice is never the reach. A cast takes no reach when its spell is
+   element. Ice is never the reach. A volley takes no reach: it has none of
+   its own. A cast takes no reach when its spell is
    built with a shape, or when its `targeting.ownership_filter` is 0 or holds
    the `MINE` or `ALLY` bit: a reach copies the hit onto whatever that filter
-   admits. A volley's and a swing's landings are `HOSTILE`-masked, so no copy
-   of theirs lands on a friend. The mask does not cover terrain: on a primed
+   admits. A swing's landings are `HOSTILE`-masked, so no copy of its
+   reach lands on a friend. The mask does not cover terrain: on a primed
    target the reach widens the go-off, which plants its +1 Heat or Charge on
    every node it reaches, friends included. The pick does not read that.
 2. **The stacks**, from what the reach leaves: the element with the most
-   points left, the earlier roster element on a tie. A swing takes none (its
+   points left, the earlier roster element on a tie. A volley, with no reach
+   to pay first, puts its whole largest pool there. A swing takes none (its
    stacks are element addons, a placement choice the AI does not make yet). A
    cast extends what its spell is built with and never swaps it: a spell with
    a built-in ride takes stacks in that element only, an element whose points
@@ -159,14 +161,15 @@ static, tier-blind) owns the pick, in this order:
 
 The trim itself is `ArmedStack.clamp_fields`, the order a player's remembered
 load is fitted by. `AIController` owns the gate and the one call: it writes the
-pick through each plan's own doors (`set_shape` / `set_ride`, `set_reach` /
-`set_stacks`, `set_reach`) and never pays, since the launch pays
+pick through each plan's own doors (a cast's `set_shape` / `set_ride`, a
+volley's `set_stacks`, a swing's `set_reach`) and never pays, since the launch pays
 `plan.element_bill()`. A swing's pick reads what its addons leave of the pools
 (`MeleeAttackPlan.element_bill_beside_reach`). A loaded plan that fails
 `is_valid()` has its load cleared and launches as it was scored: a load never
 costs the AI its attack.
 A launch with a load ends its decide line in ` reach=fire:4 stacks=lightning:3`,
-each part only when set; one without is unchanged. A fixture whose AI should
+each part only when set (a volley's never has the reach part, so it reads
+` stacks=fire:4`); one without is unchanged. A fixture whose AI should
 launch bare zeroes its element counts or raises `element_spend_tier`.
 
 **Dormant Cores are scenery until they are a wall** (#604). An NPC is

@@ -16,16 +16,15 @@ extends RefCounted
 ## [br]- [b]admit[/b]: every copy is asked of the node's bands' [Admits] against
 ##   the terrain before this generation's riders (a head and a centre copy never
 ##   are); an admitted copy is an entry, an absorbed one is not;
-## [br]- [b]land[/b]: every arrival's element riders (Heat, Cold, Charge), absorbed
-##   or not, once per node per hit: a head's own rows land through their own
-##   [method StatusInstance.land_on] and are marked [member HitInstance.staged];
-##   a copy's are ceil(r × s) of them, summed through [TerrainSettle] (the
-##   larger ceil when two channels of one hit meet); then the node's Catalyst
-##   converts over everything that landed there, heads' and copies' alike
-##   ([method _convert_landing], #1801), the stacks it makes joining the same
-##   write and its take committed through the row seat before it; the settle
-##   seat reads the node's ints from before the land step ([_LandedFrom]), so
-##   a head's riders crossing T convert the leftover as a copy's do;
+## [br]- [b]land[/b]: each head's own element riders (Heat, Cold, Charge): its
+##   rows land through their own [method StatusInstance.land_on] and are
+##   marked [member HitInstance.staged]. A copy, absorbed or not, plants none
+##   of them: it only joins its node's landing, to be read. Then the node's
+##   Catalyst converts over what the heads landed there
+##   ([method _convert_landing]), the stacks it makes joining the same write
+##   and its take committed through the row seat before it; the settle seat
+##   reads the node's ints from before the land step ([_LandedFrom]), so a
+##   head's riders crossing T convert the leftover;
 ## [br]- [b]read[/b]: first the node's second [Admits] read, once per node per
 ##   generation over every arrival there ([method Admits.read]): a breaker
 ##   shatters the node (one spend, one burst, its extra landings) and walks
@@ -36,7 +35,9 @@ extends RefCounted
 ##   it: a node that holds (Frozen) fires none, a broken one only for the hits
 ##   that broke it, once each ([method _read_node]). The spends and transfers
 ##   of the whole generation (the breaks' included) commit together through
-##   [TerrainSettle] before the next generation's admit. A Catalyst take the
+##   [TerrainSettle] before the next generation's admit. A transfer onto a
+##   node whose own band of that element went off in the same hit is not added
+##   ([member _Hit.went_off]); its cost is spent all the same. A Catalyst take the
 ##   settle seat makes inside either commit goes through the row seat
 ##   ([method _seat_take]).
 ## [br]The once-per-node set is the hit's: a node it already landed takes a later
@@ -84,15 +85,21 @@ class _Hit:
 	var head: HitInstance = null
 	## The whole hit, head first.
 	var span: Array[HitInstance] = []
-	## `Element -> int`: the stacks its own element riders landed.
-	var terrain: Dictionary = {}
+	## `Element -> {SkillNode: true}`: the nodes whose own band of that element
+	## fired for this hit and spent at its read ([method HitGather._go_off]).
+	## No go-off of this hit adds its effect to one (ADR 0105).
+	var went_off: Dictionary = {}
 	## `SkillNode -> true`: the nodes this hit landed and read.
 	var visited: Dictionary = {}
 	## Its head's incoming parties (ADR 0098), each when present: the blade
 	## copy [method HitInstance.go_off_source] answers, then its stamped
-	## shape, a cast's, or a volley's or a swing's reach ([member HitInstance.cast_shape]).
+	## shape, a cast's, or a swing's reach ([member HitInstance.cast_shape]).
 	## Read once at the head's own node ([method _sources_at]); empty after.
 	var sources: Array[GoOffSource] = []
+
+	## Whether [param node]'s own band of [param e] went off in this hit.
+	func gone_off(e: Element, node: SkillNode) -> bool:
+		return (went_off.get(e, {}) as Dictionary).has(node)
 
 
 ## One go-off the gather fired that reached a node: its mark, and what its
@@ -144,9 +151,10 @@ var _cues: Dictionary = {}
 var _deep: Dictionary = {}
 ## `Arrival -> BlastMark`: the go-off mark each entry carries into stage two.
 var _marks: Dictionary = {}
-## `Arrival -> float`: a merged arrival's largest single share, the one its
-## terrain riders land at ([method _join]).
-var _rider_share: Dictionary = {}
+## `[_Hit, Element, GoOffResult]` of each go-off fired in the generation being
+## read: its first-ring effects, held until every node of the generation has
+## fired ([method _land_effects]).
+var _held: Array = []
 
 
 ## A shatter's burst of [param hp] HP, bare: what [AttackRecord] rebuilds a
@@ -279,7 +287,8 @@ func _generation(arrivals: Array[Arrival], generation: int) -> Array[Arrival]:
 				_entries.append(a)
 			else:
 				_cue_hold(node)
-	# Land every arrival's element riders, absorbed or not.
+	# Land each head's own element riders. A copy plants none of them (ADR
+	# 0105): absorbed or not, it only joins its node's landing, to be read.
 	var batch := TerrainSettle.Batch.new()
 	_books[batch] = TerrainBook.new()
 	var reading: Dictionary = {}  # SkillNode -> Array of the _Hits read there
@@ -289,7 +298,6 @@ func _generation(arrivals: Array[Arrival], generation: int) -> Array[Arrival]:
 		pre_land.note(_slice(node))
 	for node in nodes:
 		var landing: Array = []
-		var best: Dictionary = {}  # _Hit -> {Element: int}
 		for a: Arrival in at[node]:
 			var h: _Hit = _hits[a.head]
 			if h.visited.has(node):
@@ -298,17 +306,6 @@ func _generation(arrivals: Array[Arrival], generation: int) -> Array[Arrival]:
 				landing.append(h)
 			if not a.is_copy:
 				_land_riders(h, landed, pre_land)
-				continue
-			if not best.has(h):
-				best[h] = {}
-			var stacks: Dictionary = best[h]
-			for e: Element in h.terrain:
-				stacks[e] = maxi(int(stacks.get(e, 0)),
-						_scaled(int(h.terrain[e]), float(_rider_share.get(a, a.share))))
-		for h: _Hit in best:
-			for e: Element in best[h]:
-				_add(batch, node, e, int(best[h][e]))
-				_landed(landed, node, e, int(best[h][e]))
 		for h: _Hit in landing:
 			h.visited[node] = true
 		reading[node] = landing
@@ -324,7 +321,8 @@ func _generation(arrivals: Array[Arrival], generation: int) -> Array[Arrival]:
 	_commit_booked(batch, pre_land.seat())
 	# Read: the node's second Admits answer over every arrival of the
 	# generation there, then each hit not yet read there fires its go-offs;
-	# every spend of the generation commits together.
+	# every spend of the generation commits together, the effects joining it
+	# once every node has fired.
 	var spends := TerrainSettle.Batch.new()
 	_books[spends] = TerrainBook.new(TerrainBook.Field.EFFECT)
 	var next: Array[Arrival] = []
@@ -338,6 +336,7 @@ func _generation(arrivals: Array[Arrival], generation: int) -> Array[Arrival]:
 			var sources := _sources_at(h, node)
 			for e: Element in ElementRoster.shared().elements:
 				_go_off(h, node, e, null if muted else read, sources, generation, spends, next)
+	_land_effects(spends)
 	_release(generation, spends, next)
 	_commit_booked(spends, TerrainSettle.seat(_seat_take))
 	_entries.append_array(bursts)
@@ -566,7 +565,9 @@ func _append_reach(h: _Hit, node: SkillNode, result: GoOffResult, go_off: GoOff,
 ## had its own entry from this go-off dropped: it never arrives, costs nothing
 ## and takes no transfer, and what hangs behind it drops with it. Else its cost
 ## and transfer join [param spends], so they are in before its admit, and it
-## arrives in generation + 1. An empty ring hangs behind nothing and never drops.
+## arrives in generation + 1. A node that went off in the hit, this generation
+## included, takes no transfer and is still paid for ([member _Hit.went_off]).
+## An empty ring hangs behind nothing and never drops.
 func _release(generation: int, spends: TerrainSettle.Batch, next: Array[Arrival]) -> void:
 	var parked: Array = _deep.get(generation, [])
 	_deep.erase(generation)
@@ -581,7 +582,8 @@ func _release(generation: int, spends: TerrainSettle.Batch, next: Array[Arrival]
 			var incoming := int(fired.result.incoming_at.get(reach.node, 0))
 			if incoming > 0 and fired.payer.is_valid():
 				fired.payer.call(fired.element, incoming)
-			_add(spends, reach.node, fired.element, int(fired.result.effect.get(reach.node, 0)))
+			if not fired.hit.gone_off(fired.element, reach.node):
+				_add(spends, reach.node, fired.element, int(fired.result.effect.get(reach.node, 0)))
 		_join(next, _arrive(fired, reach.node, generation + 1))
 
 
@@ -599,8 +601,7 @@ func _behind_ended(fired: _Fired, reach: GoOffResult.Reach, generation: int) -> 
 ## is its own entry (concatenate). On, a copy of the same hit already in
 ## [param next] on the same node in the same generation takes [param a] in: one
 ## arrival at the summed share and own damage, admitted and read once (the
-## merged landing is the arrival, ADR 0093 §1), its terrain riders still at the
-## largest single share (once per node per hit), its mark the first list's.
+## merged landing is the arrival, ADR 0093 §1), its mark the first list's.
 ## Never the hit node's landings: a centre copy never comes through here, and a
 ## copy back on its head's own node is never merged. Tentative: entries of
 ## different generations stay apart, the own damages sum.
@@ -609,7 +610,6 @@ func _join(next: Array[Arrival], a: Arrival) -> void:
 		for b: Arrival in next:
 			if b.head == a.head and b.node == a.node and b.generation == a.generation \
 					and b.is_copy and not b.centre:
-				_rider_share[b] = maxf(float(_rider_share.get(b, b.share)), a.share)
 				b.share += a.share
 				b.own_damage += a.own_damage
 				_marks.erase(a)
@@ -679,13 +679,12 @@ func _land_riders(h: _Hit, landed: Dictionary, pre_land: _LandedFrom) -> void:
 		status.land_on(slice, _world)
 		_sums.book_landing(int(was[0]), int(was[1]), slice.terrain_t(), slice.charge())
 		status.staged = true
-		h.terrain[e] = int(h.terrain.get(e, 0)) + int(status.power)
 		_landed(landed, status.target, e, int(status.power))
 
 
 ## [param n] stacks of [param e] landing on [param node] this generation, summed
-## into [param landed] (`SkillNode -> {element id: int}`): a head's riders and
-## its copies' alike, what [method _convert_landing] converts over.
+## into [param landed] (`SkillNode -> {element id: int}`): the heads' own
+## riders, what [method _convert_landing] converts over.
 static func _landed(landed: Dictionary, node: SkillNode, e: Element, n: int) -> void:
 	if n <= 0 or e == null or node == null:
 		return
@@ -728,7 +727,7 @@ func _convert_landing(node: SkillNode, landing: Dictionary, batch: TerrainSettle
 ## handed a noted node's ints from before the generation's land step in place
 ## of the commit's own. A head's riders land through their rows before the
 ## batch commits, so the commit's own "before" already holds them; this way a
-## crossing of T a head's riders make reads as a crossing, as a copy's does
+## crossing of T a head's riders make reads as a crossing
 ## (#1801: the priming converts what the land split left). Every node a hit
 ## landed on is in the batch, so the seat is asked of it.
 class _LandedFrom:
@@ -798,9 +797,12 @@ func _sources_at(h: _Hit, node: SkillNode) -> Array[GoOffSource]:
 ## [GoOff] if primed, else the first contributing party's. The node's cost
 ## comes off its store and the paying party's
 ## [member GoOffResult.incoming_cost] off its payer (deeper nodes' at
-## [method _release]); the effect lands on the reached nodes, except the node
-## a contributing copy was copied from ([member HitInstance.read_node]): a
-## swing never writes to its source, cost or effect. A centre copy
+## [method _release]); the effect lands on the reached nodes
+## ([method _land_effects]), except the node a contributing copy was copied
+## from ([member HitInstance.read_node]): a swing never writes to its source,
+## cost or effect. A node whose own band fires and spends here has gone off
+## in this hit ([member _Hit.went_off]): no go-off of the hit, this one's
+## generation included, adds its effect to it after. A centre copy
 ## only when the node is primed. A copy, a shape, both, and each of those
 ## with the node are this one call, and what it records (its [BlastMark]
 ## included) is recorded once for the summed go-off. A go-off the head's
@@ -843,7 +845,13 @@ func _go_off(h: _Hit, node: SkillNode, e: Element, read: TerrainRead, sources: A
 		result.share *= h.head.cast_shape_share
 	if copied and h.head.read_node != null:
 		result.effect.erase(h.head.read_node)
-	_spend(spends, node, e, result)
+	var spent := result.spend_at_read()
+	if own != null and spent > 0:
+		if not h.went_off.has(e):
+			h.went_off[e] = {}
+		h.went_off[e][node] = true
+	_spend_stacks(spends, node, e, spent)
+	_held.append([h, e, result])
 	var incoming := result.incoming_at_read()
 	if incoming > 0 and payer != null:
 		_pay(e, incoming, payer)
@@ -915,17 +923,27 @@ static func _band_of(source: GoOffSource, e: Element) -> ElementBand:
 	return shape_band(e) if source.is_shape() and e == source.element else null
 
 
-## The spend [param result] returns at its own read, on [param node]'s store
-## of [param e] (summed, clamped at 0 by the commit), and its transfers onto
-## the depth-1 nodes; a deeper node's wait for [method _release].
-func _spend(batch: TerrainSettle.Batch, node: SkillNode, e: Element, result: GoOffResult) -> void:
-	_spend_stacks(batch, node, e, result.spend_at_read())
-	var seen: Dictionary = {}
-	for reach in result.reached:
-		if reach == null or reach.node == null or reach.depth > 1 or seen.has(reach.node):
-			continue
-		seen[reach.node] = true
-		_add(batch, reach.node, e, int(result.effect.get(reach.node, 0)))
+## The generation's held first-ring effects (ADR 0105), once every node of it
+## has fired: each go-off's [member GoOffResult.effect] onto its depth-1 nodes,
+## once a node, into [param batch]. A node whose own band of that element went
+## off in the same hit takes none ([member _Hit.went_off]), whichever of the
+## two was read first; the firing node's cost for it was spent at its read all
+## the same. A deeper node's effect waits for [method _release], under the
+## same rule.
+func _land_effects(batch: TerrainSettle.Batch) -> void:
+	for held: Array in _held:
+		var h: _Hit = held[0]
+		var e: Element = held[1]
+		var result: GoOffResult = held[2]
+		var seen: Dictionary = {}
+		for reach in result.reached:
+			if reach == null or reach.node == null or reach.depth > 1 or seen.has(reach.node):
+				continue
+			seen[reach.node] = true
+			if h.gone_off(e, reach.node):
+				continue
+			_add(batch, reach.node, e, int(result.effect.get(reach.node, 0)))
+	_held.clear()
 
 
 ## The gather's one seat for a status-row change: [param delta] on the row of
@@ -1120,6 +1138,7 @@ static func _clone(src: HitInstance, a: Arrival) -> HitInstance:
 	c.ice_cues = []
 	c.target = a.node
 	c.paired = a.head
+	c.is_copy = true
 	c.is_head = false
 	c.gathered = false
 	c.staged = false
@@ -1140,7 +1159,3 @@ static func _clone(src: HitInstance, a: Arrival) -> HitInstance:
 	c.cast_shape_share = 1.0
 	c.hops_removed = 0
 	return c
-
-
-static func _scaled(stacks: int, share: float) -> int:
-	return stacks if share == 1.0 else ceili(stacks * share)

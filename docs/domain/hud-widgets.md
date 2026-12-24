@@ -100,11 +100,16 @@ aspects first, socketed in socket order and then innate-only, then the shape
 line, then the ride line. The **ride line** is the cast's ride element, forged or
 else innate. A forged ride that replaces the spell's authored one leaves no line
 for the cleared one. The line names the terrain it plants, not the element:
-`+ plants {heat:N} stacks per hit (k innate + m forged)`. Its status comes from
-`Infusion.status_of` (the row's `plants`, else the element's terrain), and its
-exchange is the forged points' `InfusionExchange` line. The **shape line** shows
-only the element and its points (`+ shapes the cast with {fire} (N points)`). It
-has no status and no exchange until a shape row exists (#1812 / #1813).
+`+ plants {heat:N} stacks on each node the cast lands on (k innate + m forged)`
+(`RIDE_LINE`). Its status comes from `Infusion.status_of` (the row's `plants`,
+else the element's terrain), and its exchange is the forged points'
+`InfusionExchange` line. The **shape line** shows the element, its points and the
+reach they buy (`ReadoutLines.shape_reach`). A Fire or Lightning shape adds nodes
+around a landing, and those take no element stacks, so its line ends with
+`COVERED_CLAUSE`: `+ shapes the cast with {fire} (N points): a disc reaching R
+node radii out. Carries damage and aspect stacks, not the ride's`. An Ice shape
+reads its cut walk, or why the spell refuses it, and has no such clause. A shape
+line has no status and no exchange.
 `CrucibleReadoutLine` shows its aspect badge for aspect lines only. A ride or
 shape line shows no badge, because the ride-line badge (Heat or Fire) is an open
 owner call.
@@ -174,44 +179,48 @@ width. Verified on 4.7.1: inner width 292/292 under `RESERVE` where `AUTO` gives
 
 ## RangedBody (`ui/hud/command_tray/bodies/ranged_body.gd`)
 
-**The reach and stacks sockets** stand right of the cards (`RosterRow/Load`), each
-under a caption: `%ReachSocket` (the crystal, as the cast's shape socket) and
-`%StacksSocket`. They are the cast's `infusion_socket.tscn` and its wheel
-(`%ElementWheel`), authored in `ranged_body.tscn` and driven by one
-`InfusionSockets.Chooser`; the body builds none in code. A socket owns no plan
-state: it shows `InfusionChoices.field_of(plan, index)`, or the remembered setting
-waiting behind an empty one, and a pick writes through the plan's verbs.
+**The stacks socket** stands right of the cards (`RosterRow/Stacks`) under its
+caption: `%StacksSocket`, the volley's one element socket. A volley has no reach
+of its own, so the tray holds no socket for one and `InfusionChoices.field_of`
+answers null for a volley's shape socket. The socket is the cast's
+`infusion_socket.tscn` and its wheel (`%ElementWheel`), authored in
+`ranged_body.tscn` and driven by one `InfusionSockets.Chooser`; the body builds
+none in code. It owns no plan state: it shows
+`InfusionChoices.field_of(plan, index)`, or the remembered setting waiting behind
+it when empty, and a pick writes through the plan's verbs (`set_stacks`,
+`clear_stacks`).
 
-- **The memory.** `VolleyPreference.fields` is what the player picked. Only a taken
+- **The memory.** `VolleyPreference.fields` is what the player picked: the stacks, its ride
+  entry alone (`_remembered` reads no other). Only a taken
   pick or a right-click clear (`_edit_elements`), or a right-click on a waiting
-  setting (`_on_socket_cleared`), writes it, each for the socket that moved alone
+  setting (`_on_socket_cleared`), writes it
   (`ArmedStack.write_wish`). A refused pick writes nothing.
 - **The carry.** Every `_refresh` writes `ArmedStack.clamp_fields(attacker, wish)`
   to the armed plan, with or without a target (`_carry_elements`), by the law the
   ammo follows: the body reads the preference and the clamp lives in the plan. The
-  stacks give way first, a Lightning reach falls to the level it can pay, and the
-  settings come back whole once the pool can pay them.
+  stacks fall point by point to what the pool holds, whatever the element, and
+  come back whole once the pool can pay them.
 - **The waiting setting.** A remembered setting the pool pays nothing of leaves its
   socket empty and shows behind it (`InfusionSocket.show_field` with the wish): the
   icon dimmed, `0 of 3 · 0 banked` under it, and what the pool is short of in the
-  tooltip. One paid in part reads `3 of 6 · 4 banked`, as the cast's do; the sockets'
-  columns are as wide as that line. A right-click on a waiting setting
-  drops it from the memory, for that socket alone, so no later refresh loads it.
+  tooltip. One paid in part reads `3 of 6 · 4 banked`, as the cast's do; the socket's
+  column is as wide as that line. A right-click on a waiting setting
+  drops it from the memory, so no later refresh loads it.
 - **The pools.** Both this body and `MeleeBody` repaint on any move of the
   player's three element pools (`InfusionChoices.watch_pools`), an open wheel
   included, so a snapshot's restore needs no other signal to reach the tray.
 - **The held refresh.** A pick steps from the plan and the plan announces it at
   once, so `_edit_elements` holds `_refreshing` across the write. Without that the
   announcement re-carries the preference as it stood and undoes the pick.
-- **A scout shot** disables both sockets (`InfusionSocket.disabled`): they read
+- **A scout shot** disables the socket (`InfusionSocket.disabled`): it reads
   empty, an open chooser closes, and the preference keeps what it holds. The carry
   still writes the plan's own fields on every refresh; the shot carries none of
   them (`RangedAttackPlan.effective_elements`).
 - **A volley in flight** has paid its bill. While this seat's flies
   (`CommandTrayBodyBase._is_own_launch_in_flight`) the body carries nothing,
   repaints no socket and leaves `%Hint` as it stood, as the bar holds its
-  slices. Its sockets, like a flying cast's (`InfusionSockets.held_reason`),
-  take no click and say so.
+  slices. Its socket, like a flying cast's (`InfusionSockets.held_reason`),
+  takes no click and says so.
 
 **The info row.** `%Hint` prompts for a target and, once one is aimed, says why
 the volley cannot launch: the plan's first `validate()` error, else `Not enough
@@ -221,12 +230,13 @@ line in its tooltip, so the leaf count moves no minimum width
 (`test_many_leaves_stay_inside_the_tray_budget`).
 
 **The readout** (`%Readout`, `_paint_readout`) says what the load does, beside the
-cards and left of the sockets, in this order. Each line is gone when it has nothing
+cards and left of the socket, in this order. Each line is gone when it has nothing
 to say, the column with them, and a scout shot shows none.
 
-- `%ReachLine`: a Lightning reach's level and hops, any other's points.
 - `%StacksLine`: the stacks an arrow, the arrows, the total, from
-  `ReadoutLines.volley_stacks`; it needs a composed volley.
+  `ReadoutLines.volley_stacks`; it needs a composed volley. When the points buy
+  no whole stack (`volley_stacks_per_point` below 1) it says so instead
+  (`ReadoutLines.volley_too_few`).
 - `%PoolLines`: the bill, one line an element, from
   `ReadoutLines.fill_pool_lines`, which `MeleeBody` fills its own with.
 - `%PoolNotice`: a setting the pools cut short, in the cast's words
@@ -234,7 +244,7 @@ to say, the column with them, and a scout shot shows none.
 - `%VolleysLine`: which volley the next one is at the target, once one was spent
   there. At a spent target it is gone and `%Hint` carries the refusal.
 
-A flying volley holds them as it does the sockets, except the pool lines, which go:
+A flying volley holds them as it does the socket, except the pool lines, which go:
 the bill is paid. The column's width is authored and its own lines are one clipped
 row each (the notice two), the whole text in the tooltip, so nothing said moves the body's minimum
 width; only the card row gives way

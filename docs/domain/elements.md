@@ -83,7 +83,7 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
     volley's and a swing's trays have no such line and get the hub line only;
   - the filled socket's tooltip (`InfusionSocket.field_tooltip`): "Shape:
     Lightning, 6 points (level 3), 10 banked. …", the level only for a shape
-    that climbs. A volley's and a swing's say "Reach" and "Stacks", as their
+    that climbs. A swing's says "Reach" and a volley's "Stacks", as their
     trays caption them (`InfusionChoices.Field.title`).
 - **The wish and the trim.** `MagicMemory.last_fields` holds, per spell, the
   shape and ride the player forged. Only an edit in the forge writes it, one
@@ -106,22 +106,23 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   right-click forgets it (`ArmedStack.forget_field`). The tray's `%PoolNotice`
   names every field a pool is still short of. Nothing re-fits a standing cast
   when a pool gains; the socket then says to arm again.
-- A ranged volley bills its reach and stacks, once at the launch
+- A ranged volley bills its stacks, once at the launch
   (`RangedAttackPlan.element_bill()`); a volley with no element and a
-  scout shot bill `{}`.
-- **The volley's sockets.** The element sockets are not the cast's alone: the
-  ranged tray holds two instances of the same socket scene and one wheel
-  (`ranged_body.tscn`: `%ReachSocket`, `%StacksSocket`, `%ElementWheel`),
-  driven by the same `InfusionSockets.Chooser` through
-  `InfusionChoices.field_of`. The offer, the step and the refusal above are
-  the picker's and hold for both: the reach offers what
-  `RangedAttackPlan.can_reach_with` allows (Fire and Lightning), the stacks
-  all three, and each reads its points over what the other setting leaves of
-  its pool. The volley's wish is `VolleyPreference.fields`, one pair a seat
-  and not one a spell, kept by the cast's rule (`ArmedStack.write_wish`: only
-  the field an edit moved) and trimmed by the cast's trim
-  (`ArmedStack.clamp_fields`). The tray writes the trimmed pair to the armed
-  plan on every refresh, target or not, and holds it while a volley flies.
+  scout shot bill `{}`. A volley has no reach of its own (ADR 0105), so its
+  bill never holds a shape's points.
+- **The volley's socket.** The element sockets are not the cast's alone: the
+  ranged tray holds one instance of the same socket scene and one wheel
+  (`ranged_body.tscn`: `%StacksSocket`, `%ElementWheel`), driven by the same
+  `InfusionSockets.Chooser` through `InfusionChoices.field_of`, which answers
+  a volley a field for the ride socket and none for the shape socket. The
+  offer, the step and the refusal above are the picker's: the stacks offer
+  all three elements, a point a pick, and read their points over what the
+  pool holds. The volley's wish is `VolleyPreference.fields`, the ride alone,
+  one a seat and not one a spell, kept by the cast's rule
+  (`ArmedStack.write_wish`: only the field an edit moved) and trimmed by the
+  cast's trim (`ArmedStack.clamp_fields`). The tray writes the trimmed stacks
+  to the armed plan on every refresh, target or not, and holds them while a
+  volley flies.
 - A melee swing bills its reach's points and the element cost of every
   temporary addon it carries, summed per element, once at the launch whatever
   it touches (`MeleeAttackPlan.element_bill()`). What the pool holds less the
@@ -363,7 +364,7 @@ has one power source and one radius law; `fire.tres` sets only `damage_per_power
   (1) voided as `nodeless_cost`, plus 1 Heat per other node reached
   (`GoOffResult.cost`), through the gather's `TerrainSettle` batch. On
   `spent_heat_goes_to` = Reached node (default) each reached node takes +1
-  Heat (`GoOffResult.effect`); on Void none does. The bill stops at 0 and
+  Heat (`GoOffResult.effect`; except a node whose own band of that element went off in this hit: the two stack rules below); on Void none does. The bill stops at 0 and
   the +1s land regardless (cost and effect are separate). A disc that reaches
   no other node makes no entry, no centre copy and no mark, yet still voids
   its floor while `GoOff.floor_when_unreached` holds (default on).
@@ -392,9 +393,9 @@ planted (§ Terrain's landing divert).
 `apply_look` gives the `BlastVisual` (`ui/vfx/blast_visual.gd`) that element's
 colour and a filled disc. `BlastVFX` keeps one live visual per centre node,
 go-off and attacker (`coalesce`, tentative): a repeat, such as the next arrow
-of a volley with a reach, calls the visual's `repulse`, which starts the fade
-over, flashes, and lets the ring grow on from where it is; it lays no more
-rider layers. An edge go-off's `ArcLayer` does the same, without the flash.
+of a volley landing on a node that is still primed, calls the visual's
+`repulse`, which starts the fade over, flashes, and lets the ring grow on from
+where it is; it lays no more rider layers. An edge go-off's `ArcLayer` does the same, without the flash.
 
 Fire's overflow band authors its go-off: `elements/defs/fire.tres`'s `band_overflow` carries the `burning_disc` `go_off`.
 
@@ -424,7 +425,8 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   copy's `incoming_cost`, sized by the copy's own power whatever else is
   listed; a shape pays nothing. The floor is added, never a
   max. While any party is primed, **every** reached node takes +1 Heat as
-  `effect` on the Reached-node default, the combined reach included. The
+  `effect` on the Reached-node default, the combined reach included
+  (except a node whose own band of that element went off in this hit: the two stack rules below). The
   cost never funds the effect. `power` and `own_damage`
   (`damage_per_power × excess`) read the node's excess only; `reach` is the
   combined radius.
@@ -457,7 +459,7 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   - **Contact node not Burning** (Frozen included: a muted node reads as
     unprimed): the copy's disc alone, with a mark but no centre copy, no node
     spend, no own damage; the mark's `power` is 0. The copy pays its solo
-    cost and every reached node takes +1 Heat.
+    cost and every reached node takes +1 Heat (except a node whose own band of that element went off in this hit: the two stack rules below).
   - The copy pays through its payer (`BladeState.spend_copy`, clamped at 0);
     the source node is never touched: a swing never writes to its source,
     so it takes no cost and no +1 Heat even when the disc reaches it. A later contact goes off only while
@@ -497,7 +499,7 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   itemised in `GoOffResult.cost`. A degree-D node at N arcing its neighbours
   ends at N − D − 1 (ADR 0097). While any party is primed, every reached node
   takes +1 Charge as `effect` on the default `spent_charge_goes_to`
-  (Reached node), the combined reach included; on Void nothing lands.
+  (Reached node), the combined reach included (except a node whose own band of that element went off in this hit: the two stack rules below); on Void nothing lands.
 - **`fire_level_in(world, node, read, sources)`** (through `GoOff.fire_with`) is
   the one go-off at M + N hops from `node` (never `read.node`), N the levels
   of the head's listed incoming parties added up (`level_from` each
@@ -579,8 +581,9 @@ seams and settles the answer (hit-resolution.md § The beat).
   `world.combat_for(node).owner()`; no holder, no flat breaker. A merged dual
   reach (`dedupe_dual_reach` on) is one arrival at its summed amount.
 - **The admit** (`admit_in`, before the generation's riders): a copy that does
-  not break is absorbed (no entry; its terrain riders still land). A head and a
-  centre copy always land.
+  not break is absorbed (no entry: no damage, no aspect rider; a copy plants no
+  element stacks either way, the two stack rules below). A head and a centre
+  copy always land.
 - **The read** (`read_in`, after the riders, once per node per generation;
   asked only while the node is still Frozen or Deep freeze, so a thaw is no
   breaker): `breakers` = every arrival that breaks (centre copies skipped); none
@@ -650,7 +653,7 @@ as built. One branch of code, the rest pins on what Fire, Lightning and Ice buil
 
 - **The mute** is `HitGather._read_node`'s return, read by the go-off loop of
   `_generation`. The node's second `Admits` read (once per node per generation,
-  after every arrival's terrain riders landed) yields one verdict, keyed on the
+  after the generation's heads' terrain riders landed) yields one verdict, keyed on the
   `AdmitsAnswer`, never on Ice by name: no answer → every hit there goes off as
   before; an answer that ends paths and has no breaker → **no hit goes off
   there** (the node's other bands' go-offs are dropped: nothing spent, nothing
@@ -672,12 +675,13 @@ as built. One branch of code, the rest pins on what Fire, Lightning and Ice buil
   burst and one shatter spend, 2 + 2b + 2, each neighbour 2, the arcs' spends
   summed and clamped at 0. A Burning + Shocked node takes 3, a node both reach
   2 (two marks; one landing at share × 2 with `dedupe_dual_reach` on), the
-  terrain riders once per node per hit. A copy onto a Frozen node is absorbed
-  under the threshold (its Heat, Cold and Charge still land, the go-off still
-  pays for it); a breaking copy lands and takes b, two breaking copies of one
-  hit take 2 + 2b with one burst.
-- Catalyst under a Frozen node converts with whatever terrain lands there, an
-  absorbed copy's Cold included.
+  hit's element riders on its own node alone. A copy onto a Frozen node is
+  absorbed under the threshold (none of the hit's Heat, Cold or Charge lands
+  with it, the go-off still pays for it and its own effect still lands); a
+  breaking copy lands and takes b, two breaking copies of one hit take 2 + 2b
+  with one burst.
+- Catalyst under a Frozen node converts with the terrain a hit's own landing
+  plants there. A copy plants none, absorbed or not, so it converts nothing.
 - **The look**: `TerrainBars.is_trapped(node, element)` — the element's band
   goes off and another band the node sits in answers `Admits` — read from the
   bands alone. A trapped bar's fill leans toward the holding band's tint
@@ -695,30 +699,32 @@ concentrate (#1813), not this section's.
 - **The feed.** `SpellResolver` stamps the cast's shape on each wave-0 head
   (`HitInstance.cast_shape`, `cast_shape_points`), so every seed of a
   multi-seed cast is shaped; later waves and every gather copy carry none
-  (`_clone` clears it). An arrow and a blade contact have no
-  walk; they carry their volley's or swing's reach, below.
-- **A volley's reach.** `RangedAttackPlan.resolve_against` stamps the volley's
-  reach (`effective_elements()`: its shape element and points, none on a scout
-  shot) on every arrow's own hit, in the same two fields. An arrow heads its
-  own span, so the route below is unchanged: each arrow lands on the target
-  and, through its own go-off, once on every node the shape reaches, its
-  riders with it (a poison arrow's copies carry its poison; the volley's
-  stacks reach them through the batch). The arrow's `HOSTILE`
-  landing mask decides who takes a copy, so no node of the attacker or an
-  ally does. An arrow vetoed after the kill takes no part, and the launch
-  still pays the whole bill. Each arrow mints its own `BlastMark`: a reach on
-  a 30-arrow volley is 30 marks on one node, drawn as one re-pulsing disc
-  (§ Burning's disc). Copies use no leaf shot.
+  (`_clone` clears it). A blade contact has no walk; it carries its swing's
+  reach, below.
+- **A volley has no reach** (ADR 0105, superseding ADR 0104 for the volley).
+  `RangedAttackPlan` has no reach verb, reads no `"shape"` off the wire (one a
+  peer sends is dropped, never billed) and `resolve_against` stamps neither
+  field on an arrow's head. An arrow lands on its target, with its riders. Its
+  only copies are the ones a node's own go-off makes: an arrow that lands on a
+  primed node sets it off, and the copies of that go-off carry the arrow's
+  damage and its aspect riders at the go-off's share (a poison arrow's copies
+  carry its poison) and none of its stacks.
+  The arrow's `HOSTILE` landing mask decides who takes a copy, so no node of
+  the attacker or an ally does. An arrow vetoed after the kill takes no part.
 - **A volley's stacks.** `resolve_against` mints one rider from the stacks
   (`RangedDamageFormula.stacks_rider`: an `ApplyStatusEffect` of the element's
-  `terrain` at power = the points) and `ride` runs it on every arrow's landing,
-  after the ammo type's own riders: a point is a stack an arrow. No ammo type
+  `terrain` at power = `RangedAttackPlan.stacks_per_arrow()`: the points ×
+  `HitGatherTunables.volley_stacks_per_point`, rounded down; 1.0, tentative)
+  and `ride` runs it on every arrow's landing, after the ammo type's own
+  riders. At 1.0 a point is a stack an arrow; at 0.5 two points plant one and
+  one point plants none. The bill is the points whatever the knob says. The
+  stacks land on the arrow's own node and on no node a go-off copies the arrow
+  onto. No ammo type
   carries a terrain rider, so this is a volley's only one. A poison arrow with
   Heat riding plants both. The row
   is paired to its arrow and shares its `hit_key`, so a vetoed arrow plants
-  nothing. It is a terrain rider, so with a reach on every reached node takes
-  the stacks through the batch and no copy carries a row. Enough arrows prime
-  the target and set it off.
+  nothing, and the launch still pays the whole bill. Enough arrows prime the
+  target and set it off.
 - **A swing's reach.** `MeleeAttackPlan.swing_context` hands the plan's reach
   to `SwingContext` (`reach`, `reach_points`) and `SwingResolve._land_batch`
   stamps it on every vertex contact, in the same two fields. Each contact
@@ -726,22 +732,50 @@ concentrate (#1813), not this section's.
   neighbours, one vertex on X and two on Y at Lightning 1 land three times on
   each. A vertex touches a node at most once a swing. An edge contact makes no
   hit and a refused contact spreads nothing. Copies land on hostile nodes
-  only, and an element addon's stacks reach every node its own vertex's
-  contact spreads to, through the batch. The reach is written on no vertex,
-  source node or board.
-- **The volley's share, and the swing's.** The volley's plan also stamps
-  `HitInstance.cast_shape_share` from `HitGatherTunables.volley_shape_share`
-  (`hit_gather_tunables.tres`; 1.0, tentative). `_go_off` multiplies it into
-  the share of every go-off the head's shape took part in, alone or summed
-  with the node's own band of that element, so all that go-off's copies, the
-  centre copy and the deeper reaches it parks included, land at the go-off's
-  share × the volley's: damage × both, riders and the head's terrain stacks
-  rounded up. Untouched: the arrow's own landing, the go-off's own damage, a
-  go-off of another element at the same node, a go-off a copy sets off at
-  another node, and a cast, whose heads keep 1.0. Never shipped: the copies
-  ride the record as hits. `HitGatherTunables.swing_shape_share` (1.0,
-  tentative) is the same factor for a swing, stamped by `_land_batch` with the
-  reach.
+  only. An element addon's stacks land on its own vertex's contact node and on
+  no node that contact spreads to; its aspect riders ride the copies. The
+  reach is written on no vertex, source node or board.
+- **The swing's share.** `_land_batch` also stamps
+  `HitInstance.cast_shape_share` from `HitGatherTunables.swing_shape_share`
+  (`hit_gather_tunables.tres`; 1.0, tentative) with the reach. `_go_off`
+  multiplies it into the share of every go-off the head's shape took part in,
+  alone or summed with the node's own band of that element, so all that
+  go-off's copies, the centre copy and the deeper reaches it parks included,
+  land at the go-off's share × the swing's: damage × both, aspect riders
+  rounded up (a copy carries none of the head's element stacks). Untouched:
+  the contact's own landing, the
+  go-off's own damage, a go-off of another element at the same node, a go-off
+  a copy sets off at another node, and every head that carries no swing's
+  reach (a cast's and an arrow's keep 1.0). Never shipped: the copies ride the
+  record as hits.
+- **The two stack rules** (ADR 0105; `HitGather._generation`,
+  `_land_effects`, `_release`): one pair for a volley, a swing and a cast. A
+  hit's status rows are of two kinds. An **elemental** rider is a row whose
+  def is its element's own `Element.terrain` (Heat, Cold, Charge: a volley's
+  stacks, an element addon's, a spell's ride), the rows `_land_riders` lands
+  in stage one. An **aspect** rider is every other status row of the hit
+  (Poison, a curse: `HitInstance.is_aspect_rider()`).
+  - *Contact only.* A hit's elemental riders land on its own landing, the
+    head's node, and nowhere else. A copy, whether a primed node's go-off, a
+    cast's shape or a swing's reach made it, lands its share of the damage,
+    the go-off's own damage and the aspect riders at `ceil(power × share)`,
+    and none of the elemental ones. It still joins its node's landing and is
+    read, so a primed node it reaches goes off. A spell that lands on several
+    nodes of its own plants on each: those are heads, not copies. What a
+    reached node gains of an element is the go-off's own effect
+    (`GoOffResult.effect`, 1 a node), which exists only when a party of the
+    go-off is primed: a shape or a reach on ground that is not primed lays no
+    element at all on the nodes it covers.
+  - *No stack back.* Each hit keeps, per element, the nodes whose own band of
+    it fired for the hit and spent at the read (`_Hit.went_off`). No go-off of
+    that hit adds its effect to such a node: not in its first ring (the adds
+    are held until every node of the generation has fired, so two nodes going
+    off in one generation hand each other nothing, whichever is read first)
+    and not in a deeper one (`_release`). The firing node's cost for that node
+    is spent all the same, and a paying source still pays. The set is per
+    element (a node that went off through Fire still takes an arc's Charge)
+    and per hit (the next arrow starts clean). A go-off that a shape or a
+    blade fires at a node that is not primed puts no node in it.
 - **The route** (`HitGather`, at the head's own node, after the riders): the
   gather lists the head's incoming parties, each when present: the copy its
   `go_off_source()` answers (a blade contact's), then the shape,
@@ -779,21 +813,20 @@ concentrate (#1813), not this section's.
   function, one branch per element.
 - **The aim-time drawing**: `ShapeReach.of(element, points, centre)` is the one
   helper a cast's shape (each seed, `MagicAttackPlan._record_shape`) and a
-  volley's reach (its target, `RangedAttackPlan._reach`) are drawn through, the
+  swing's reach (each predicted contact) are drawn through, the
   shape alone. `ShapeReach.nodes` is what the shape takes in, the centre
   excluded: Lightning's hop ball, and for Fire the answer of `DiscGoOff.within`,
   the query the disc's go-off runs at the strike. The plans turn those into
-  `HighlightRole.PROPAGATION` (a volley and a swing: hostile and seen; a cast:
-  seen). A swing has one shape per distinct node its completed prediction lands
-  a contact on, cached with the prediction (`MeleeAttackPlan._predicted_reaches`)
+  `HighlightRole.PROPAGATION` (a swing: hostile and seen; a cast: seen; a
+  volley never answers it and draws no ring). A swing has one shape per
+  distinct node its completed prediction lands a contact on, cached with the prediction (`MeleeAttackPlan._predicted_reaches`)
   and never resolved for the drawing. A contacted node keeps its own role, a
   contact in fog draws nothing, and past `reach_preview_max_rings` (8, tentative)
   seen contacts the rings drop and the marks stay. A cast's ring is drawn only
   around a seed the viewer sees. Despite the name, the drawing does not end at
   the launch: `HighlightController` shows
   `BattleSystem.in_flight_plan` ahead of the seat's armed plan, any seat's, so the
-  overlays keep drawing what that plan answers until its release, and a volley's
-  `ReachMark` (`vfx-units.md`) stands on the same circle meanwhile. A plan with no
+  overlays keep drawing what that plan answers until its release. A plan with no
   `viewer_vision` (an AI's, or any rebuilt off the wire, which on a client includes the seat's own
   launch) gates nothing on fog.
   `ShapeReach.ring` is Fire's disc, a `RangeVisual.Ring` carrying the element's
@@ -802,13 +835,12 @@ concentrate (#1813), not this section's.
   three tentative knobs (`shape_ring_width` 3.0 px, `shape_ring_tier`
   `Emissive.Tier.LABEL`, `shape_ring_fill_alpha` 0.06), and a ring with none as
   the provider's range circle. Guards:
-  `test/unit/attack/test_ranged_reach_preview.gd`,
   `test/unit/attack/test_swing_reach_preview.gd`,
   `test/unit/attack/test_magic_attack_plan_shape_preview.gd`.
 - Not built: a spell-authored shape default (parked).
 - Guards: `test/unit/elements/test_cast_shape_reach.gd`,
-  `test/unit/ui/test_readout_lines.gd`; a volley's reach, stacks and share,
-  `test/unit/attack/test_volley_reach_and_stacks.gd`; a swing's reach and
+  `test/unit/ui/test_readout_lines.gd`; a volley's stacks, and that it has no
+  reach, `test/unit/attack/test_volley_stacks.gd`; a swing's reach and
   share, `test/unit/attack/melee/test_swing_reach_lands.gd`.
 
 ## Ice on a cast: the concentrate (#1813)

@@ -12,7 +12,8 @@ extends RefCounted
 ## order):[br]
 ## - [b]The reach[/b] is the element that spends the most points on a rung that
 ##   does something, the earlier [ElementRoster] element on a tie. Never Ice. A
-##   cast takes none when its spell is built with a shape, or when its filter
+##   volley takes none: it has no reach of its own. A cast takes none when its
+##   spell is built with a shape, or when its filter
 ##   may pick a node of the caster's own side
 ##   ([method _reach_lands_on_hostiles_only]).[br]
 ## - [b]The stacks[/b] go to the element with the most points left once the
@@ -70,12 +71,12 @@ static func pick(attacker: Entity, plan: AttackPlan) -> ElementFields:
 	return ArmedStack.clamp_fields(attacker, wish, elsewhere)
 
 
-## Whether [param id] may be [param plan]'s reach. A volley and a swing answer
-## through their own door; a cast ([param spell] set) refuses Ice, a spell
-## built with a shape and a filter that may pick a friend.
+## Whether [param id] may be [param plan]'s reach. Never a volley's; a swing
+## answers through its own door; a cast ([param spell] set) refuses Ice, a
+## spell built with a shape and a filter that may pick a friend.
 static func _takes_reach(plan: AttackPlan, spell: SpellDef, id: StringName) -> bool:
 	if plan is RangedAttackPlan:
-		return (plan as RangedAttackPlan).can_reach_with(id)
+		return false
 	if plan is MeleeAttackPlan:
 		return (plan as MeleeAttackPlan).can_reach_with(id)
 	return id != Infusion.ICE \

@@ -19,7 +19,9 @@ extends FanPanel
 ## element the node carries ([method terrain_rows]) — the bars' own
 ## [method TerrainBars.label_for] name, the excess past T, its REAL band's
 ## travel verb — and, under it, the band's go-off share when it has one.
-## Unowned nodes read too, so terrain alone gives the panel content.
+## A node that carries none gets one row instead, its threshold T
+## ([constant THRESHOLD_ROW]). Unowned nodes read too, so terrain alone gives
+## every bound node content.
 ##
 ## Every row kind shares the same cap + carousel/pagination below.
 ##
@@ -33,6 +35,15 @@ extends FanPanel
 
 const _SLAB_ROW_SCENE: PackedScene = preload("res://ui/tooltip_fan/slab_row.tscn")
 const _STATUS_ROW_SCENE: PackedScene = preload("res://ui/tooltip_fan/status_row.tscn")
+
+## A band's go-off row, tentative text: the share, in percent, its copies carry.
+## A copy carries none of the hit's element stacks; the go-off lays its own.
+## The row never wraps, so a longer text widens the panel.
+const GO_OFF_LINE := "Goes off: %d%% of the hit, not its element stacks"
+
+## A clean node's one terrain row, tentative text: the slot is T, the count an
+## element has to pass here before it primes.
+const THRESHOLD_ROW := "Primes past %d stacks"
 
 const _ROW_STAGGER_STEP := 0.12
 const _ROW_STAGGER_CAP := 0.85
@@ -107,9 +118,8 @@ func bind(node: SkillNode, graph: Graph) -> void:
 	_rebuild_rows()
 
 
-## False when nothing currently affects the node — no empty box, matching
-## every other crown panel's [method FanPanel.has_content] contract (unlike
-## [GrantedModifiersRoot], which is deliberately exempt).
+## True for every bound node: one that nothing affects still reads its primed
+## threshold ([method terrain_rows]). False only while no node or graph is bound.
 func has_content() -> bool:
 	return _has_rows
 
@@ -169,8 +179,8 @@ func _rebuild_rows() -> void:
 
 	# Terrain readout (#1796): a sibling read off the same combat slice — one
 	# row per element the node carries, with the band's own go-off under it
-	# when it has one. `shown` is what has_content() follows, so an unowned
-	# node with terrain is content on its own.
+	# when it has one, or the threshold row on a clean node. `shown` is what
+	# has_content() follows, so these rows are content on their own.
 	shown.append_array(terrain_rows(_bound_node))
 
 	_has_rows = not shown.is_empty()
@@ -361,8 +371,9 @@ func _build_rollup_row(stat_id: StringName, op: StatModifier.Operation, combined
 ## The terrain rows (#1796): one row per element [param node] carries — the
 ## same [method TerrainBars.label_for] name the bars read, the excess past T,
 ## and the REAL band's travel verb (an overflow band answers with its own) —
-## plus the band's go-off share when it has one. Static and pure over the
-## node's accessors, so a test can read the rows without a panel.
+## plus the band's go-off share when it has one. A node that carries no element
+## gets [constant THRESHOLD_ROW] alone: the rows above already read T. Static and
+## pure over the node's accessors, so a test can read the rows without a panel.
 static func terrain_rows(node: SkillNode) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if node == null:
@@ -396,9 +407,11 @@ static func terrain_rows(node: SkillNode) -> Array[Dictionary]:
 		out.append({"text": text, "tint": tint})
 		if band != null and band.go_off != null:
 			out.append({
-				"text": "Goes off: %d%% of the hit" % int(band.go_off.share * 100.0),
+				"text": GO_OFF_LINE % int(band.go_off.share * 100.0),
 				"tint": tint,
 			})
+	if out.is_empty():
+		out.append({"text": THRESHOLD_ROW % t, "tint": _ROLLUP_TINT})
 	return out
 
 

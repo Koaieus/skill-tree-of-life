@@ -32,6 +32,15 @@ func _wait_until_state(unit_name: String, state: FanUnit.State, max_frames := 18
 		frames += 1
 
 
+## How many mounted units have content of their own, whatever an override forces.
+func _units_with_content() -> int:
+	var n := 0
+	for unit_name: String in _participation():
+		if (_unit(unit_name).get_node("%Panel") as FanPanel).has_content():
+			n += 1
+	return n
+
+
 func _participation() -> Dictionary:
 	return _sandbox.get_participation()
 
@@ -83,10 +92,12 @@ func test_core_preset_gates_in_every_unit() -> void:
 
 func test_participation_override_redistributes_the_clock_pins() -> void:
 	_sandbox.apply_preset(_SANDROB_SCRIPT.PRESET_UNALLOCATED)
-	assert_eq(_fan().units_in_fan_order().size(), 1, "precondition: bare node, one pin")
+	var pins := _units_with_content()
+	assert_false(_participation()["Owner"], "precondition: a bare node has no owner to show")
+	assert_eq(_fan().units_in_fan_order().size(), pins, "precondition: one pin per unit with content")
 	_sandbox.set_participating("Owner", true)
 	assert_true(_participation()["Owner"])
-	assert_eq(_fan().units_in_fan_order().size(), 2,
+	assert_eq(_fan().units_in_fan_order().size(), pins + 1,
 		"a forced-in unit takes a clock pin — the spread re-shares among participants")
 
 
@@ -218,21 +229,30 @@ func test_scrub_writes_component_progress_on_participating_units_only() -> void:
 
 # --- fixture knobs --------------------------------------------------------------
 
-## #621's readout panel is gated on effects landing on the fixture node, and
-## the bench had no axis for that at all — every preset left it suppressed
-## before it drew, so the one thing about it a headless test cannot judge (a
-## cursor-adjacent panel at a real zoom) could not be judged in the bench
-## either. Past `EffectReadoutPanel.max_rows_per_page` the knob is also what
-## puts the cap + page carousel on screen.
+## The effect knob changes the readout's rows, never whether it shows: at zero
+## effects its threshold row stands alone. Past
+## `EffectReadoutPanel.max_rows_per_page` the knob is also what puts the cap +
+## page carousel on screen.
 func test_effect_count_change_reconciles_the_effect_readout_panel() -> void:
 	_sandbox.apply_preset(_sandbox.PRESET_FRIENDLY)
 	assert_true(_participation()["EffectReadout"], "the friendly preset carries 2 aura rows")
 	_sandbox.set_effect_count(0)
-	assert_false(_participation()["EffectReadout"], "no effects gates the readout back out")
+	assert_true(_participation()["EffectReadout"], "the threshold row keeps the readout up")
+	var panel := _unit("EffectReadout").get_node("%Panel") as EffectReadoutPanel
+	var node := panel._bound_node
+	assert_eq(panel._rows.get_children().map(func(r: Node) -> String: return (r as SlabRow)._label.text),
+		[EffectReadoutPanel.THRESHOLD_ROW % node.get_combat().terrain_threshold()])
 	assert_eq(_sandbox.get_fixture_state()["effects"], 0)
 	_sandbox.set_effect_count(7)
-	assert_true(_participation()["EffectReadout"])
+	assert_true(panel.is_paging(), "seven effects and the threshold row page")
 	assert_eq(_sandbox.get_fixture_state()["effects"], 7)
+
+
+func test_a_unit_whose_content_goes_away_is_gated_back_out() -> void:
+	_sandbox.apply_preset(_sandbox.PRESET_FRIENDLY)
+	assert_true(_participation()["Addons"], "the friendly preset carries 2 addons")
+	_sandbox.set_addon_count(0)
+	assert_false(_participation()["Addons"], "no addons gates the unit back out")
 
 
 func test_effect_knob_pushes_the_readout_past_its_cap() -> void:

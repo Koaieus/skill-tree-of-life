@@ -267,7 +267,7 @@ func bind(_allocation_system: AllocationSystem, _battle_system: BattleSystem) ->
 		# The pre-dealloc snapshot point AND where the ripple schedule is
 		# assigned — see `_on_cascade_started`.
 		battle_system.cascade_started.connect(_on_cascade_started)
-	# bus-driven, not system-bound — a spike pop is a world event, not an
+	# bus-driven, not system-bound — a vertex pop is a world event, not an
 	# allocation. Connect once (idempotent guard for repeat bind() calls).
 	if not Events.blade_vertex_popped.is_connected(_on_blade_vertex_popped):
 		Events.blade_vertex_popped.connect(_on_blade_vertex_popped)
@@ -364,7 +364,7 @@ func _on_force_deallocated(node: SkillNode, previous_owner: Entity) -> void:
 func _on_blade_vertex_popped(defender: SkillNode, _attacker: Entity, at_pos: Vector2) -> void:
 	if muted or defender == null:
 		return
-	# Pop in the defender's colour (the node whose spikes did the popping).
+	# Pop in the defender's colour (the node whose primed state popped the vertex).
 	var color: Color = defender.owned_by.color if defender.owned_by != null \
 			else Color(0.95, 0.55, 0.4, 0.95)
 	_spawn_pop_burst(at_pos, defender.get_spike_power(), color)

@@ -1,8 +1,0 @@
-[gd_scene format=3]
-
-[ext_resource type="Script" path="res://ui/vfx/reach_mark.gd" id="1_script"]
-
-[node name="ReachMark" type="Node2D"]
-z_index = 2000
-z_as_relative = false
-script = ExtResource("1_script")

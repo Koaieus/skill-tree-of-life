@@ -113,17 +113,17 @@ static func ride(hit: DamageInstance, hits: Array[HitInstance], gather_cache: Di
 		arrow.hit_key = 0
 
 
-## The rider a volley carrying [param points] of [param element] as stacks puts
-## on every arrow ([method ride]): the element's own [member Element.terrain] at
-## power [param points], so a point is what one arrow of that element plants.
-## The gather lands it as terrain, on the arrow's node and on every node a
-## go-off copies the arrow onto. Null when the volley carries no stacks.
-static func stacks_rider(element: Element, points: int) -> ApplyStatusEffect:
-	if element == null or element.terrain == null or points <= 0:
+## The rider a volley whose arrows each plant [param stacks] of [param element]
+## ([method RangedAttackPlan.stacks_per_arrow]) puts on every arrow
+## ([method ride]): the element's own [member Element.terrain] at that power.
+## The gather lands it as terrain on the arrow's own node only; a go-off's
+## copies carry none of it. Null when there are no stacks to plant.
+static func stacks_rider(element: Element, stacks: int) -> ApplyStatusEffect:
+	if element == null or element.terrain == null or stacks <= 0:
 		return null
 	var rider := ApplyStatusEffect.new()
 	rider.def = element.terrain
-	rider.power = float(points)
+	rider.power = float(stacks)
 	return rider
 
 

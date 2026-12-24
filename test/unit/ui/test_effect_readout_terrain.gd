@@ -64,6 +64,11 @@ func _row_texts(panel: EffectReadoutPanel) -> Array[String]:
 	return out
 
 
+## The row [param node] shows while it holds no element, T read off its accessor.
+func _threshold_text(node: SkillNode) -> String:
+	return EffectReadoutPanel.THRESHOLD_ROW % node.get_combat().terrain_threshold()
+
+
 ## The travel word for [param travel], mirroring the panel's own map — the test
 ## asks the band, never pinning "spreads" itself.
 func _travel_word(travel: ElementBand.Travel) -> String:
@@ -92,6 +97,8 @@ func test_unowned_node_past_threshold_shows_excess_and_the_bands_travel() -> voi
 	assert_string_contains(joined, TerrainBars.label_for(_leaf, _fire))
 	assert_string_contains(joined, "excess %d" % (count - t))
 	assert_string_contains(joined, _travel_word(band.travel))
+	assert_does_not_have(_row_texts(panel), _threshold_text(_leaf),
+		"an element's own row already reads T")
 
 
 func test_go_off_row_appears_only_when_the_band_has_one() -> void:
@@ -107,7 +114,7 @@ func test_go_off_row_appears_only_when_the_band_has_one() -> void:
 	panel.bind(_leaf, _w.graph)
 	var joined := "\n".join(_row_texts(panel))
 	assert_string_contains(joined, "Goes off")
-	assert_string_contains(joined, "Goes off: %d%% of the hit" % int(band.go_off.share * 100.0))
+	assert_string_contains(joined, EffectReadoutPanel.GO_OFF_LINE % int(band.go_off.share * 100.0))
 
 
 func test_past_the_cap_the_overflow_band_answers_with_its_own_travel_and_go_off() -> void:
@@ -130,11 +137,25 @@ func test_past_the_cap_the_overflow_band_answers_with_its_own_travel_and_go_off(
 	assert_string_contains(joined, _travel_word(overflow.travel))
 	assert_false(joined.contains(_travel_word(primed.travel)),
 		"the overflow band answers with its own travel, never the primed band's")
-	assert_string_contains(joined, "Goes off: %d%% of the hit" % int(overflow.go_off.share * 100.0))
+	assert_string_contains(joined, EffectReadoutPanel.GO_OFF_LINE % int(overflow.go_off.share * 100.0))
 
 
-func test_no_terrain_has_no_terrain_rows_and_no_content() -> void:
+func test_a_clean_node_reads_its_threshold_as_its_only_row() -> void:
+	var expected := _threshold_text(_leaf)
+	var rows := EffectReadoutPanel.terrain_rows(_leaf)
+	assert_eq(rows.map(func(r: Dictionary) -> String: return r["text"]), [expected])
 	var panel := _panel()
 	panel.bind(_leaf, _w.graph)
-	assert_false(panel.has_content(), "a bare node has nothing to read out")
-	assert_eq(_row_texts(panel).size(), 0)
+	assert_true(panel.has_content(), "the threshold alone is content")
+	assert_eq(_row_texts(panel), [expected] as Array[String])
+
+
+func test_the_threshold_row_follows_the_nodes_own_degree() -> void:
+	_w.link(_hub, _w.add_node(&"Third"))
+	await get_tree().process_frame
+	assert_ne(_hub.get_combat().terrain_threshold(), _leaf.get_combat().terrain_threshold(),
+		"precondition: the hub's degree gives it another T than the leaf's")
+	var panel := _panel()
+	for node: SkillNode in [_hub, _leaf]:
+		panel.bind(node, _w.graph)
+		assert_eq(_row_texts(panel), [_threshold_text(node)] as Array[String])

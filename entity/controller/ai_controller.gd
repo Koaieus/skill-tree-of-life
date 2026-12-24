@@ -781,7 +781,8 @@ func _element_load(plan: AttackPlan) -> ElementFields:
 ## From [member element_spend_tier] up, put [method _element_load] on
 ## [param plan] and return its decide-line suffix,
 ## ` reach=<element>:<points> stacks=<element>:<points>`, each part only when
-## the plan took it; `""` below the tier or with nothing loaded. The launch
+## the plan took it (a volley never takes a reach); `""` below the tier or
+## with nothing loaded. The launch
 ## pays the bill ([method BattleSystem._commit]), not the AI.
 func _load_elements(plan: AttackPlan) -> String:
 	if ai_tier < element_spend_tier:
@@ -800,9 +801,9 @@ func _load_elements(plan: AttackPlan) -> String:
 
 
 ## Write [param load] on [param plan] through the plan's own doors: a cast's
-## shape and ride, a volley's reach and stacks, a swing's reach (a swing takes
-## no stacks). An unset field clears its door, so empty fields take the whole
-## load off again.
+## shape and ride, a volley's stacks (a volley takes no reach), a swing's
+## reach (a swing takes no stacks). An unset field clears its door, so empty
+## fields take the whole load off again.
 static func _put_elements(plan: AttackPlan, load: ElementFields) -> void:
 	if plan is MagicAttackPlan:
 		var cast := plan as MagicAttackPlan
@@ -810,10 +811,6 @@ static func _put_elements(plan: AttackPlan, load: ElementFields) -> void:
 		cast.set_ride(load.ride_element, load.ride_points)
 	elif plan is RangedAttackPlan:
 		var volley := plan as RangedAttackPlan
-		if load.shape_points > 0:
-			volley.set_reach(load.shape_element, load.shape_points)
-		else:
-			volley.clear_reach()
 		if load.ride_points > 0:
 			volley.set_stacks(load.ride_element, load.ride_points)
 		else:

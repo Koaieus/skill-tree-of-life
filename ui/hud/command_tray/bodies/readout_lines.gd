@@ -24,6 +24,13 @@ enum Kind { ASPECT, RIDE, SHAPE, POOL }
 ## Loaded at the call, never preloaded: its script reads this class.
 const _LINE_SCENE := "res://ui/hud/command_tray/bodies/crucible_readout_line.tscn"
 
+## The ride line, tentative text: terrain token, stacks a landing plants, where
+## they come from. Only a landing plants them, never a node the shape adds.
+const RIDE_LINE := "+ plants {%s:%s} stacks on each node the cast lands on (%s)"
+## Ends the line of a shape that covers nodes ([method ReadoutLine.covers_nodes]),
+## tentative text: what those nodes take.
+const COVERED_CLAUSE := ". Carries damage and aspect stacks, not the ride's"
+
 
 ## One aspect, the ride, the shape or a drawn pool in play.
 class ReadoutLine extends RefCounted:
@@ -62,12 +69,18 @@ class ReadoutLine extends RefCounted:
 	var shape_multiplier: float = 1.0
 	## Why the spell refuses its Ice shape; "" when it takes it.
 	var shape_refused: String = ""
-	## The shape's reach as prose, appended to the line; "" for no reach.
+	## The shape's reach as prose, appended to the line, before [constant
+	## COVERED_CLAUSE] when it [method covers_nodes]; "" for no reach.
 	var shape_effect: String = ""
 
 	## `innate + infused` — the plan's [method Infusion.load_of] entry.
 	func total() -> int:
 		return innate + infused
+
+	## Whether the shape adds nodes around a landing (Fire's disc, Lightning's
+	## level); an Ice shape cuts the walk and adds none.
+	func covers_nodes() -> bool:
+		return shape_level > 0 or shape_radius > 0.0
 
 	## The behaviour-change line, as [BadgeText] (`{poison:4}` is the hoverable
 	## concept token).
@@ -79,7 +92,9 @@ class ReadoutLine extends RefCounted:
 			if not shape_refused.is_empty():
 				return "+ {%s} shape refused (%s): %s" % [aspect_id, ReadoutLines.counted(points, "point"), shape_refused]
 			var head := "+ shapes the cast with {%s} (%s)" % [aspect_id, ReadoutLines.counted(points, "point")]
-			return head if shape_effect.is_empty() else "%s: %s" % [head, shape_effect]
+			if shape_effect.is_empty():
+				return head
+			return "%s: %s%s" % [head, shape_effect, COVERED_CLAUSE if covers_nodes() else ""]
 		var parts: PackedStringArray = []
 		if innate > 0:
 			parts.append("%d innate" % innate)
@@ -88,7 +103,7 @@ class ReadoutLine extends RefCounted:
 		if kind == Kind.RIDE:
 			if infused > 0 or points > 0:
 				parts.append("%d forged" % infused)
-			return "+ plants {%s:%s} stacks per hit (%s)" % [_token_of_status(),
+			return RIDE_LINE % [_token_of_status(),
 					NumFmt.num(per_hit), " + ".join(parts)]
 		return "+ applies {%s:%s} stacks per hit (%s)" % [aspect_id, NumFmt.num(per_hit),
 				" + ".join(parts)]
@@ -215,19 +230,33 @@ class VolleyStacks extends RefCounted:
 
 ## What [param plan]'s stacks plant as composed: a point is one stack on every
 ## arrow. Null with no stacks carried (a scout shot carries none), no target aimed
-## or no arrow.
+## or no arrow, and with too few points for one stack ([method volley_too_few]).
 static func volley_stacks(plan: RangedAttackPlan) -> VolleyStacks:
-	if plan == null or plan.target == null or plan.n() <= 0:
-		return null
-	var carried := plan.effective_elements()
-	var status := status_of(null, carried.ride_element) if carried.ride_points > 0 else null
-	if status == null:
+	var status := _volley_status(plan)
+	if status == null or plan.stacks_per_arrow() <= 0:
 		return null
 	var out := VolleyStacks.new()
 	out.status = status
-	out.per_arrow = carried.ride_points
+	out.per_arrow = plan.stacks_per_arrow()
 	out.arrows = plan.n()
 	return out
+
+
+## The status [param plan]'s points are for when they buy no stack of it
+## ([method RangedAttackPlan.stacks_per_arrow] is 0), though the launch bills
+## them. Null when they buy one, and wherever the volley carries nothing.
+static func volley_too_few(plan: RangedAttackPlan) -> StatusDef:
+	var status := _volley_status(plan)
+	return status if status != null and plan.stacks_per_arrow() <= 0 else null
+
+
+## The status of the element a composed volley at a target carries points of,
+## or null.
+static func _volley_status(plan: RangedAttackPlan) -> StatusDef:
+	if plan == null or plan.target == null or plan.n() <= 0:
+		return null
+	var carried := plan.effective_elements()
+	return status_of(null, carried.ride_element) if carried.ride_points > 0 else null
 
 
 ## "1 point", "3 points".
