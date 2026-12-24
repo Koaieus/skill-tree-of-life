@@ -132,8 +132,10 @@ payload at share, the +1 Charge included.
 2026-11-10: *"same as what would happen if the cast had no reach but the node
 was Burning/Shocked"*): the go-off's share of the seed's damage and riders,
 the seed's crit, and it is a copy to a Frozen node. The seed itself lands in
-full. The terrain riders are among them, so a Fire shape with Heat riders
-lays Heat at share over its whole disc in one cast.
+full. The hit's element stacks are not among them, as on any copy
+([go-offs.md](go-offs.md) § The reach rule; ADR 0105, for a shape's landings
+a pass reading, tentative): a Fire shape with Heat riders plants its Heat on
+the seed and lays damage and aspect riders over the disc.
 
 ### What a point of shape buys: measured costs
 

@@ -8,7 +8,7 @@ status: settling
 > A target model, not built: what is built is in `docs/domain/`. Owner calls are dated and quoted; a pass reading or a pass pick says so, and a pass pick is tentative.
 > The income, the free built-in element and the shelving of recoil are recorded in ADR [0103](../../adr/0103-an-element-count-is-an-income-into-a-banked-pool-spent-at-the-strike-the-only-price-of-a-thrown-element-and-recoil-is-shelved.md).
 > How a volley and a swing lay an element out (stacks, a swing's reach, the end of the element ammo types) and the AI's habit are recorded in ADR [0104](../../adr/0104-a-volley-and-a-swing-carry-an-element-as-settings-of-the-attack-a-volleys-stacks-ride-every-arrow-a-swings-are-its-addons-and-the-element-ammo-types-go.md).
-> A volley has no reach of its own and only an arrow's own landing plants its stacks: ADR [0105](../../adr/0105-a-volley-has-no-reach-of-its-own-only-an-arrows-own-landing-plants-its-stacks-chains-stay-unbounded-and-a-node-that-went-off-in-this-hit-takes-no-stack-back.md).
+> A volley has no reach of its own, and only a hit's own landing plants its stacks, in every attack mode: ADR [0105](../../adr/0105-a-volley-has-no-reach-of-its-own-only-a-hits-own-landing-plants-its-stacks-chains-stay-unbounded-and-a-node-that-went-off-in-this-hit-takes-no-stack-back.md).
 
 ## An element count is an income (owner, 2026-12-22)
 
@@ -154,7 +154,8 @@ cap, never by a quiver bin.
   Fire point on stacks is 10 Heat over the volley; the leaf primes at the
   third arrow and the rest land on primed ground. No shot of a leaf is
   taken up by an element, and there is no arrows-per-point rate to tune.
-- **Only an arrow's own landing plants the stacks.** The nodes a go-off
+- **Only an arrow's own landing plants the stacks**, the rule every attack
+  follows ([go-offs.md](go-offs.md) § The reach rule). The nodes a go-off
   reaches take the arrow's damage, the go-off's own damage and its +1,
   never the volley's stacks. Owner, 2026-12-24: *"Main target gets the heat,
   surroundings only get it from being on the receiving end of explosions
@@ -221,9 +222,9 @@ The remaining details, each a pass pick listed to the owner on 2026-12-22:
   owner, 2026-11-11, of a burning blade on a burning node: *"a *bigger*
   explosion instead of 2 explosions"*). A vertex whose copy is not primed
   takes the reach as if it copied nothing.
-- **An addon keeps its blade-size cost** beside its point, and its stacks
-  ride the copies its contact's reach makes, as every landing is a whole
-  hit.
+- **An addon keeps its blade-size cost** beside its point. Its stacks land
+  on the node its vertex touches and never on the copies its contact's
+  reach makes ([go-offs.md](go-offs.md) § The reach rule).
 - **A swing may mix addon elements**, Heat on one vertex and Charge on
   another, and its reach may be a third; each draws its own pool.
 - **Ice gives a swing no reach**: its points buy Cold addons. The

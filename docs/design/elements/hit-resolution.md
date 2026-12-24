@@ -73,7 +73,7 @@ function of one snapshot (#1733 R4); nothing reacts mid-land.
    answer gates only its
    damage and aspect riders, what stage two lands; a centre copy (below) is
    never asked (pass reading, tentative: the owner left the option to ask it
-   unticked); *land* the element riders, absorbed or not (Catalyst
+   unticked); *land* the hit's element riders (Catalyst
    converting as they add) and net Heat × Cold; *read* the node's
    primed states and their power from the result — together with the cast's
    shape they are the reach ([casting.md](casting.md) § Shape and ride), and the Frozen path-end and
@@ -85,11 +85,11 @@ function of one snapshot (#1733 R4); nothing reacts mid-land.
    not only tidy: a shatter changes reach — its paths walk on, the break's
    two extra landings join the target set, its spend rewrites terrain — and
    stage two may not change reach (ADR 0082).
-   Each reached node runs the same three steps on the copy's element riders
-   under the once-per-node-per-hit cap (per arrow, per blade contact, per
-   arrival of a wave), a Frozen node absorbing an under-threshold copy's
-   damage and aspect riders while its element riders land; dual reaches
-   concatenate (below).
+   Each reached node runs the same three steps, once per node per hit (per
+   arrow, per blade contact, per arrival of a wave). A copy brings none of
+   its hit's element riders ([go-offs.md](go-offs.md) § The reach rule), so
+   the terrain a reached node takes is the go-off's +1, and a Frozen node
+   absorbs an under-threshold copy whole; dual reaches concatenate (below).
    The result is the hit's whole target set with a share per entry — the
    attack record's blast table, one mark and its copies — before anything
    else lands.
@@ -114,8 +114,8 @@ function of one snapshot (#1733 R4); nothing reacts mid-land.
 
 A hit carrying +1 Heat onto a 5-Cold node lands it, leaves 4, and is read
 against 4: it thaws for itself. A hit carrying +1 Charge onto a node one
-short of Shocked arcs from it. A Cold *copy* onto a Frozen node is absorbed
-but lands its Cold, so a copy deepens a freeze as a direct hit does. The
+short of Shocked arcs from it. A *copy* onto a Frozen node is absorbed and
+lands nothing, bringing none of its hit's Cold. The
 order per target in
 stage two is damage, then aspect riders (owner, 2026-11-11, ~16:29, reversing
 2026-11-10's *keep riders before damage*); terrain riders keep landing first.
@@ -319,12 +319,6 @@ doubt behind it: *"its close nbs might get hit twice (once by fire once by
 lghtng)"*): the seed node takes the seed once, in full, plus the go-off's
 centre copy (below), and a node inside both the shape's reach and the
 go-off's takes one copy per reach. The one dedupe switch covers both cases.
-
-**Two channels at different shares** reaching one node in one generation
-land its terrain riders once (stage one's cap), at the larger share's
-rounded-up count, `ceil(stacks × share)`, which keeps the result order-free
-(*tentative, not the owner's*). At the default share 1 the case does not
-arise.
 
 **Every landing is a whole hit, and a go-off lands on its own node too**
 (owner, 2026-11-10, night, picked over share ½ with the centre excluded and
