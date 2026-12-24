@@ -261,10 +261,9 @@ shot of twelve arrows gives, and splitting a shot gains nothing. Owner,
 
 Asked what should stop it, he picked *Cap the scout stock* (2026-12-24).
 
-**Scout stacks are pure vision.** A scout shot lands Scouted stacks and
-nothing else. One of the pass's pictures, the painted target, had Scout
-stacks on a hostile node also help the shots that follow against it, in
-range or in crit. Owner, 2026-12-24, verbatim:
+**Scout stacks are pure vision.** One of the pass's pictures, the painted
+target, had Scout stacks on a hostile node also help the shots that follow
+against it, in range or in crit. Owner, 2026-12-24, verbatim:
 
 > painted tgt: i mean, lantern already does this! the Scout stacks (added by the lantern mechanic) sitting on it don't disappear immediately and could linger for a while as they diminish over time. so this is not really a new mechanic, this *is* lantern or what is the difference?
 
