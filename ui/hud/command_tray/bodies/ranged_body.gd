@@ -44,6 +44,8 @@ extends CommandTrayBodyBase
 const _AMMO_CARD_SCENE := preload("res://ui/hud/command_tray/bodies/ammo_card.tscn")
 const _ROSTER: AmmoTypeRoster = preload("res://attack/ammo/ammo_type_roster.tres")
 const _BASE := AmmoTypeRoster.BASE_ID
+## What the sockets say while a volley flies.
+const _HELD := "The volley is under way: its reach and stacks are set"
 
 @onready var _hint: Label = %Hint
 @onready var _leaves_label: Label = %LeavesLabel
@@ -87,7 +89,7 @@ func _ready() -> void:
 	var sockets: Array[InfusionSocket] = [_reach_socket, _stacks_socket]
 	_chooser.sockets = sockets
 	for s in sockets:
-		s.toggled.connect(_chooser.toggle)
+		s.toggled.connect(_on_socket_toggled)
 		s.cleared.connect(_on_socket_cleared)
 	_wheel.picked.connect(_on_wheel_picked)
 	_wheel.dismissed.connect(_chooser.dismiss)
@@ -518,9 +520,17 @@ func _on_wheel_picked(id: StringName) -> void:
 	_edit_elements(_chooser.pick.bind(id))
 
 
+## A volley in flight takes no edit: its sockets are held.
+func _on_socket_toggled(index: int) -> void:
+	if not _is_own_launch_in_flight(BattleSystem.AttackMode.RANGED):
+		_chooser.toggle(index)
+
+
 ## A socket showing only a remembered setting has nothing in the plan to clear:
 ## the setting itself is dropped, for that field alone.
 func _on_socket_cleared(index: int) -> void:
+	if _is_own_launch_in_flight(BattleSystem.AttackMode.RANGED):
+		return
 	if not _chooser.socket_at(index).is_remembered():
 		_edit_elements(_chooser.clear.bind(index))
 		return
@@ -564,6 +574,8 @@ func _refresh() -> void:
 	var seen_before := _stock_seen.duplicate()
 	var armed := _plan()
 	_chooser.bind(armed, _armed_stack)
+	for s in _chooser.sockets:
+		s.held_reason = _HELD if launching else ""
 	# A volley in flight has paid its bill: the pool it left trims nothing, and
 	# the sockets hold what they showed, as the bar holds its slices.
 	if not launching:

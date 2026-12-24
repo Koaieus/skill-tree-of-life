@@ -85,6 +85,14 @@ signal locked_tapped(threshold_line: String)
 		element_gap_px = v
 		_layout()
 
+## Why no socket takes an edit just now, "" when they do: every socket but the
+## locked ghost says it ([member InfusionSocket.held_reason]) and no click on one
+## opens a chooser or empties it.
+var held_reason: String = "":
+	set(v):
+		held_reason = v
+		_sync_held()
+
 const _SOCKET_SCENE := preload("res://ui/hud/command_tray/bodies/infusion_socket.tscn")
 const _NO_ASPECTS_HINT := "no aspects held"
 const _SLOTS_STAT := &"infusion_slots"
@@ -195,7 +203,17 @@ func _refresh() -> void:
 			s.show_empty()
 	if not _ghost.is_empty():
 		_sockets[_owned].show_locked(_ghost)
+	_sync_held()
 	_chooser.mark_open()
+
+
+func _sync_held() -> void:
+	if not is_node_ready():
+		return
+	_shape_socket.held_reason = held_reason
+	_ride_socket.held_reason = held_reason
+	for i in _sockets.size():
+		_sockets[i].held_reason = held_reason if i < _owned else ""
 
 
 func _rebuild(count: int) -> void:
@@ -280,6 +298,8 @@ func _sync_chooser() -> void:
 
 ## A socket with nothing to offer opens no chooser: it says so instead.
 func _on_socket_toggled(index: int) -> void:
+	if not held_reason.is_empty():
+		return
 	if index >= 0 and _plan != null and not InfusionChoices.entries(_plan, index).any(
 			func(e: AspectWheelEntry) -> bool: return ElementRoster.shared().by_id(e.id) == null):
 		_sockets[index].flash_hint(_NO_ASPECTS_HINT)
@@ -292,7 +312,7 @@ func _on_socket_locked_tapped(index: int) -> void:
 
 
 func _on_socket_cleared(index: int) -> void:
-	if _plan == null:
+	if _plan == null or not held_reason.is_empty():
 		return
 	var before := _plan.infusion.fields_to_dict()
 	if index < 0:

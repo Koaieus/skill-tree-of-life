@@ -200,8 +200,10 @@ waiting behind an empty one, and a pick writes through the plan's verbs.
   still writes the plan's own fields on every refresh; the shot carries none of
   them (`RangedAttackPlan.effective_elements`).
 - **A volley in flight** has paid its bill. While this seat's flies
-  (`CommandTrayBodyBase._is_own_launch_in_flight`) the body carries nothing, repaints no socket and leaves `%Hint` as it stood, as the
-  bar holds its slices.
+  (`CommandTrayBodyBase._is_own_launch_in_flight`) the body carries nothing,
+  repaints no socket and leaves `%Hint` as it stood, as the bar holds its
+  slices. Its sockets, like a flying cast's (`InfusionSockets.held_reason`),
+  take no click and say so.
 
 **The info row.** `%Hint` prompts for a target and, once one is aimed, says why
 the volley cannot launch: the plan's first `validate()` error, else `Not enough

@@ -15,6 +15,9 @@ extends CommandTrayBodyBase
 ## [constant SpellPickerBar.COMPACT_BUTTON_PX] once a second row exists.
 const MAX_VISIBLE_ROWS: int = 2
 
+## What the sockets say while a cast flies.
+const _HELD := "The cast is under way: its infusion is set"
+
 ## Gap between %PickerPanel's bottom edge and the body's top edge.
 @export_range(0, 32, 1, "suffix:px") var picker_gap_px: int = 4:
 	set(v):
@@ -291,6 +294,7 @@ func _on_can_act_changed(can_act: bool) -> void:
 func _refresh() -> void:
 	var plan := _armed_plan() as MagicAttackPlan
 	_infusion_sockets.bind(plan, _armed_stack)
+	_infusion_sockets.held_reason = _HELD if _is_own_launch_in_flight(BattleSystem.AttackMode.MAGIC) else ""
 	_readout.bind(plan)
 	_wire_socket_hover()
 	_queue_traces()
