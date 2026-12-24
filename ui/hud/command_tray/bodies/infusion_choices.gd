@@ -29,6 +29,10 @@ class Field extends RefCounted:
 	## [constant SHAPE_SOCKET] or [constant RIDE_SOCKET].
 	var socket: int = InfusionChoices.SHAPE_SOCKET
 
+	## What the plan's tray captions this socket; a volley's and a swing's word.
+	func title() -> String:
+		return "Reach" if socket == InfusionChoices.SHAPE_SOCKET else "Stacks"
+
 	## The plan's element fields as they stand; never written here.
 	func fields() -> ElementFields:
 		return null
@@ -104,6 +108,9 @@ class _CastField extends Field:
 	func _init(plan: MagicAttackPlan, p_socket: int) -> void:
 		_plan = plan
 		socket = p_socket
+
+	func title() -> String:
+		return "Shape" if socket == InfusionChoices.SHAPE_SOCKET else "Ride"
 
 	func fields() -> ElementFields:
 		return _plan.infusion.fields

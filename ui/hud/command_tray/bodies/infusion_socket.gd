@@ -177,7 +177,7 @@ func show_field(field: InfusionChoices.Field) -> void:
 
 ## What a filled element socket says of itself, a default text: "Shape:
 ## Lightning, 6 points (level 3), 10 held. Click to step up, right-click to
-## empty". The field's name is its socket's ([member InfusionChoices.Field.socket]),
+## empty". The field's name is its tray's word ([method InfusionChoices.Field.title]),
 ## the level a shape's that climbs by level ([method InfusionChoices.Field.climbs]),
 ## and "held" what the payer's pool holds ([method ElementPool.held]) — the
 ## pool, not what the socket's line reads its points over.
@@ -185,8 +185,7 @@ static func field_tooltip(field: InfusionChoices.Field, element: Element, points
 	var id := element.id()
 	var level := " (level %d)" % EdgeGoOff.level_for_points(points) if field.climbs(id) else ""
 	return "%s: %s, %d %s%s, %d held. Click to step up, right-click to empty" % [
-			"Shape" if field.socket == InfusionChoices.SHAPE_SOCKET else "Ride",
-			element.identity.noun, points, "point" if points == 1 else "points", level,
+			field.title(), element.identity.noun, points, "point" if points == 1 else "points", level,
 			ElementPool.held(field.payer(), id)]
 
 

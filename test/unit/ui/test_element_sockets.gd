@@ -437,6 +437,24 @@ func test_a_volleys_sockets_name_what_the_pool_holds_not_what_the_other_leaves()
 	assert_string_contains(stacks.tooltip_text, "Fire, 1 point, 5 held", "one pool, one figure")
 
 
+## The tooltip's word is the tray's own caption over the socket.
+func test_a_volleys_and_a_swings_sockets_are_named_as_their_trays_caption_them() -> void:
+	var caster := _caster({&"fire": 5})
+	var volley := _volley(caster)
+	volley.set_reach(&"fire", 2)
+	volley.set_stacks(&"fire", 1)
+	var s := _bare_socket()
+	s.show_field(InfusionChoices.field_of(volley, SHAPE))
+	assert_true(s.tooltip_text.begins_with("Reach: Fire, 2 points"), s.tooltip_text)
+	s.show_field(InfusionChoices.field_of(volley, RIDE))
+	assert_true(s.tooltip_text.begins_with("Stacks: Fire, 1 point"), s.tooltip_text)
+	var swing := MeleeAttackPlan.new()
+	swing.attacker = caster
+	swing.elements.set_shape(&"fire", 2)
+	s.show_field(InfusionChoices.field_of(swing, SHAPE))
+	assert_true(s.tooltip_text.begins_with("Reach: Fire, 2 points"), s.tooltip_text)
+
+
 func test_an_empty_element_socket_keeps_its_invitation_and_no_other_paint_keeps_the_name() -> void:
 	var plan := _plan(_caster({&"fire": 7}), _SPARK)
 	var s := _bare_socket()

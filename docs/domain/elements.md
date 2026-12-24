@@ -82,7 +82,8 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
     volley's and a swing's trays have no such line and get the hub line only;
   - the filled socket's tooltip (`InfusionSocket.field_tooltip`): "Shape:
     Lightning, 6 points (level 3), 10 held. …", the level only for a shape
-    that climbs.
+    that climbs. A volley's and a swing's say "Reach" and "Stacks", as their
+    trays caption them (`InfusionChoices.Field.title`).
 - **The wish and the trim.** `MagicMemory.last_fields` holds, per spell, the
   shape and ride the player forged. Only an edit in the forge writes it, one
   field at a time (`ArmedStack.remember_fields`); a trim, a launch and a disarm
