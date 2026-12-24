@@ -1139,6 +1139,14 @@ var _replay_run: SwingResolve = null
 var _replay_world: CombatWorld = null
 
 
+## The viewing seat's fog, set by whoever mints the plan for a seat; null means
+## no fog. The reach's drawing reads it live per repaint and never writes it.
+var viewer_vision: VisionSystem = null
+## The most Fire rings [method get_range_visual] draws, one per seen contacted
+## node: past this many it draws none and the node marks stand alone, so a long
+## blade cannot carpet the board in circles. Tentative, easy to change.
+var reach_preview_max_rings: int = 8
+
 ## The cached prediction for the current selection, or null if there is none.
 ## A pure read — see [member _prediction] for why this never rebuilds.
 func prediction() -> SwingResult:
