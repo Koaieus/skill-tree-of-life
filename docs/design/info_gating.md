@@ -153,9 +153,11 @@ vector" rather than each one adding a new render path.
 
 ## Open: the scout shot, ranged's answer to vision
 
-**A design beat opened 2026-12-24 and not converged.** Nothing in this
-section is decided. It holds the owner's thinking in his words, then five
-candidate pictures the design pass put to him, which he has not answered.
+**A design beat opened 2026-12-24 and settled in part the same day.** The
+shape is settled: a scout shot is its own action and its stacks mean
+vision and nothing else. Its reach and its price are open. The section
+holds the owner's thinking in his words, the five candidate pictures the
+design pass put to him, his answers, and what is left.
 What a scout shot does in the build today, and where that falls short, is
 issue #1915, with the seven forks a redesign has to close.
 
@@ -207,8 +209,8 @@ work out"*.
 
 ### Five candidate pictures
 
-Proposals of the design pass of 2026-12-24. The owner has not answered
-them, and none is a decision.
+Proposals of the design pass of 2026-12-24. The owner's answers follow the
+list.
 
 1. **The lantern** (the owner's direction). Aim at a sensed outline. The
    arrow sticks, and the node is a light for the camp. `sensor_range`
@@ -225,9 +227,78 @@ them, and none is a decision.
 5. **The painted target.** Scout stacks on a hostile node also help the
    shots that follow against it, in range or in crit.
 
-The pass's lean, for the owner to argue with: 1 and 2 together as the
-mechanic, 3 as a later wild card, 4 as the boldest, and 5 as cheap to add
-to any of the others.
+### What the owner settled, 2026-12-24
+
+**The pictures.** Owner, 2026-12-24, verbatim:
+
+> lantern: yes, as baseline
+> relay: good idea and might close a loop, but might put too much on one mechanic. parked
+> flare: good idea, not sure if we allow that just yet. "target any game world coordinate" is too new but we should keep this in mind
+> tracer: no, would make it too much of a regular attack
+> painted tgt: i mean, lantern already does this! the Scout stacks (added by the lantern mechanic) sitting on it don't disappear immediately and could linger for a while as they diminish over time. so this is not really a new mechanic, this *is* lantern or what is the difference?
+
+- **The lantern is the baseline.** A scout shot is aimed at a sensed
+  outline and the node is lit for the firer's camp.
+- **The relay is parked**, and so is **the flare**. The flare's blocker is
+  his: a target that is a world coordinate and not a node is too new.
+- **The tracer is rejected.** A scout shot is not a regular attack.
+- **The painted target is not a mechanic of its own.** Stacks that linger
+  and fade already keep a node lit for the shots that follow.
+
+**Scout stacks are pure vision.** The one thing the painted target added
+was a combat bonus for later shots at a scouted node. Asked whether he
+wanted it, the owner, 2026-12-24, verbatim:
+
+> lantern, pure vision
+> increased crit dmg or crit % taken is more fitting for another Aspect
+
+**It is its own action.** The pass put three ways to fire it: its own
+Scout action the player chooses; any volley made only of scout arrows is a
+scout shot wherever it is aimed; keep today's rule, where the fog decides,
+and let the host re-derive the fog. Owner, 2026-12-24, verbatim:
+
+> own scout action sounds good
+> the cost.. at least 1 Scout arrow (while supplies [=quiver] last)
+> more scout arrows -> more Scouted stacks that land, bigger reveal -- these mechanics are already in!
+> scout arrows can also still be included regularly in a volley which adds little benefit to yourself besides possibly a) keeping your target visible even as you move your own constellation away via deallocation b) grant vision for your allies even if they aren't nearby [tho afaik vision is camp-shared? or not? not sure. doesn't matter in this respect really]
+
+So: the player chooses to scout, at least one scout arrow is spent, more
+arrows land more stacks and a wider disc, and scout arrows may still ride
+an ordinary volley.
+
+What falls out of "its own action" is the pass's reading, tentative until
+the spec is written: the kind of shot is a fact the player chose, so every
+machine knows it without reading one seat's fog; it is not a volley, so it
+never counts toward a target's volleys and carries no element; and the
+tray no longer swaps the composition under the player's hand.
+
+A naming note: "lantern" is already a word in the code, for the light a
+scout carrier casts in flight (`ScoutStatus.lantern_radius_for`). The
+picture keeps its nickname here; the action is "the scout shot" or "the
+Scout action" in a spec.
+
+### Still open
+
+- **Reach.** Whether a sensed outline must also be inside a firing leaf's
+  `range`. Owner, 2026-12-24, verbatim: *"good question, i'm on the fence.
+  option A kinda implies your nodes can suddenly fire (possibly) a lot
+  further than normal, and relatively blindly (at hidden but sensed target)
+  at that. mmmmm"*. Option A was "sensed is enough". The other option on
+  the table: sensed and inside a leaf's range times a scout factor, default
+  1.0, "scout what you could shoot". At base a leaf's `range` is 400 px,
+  `vision_range` is 400 px and `sensor_range` is 2 hops.
+- **Price.** Whether the action also costs an action point (the owner's
+  2026-09-21 call was 1 AP at a sensed node; on 2026-12-24 he named scout
+  arrows only), and whether a scout arrow spends one of a leaf's shots for
+  the turn (5 per leaf at base, shared with damage volleys).
+- **Visible nodes.** Whether the action may also be aimed at a node the
+  firer already sees. An ordinary volley can only be aimed at a hostile
+  node, so today no scout arrow can reach a visible node nobody owns.
+- **Fading on a node nobody owns.** Today a `Scouted` row fades at its
+  holder's turn end, and such a node has no holder. `StatusDef` already has
+  a per-world-turn decay switch.
+- **The AI**, and **what the scouted side is shown**: forks 7 and 6 of
+  issue #1915, untouched.
 
 ---
 
