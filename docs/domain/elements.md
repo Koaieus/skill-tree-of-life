@@ -580,8 +580,9 @@ seams and settles the answer (hit-resolution.md § The beat).
   `world.combat_for(node).owner()`; no holder, no flat breaker. A merged dual
   reach (`dedupe_dual_reach` on) is one arrival at its summed amount.
 - **The admit** (`admit_in`, before the generation's riders): a copy that does
-  not break is absorbed (no entry; its terrain riders still land). A head and a
-  centre copy always land.
+  not break is absorbed (no entry: no damage, no aspect rider; a copy plants no
+  element stacks either way, the two stack rules below). A head and a centre
+  copy always land.
 - **The read** (`read_in`, after the riders, once per node per generation;
   asked only while the node is still Frozen or Deep freeze, so a thaw is no
   breaker): `breakers` = every arrival that breaks (centre copies skipped); none
@@ -673,12 +674,13 @@ as built. One branch of code, the rest pins on what Fire, Lightning and Ice buil
   burst and one shatter spend, 2 + 2b + 2, each neighbour 2, the arcs' spends
   summed and clamped at 0. A Burning + Shocked node takes 3, a node both reach
   2 (two marks; one landing at share × 2 with `dedupe_dual_reach` on), the
-  terrain riders once per node per hit. A copy onto a Frozen node is absorbed
-  under the threshold (its Heat, Cold and Charge still land, the go-off still
-  pays for it); a breaking copy lands and takes b, two breaking copies of one
-  hit take 2 + 2b with one burst.
-- Catalyst under a Frozen node converts with whatever terrain lands there, an
-  absorbed copy's Cold included.
+  hit's element riders on its own node alone. A copy onto a Frozen node is
+  absorbed under the threshold (none of the hit's Heat, Cold or Charge lands
+  with it, the go-off still pays for it and its own effect still lands); a
+  breaking copy lands and takes b, two breaking copies of one hit take 2 + 2b
+  with one burst.
+- Catalyst under a Frozen node converts with the terrain a hit's own landing
+  plants there. A copy plants none, absorbed or not, so it converts nothing.
 - **The look**: `TerrainBars.is_trapped(node, element)` — the element's band
   goes off and another band the node sits in answers `Admits` — read from the
   bands alone. A trapped bar's fill leans toward the holding band's tint
@@ -704,13 +706,19 @@ concentrate (#1813), not this section's.
   field on an arrow's head. An arrow lands on its target, with its riders. Its
   only copies are the ones a node's own go-off makes: an arrow that lands on a
   primed node sets it off, and the copies of that go-off carry the arrow's
-  riders at the go-off's share (a poison arrow's copies carry its poison).
+  damage and its aspect riders at the go-off's share (a poison arrow's copies
+  carry its poison) and none of its stacks.
   The arrow's `HOSTILE` landing mask decides who takes a copy, so no node of
   the attacker or an ally does. An arrow vetoed after the kill takes no part.
 - **A volley's stacks.** `resolve_against` mints one rider from the stacks
   (`RangedDamageFormula.stacks_rider`: an `ApplyStatusEffect` of the element's
-  `terrain` at power = the points) and `ride` runs it on every arrow's landing,
-  after the ammo type's own riders: a point is a stack an arrow. No ammo type
+  `terrain` at power = `RangedAttackPlan.stacks_per_arrow()`: the points ×
+  `HitGatherTunables.volley_stacks_per_point`, rounded down; 1.0, tentative)
+  and `ride` runs it on every arrow's landing, after the ammo type's own
+  riders. At 1.0 a point is a stack an arrow; at 0.5 two points plant one and
+  one point plants none. The bill is the points whatever the knob says. The
+  stacks land on the arrow's own node and on no node a go-off copies the arrow
+  onto. No ammo type
   carries a terrain rider, so this is a volley's only one. A poison arrow with
   Heat riding plants both. The row
   is paired to its arrow and shares its `hit_key`, so a vetoed arrow plants
@@ -723,21 +731,50 @@ concentrate (#1813), not this section's.
   neighbours, one vertex on X and two on Y at Lightning 1 land three times on
   each. A vertex touches a node at most once a swing. An edge contact makes no
   hit and a refused contact spreads nothing. Copies land on hostile nodes
-  only, and an element addon's stacks reach every node its own vertex's
-  contact spreads to, through the batch. The reach is written on no vertex,
-  source node or board.
+  only. An element addon's stacks land on its own vertex's contact node and on
+  no node that contact spreads to; its aspect riders ride the copies. The
+  reach is written on no vertex, source node or board.
 - **The swing's share.** `_land_batch` also stamps
   `HitInstance.cast_shape_share` from `HitGatherTunables.swing_shape_share`
   (`hit_gather_tunables.tres`; 1.0, tentative) with the reach. `_go_off`
   multiplies it into the share of every go-off the head's shape took part in,
   alone or summed with the node's own band of that element, so all that
   go-off's copies, the centre copy and the deeper reaches it parks included,
-  land at the go-off's share × the swing's: damage × both, riders and the
-  head's terrain stacks rounded up. Untouched: the contact's own landing, the
+  land at the go-off's share × the swing's: damage × both, aspect riders
+  rounded up (a copy carries none of the head's element stacks). Untouched:
+  the contact's own landing, the
   go-off's own damage, a go-off of another element at the same node, a go-off
   a copy sets off at another node, and every head that carries no swing's
   reach (a cast's and an arrow's keep 1.0). Never shipped: the copies ride the
   record as hits.
+- **The two stack rules** (ADR 0105; `HitGather._generation`,
+  `_land_effects`, `_release`): one pair for a volley, a swing and a cast. A
+  hit's status rows are of two kinds. An **elemental** rider is a row whose
+  def is its element's own `Element.terrain` (Heat, Cold, Charge: a volley's
+  stacks, an element addon's, a spell's ride), the rows `_land_riders` lands
+  in stage one. An **aspect** rider is every other status row of the hit
+  (Poison, a curse: `HitInstance.is_aspect_rider()`).
+  - *Contact only.* A hit's elemental riders land on its own landing, the
+    head's node, and nowhere else. A copy, whether a primed node's go-off, a
+    cast's shape or a swing's reach made it, lands its share of the damage,
+    the go-off's own damage and the aspect riders at `ceil(power × share)`,
+    and none of the elemental ones. It still joins its node's landing and is
+    read, so a primed node it reaches goes off. A spell that lands on several
+    nodes of its own plants on each: those are heads, not copies. What a
+    reached node gains of an element is the go-off's own effect
+    (`GoOffResult.effect`, 1 a node), which exists only when a party of the
+    go-off is primed: a shape or a reach on ground that is not primed lays no
+    element at all on the nodes it covers.
+  - *No stack back.* Each hit keeps, per element, the nodes whose own band of
+    it fired for the hit and spent at the read (`_Hit.went_off`). No go-off of
+    that hit adds its effect to such a node: not in its first ring (the adds
+    are held until every node of the generation has fired, so two nodes going
+    off in one generation hand each other nothing, whichever is read first)
+    and not in a deeper one (`_release`). The firing node's cost for that node
+    is spent all the same, and a paying source still pays. The set is per
+    element (a node that went off through Fire still takes an arc's Charge)
+    and per hit (the next arrow starts clean). A go-off that a shape or a
+    blade fires at a node that is not primed puts no node in it.
 - **The route** (`HitGather`, at the head's own node, after the riders): the
   gather lists the head's incoming parties, each when present: the copy its
   `go_off_source()` answers (a blade contact's), then the shape,
