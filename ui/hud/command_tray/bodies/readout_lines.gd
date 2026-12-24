@@ -214,9 +214,10 @@ class VolleyStacks extends RefCounted:
 
 
 ## What [param plan]'s stacks plant as composed: a point is one stack on every
-## arrow. Null with no stacks carried (a scout shot carries none) or no arrow.
+## arrow. Null with no stacks carried (a scout shot carries none), no target aimed
+## or no arrow.
 static func volley_stacks(plan: RangedAttackPlan) -> VolleyStacks:
-	if plan == null or plan.n() <= 0:
+	if plan == null or plan.target == null or plan.n() <= 0:
 		return null
 	var carried := plan.effective_elements()
 	var status := status_of(null, carried.ride_element) if carried.ride_points > 0 else null

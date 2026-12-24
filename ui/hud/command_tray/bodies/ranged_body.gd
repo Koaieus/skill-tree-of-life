@@ -34,7 +34,8 @@ extends CommandTrayBodyBase
 ## that cannot launch says why on the line that otherwise prompts for a target
 ## — the plan's first [method RangedAttackPlan.validate] error, else the AP it
 ## lacks — and that reason replaces the "room" line. Each socket reads its
-## points over what the other setting leaves of its pool. No kills text
+## points over what the other setting leaves of its pool; %Readout, beside the
+## cards, says in words what the load does and costs. No kills text
 ## anywhere (owner: "TMI").
 ##
 ## Input: scroll on the bar ±1 (Shift = ±wave), `M` back to max (fill ON),
@@ -485,24 +486,16 @@ func _carry_elements(plan: RangedAttackPlan) -> void:
 
 
 ## Each socket shows its field of [param plan]; on a scout shot both are
-## disabled and an open chooser closes. A remembered setting the pool pays
-## nothing of leaves its socket empty and shows behind it, dimmed. Null reads
-## empty.
+## disabled and an open chooser closes. Against the seat's memory a trimmed
+## setting says so, and one the pool pays nothing of shows behind its empty
+## socket, dimmed ([method InfusionSocket.show_field]). Null reads empty.
 func _paint_sockets(plan: RangedAttackPlan) -> void:
 	var scout := plan != null and plan.is_scout_shot()
 	if scout:
 		_chooser.dismiss()
 	for s in _chooser.sockets:
 		s.disabled = scout
-		var field := InfusionChoices.field_of(plan, s.index)
-		s.show_field(field)
-		if field == null or s.state != InfusionSocket.State.EMPTY:
-			continue
-		var wanted := InfusionChoices.held_in(_remembered(), s.index)
-		var element := ElementRoster.shared().by_id(wanted[0])
-		if element != null:
-			s.show_remembered(element.identity, "%d/%d" % [wanted[1], field.over(wanted[0])],
-					InfusionChoices.none_left(element))
+		s.show_field(InfusionChoices.field_of(plan, s.index), _remembered())
 
 
 ## The reach and stacks the seat remembers, as a fresh copy.
@@ -608,6 +601,7 @@ func _refresh() -> void:
 			changed = true
 			plan.state_changed.emit()
 	_paint(_plan(), plan != null)
+	_paint_readout(_plan(), launching)
 	# After the paint: `set_volley` clears the bar's strips, so a landing must
 	# not be requested before it. The plan is already final here.
 	if changed and not launching:

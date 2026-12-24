@@ -189,8 +189,9 @@ layout_mode = 2
 mouse_filter = 1
 theme_type_variation = &"TierLabel"
 theme_override_font_sizes/font_size = 12
-clip_text = true
+autowrap_mode = 3
 text_overrun_behavior = 3
+max_lines_visible = 2
 
 [node name="VolleysLine" type="RichTextLabel" parent="BodyContent/Stack/RosterRow/Readout"]
 unique_name_in_owner = true
