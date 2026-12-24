@@ -462,8 +462,16 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
     so it takes no cost and no +1 Heat even when the disc reaches it. A later contact goes off only while
     the copy stays > T, at its current power. A Burning copy on a Shocked
     node is two go-offs, each its own cost and effect.
+- **The look on the blade.** What belongs to one vertex shows on that vertex,
+  what belongs to the swing shows on the edges. A primed copy tints its vertex
+  (`SkillBlade.burning_vertex_hue` and its Frozen and Charged siblings). The
+  swing's reach tints every edge with the reach element's `Identity.tint`, at
+  `SkillBlade.reach_edge_tier`; its points are shown in the tray only. Both are
+  `modulate`, over the wielder's own tint, chosen at the build and held through
+  the aim ghost, the wind-up and the swing.
 - Guards: `test/unit/attack/melee/test_burning_vertex.gd`,
-  `test/unit/attack/melee/test_heat_addon.gd`.
+  `test/unit/attack/melee/test_heat_addon.gd`,
+  `test/unit/attack/melee/test_swing_reach_blade_look.gd`.
 
 ## Lightning: Shocked arcs (#1806)
 

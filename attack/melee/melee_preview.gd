@@ -404,6 +404,7 @@ func _rebuild_blade(blade: SkillBlade, plan: MeleeAttackPlan) -> void:
 	var selection: Array[SkillNode] = [plan.source]
 	selection.append_array(plan.blade_nodes)
 	blade.swing_cw = plan.swing_cw
+	blade.reach_element = _reach_of(plan)
 	blade.build_from_skill_nodes(
 			selection, plan.source, plan.get_induced_edges(), plan.attacker,
 			plan.vertex_fill)
@@ -411,6 +412,13 @@ func _rebuild_blade(blade: SkillBlade, plan: MeleeAttackPlan) -> void:
 	# applied by a listener is gone — same event, same signal.
 	blade_spawned.emit(blade)
 	focus_marker_changed.emit(blade.focus_marker())
+
+
+## The element of [param plan]'s reach, or null when it has none.
+static func _reach_of(plan: MeleeAttackPlan) -> Element:
+	if plan.elements.shape_points <= 0:
+		return null
+	return ElementRoster.shared().by_id(plan.elements.shape_element)
 
 
 func _spawn_blade(plan: MeleeAttackPlan) -> void:
@@ -421,6 +429,7 @@ func _spawn_blade(plan: MeleeAttackPlan) -> void:
 	var selection: Array[SkillNode] = [plan.source]
 	selection.append_array(plan.blade_nodes)
 	blade.swing_cw = plan.swing_cw
+	blade.reach_element = _reach_of(plan)
 	if blade_style != null:
 		# Before build: `_spawn_visuals` reads the style as it creates the
 		# vertices, so a later assignment would repaint rather than author.
