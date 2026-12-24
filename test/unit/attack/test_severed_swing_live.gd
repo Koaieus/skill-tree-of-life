@@ -12,8 +12,8 @@ extends GutTest
 ## closes #186's "the fragment is not drawn" residue for free — `SkillBlade.play`
 ## already plays `last_trajectory`.
 ##
-## Severance is by VERTEX POP, per ADR 0005 — never by driving `removed_edges`
-## through the spike gate.
+## Severance is by VERTEX POP, never by driving `removed_edges` from a contact:
+## no contact severs an edge (ADR 0106).
 
 const _BOARD := preload("res://entity/default_entity_board.tres")
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")

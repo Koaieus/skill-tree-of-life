@@ -1,6 +1,6 @@
 # Melee blade — PBD physics & deterministic preview
 
-> **Damage model:** blade **vertices** deal `blade_damage`; blade **edges** deal **nothing** — they collide as swept capsules and that is all they do ([ADR 0005](../adr/0005-blade-parts-and-counters-are-orthogonal.md): *nodes deal damage, edges give rigidity; spikes pop vertices, bunkers break edges*). There is no `edge_damage` stat. STR//10 scales per-vertex damage, multiplied by the per-contact speed curve ("Speed-scaled damage"). A face/cycle bonus is rejected as a geometric filled region ([legacy-mvp-decisions](../adr/legacy-mvp-decisions.md) §D-1). See "Edge collision".
+> **Damage model:** blade **vertices** deal `blade_damage`; blade **edges** deal **nothing** — they collide as swept capsules and that is all they do ([ADR 0106](../adr/0106-a-blade-vertex-pops-only-through-an-elements-primed-state-with-no-pop-budget-and-a-bunker-breaks-an-edge-never-a-vertex.md): nodes deal damage, edges give rigidity; an element's primed state pops a vertex, a bunker breaks an edge). There is no `edge_damage` stat. STR//10 scales per-vertex damage, multiplied by the per-contact speed curve ("Speed-scaled damage"). A face/cycle bonus is rejected as a geometric filled region ([legacy-mvp-decisions](../adr/legacy-mvp-decisions.md) §D-1). See "Edge collision".
 
 Siblings: `blade-native.md` (the C++ backend), `blade-perf.md` (cost numbers).
 
@@ -345,8 +345,8 @@ rigid body turning about one pivot; per-driver clocks would shear the blade).
   most once per swing** (a node touched by disc plus two capsules would
   otherwise bank three times). ADR 0005's "nothing to double-count" is about
   damage; do not delete the rule on its authority.
-- Under ADR 0005 drag is a third defensive effect: it removes no blade part, so it
-  cannot violate vertex/edge disjointness.
+- Drag removes no blade part, so it cannot violate the vertex/edge disjointness of
+  ADR 0005.
 
 ### One defender field, built by the physics engine (ADR 0014)
 

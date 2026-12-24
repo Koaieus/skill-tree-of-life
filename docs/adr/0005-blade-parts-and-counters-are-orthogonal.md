@@ -1,11 +1,11 @@
 ---
 id: 0005
 title: Blade parts and their counters are orthogonal — bunkers destroy structure, never matter
-status: accepted
+status: superseded
 date: 2026-09-08
 deciders: owner+agent
 supersedes: []
-superseded-by: null
+superseded-by: 0106
 sources:
   - "#772"
   - "#785"

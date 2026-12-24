@@ -1,6 +1,6 @@
 extends GutTest
 
-## Blade EDGES collide, as swept capsules (#785) — and, under [b]ADR 0005[/b],
+## Blade EDGES collide, as swept capsules (#785) — and, under [b]ADR 0106[/b],
 ## that is [b]all[/b] they do. [b]Nodes deal damage, edges give rigidity; a Frozen
 ## node or a one-shot vertex pops, bunkers break edges.[/b]
 ##
@@ -259,7 +259,7 @@ func test_an_edge_contact_lands_no_damage_at_all() -> void:
 			+ "triggers on a real hit, so capsules add contact, not damage")
 
 
-# ── An edge NEVER interacts with spikes (ADR 0005) ────────────────────────
+# ── An edge contact severs nothing and pops nothing (ADR 0106) ────────────
 
 class _SpikeFixture extends RefCounted:
 	var graph: Graph
@@ -310,10 +310,9 @@ func _spike_fixture(armed := true) -> _SpikeFixture:
 	return f
 
 
-## The headline absence. Before ADR 0005 this same contact drained the pool and
-## severed the edge; now it does neither. A spike destroys matter, a bunker
-## destroys structure — an edge is structure, and a spike ring has no purchase
-## on it.
+## The headline absence. An edge sweeping over a live node is admitted, severs
+## nothing and pops nothing: only a bunker break or a fuse cuts an edge, and only
+## an element's primed state pops a vertex (ADR 0106).
 func test_an_edge_over_a_live_node_severs_nothing() -> void:
 	var f: _SpikeFixture = await _spike_fixture(false)
 

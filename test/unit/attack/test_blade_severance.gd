@@ -12,12 +12,10 @@ extends GutTest
 ## the per-particle array is pinned alongside its bit-exactness claim.
 ##
 ## Every fixture here severs via a VERTEX POP (which marks the corpse's edges
-## in `BladeState.removed_edges`), never by cutting an edge through the spike
-## gate: under ADR 0005 edges are
-## purely structural, so a vertex pop is the only live producer of a severance
-## (bunker break, #781, will be the second — and
-## `test_the_continuation_is_a_function_of_topology_not_of_trigger` is what pins
-## that it needs no code of its own here).
+## in `BladeState.removed_edges`), never by a contact cutting an edge: no
+## contact severs one (ADR 0106). A bunker break and a fuse cut edges too, and
+## `test_the_continuation_is_a_function_of_topology_not_of_trigger` pins that
+## the coasting does not depend on which of them did it.
 
 const _BOARD := preload("res://entity/default_entity_board.tres")
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")

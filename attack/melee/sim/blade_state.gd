@@ -147,9 +147,8 @@ var edges: Array[Vector2i] = []
 ## does not query it, its distance constraint is dropped by [method
 ## remove_edge]). Two things write here: [method remove_edge] (a bunker break
 ## or a fuse), and [method remove_vertex], which marks a corpse's incident
-## edges — ADR 0005 retired the spike-drain severance, since a spike destroys
-## matter and a bunker destroys structure. Only [method remove_edge]'s cuts are
-## recorded as severances (`severed_at`), so the two are not the same set.
+## edges. A contact never severs an edge (ADR 0106). Only [method remove_edge]'s
+## cuts are recorded as severances (`severed_at`), so the two are not the same set.
 var removed_edges: Dictionary = {}
 var constraints: Array[BladeConstraint] = []
 ## The swing's bunker field (#781), or null — which is every swing with no
