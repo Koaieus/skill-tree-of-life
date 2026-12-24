@@ -32,9 +32,8 @@ extends PanelContainer
 ## The type picker is filled from `ammo_type_roster.tres` at runtime, so a new
 ## arrow appears with no edit here. The stacks picker is filled the same way from
 ## the [ElementRoster], behind a none: the picked element's stacks ride every
-## arrow, and the volley flies in its [member Element.arrow_look]. The reach
-## picker offers a none and the elements a volley can reach with
-## ([method RangedAttackPlan.can_reach_with]): every arrow goes off in that shape. This tab owns the arrow LOOKS; the VFX tab's
+## arrow, and the volley flies in its [member Element.arrow_look].
+## This tab owns the arrow LOOKS; the VFX tab's
 ## primitive gallery stays a catalogue of the parts a spell coordinator shops for.
 ##
 ## Board: the attacker's core with [constant LEAF_COUNT] reaching leaves (each
@@ -98,9 +97,6 @@ const _FIT_MARGIN := 70.0
 		_rebuild_from_knob()
 ## Points of the picked element's stacks on a volley: each is 1 stack on every arrow.
 @export_range(1, 10, 1) var stack_points: int = 1
-## Points of the picked element's reach on a volley. Fewer may hold no neighbour
-## of the target, and a reach that holds nobody draws nothing. Tentative.
-@export_range(1, 10, 1) var reach_points: int = 4
 ## [member BattleSystem.instant_mutation] for every fire — the headless smoke
 ## sets it; the tab leaves it off so the reveal clock plays.
 @export var instant: bool = false
@@ -113,7 +109,6 @@ const _FIT_MARGIN := 70.0
 @onready var tooltip_mount: SandboxTooltipFanMount = %TooltipFanMount
 @onready var _type_list: OptionButton = %TypeList
 @onready var _stack_list: OptionButton = %StackList
-@onready var _reach_list: OptionButton = %ReachList
 @onready var _count: SpinBox = %Count
 @onready var _preset_list: OptionButton = %PresetList
 @onready var _target_list: OptionButton = %TargetList
@@ -125,9 +120,6 @@ var _roster: AmmoTypeRoster
 var _types: Array[AmmoType] = []
 ## The stacks picker's choices, in its order: null (none), then the roster's elements.
 var _stacks: Array[Element] = []
-## The reach picker's choices, in its order: null (none), then the elements a
-## volley can reach with.
-var _reaches: Array[Element] = []
 var _graph: Graph
 var _sandbox: Node
 var _battle: BattleSystem
@@ -153,14 +145,6 @@ func _ready() -> void:
 	_stack_list.clear()
 	for element in _stacks:
 		_stack_list.add_item(element.identity.noun if element != null else "None")
-	_reaches = [null]
-	var plan := RangedAttackPlan.new()
-	for element in ElementRoster.shared().elements:
-		if plan.can_reach_with(element.id()):
-			_reaches.append(element)
-	_reach_list.clear()
-	for element in _reaches:
-		_reach_list.add_item(element.identity.noun if element != null else "None")
 	_preset_list.clear()
 	for key in Preset.keys():
 		_preset_list.add_item(str(key).capitalize())
@@ -204,23 +188,13 @@ func stack_at(i: int) -> Element:
 	return _stacks[i] if i >= 0 and i < _stacks.size() else null
 
 
-func reach_count() -> int:
-	return _reaches.size()
-
-
-## The element behind reach choice [param i]; null for none (choice 0).
-func reach_at(i: int) -> Element:
-	return _reaches[i] if i >= 0 and i < _reaches.size() else null
-
-
 ## Fire [param n] arrows of roster type [param type_index] at the target, on
 ## the live board — rebuilt first only when it was built under another
 ## [param preset] / [param target_name] ([method _board_matches]) — carrying the
-## stacks of choice [param stack_index] ([method stack_at]) and the reach of
-## choice [param reach_index] ([method reach_at]). Returns the
+## stacks of choice [param stack_index] ([method stack_at]). Returns the
 ## committed outcome, or null if nothing launched. Awaits the whole swing.
 func fire(type_index: int, preset: Preset, n: int, target_name: String = "d_target",
-		stack_index: int = 0, reach_index: int = 0) -> AttackOutcome:
+		stack_index: int = 0) -> AttackOutcome:
 	var ammo := type_at(type_index)
 	if ammo == null or _busy:
 		return null
@@ -243,12 +217,9 @@ func fire(type_index: int, preset: Preset, n: int, target_name: String = "d_targ
 	var stacks := stack_at(stack_index)
 	if stacks != null:
 		plan.set_stacks(stacks.id(), stack_points)
-	var reach := reach_at(reach_index)
-	if reach != null:
-		plan.set_reach(reach.id(), reach_points)
 	await _battle.launch_attack(plan)
 	_show_what_landed(_nodes[target_name])
-	_verdict = _describe(_last_outcome, ammo, preset, stacks, reach)
+	_verdict = _describe(_last_outcome, ammo, preset, stacks)
 	_busy = false
 	_refresh_status()
 	return _last_outcome
@@ -273,7 +244,7 @@ func reset(preset: Preset, target_name: String = _TARGETS[0]) -> void:
 
 func _on_fire_pressed() -> void:
 	fire(_type_list.selected, _selected_preset(), int(_count.value), _selected_target(),
-			_stack_list.selected, _reach_list.selected)
+			_stack_list.selected)
 
 
 func _on_reset_pressed() -> void:
@@ -453,8 +424,7 @@ func _layout_world() -> void:
 
 # ── Status ───────────────────────────────────────────────────────────────────
 
-func _describe(outcome: AttackOutcome, ammo: AmmoType, preset: Preset, stacks: Element,
-		reach: Element) -> String:
+func _describe(outcome: AttackOutcome, ammo: AmmoType, preset: Preset, stacks: Element) -> String:
 	if outcome == null:
 		return "[color=#ff8f6b]%s: nothing committed[/color]" % ammo.id
 	var arrows := arrows_of(outcome)
@@ -472,9 +442,8 @@ func _describe(outcome: AttackOutcome, ammo: AmmoType, preset: Preset, stacks: E
 		if a.is_crit:
 			crits += 1
 	var riding := " + %s stacks" % stacks.id() if stacks != null else ""
-	var reaching := " + %s reach" % reach.id() if reach != null else ""
-	return "[color=#8fd6ff]%s%s%s × %d · %s[/color] — dud %d · held %d · gained %d · crit %d" \
-			% [ammo.id, riding, reaching, arrows.size(), Preset.keys()[preset].capitalize(), duds, held, heals, crits]
+	return "[color=#8fd6ff]%s%s × %d · %s[/color] — dud %d · held %d · gained %d · crit %d" \
+			% [ammo.id, riding, arrows.size(), Preset.keys()[preset].capitalize(), duds, held, heals, crits]
 
 
 ## The arrows of a committed volley: every hit but the status riders, the

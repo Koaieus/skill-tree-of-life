@@ -174,40 +174,6 @@ func test_a_stacks_choice_plays_the_volley_in_the_elements_look() -> void:
 			"none: the arrow type's own look")
 
 
-## The reach picker offers none and every element a volley can reach with, and a
-## choice puts that reach on the plan the volley commits.
-func test_a_reach_choice_fires_a_volley_that_carries_it() -> void:
-	if _panel == null:
-		return
-	var probe := RangedAttackPlan.new()
-	var elements := ElementRoster.shared().elements.filter(func(e: Element) -> bool:
-		return probe.can_reach_with(e.id()))
-	assert_gt(elements.size(), 0, "fixture: some element takes a shape")
-	assert_eq(_panel.reach_count(), elements.size() + 1, "none, and one choice per element that reaches")
-	assert_null(_panel.reach_at(0), "the first choice is none")
-	var list := _panel.get_node_or_null("%ReachList") as OptionButton
-	assert_eq(list.item_count if list != null else 0, elements.size() + 1, "all in the picker")
-	var launched: Array[RangedAttackPlan] = []
-	var record := func(plan: AttackPlan) -> void:
-		if plan != null:
-			launched.append(plan as RangedAttackPlan)
-	for i in elements.size():
-		var id: StringName = elements[i].id()
-		assert_eq(_panel.reach_at(i + 1), elements[i], "choice %d is %s" % [i + 1, id])
-		_panel.reset(_panel.Preset.NORMAL)
-		_panel._battle.in_flight_plan_changed.connect(record)
-		launched.clear()
-		var outcome: AttackOutcome = await _panel.fire(
-				_type_index(AmmoTypeRoster.BASE_ID), _panel.Preset.NORMAL, 3, "d_target", 0, i + 1)
-		assert_not_null(outcome, "%s: the pools pay and it fires" % id)
-		assert_eq(launched.size(), 1, "%s: one plan launched" % id)
-		if launched.size() != 1:
-			continue
-		var carried := launched[0].effective_elements()
-		assert_eq(carried.shape_element, id, "%s: the reach is the choice" % id)
-		assert_eq(carried.shape_points, _panel.get("reach_points"), "%s: at the panel's points" % id)
-
-
 ## The scene path of every arrow the live board is drawing.
 func _looks_in_flight() -> Array[String]:
 	var out: Array[String] = []

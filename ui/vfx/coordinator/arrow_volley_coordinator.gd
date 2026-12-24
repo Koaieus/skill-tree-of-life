@@ -14,7 +14,6 @@ extends VFXCoordinator
 const _DEFAULT_VISUAL: PackedScene = preload("res://ui/vfx/projectile/visual/light_arrow.tscn")
 const _ROSTER: AmmoTypeRoster = preload("res://attack/ammo/ammo_type_roster.tres")
 const _LANTERN := preload("res://ui/fog_overlay/lantern.tscn")
-const _REACH_MARK := preload("res://ui/vfx/reach_mark.tscn")
 
 ## #950 — landing-point spread. Margin off [member SkillNode.radius] (the
 ## GROWN radius) so nothing lands right on the rim, and the gaussian's sigma
@@ -79,16 +78,10 @@ var _stack_element: Element = null
 ## never leaves a node under-lit.
 var _dimmed_leaves: Array[SkillNode] = []
 var _windup_tween: Tween = null
-## The mark of the volley's reach, from [method begin_windup] to the last
-## touch-down; null for a volley without one.
-var _reach_mark: ReachMark = null
-## Arrows of the running [method play] still to touch down.
-var _arrivals_left: int = 0
 
 
 func _exit_tree() -> void:
 	_restore_leaves()
-	_clear_reach_mark()
 
 
 ## The presenter contract's marker — what the director should follow NOW, or
@@ -126,14 +119,11 @@ func _focus() -> SwarmFocus:
 ## path, and a plan whose leaves the commit has already marked fired reports
 ## fewer shots there, which is why the outcome is the primary source.
 ##
-## A reach is marked on the board from here ([ReachMark]), whatever the draw time.
-##
 ## A draw time of 0.0 parks and dims nothing: [method play] then spawns and
 ## launches every arrow itself — the tempo escape hatch.
 func begin_windup(plan: AttackPlan, tempo: PresentationTempo) -> float:
 	_handed_marker = null
 	_stack_element = _stack_element_of(plan)
-	_mount_reach_mark(plan)
 	var draw: float = maxf(0.0, tempo.volley_draw_time) if tempo != null else 0.0
 	if draw <= 0.0:
 		return 0.0
@@ -187,37 +177,6 @@ func begin_windup(plan: AttackPlan, tempo: PresentationTempo) -> float:
 	if focus != null:
 		focus.begin_wave(centroid, target_pos)
 	return draw
-
-
-## Marks where [param plan]'s reach will land, the one the aim showed
-## ([method RangedAttackPlan.shape_reach]); nothing for a plan without one. Read
-## here because [method play] has no plan; the plan keeps its target until the
-## release ([method BattleSystem._reset]).
-func _mount_reach_mark(plan: AttackPlan) -> void:
-	_clear_reach_mark()
-	var ranged := plan as RangedAttackPlan
-	if ranged == null:
-		return
-	var reach := ranged.shape_reach()
-	if reach.element == null:
-		return
-	_reach_mark = _REACH_MARK.instantiate() as ReachMark
-	add_child(_reach_mark)
-	_reach_mark.setup(reach, reach.element.identity.tint, ranged.attacker)
-
-
-func _clear_reach_mark() -> void:
-	if is_instance_valid(_reach_mark):
-		_reach_mark.queue_free()
-	_reach_mark = null
-
-
-## An arrow touched down; the last one takes the reach's mark with it. Not
-## [method play]'s end, which waits out the stuck arrows' fade.
-func _on_touch_down() -> void:
-	_arrivals_left -= 1
-	if _arrivals_left <= 0:
-		_clear_reach_mark()
 
 
 ## The volley as `{origin, target, index}` per arrow — index is the hit's
@@ -433,7 +392,6 @@ func _focus_weight(hits: Array[HitInstance], i: int) -> float:
 func play(payload: Variant) -> void:
 	var outcome := payload as AttackOutcome
 	if outcome == null:
-		_clear_reach_mark()
 		return
 	# EVERY landing gets an arrow — no filter on `kind`, deliberately.
 	# Owner call 2026-09-04: "each arrow should fire, regardless of what they
@@ -454,7 +412,6 @@ func play(payload: Variant) -> void:
 	# A go-off's copies are skipped by their mark ([method is_arrow]).
 	var hits := outcome.hits
 	if hits.is_empty():
-		_clear_reach_mark()
 		return
 	if outcome.schedule == null:
 		outcome.schedule = OutcomeSchedule.compile(outcome, tempo)
@@ -472,7 +429,6 @@ func play(payload: Variant) -> void:
 		if is_arrow(hit):
 			arrow_indices.append(i)
 	var total := arrow_indices.size()
-	_arrivals_left = total
 	var release_rank: Dictionary = {}
 	var by_launch := arrow_indices.duplicate()
 	by_launch.sort_custom(func(a: int, b: int) -> bool:
@@ -529,7 +485,6 @@ func play(payload: Variant) -> void:
 		# discipline as the tint read below, never a second gate computed
 		# independently.
 		proj.arrived.connect(_on_arrow_arrived.bind(proj, hits, i))
-		proj.arrived.connect(_on_touch_down)
 		var origin: Vector2 = proj.global_position if parked != null else hit.origin.global_position
 		var landing: Vector2 = _parked_landings[k] if parked != null \
 				else hit.target.global_position + _landing_offset(outcome.resolve_seed, i, hit.target)
@@ -557,7 +512,6 @@ func play(payload: Variant) -> void:
 	while pending[0] > 0:
 		await get_tree().process_frame
 	_restore_leaves()
-	_clear_reach_mark()
 
 
 ## The volley's last arrow left the string: announce the landing cluster for

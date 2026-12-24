@@ -1,9 +1,9 @@
 @tool
 extends RefCounted
 ## Worked example: on the Sandbox host's Arrow Gallery tab, fire a volley of base
-## arrows with a Fire reach (its disc) and Fire stacks at the target (its terrain
-## bars + the tooltip fan's Effects), then flip the terrain-bars readout OFF; state lines + a world and a
-## whole-editor screenshot at each step.
+## arrows with Fire stacks, enough to set the target off (its disc, its terrain bars
+## + the tooltip fan's Effects), then flip the terrain-bars readout OFF; state lines
+## + a world and a whole-editor screenshot at each step.
 
 var plugin: EditorPlugin
 var out := OS.get_environment("PROBE_OUT")
@@ -82,21 +82,21 @@ func run(p: EditorPlugin) -> void:
 	var is_fire := func(e: Element) -> bool: return e != null and e.id() == &"fire"
 	var type_i := _find(gal.type_count(), func(i: int) -> bool: return gal.type_at(i).id == AmmoTypeRoster.BASE_ID)
 	var stack_i := _find(gal.stack_count(), func(i: int) -> bool: return is_fire.call(gal.stack_at(i)))
-	var reach_i := _find(gal.reach_count(), func(i: int) -> bool: return is_fire.call(gal.reach_at(i)))
-	if type_i < 0 or stack_i < 0 or reach_i < 0:
-		print("PROBE fail: no such choice: type=%d stacks=%d reach=%d" % [type_i, stack_i, reach_i])
+	if type_i < 0 or stack_i < 0:
+		print("PROBE fail: no such choice: type=%d stacks=%d" % [type_i, stack_i])
 		return
 	var tl := _pick(gal, "%TypeList", type_i)
 	var sl := _pick(gal, "%StackList", stack_i)
-	var rl := _pick(gal, "%ReachList", reach_i)
 	var target: SkillNode = (gal.get("_nodes") as Dictionary)["d_target"]
+	var count: SpinBox = gal.get_node("%Count")
+	count.value = mini(target.get_combat().terrain_threshold() + 2, int(count.max_value))
 	print("PROBE ranged tab=", tab, " menu.visible=", menu.visible, " type=", tl.get_item_text(tl.selected),
-			" stacks=", sl.get_item_text(sl.selected), " reach=", rl.get_item_text(rl.selected))
+			" stacks=", sl.get_item_text(sl.selected), " arrows=", int(count.value))
 	_state("R0 before", [target])
 	await _shot("ranged_0_before", world)
 	(gal.get_node("%FireBtn") as Button).pressed.emit()
 	if not await _until_a_disc(world, 10.0):
-		print("PROBE fail: no reach went off")
+		print("PROBE fail: no go-off")
 		return
 	await _wait(0.1)
 	await _shot("ranged_1_landing", world)
