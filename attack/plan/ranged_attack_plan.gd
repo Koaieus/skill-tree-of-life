@@ -507,6 +507,16 @@ func element_bill() -> Dictionary[StringName, int]:
 	return effective_elements().bill()
 
 
+## The stacks every arrow of this volley plants where it lands: its stacks
+## points × [member HitGatherTunables.volley_stacks_per_point], rounded down,
+## and 0 on a scout shot. The one seat of that conversion: the bill
+## ([method element_bill]) stays the points.
+func stacks_per_arrow() -> int:
+	var tunables := HitGather.tunables
+	var per_point := tunables.volley_stacks_per_point if tunables != null else 1.0
+	return floori(effective_elements().ride_points * per_point)
+
+
 func resolve_against(world: CombatWorld) -> AttackOutcome:
 	# One DamageInstance per scheduled shot, in authored firing order. Each hit's
 	# STRUCTURAL KEY is its leaf's metric position in the volley's distance span:
@@ -545,7 +555,7 @@ func resolve_against(world: CombatWorld) -> AttackOutcome:
 	# only copies are the ones a node's own go-off makes.
 	var carried := effective_elements()
 	var stacks := RangedDamageFormula.stacks_rider(
-			ElementRoster.shared().by_id(carried.ride_element), carried.ride_points)
+			ElementRoster.shared().by_id(carried.ride_element), stacks_per_arrow())
 	for rank_i in shot_count:
 		var shot: FiringShot = schedule[rank_i]
 		# Exact `<= 0.0`, not is_equal_approx: this guards a DIVISION, and a

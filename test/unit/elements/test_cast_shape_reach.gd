@@ -401,7 +401,7 @@ func test_a_fire_shape_on_a_shocked_node_is_two_reaches_concatenated() -> void:
 	assert_eq(_poison(all, x).size(), 2, "p and ceil(p × s)")
 	assert_eq(_heat(x), 1, "Heat + 1, once")
 	assert_eq(_takes(all, got[1]), 2, "B in both reaches takes 2")
-	assert_eq(_heat(got[1]), ceili(1 * _s_disc()), "B's Heat once")
+	assert_eq(_heat(got[1]), 0, "B holds none of the ride's Heat: a copy plants no stack")
 	assert_eq(_takes(all, got[2]), 1, "D in the disc only: 1")
 	assert_eq(_takes(all, got[3]), 1, "the anchor in the arc only: 1")
 

@@ -11,8 +11,8 @@ extends Resource
 ## option 2 is `false`). Off, a node two reaches of one hit gather takes one
 ## entry per reach (concatenate). On, a reached node's entries of one hit and
 ## one generation merge into one entry at the sum of their shares: damage × Σs
-## plus the summed own damages, riders ceil(r × Σs), its terrain riders still
-## once at the largest single share. It never merges the hit node's landings
+## plus the summed own damages, riders ceil(r × Σs); a copy plants none of the
+## hit's element stacks, merged or not. It never merges the hit node's landings
 ## (the head and its centre copies). It runs over every reach list, whatever
 ## produced it, so it also decides a cast's shape against another element's
 ## go-off (#1812). Tentative: entries of different generations stay separate,

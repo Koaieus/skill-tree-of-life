@@ -166,13 +166,28 @@ func _charge(shot: Dictionary, n: SkillNode) -> int:
 	return int(shot.stacks[n][1])
 
 
-## The go-offs [param hits] carry that fired from [param n], by their marks.
-func _go_offs(hits: Array, n: SkillNode) -> int:
+## The go-offs [param hits] carry that fired from [param n], by their marks;
+## from any node when [param n] is null.
+func _go_offs(hits: Array, n: SkillNode = null) -> int:
 	var marks: Array = []
 	for h: HitInstance in hits:
-		if h.blast_mark != null and h.blast_mark.centre == n and not marks.has(h.blast_mark):
+		if h.blast_mark == null or marks.has(h.blast_mark):
+			continue
+		if n == null or h.blast_mark.centre == n:
 			marks.append(h.blast_mark)
 	return marks.size()
+
+
+## The name of the node each go-off in [param hits] fired from, sorted.
+func _centres(hits: Array) -> Array:
+	var marks: Array = []
+	var out: Array = []
+	for h: HitInstance in hits:
+		if h.blast_mark != null and not marks.has(h.blast_mark):
+			marks.append(h.blast_mark)
+			out.append(String(h.blast_mark.centre.name))
+	out.sort()
+	return out
 
 
 func _depth_of(result: GoOffResult, n: SkillNode) -> int:
@@ -320,12 +335,17 @@ func test_a_node_that_went_off_through_fire_still_takes_an_arcs_charge() -> void
 	assert_eq(_charge(shot, _a), onto_a, "the arc's Charge lands on A: the rule is per element")
 
 
-## A burns through both arrows. Its stack primes B in the first hit, B goes
-## off and falls under its threshold; the second hit's stack is B's to keep.
+## A burns through both arrows, holding the least Heat that leaves it burning
+## after one go-off (so its second disc is its smallest). Its stack primes B in
+## the first hit, B goes off and falls under its threshold; the second hit's
+## stack is B's to keep.
 func test_the_next_arrows_hit_starts_clean() -> void:
 	var b := _beside(&"B", Vector2(50, 40))
 	await _settle()
-	_set_heat(_a, _c(_a).terrain_cap())
+	var a0 := _t(_a) + 1
+	while a0 < _c(_a).terrain_cap() and a0 - _disc_at(_a, a0).spend() <= _t(_a):
+		a0 += 1
+	_set_heat(_a, a0)
 	_set_heat(b, _t(b))
 	var one := _shoot(1)
 	assert_eq(_go_offs(one.hits, _a), 1, "fixture: A goes off in the first hit")
@@ -337,6 +357,7 @@ func test_the_next_arrows_hit_starts_clean() -> void:
 	var two := _shoot(2)
 	assert_eq(_go_offs(two.hits, _a), 2, "fixture: A goes off in both hits")
 	assert_eq(_go_offs(two.hits, b), 1, "fixture: B in the first alone")
+	assert_eq(_centres(two.hits), ["B", "target", "target"], "fixture: and no other node in either")
 	assert_eq(_heat(two, b), _heat(one, b) + onto_b,
 			"B went off in the first hit and takes the second hit's stack")
 
