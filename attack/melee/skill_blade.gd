@@ -68,6 +68,10 @@ const BLADE_SHARD_FIELD := preload("res://attack/melee/blade_shard_field.tscn")
 @export var frozen_vertex_hue := Color(0.78, 0.97, 1.0)
 ## The glow tier of a Frozen vertex (`.claude/rules/hdr-color.md`).
 @export var frozen_vertex_tier: Emissive.Tier = Emissive.Tier.LABEL
+## The glow tier the edges take [member reach_element]'s tint at
+## (`.claude/rules/hdr-color.md`). Tentative knob; editor feedback: the sandbox
+## host's melee tab, on the next blade build.
+@export var reach_edge_tier: Emissive.Tier = Emissive.Tier.LABEL
 
 ## Look profile pushed onto every [BladeNode] / [BladeEdge] this blade spawns.
 ## One resource per blade, so a sandbox can retune the whole swing live.
@@ -91,6 +95,12 @@ var pop_result: BladePopResolver.Result = null
 ## [method simulate] so the live blade swings in the same direction the plan's
 ## resolve() simulated.
 var swing_cw: bool = false
+
+## The element of the swing's reach, or null for none. The reach is the
+## swing's, so what joins the blade wears it: every edge takes its tint
+## ([member reach_edge_tier]), while a primed copy keeps its own vertex. Set by
+## [MeleePreview] before [method build_from_skill_nodes], which reads it.
+var reach_element: Element = null
 
 var state: BladeState
 var trajectory: BladeTrajectory
