@@ -340,10 +340,10 @@ func _crossings(fan: Node) -> int:
 ## The full fan has none today: the seven pins sit 20° apart, and EffectReadout's
 ## (-40°, between NodeStats and IdChip) runs up and left to its panel, clear of
 ## both neighbours. The bound of 2 is slack left from an older layout.
-func test_route_crossings_do_not_increase_on_the_full_fan() -> void:
+func test_the_full_fan_is_crossing_free() -> void:
 	var inst := _instantiate()
 	(inst as FanAnchorDriver).refresh()
-	assert_lte(_crossings(inst), 2, "route crossings must not increase beyond the known 2")
+	assert_eq(_crossings(inst), 0, "the full fan's traces must never cross")
 
 
 ## The common case (#226's own note: unowned nodes dominate at ~2.2L owned out

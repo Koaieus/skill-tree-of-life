@@ -99,7 +99,8 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     id the roster does not know changes nothing, whatever the points), then 0
     points clear, then the write. The verbs are not gated by the pools.
   - **What the volley carries.** `effective_elements()`: empty on a scout shot,
-    `elements` otherwise. A scout shot holds its stacks without carrying or
+    the ride of `elements` otherwise, as a fresh copy and never a shape (a write
+    on it changes nothing; the verbs write). A scout shot holds its stacks without carrying or
     paying for them, and they are in force again at a visible target. Every
     reader goes through it, never the raw field.
   - **Bill.** `element_bill()` is `effective_elements().bill()`: the volley
