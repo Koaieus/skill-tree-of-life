@@ -226,6 +226,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 10.0
+preview_gain = 3.0
 cell_count = 10.0
 force_cells = true
 skew_degrees = -15.0
@@ -237,7 +238,7 @@ horizontal_alignment = 2
 
 [node name="Income" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Fire"]
 layout_mode = 2
-text = "+0"
+text = "+3"
 horizontal_alignment = 2
 
 [node name="Ice" type="HBoxContainer" parent="Margin/Content/ElementPoolsGap/ElementPools"]
@@ -255,6 +256,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 10.0
+preview_gain = 3.0
 cell_count = 10.0
 force_cells = true
 skew_degrees = -15.0
@@ -266,7 +268,7 @@ horizontal_alignment = 2
 
 [node name="Income" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Ice"]
 layout_mode = 2
-text = "+0"
+text = "+3"
 horizontal_alignment = 2
 
 [node name="Lightning" type="HBoxContainer" parent="Margin/Content/ElementPoolsGap/ElementPools"]
@@ -284,6 +286,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 10.0
+preview_gain = 3.0
 cell_count = 10.0
 force_cells = true
 skew_degrees = -15.0
@@ -295,7 +298,7 @@ horizontal_alignment = 2
 
 [node name="Income" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Lightning"]
 layout_mode = 2
-text = "+0"
+text = "+3"
 horizontal_alignment = 2
 
 [node name="SPSection" type="VBoxContainer" parent="Margin/Content" unique_id=1763363362]
