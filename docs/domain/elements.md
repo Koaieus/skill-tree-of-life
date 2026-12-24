@@ -364,7 +364,7 @@ has one power source and one radius law; `fire.tres` sets only `damage_per_power
   (1) voided as `nodeless_cost`, plus 1 Heat per other node reached
   (`GoOffResult.cost`), through the gather's `TerrainSettle` batch. On
   `spent_heat_goes_to` = Reached node (default) each reached node takes +1
-  Heat (`GoOffResult.effect`); on Void none does. The bill stops at 0 and
+  Heat (`GoOffResult.effect`; except a node whose own band of that element went off in this hit: the two stack rules below); on Void none does. The bill stops at 0 and
   the +1s land regardless (cost and effect are separate). A disc that reaches
   no other node makes no entry, no centre copy and no mark, yet still voids
   its floor while `GoOff.floor_when_unreached` holds (default on).
@@ -425,7 +425,8 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   copy's `incoming_cost`, sized by the copy's own power whatever else is
   listed; a shape pays nothing. The floor is added, never a
   max. While any party is primed, **every** reached node takes +1 Heat as
-  `effect` on the Reached-node default, the combined reach included. The
+  `effect` on the Reached-node default, the combined reach included
+  (except a node whose own band of that element went off in this hit: the two stack rules below). The
   cost never funds the effect. `power` and `own_damage`
   (`damage_per_power × excess`) read the node's excess only; `reach` is the
   combined radius.
@@ -458,7 +459,7 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   - **Contact node not Burning** (Frozen included: a muted node reads as
     unprimed): the copy's disc alone, with a mark but no centre copy, no node
     spend, no own damage; the mark's `power` is 0. The copy pays its solo
-    cost and every reached node takes +1 Heat.
+    cost and every reached node takes +1 Heat (except a node whose own band of that element went off in this hit: the two stack rules below).
   - The copy pays through its payer (`BladeState.spend_copy`, clamped at 0);
     the source node is never touched: a swing never writes to its source,
     so it takes no cost and no +1 Heat even when the disc reaches it. A later contact goes off only while
@@ -498,7 +499,7 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   itemised in `GoOffResult.cost`. A degree-D node at N arcing its neighbours
   ends at N − D − 1 (ADR 0097). While any party is primed, every reached node
   takes +1 Charge as `effect` on the default `spent_charge_goes_to`
-  (Reached node), the combined reach included; on Void nothing lands.
+  (Reached node), the combined reach included (except a node whose own band of that element went off in this hit: the two stack rules below); on Void nothing lands.
 - **`fire_level_in(world, node, read, sources)`** (through `GoOff.fire_with`) is
   the one go-off at M + N hops from `node` (never `read.node`), N the levels
   of the head's listed incoming parties added up (`level_from` each
@@ -652,7 +653,7 @@ as built. One branch of code, the rest pins on what Fire, Lightning and Ice buil
 
 - **The mute** is `HitGather._read_node`'s return, read by the go-off loop of
   `_generation`. The node's second `Admits` read (once per node per generation,
-  after every arrival's terrain riders landed) yields one verdict, keyed on the
+  after the generation's heads' terrain riders landed) yields one verdict, keyed on the
   `AdmitsAnswer`, never on Ice by name: no answer → every hit there goes off as
   before; an answer that ends paths and has no breaker → **no hit goes off
   there** (the node's other bands' go-offs are dropped: nothing spent, nothing

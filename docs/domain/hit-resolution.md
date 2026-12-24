@@ -363,7 +363,7 @@ Spill).
   heads' `terrain_ops` and gathers nothing twice.
 - **A Frozen node settles once per generation.** Ice's `FrozenAdmits` answers
   both `Admits` seams: on arrival it absorbs a copy that breaks nothing
-  (its terrain riders still land), and after the generation's riders it
+  (no entry; a copy plants no element stacks, the two stack rules above), and after the generation's riders it
   either shatters the node (each breaking arrival takes `break_channels` extra
   landings; one spend, one burst through `DotTick.mint`; every path walks on)
   or ends every path there. A thaw by the riders is no breaker: a node no
@@ -564,9 +564,9 @@ as for any status; `*_resistance` does not filter it. Greed neither slices nor
 spends on it: its payload hook reads only `debuff`-tagged defs, and the Heat,
 Cold and Charge defs carry none
 (`test_greed_landing.gd`). A head's own Heat, Cold or Charge rider lands in
-stage one, through this same `land_on`, and is `staged`. A gather copy's
-terrain never reaches `land_on`: the gather adds ceil(r × s) of the head's
-landed stacks through `TerrainSettle`. Every other def lands as a row,
+stage one, through this same `land_on`, and is `staged`. A gather copy carries no
+terrain rider: only the head's own landing plants one (the two stack rules
+above). Every other def lands as a row,
 unchanged. The
 bullet-by-bullet contract:
 [status-effects.md](status-effects.md) § "StatusInstance.land_on: which slice,

@@ -16,16 +16,15 @@ extends RefCounted
 ## [br]- [b]admit[/b]: every copy is asked of the node's bands' [Admits] against
 ##   the terrain before this generation's riders (a head and a centre copy never
 ##   are); an admitted copy is an entry, an absorbed one is not;
-## [br]- [b]land[/b]: every arrival's element riders (Heat, Cold, Charge), absorbed
-##   or not, once per node per hit: a head's own rows land through their own
-##   [method StatusInstance.land_on] and are marked [member HitInstance.staged];
-##   a copy's are ceil(r × s) of them, summed through [TerrainSettle] (the
-##   larger ceil when two channels of one hit meet); then the node's Catalyst
-##   converts over everything that landed there, heads' and copies' alike
-##   ([method _convert_landing], #1801), the stacks it makes joining the same
-##   write and its take committed through the row seat before it; the settle
-##   seat reads the node's ints from before the land step ([_LandedFrom]), so
-##   a head's riders crossing T convert the leftover as a copy's do;
+## [br]- [b]land[/b]: each head's own element riders (Heat, Cold, Charge): its
+##   rows land through their own [method StatusInstance.land_on] and are
+##   marked [member HitInstance.staged]. A copy, absorbed or not, plants none
+##   of them: it only joins its node's landing, to be read. Then the node's
+##   Catalyst converts over what the heads landed there
+##   ([method _convert_landing]), the stacks it makes joining the same write
+##   and its take committed through the row seat before it; the settle seat
+##   reads the node's ints from before the land step ([_LandedFrom]), so a
+##   head's riders crossing T convert the leftover;
 ## [br]- [b]read[/b]: first the node's second [Admits] read, once per node per
 ##   generation over every arrival there ([method Admits.read]): a breaker
 ##   shatters the node (one spend, one burst, its extra landings) and walks
@@ -36,7 +35,9 @@ extends RefCounted
 ##   it: a node that holds (Frozen) fires none, a broken one only for the hits
 ##   that broke it, once each ([method _read_node]). The spends and transfers
 ##   of the whole generation (the breaks' included) commit together through
-##   [TerrainSettle] before the next generation's admit. A Catalyst take the
+##   [TerrainSettle] before the next generation's admit. A transfer onto a
+##   node whose own band of that element went off in the same hit is not added
+##   ([member _Hit.went_off]); its cost is spent all the same. A Catalyst take the
 ##   settle seat makes inside either commit goes through the row seat
 ##   ([method _seat_take]).
 ## [br]The once-per-node set is the hit's: a node it already landed takes a later
