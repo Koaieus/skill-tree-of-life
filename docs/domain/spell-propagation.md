@@ -649,8 +649,8 @@ the one before left. At each node of a generation:
    generation's spends and transfers (the breaks' included) commit together
    before the next generation's admit.
 4. **Shape.** A head carrying a cast's Fire or Lightning shape reads it once,
-   at its own node, in the same loop and after the riders, as the head's
-   incoming party (`GoOffSource.shape`, read at `_source_at`; any other
+   at its own node, in the same loop and after the riders, as one of the
+   head's incoming parties (`GoOffSource.shape`, read at `_sources_at`; any other
    element is no shape here). Shape and node are one `_go_off` call:
    `DiscGoOff.fire_shaped_in` at `Element.shape_power(points)`, or
    `EdgeGoOff.fire_level_in` at `EdgeGoOff.level_for_points(points)`. Where

@@ -2,11 +2,11 @@ extends GutTest
 
 ## A compiled ranged outcome puts each hit on its own `schedule_index`, so an
 ## arrow and its riders sit in different queue groups. The gather still takes
-## the arrow's whole landing ([method HitQueue.group]): a fire arrow's Heat
-## rider lands in stage one, where it converts the node's Catalyst
+## the arrow's whole landing ([method HitQueue.group]): the Heat a volley's
+## stacks ride on a poison arrow lands in stage one, where it converts the node's Catalyst
 ## (`docs/domain/catalyst.md` § At land), never as a stage-two status.
 
-const _FIRE_ARROW := preload("res://attack/ammo/types/fire.tres")
+const _POISON_ARROW := preload("res://attack/ammo/types/poison.tres")
 const _CATALYST := preload("res://effects/status/catalyst.tres")
 
 var _w: TestWorld
@@ -40,33 +40,36 @@ func _board() -> Array[SkillNode]:
 	return [n, f]
 
 
-## One fire arrow from [param f] onto [param n], compiled as a volley is.
-func _fire_arrow(f: SkillNode, n: SkillNode) -> AttackOutcome:
+## One poison arrow from [param f] onto [param n] with one point of Fire stacks
+## riding it, compiled as a volley is.
+func _heated_arrow(f: SkillNode, n: SkillNode) -> AttackOutcome:
 	var outcome := AttackOutcome.new()
-	var arrow := RangedDamageFormula.compute(_blue, f, n, _FIRE_ARROW, {})
+	var arrow := RangedDamageFormula.compute(_blue, f, n, _POISON_ARROW, {})
 	arrow.structural_key = 0.0
 	outcome.hits.append(arrow)
-	RangedDamageFormula.ride(arrow, outcome.hits, {})
+	RangedDamageFormula.ride(arrow, outcome.hits, {},
+			RangedDamageFormula.stacks_rider(ElementRoster.shared().by_id(&"fire"), 1))
 	outcome.schedule = OutcomeSchedule.compile(outcome)
 	return outcome
 
 
 func _heat_rider(outcome: AttackOutcome) -> StatusInstance:
+	var heat := ElementRoster.shared().by_id(&"fire").terrain
 	for h in outcome.hits:
-		if h is StatusInstance and (h as StatusInstance).def == _FIRE_ARROW.on_hit_effects[0].def:
+		if h is StatusInstance and (h as StatusInstance).def == heat:
 			return h
 	return null
 
 
-func test_a_fire_arrows_heat_rider_converts_the_nodes_catalyst() -> void:
+func test_an_arrows_heat_rider_converts_the_nodes_catalyst() -> void:
 	var board: Array[SkillNode] = await _board()
 	var n := board[0]
 	var nc := CombatWorld.live().combat_for(n)
 	nc.apply_status(_CATALYST, 2.0)
 	assert_eq(int(nc.get_status_power(_CATALYST.id)), 2, "fixture: two Catalyst planted")
-	var outcome := _fire_arrow(board[1], n)
+	var outcome := _heated_arrow(board[1], n)
 	var rider := _heat_rider(outcome)
-	assert_not_null(rider, "fixture: the fire arrow carries a Heat rider")
+	assert_not_null(rider, "fixture: the arrow carries a Heat rider")
 	assert_ne(rider.schedule_index, outcome.hits[0].schedule_index,
 			"fixture: the compiled schedule splits the arrow from its rider")
 	OutcomeApplier.apply(outcome, CombatWorld.live())

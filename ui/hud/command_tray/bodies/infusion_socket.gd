@@ -2,18 +2,25 @@
 class_name InfusionSocket
 extends Control
 
-## One infusion socket of an [InfusionSockets] arc, housed in the aspect badge's
+## One infusion socket — an aspect socket on an [InfusionSockets] arc, or an
+## element socket a tray hosts on its own — housed in the aspect badge's
 ## own frame ([BadgeFrames], so a socket reads as an empty aspect chip), in one
-## of three states: [b]empty[/b] — a grey frame; [b]filled[/b] — the frame
+## of three states: [b]empty[/b] — a grey frame, over a dimmed icon when a
+## setting waits behind it ([method show_remembered]); [b]filled[/b] — the frame
 ## washed in the aspect's tint with its icon inside, the tinted edge tracing
 ## points / held of the perimeter, and the exchange line under it;
-## [b]locked[/b] — a dim ghost labelled with the INT that unlocks it. Pure view: the arc paints
-## it and routes its two signals; it never touches the plan.
+## [b]locked[/b] — a dim ghost labelled with the INT that unlocks it. Pure
+## view: its host paints it ([method show_field] for an element socket) and
+## routes its signals; it never writes the plan. A host may switch it off
+## ([member disabled]).
 
 ## Left-click on an owned socket.
 signal toggled(index: int)
-## Right-click on a filled socket.
+## Right-click on a filled socket, or on an empty one with a setting waiting
+## behind it ([method is_remembered]).
 signal cleared(index: int)
+## The socket moved on screen, by itself or with any ancestor.
+signal moved
 ## Left-click on a locked ghost; it has already flashed its threshold label.
 signal locked_tapped(index: int)
 
@@ -31,12 +38,13 @@ enum State { EMPTY, FILLED, LOCKED }
 		line_px = v
 		update_minimum_size()
 		queue_redraw()
-## Alpha of a locked ghost. Tentative.
+## Alpha of a locked ghost, and of a waiting setting's icon. Tentative.
 @export_range(0.0, 1.0, 0.05) var ghost_alpha: float = 0.35:
 	set(v):
 		ghost_alpha = v
 		queue_redraw()
-## Alpha of a locked ghost's label: the ring stays dim, the threshold stays legible.
+## Alpha of a locked ghost's label, and of a waiting setting's line: the ring
+## stays dim, the text stays legible.
 @export_range(0.0, 1.0, 0.05) var ghost_label_alpha: float = 0.7:
 	set(v):
 		ghost_label_alpha = v
@@ -75,6 +83,23 @@ enum State { EMPTY, FILLED, LOCKED }
 		queue_redraw()
 ## What an empty socket's tooltip invites.
 @export var empty_tooltip: String = "Click to socket an aspect"
+## Inert while true: it reads empty whatever it is told to show and neither
+## click leaves it. Its host sets it; showing again after it is the host's too.
+@export var disabled: bool = false:
+	set(v):
+		if v != disabled:
+			disabled = v
+			_paint(State.EMPTY, null, 0.0, "")
+## The tooltip while [member disabled].
+@export var disabled_tooltip: String = ""
+## Why the host takes no click just now, "" when it does: said in place of every
+## other tooltip, over whatever the socket still shows. It gates nothing: the
+## host ignores the click.
+var held_reason: String = "":
+	set(v):
+		if v != held_reason:
+			held_reason = v
+			_sync_pointer()
 ## How lit a filled socket's tint reads.
 @export var emissive_tier: Emissive.Tier = Emissive.Tier.LABEL:
 	set(v):
@@ -87,7 +112,8 @@ const _FONT_PX := 10
 ## Its position on the arc; what the signals report.
 var index: int = 0
 var state: State = State.EMPTY
-## The concept shown, `&""` when none.
+## The concept shown, `&""` when none; a waiting setting's while [member state]
+## is EMPTY.
 var shown_id: StringName = &""
 ## Its aspect chooser is open.
 var is_open: bool = false:
@@ -99,6 +125,8 @@ var is_open: bool = false:
 var _identity: Identity = null
 var _fill: float = 0.0
 var _line: String = ""
+## Why the waiting setting is not in the socket; "" when none waits.
+var _waiting_reason: String = ""
 ## Extra alpha of the ghost label above its resting alpha, 1 at the tap, 0 at rest.
 var _flash: float = 0.0:
 	set(v):
@@ -108,12 +136,51 @@ var _flash_tween: Tween = null
 var _hint: String = ""
 
 
+func _init() -> void:
+	set_notify_transform(true)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		# Reading it re-arms the notification: an unread transform is not
+		# announced a second time.
+		get_global_transform()
+		moved.emit()
+
+
 func _get_minimum_size() -> Vector2:
 	return Vector2(socket_px, socket_px + line_px)
 
 
+## Show element socket [param field]: its element and points over
+## [method InfusionChoices.Field.over], an empty socket's default as "innate",
+## else empty (a null [param field] too).
+func show_field(field: InfusionChoices.Field) -> void:
+	var element := ElementRoster.shared().by_id(field.shown()) if field != null else null
+	if element == null:
+		show_empty()
+		return
+	var id := element.id()
+	var mine := field.forged()
+	var points: int = mine[1] if mine[0] == id else 0
+	var over := field.over(id)
+	show_filled(element.identity, points, over, "%d/%d" % [points, over] if points > 0 else "innate")
+
+
 func show_empty() -> void:
 	_paint(State.EMPTY, null, 0.0, "")
+
+
+## Empty, with a setting waiting behind it: [param identity] dimmed over
+## [param line], and [param reason] (never empty) why it is not in the socket.
+## A right-click still reports [signal cleared], so the host can drop it.
+func show_remembered(identity: Identity, line: String, reason: String) -> void:
+	_paint(State.EMPTY, identity, 0.0, line, reason)
+
+
+## Whether an empty socket shows a setting waiting behind it.
+func is_remembered() -> bool:
+	return not _waiting_reason.is_empty()
 
 
 ## [param points] of [param held] socketed, reading [param line].
@@ -131,23 +198,43 @@ func line_text() -> String:
 	return _line
 
 
-func _paint(p_state: State, identity: Identity, fill: float, line: String) -> void:
+func _paint(p_state: State, identity: Identity, fill: float, line: String,
+		waiting_reason: String = "") -> void:
+	if disabled:
+		p_state = State.EMPTY
+		identity = null
+		fill = 0.0
+		line = ""
+		waiting_reason = ""
 	state = p_state
 	_identity = identity
 	shown_id = identity.id if identity != null else &""
 	_fill = fill
 	_line = line
-	tooltip_text = _tooltip()
-	mouse_default_cursor_shape = CURSOR_ARROW if state == State.LOCKED else CURSOR_POINTING_HAND
+	_waiting_reason = waiting_reason
+	_sync_pointer()
 	queue_redraw()
 
 
+## What the pointer is told here: the tooltip, and a hand only where a click does something.
+func _sync_pointer() -> void:
+	tooltip_text = _tooltip()
+	mouse_default_cursor_shape = CURSOR_ARROW if state == State.LOCKED or disabled \
+			or not held_reason.is_empty() else CURSOR_POINTING_HAND
+
+
 func _tooltip() -> String:
+	if not held_reason.is_empty():
+		return held_reason
+	if disabled:
+		return disabled_tooltip
 	match state:
 		State.LOCKED:
 			return "Another infusion socket at %s" % _line
 		State.FILLED:
 			return "%s — click to change, right-click to empty" % _line
+	if is_remembered():
+		return "%s: %s still set — click to change, right-click to forget it" % [_waiting_reason, _line]
 	return empty_tooltip
 
 
@@ -179,6 +266,10 @@ func label_alpha() -> float:
 func _gui_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed):
 		return
+	if disabled:
+		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
+			accept_event()
+		return
 	if state == State.LOCKED:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			accept_event()
@@ -188,7 +279,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		toggled.emit(index)
-	elif event.button_index == MOUSE_BUTTON_RIGHT and state == State.FILLED:
+	elif event.button_index == MOUSE_BUTTON_RIGHT and (state == State.FILLED or is_remembered()):
 		accept_event()
 		cleared.emit(index)
 
@@ -200,11 +291,13 @@ func _draw() -> void:
 	var tint := grey
 	if state == State.FILLED and _identity != null:
 		tint = Emissive.at(_identity.tint, Emissive.stops(emissive_tier))
-	var track_alpha := ghost_alpha if state == State.LOCKED else (0.9 if is_open else 0.5)
+	elif is_remembered():
+		tint = Emissive.at(_identity.tint, Emissive.stops(Emissive.Tier.INERT))
+	var track_alpha := ghost_alpha if state == State.LOCKED or disabled else (0.9 if is_open else 0.5)
 	var frame := BadgeFrames.shared().frame_for(Identity.Kind.ASPECT).vertices(center, r)
 	var loop := frame.duplicate()
 	loop.append(frame[0])
-	draw_colored_polygon(frame, Color(grey, disc_alpha_locked if state == State.LOCKED else disc_alpha_open))
+	draw_colored_polygon(frame, Color(grey, disc_alpha_locked if state == State.LOCKED or disabled else disc_alpha_open))
 	if state == State.FILLED:
 		draw_colored_polygon(frame, Color(tint, fill_alpha_filled))
 	draw_polyline(loop, Color(grey, track_alpha), _RING_WIDTH, true)
@@ -216,16 +309,20 @@ func _draw() -> void:
 	if state == State.FILLED:
 		if _fill > 0.0:
 			draw_polyline(perimeter_run(frame, _fill), tint, _RING_WIDTH, true)
+	if state == State.FILLED or is_remembered():
 		var glyph_px := int(socket_px * glyph_scale)
 		var glyph := IdentityBadge.glyph(_identity, glyph_px)
 		if glyph != null:
-			draw_texture_rect(glyph, Rect2(center - Vector2.ONE * glyph_px * 0.5, Vector2.ONE * glyph_px), false, tint)
+			draw_texture_rect(glyph, Rect2(center - Vector2.ONE * glyph_px * 0.5, Vector2.ONE * glyph_px), false,
+					Color(tint, ghost_alpha) if is_remembered() else tint)
 	var hinting := state != State.LOCKED and not _hint.is_empty() and _flash > 0.0
 	var line := _hint if hinting else _line
 	if line.is_empty() or line_px <= 0:
 		return
 	var font := get_theme_default_font()
 	var text_color := Color(grey, label_alpha()) if state == State.LOCKED else Color(tint, 0.9)
+	if is_remembered():
+		text_color = Color(tint, ghost_label_alpha)
 	if hinting:
 		text_color = Color(grey, _flash)
 	var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, _FONT_PX).x

@@ -109,16 +109,26 @@ func test_another_entity_turn_end_does_not_reset() -> void:
 	assert_eq(_node.shots_fired_this_turn, 2, "not my turn end: no reset")
 
 
-func test_volleys_launched_resets_at_turn_start() -> void:
-	assert_eq(_entity.stat_board.volleys_per_turn.value, 5.0, "innate <- max_shots_per_leaf")
-	_entity.volleys_launched_this_turn = 3
+func test_the_volley_record_resets_at_turn_start() -> void:
+	var spent: Dictionary[SkillNode, int] = {_node: 2}
+	_entity.restore_volleys_by_target(spent)
+	assert_eq(_entity.volleys_at(_node), 2, "arranged through the restore door")
 	_entity.turns_taken = 1
 	_entity.begin_turn()
-	assert_eq(_entity.volleys_launched_this_turn, 0, "reset at turn start")
+	assert_eq(_entity.volleys_at(_node), 0, "the record per target is emptied at turn start")
 
 
-func test_volleys_launched_resets_even_on_first_turn() -> void:
+func test_the_volley_record_resets_even_on_first_turn() -> void:
 	# The turns_taken == 1 upkeep skip must not leave a stale counter behind.
-	_entity.volleys_launched_this_turn = 3
+	var spent: Dictionary[SkillNode, int] = {_node: 2}
+	_entity.restore_volleys_by_target(spent)
+	assert_eq(_entity.volleys_at(_node), 2, "arranged through the restore door")
 	_entity.begin_turn()
-	assert_eq(_entity.volleys_launched_this_turn, 0)
+	assert_eq(_entity.volleys_at(_node), 0, "emptied on the first turn too")
+
+
+func test_the_volley_record_is_read_by_value() -> void:
+	var spent: Dictionary[SkillNode, int] = {_node: 2}
+	_entity.restore_volleys_by_target(spent)
+	_entity.get_volleys_by_target()[_node] = 9
+	assert_eq(_entity.volleys_at(_node), 2, "a reader cannot write the record")

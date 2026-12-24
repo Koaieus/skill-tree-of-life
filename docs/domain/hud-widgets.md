@@ -65,23 +65,33 @@ crystal (`InfusionSocket.crystal`). Their indices are
 `InfusionChoices.SHAPE_SOCKET` (−2) and `RIDE_SOCKET` (−3). They are not in
 `socket_count()` and take no aspect slot, so they work at 0 `infusion_slots`
 and with every aspect socket full. Each one shows its own field,
-`Infusion.shape_of` or `ride_of`. A forged element reads `points/count`. The
+`Infusion.shape_of` or `ride_of`. A forged element reads `points/held`, over what its pool holds. The
 spell's authored default reads `innate`.
 
 A click opens the same `AspectWheel` through `InfusionPickMode` (`MagicMode.toggle_socket`
 passes the negative index through). The wheel's wedges come from
 `InfusionChoices.field_entries`:
-- **The offer:** every roster element. Each wedge offers its count minus what
-  the *other* socket spends on that element (`Infusion.spent_on`).
+- **The offer:** every roster element. Each wedge offers what the element's
+  pool holds (`ElementPool.held`) minus what the *other* socket spends on it (`Infusion.spent_on`).
 - **The mark:** adds (+) or replaces (⇄), judged against the field's authored
   default (`InfusionChoices.default_of`). There is no mark against an empty
   default.
 - **Refusal:** in the ride socket only, an element the spell trades at rate 0
   is greyed with "refused by <spell>". The shape socket's refusal is #1813's.
+- **The next level:** a Lightning wedge or readout line names the next level
+  only when the pool could bank it at its current cap (`ElementPool.cap`), so the last
+  reachable level promises nothing further.
+
+The chosen wedge's text sits in the wheel's hub, over the socket it opened on.
+`AspectWheel.hub_paragraph` wraps it by whole words between the side badges and
+draws it on a dark plate. The open wheel follows its socket when the tray lays
+out again (`InfusionSocket.moved`). A host that cannot take a click sets
+`InfusionSocket.held_reason`, which replaces every tooltip with the reason.
 
 A pick (`InfusionChoices.pick_element`) forges one point. Picking the same
-element again adds one more, up to the offer, and the chooser stays open across
-picks. A right-click clears the field. Hovering an element socket focuses its
+element again steps it, up to the offer: one more point, or for a Lightning
+shape the next level's points (1, 3, 6, 10). Each pick closes the chooser
+(`InfusionPickMode.pick`). A right-click clears the field. Hovering an element socket focuses its
 ride or shape line in the readout (`CrucibleReadout.focus_of`). The element
 wedges in the aspect chooser stay, shown but never pickable.
 
@@ -158,11 +168,49 @@ width. Verified on 4.7.1: inner width 292/292 under `RESERVE` where `AUTO` gives
 
 ## RangedBody (`ui/hud/command_tray/bodies/ranged_body.gd`)
 
-Each element card (fire, ice, lightning) labels its bin `stock/cap +gain`. The cap
-is `AmmoType.stock_cap` of that type's reload mint (`_bank_cap_of`). A type with
-`stock_cap_reloads == 0` shows no cap, so the plain pool and the goo card get none.
-For now that gate stands in for "is an element bin". The cap number lives on the
-`AmmoType`, so never restate it here.
+**The reach and stacks sockets** stand right of the cards (`RosterRow/Load`), each
+under a caption: `%ReachSocket` (the crystal, as the cast's shape socket) and
+`%StacksSocket`. They are the cast's `infusion_socket.tscn` and its wheel
+(`%ElementWheel`), authored in `ranged_body.tscn` and driven by one
+`InfusionSockets.Chooser`; the body builds none in code. A socket owns no plan
+state: it shows `InfusionChoices.field_of(plan, index)`, or the remembered setting
+waiting behind an empty one, and a pick writes through the plan's verbs.
+
+- **The memory.** `VolleyPreference.fields` is what the player picked. Only a taken
+  pick or a right-click clear (`_edit_elements`), or a right-click on a waiting
+  setting (`_on_socket_cleared`), writes it, each for the socket that moved alone
+  (`ArmedStack.write_wish`). A refused pick writes nothing.
+- **The carry.** Every `_refresh` writes `ArmedStack.clamp_fields(attacker, wish)`
+  to the armed plan, with or without a target (`_carry_elements`), by the law the
+  ammo follows: the body reads the preference and the clamp lives in the plan. The
+  stacks give way first, a Lightning reach falls to the level it can pay, and the
+  settings come back whole once the pool can pay them.
+- **The waiting setting.** A remembered setting the pool pays nothing of leaves its
+  socket empty and shows behind it (`InfusionSocket.show_remembered`): the icon
+  dimmed, `3/0` under it, and `no Fire left` in the tooltip. A right-click there
+  drops it from the memory, for that socket alone, so no later refresh loads it.
+- **The pools.** Both this body and `MeleeBody` repaint on any move of the
+  player's three element pools (`InfusionChoices.watch_pools`), an open wheel
+  included, so a snapshot's restore needs no other signal to reach the tray.
+- **The held refresh.** A pick steps from the plan and the plan announces it at
+  once, so `_edit_elements` holds `_refreshing` across the write. Without that the
+  announcement re-carries the preference as it stood and undoes the pick.
+- **A scout shot** disables both sockets (`InfusionSocket.disabled`): they read
+  empty, an open chooser closes, and the preference keeps what it holds. The carry
+  still writes the plan's own fields on every refresh; the shot carries none of
+  them (`RangedAttackPlan.effective_elements`).
+- **A volley in flight** has paid its bill. While this seat's flies
+  (`CommandTrayBodyBase._is_own_launch_in_flight`) the body carries nothing,
+  repaints no socket and leaves `%Hint` as it stood, as the bar holds its
+  slices. Its sockets, like a flying cast's (`InfusionSockets.held_reason`),
+  take no click and say so.
+
+**The info row.** `%Hint` prompts for a target and, once one is aimed, says why
+the volley cannot launch: the plan's first `validate()` error, else `Not enough
+AP` when `PlayerInputController.can_afford` refuses. A reason hides the "room for
+k more" line. `%LeavesLabel` takes the row's free width and clips, with the whole
+line in its tooltip, so the leaf count moves no minimum width
+(`test_many_leaves_stay_inside_the_tray_budget`).
 
 ## HeroSigilCard (`ui/hud/hero_sigil_card/`)
 

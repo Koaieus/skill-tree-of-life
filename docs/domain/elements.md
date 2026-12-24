@@ -10,15 +10,15 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
 
 ## The counts
 
-| element | count stat | shown as | school (pool roll) | terrain stack | primed band | overflow band |
-|---|---|---|---|---|---|---|
-| Fire | `fire_element` | "Fire attunement" | STR (`procgen/pools/strength.tres`) | Heat | Burning | (no identity) |
-| Ice | `ice_element` | "Ice attunement" | DEX (`dexterity.tres`) | Cold | Frozen | Deep freeze |
-| Lightning | `lightning_element` | "Lightning attunement" | INT (`intelligence.tres`) | Charge | Shocked | (no identity) |
+| element | count stat | pool | shown as | school (pool roll) | terrain stack | primed band | overflow band |
+|---|---|---|---|---|---|---|---|
+| Fire | `fire_element` | `fire_pool` | "Fire attunement" | STR (`procgen/pools/strength.tres`) | Heat | Burning | (no identity) |
+| Ice | `ice_element` | `ice_pool` | "Ice attunement" | DEX (`dexterity.tres`) | Cold | Frozen | Deep freeze |
+| Lightning | `lightning_element` | `lightning_pool` | "Lightning attunement" | INT (`intelligence.tres`) | Charge | Shocked | (no identity) |
 
 - Each count is `stats_system/defs/<element>_element.tres`: the element
   identity, `role = COUNT` (`StatDef.Role.COUNT`, the ordinal the old `ASPECT`
-  had), no family parent, `default_value` 0 (#1809 raises it to 1). Every
+  had), no family parent, `default_value` 1 (the interim starter). Every
   non-sparse entity board mints it through `mint_facets`; read it as
   `board.facet(&"fire", StatDef.Role.COUNT)`.
 - The pool roll copies an aspect's supply entry: `passes [budget, supply]`,
@@ -26,6 +26,86 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   `test_roll_pass.gd` (supply = the COUNT-role stats) pin it.
 - The infusion wheel reads every `ElementRoster` count as a shown, never
   pickable wedge (`InfusionChoices._element_entries`).
+- **A count is an income, its pool is the stock** (ADR 0103). Each pool is
+  `stats_system/defs/<element>_pool.tres`: a `StandardPoolStatDef` with the
+  element identity and `role = POOL`, named by `Element.pool` and minted
+  beside the count. At every turn start the pool gains the count
+  (`per_turn_mode = ADD`, `per_turn_stat_id` the count), the entity's first
+  turn included (`fills_on_first_turn`), so a fresh entity opens holding one
+  turn's income. Unspent points are held over. The pool is clamped to its own
+  cap (the def's `default_value`, 10, tentative) and never to the count: 1
+  held with count 3 is 4 after the next turn start.
+- `ElementPool` (`elements/element_pool.gd`, static) is the one reader and
+  writer of a pool: `held(entity, element)`, `can_pay(entity, bill)` and
+  `pay(entity, bill)`, a bill being element id to points. `fill(entity)` fills
+  every element pool to its cap, for a harness that runs no turn start.
+- **A cast pays the pools at launch.** `ElementFields`
+  (`attack/element_fields.gd`) holds a plan's forged shape and ride, their wire
+  form (`"shape"` and `"ride"`, each `{id, points}`) and `bill()`: the forged
+  points per element, a shape and a ride of one element summed, no zero lines.
+  `Infusion` holds one (`Infusion.fields`) and `MagicAttackPlan.element_bill()`
+  returns its bill; a volley and a swing return theirs (below), and the
+  base `AttackPlan.element_bill()` is `{}`.
+  What a spell is built with is never billed: a built-in ride and a built-in
+  Ice shape are loaded by `Infusion.load_of` and `shape_load` without a point
+  being forged, and only points forged on top of them enter the bill.
+- **Who refuses, who pays.** Each plan's `validate()` refuses a bill the pools
+  cannot pay; behind it `BattleSystem._can_afford` refuses a launch whose
+  bill `ElementPool.can_pay` turns down, reading the attacker's real pools;
+  `BattleSystem._commit` calls `ElementPool.pay` beside the AP spend. `_commit`
+  runs on every machine from the plan that machine holds (the authority's own,
+  or the one a replay rebuilt from the command), so host and mirror pay alike
+  and the bill is no part of the attack record. Arming, editing and cancelling
+  a plan spend nothing. No count caps a cast's forged points any more:
+  `MagicAttackPlan.aspect_overrun()` keeps only its term for a ride on an
+  element the spell refuses.
+- **The forge offers the pool.** An element socket's pickable points are what
+  the pool holds less what the plan's other field spends on that element
+  (`InfusionChoices.field_entries`), and its text reads `points/held`
+  (`InfusionSocket.show_field`).
+- **The forge's step.** A first pick forges 1 point; a re-pick of the same
+  element steps it (`InfusionChoices.pick_element`). A shape that goes off
+  along edges (Lightning) steps level by level, 1, 3, 6, 10
+  (`EdgeGoOff.points_for_level`, the only ladder), and a level the offer cannot
+  pay is not taken: the wedge stays lit and its text leads with the points
+  missing ("3 more for level 3"), unless the pool's cap is below that level. A Fire or Ice shape and every ride step by
+  one.
+- **The wish and the trim.** `MagicMemory.last_fields` holds, per spell, the
+  shape and ride the player forged. Only an edit in the forge writes it, one
+  field at a time (`ArmedStack.remember_fields`); a trim, a launch and a disarm
+  leave it alone. Each arming takes what the pools can pay of it
+  (`ArmedStack.clamp_fields`, over a bare `ElementFields`): the shape first,
+  then the ride from what is left, so the ride gives way first. A shape that
+  goes off along edges (Lightning) is cut to the highest level the pool pays in
+  full (`EdgeGoOff.points_for_level`), so a wish of 6 with 5 held arms 3; Fire
+  and Ice are cut point by point. The full load comes back as the pool
+  recovers. No armed plan survives its player's turn end, so a turn start
+  re-trims nothing.
+- A ranged volley bills its reach and stacks, once at the launch
+  (`RangedAttackPlan.element_bill()`); a volley with no element and a
+  scout shot bill `{}`.
+- **The volley's sockets.** The element sockets are not the cast's alone: the
+  ranged tray holds two instances of the same socket scene and one wheel
+  (`ranged_body.tscn`: `%ReachSocket`, `%StacksSocket`, `%ElementWheel`),
+  driven by the same `InfusionSockets.Chooser` through
+  `InfusionChoices.field_of`. The offer, the step and the refusal above are
+  the picker's and hold for both: the reach offers what
+  `RangedAttackPlan.can_reach_with` allows (Fire and Lightning), the stacks
+  all three, and each reads its points over what the other setting leaves of
+  its pool. The volley's wish is `VolleyPreference.fields`, one pair a seat
+  and not one a spell, kept by the cast's rule (`ArmedStack.write_wish`: only
+  the field an edit moved) and trimmed by the cast's trim
+  (`ArmedStack.clamp_fields`). The tray writes the trimmed pair to the armed
+  plan on every refresh, target or not, and holds it while a volley flies.
+- A melee swing bills its reach's points and the element cost of every
+  temporary addon it carries, summed per element, once at the launch whatever
+  it touches (`MeleeAttackPlan.element_bill()`). What the pool holds less the
+  reach is what caps the addons (`MeleeAttackPlan.currency_cap`,
+  `currency_spent`).
+- A harness with no turn loop funds the pools itself: the spell playground
+  fills them on reset and before each cast
+  (`playground_panel.gd`, `_fund_element_pools`, through `ElementPool.fill`),
+  then puts the wish back on the armed plan (`ArmedStack.restore_fields`).
 
 ## `Element` (`elements/element.gd`)
 
@@ -39,7 +119,7 @@ One `elements/defs/<element>.tres` per element. The fields it shares with
 | `terrain` | the one terrain stack (`StatusDef`) |
 | `movers` | the sided movers; empty in v1 (Frostbite joins Ice with #1444) |
 | `school` | the attribute `Identity` whose pool rolls the count |
-| `ammo` | the element's arrow, `attack/ammo/types/<element>.tres` (minted from `stat`, rides `terrain`) |
+| `arrow_look` | the arrow scene (`ui/vfx/projectile/visual/arrows/<element>_arrow.tscn`) every arrow of a volley flies in while the volley carries this element's stacks, tinted by `terrain`; read by `ArrowVolleyCoordinator` |
 | `addon_scene`, `spells` | empty until #1804 and the spell cells |
 | `decay_per_world_turn` | terrain decay per world turn below the first band; 1 on all three (owner, 2026-11-11). Read by #1795 |
 | `bands` | `Array[ElementBand]`, ascending |
@@ -158,9 +238,10 @@ fingerprint) and `test_terrain_bands.gd` (the band sweep, the signal).
   - A shadow world refuses it.
   - #1795's world-turn pass gathers from it (§ Flow).
 - **Replication.**
-  - `GraphSnapshot`: `_R_TERRAIN_T` = 20 and `_R_CHARGE` = 21
-    (`_ROW_SIZE` 22). A shorter row decodes as 0.
-  - `SaveFile` is v15; anything older is refused (`network/save_file.gd`).
+  - `GraphSnapshot`: `_R_TERRAIN_T` = 20 and `_R_CHARGE` = 21.
+    A shorter row decodes as 0.
+  - `SaveFile` refuses anything older than `MIN_FORMAT_VERSION`
+    (`network/save_file.gd`).
   - `WorldFingerprint._terrain_rows` folds `[stable_id, t, charge]`. All-zero
     nodes are skipped, so a world without terrain folds as before.
 - **Display.** `TerrainBars` (`skill_node/terrain_bars.tscn`) on every
@@ -293,21 +374,26 @@ Fire's overflow band authors its go-off: `elements/defs/fire.tres`'s `band_overf
 A Fire shape and a Burning node go off as ONE disc (ADR 0084 §3, §4), on the
 same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
 
-- **Radius.** `DiscGoOff.shape_disc_radius(shape_power, excess, node_radius)` =
-  `radius_a × (√shape_power + √excess + radius_b) ×` the origin node's radius;
-  each root's term is floored at 0. It is the one formula: `disc_radius(power, R)`
-  is `shape_disc_radius(0, power, R)`.
-- **The fire.** `DiscGoOff.fire_shaped_in(world, node, read, source)`, reached
-  through `GoOff.fire_with` (`fire_in` is the unshaped disc). The incoming
-  party is a `GoOffSource` and the disc reads its power off it
-  (`power_from`): a blade copy's excess (`power_at` on its read, #1829), a
-  cast's points × `shape_power_per_point` (#1812). A null `read` is an
-  unprimed node.
+- **Radius.** `DiscGoOff.party_disc_radius(powers, node_radius)` =
+  `radius_a × (the sum of √power + radius_b) ×` the origin node's radius, one
+  root per party of the go-off; each root's term is floored at 0. It is the
+  one formula: `shape_disc_radius(shape_power, excess, R)` is its two-root
+  case, and `disc_radius(power, R)` is `shape_disc_radius(0, power, R)`. A
+  head that carries a copy and a shape (below) makes it three roots on a
+  Burning node: `√shape power + √copy excess + √node excess` (ADR 0104,
+  tentative).
+- **The fire.** `DiscGoOff.fire_shaped_in(world, node, read, sources)`, reached
+  through `GoOff.fire_with` (`fire_in` is the unshaped disc). `sources` is the
+  list of the head's incoming parties that contribute in Fire, each a
+  `GoOffSource`, and the disc reads each one's power off it (`power_from`): a
+  blade copy's excess (`power_at` on its read, #1829), a shape's points ×
+  `shape_power_per_point` (#1812). A null `read` is an unprimed node.
 - **Cost and effect are separate (ADR 0098).** It reaches every node inside
   the combined radius. Each **primed** party pays its own **solo cost**:
   `void_floor` plus 1 per reached node inside its own `radius_at` disc
   around the hit node. That is the node's `cost` + `nodeless_cost` and a
-  copy's `incoming_cost`; a shape pays nothing. The floor is added, never a
+  copy's `incoming_cost`, sized by the copy's own power whatever else is
+  listed; a shape pays nothing. The floor is added, never a
   max. While any party is primed, **every** reached node takes +1 Heat as
   `effect` on the Reached-node default, the combined reach included. The
   cost never funds the effect. `power` and `own_damage`
@@ -315,13 +401,13 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   combined radius.
 - **Nothing primed** (a shape on a node that is not Burning): it reaches over
   `shape_disc_radius(shape_power, 0, R)` and carries payload only: no cost,
-  no effect, no power, no own damage. With no power on either side it is no
+  no effect, no power, no own damage. With no power on any side it is no
   go-off.
 - A primed party whose disc reaches nobody voids its floor only
   (`floor_when_unreached`), a copy included; a shape alone reaching nobody is
   nothing.
 - **What stays with the callers.** `HitGather._go_off` routes the answer: the
-  node's cost off its store, the incoming cost off the party's payer, the
+  node's cost off its store, the incoming cost off the copy's payer, the
   effect onto the reached nodes, and a centre copy only when the node is
   primed (ADR 0086 §4, §5).
 
@@ -330,12 +416,13 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
 - **The Heat addon** (`skill_node/addons/defs/heat_addon.tscn`, look
   `skill_node/addons/visuals/heat_visual.gd`): Fire's element addon, rider only,
   one `ApplyStatusEffect` of `heat` at `power = 1` (tentative knob), costing 1
-  `fire_element`. Its vertex lands that Heat on every contact the gate admits.
+  point from `fire_pool` at launch. Its vertex lands that Heat on every contact the gate admits.
 - **The Burning vertex.** A vertex whose terrain copy sits in a band that goes off
-  by a `DiscGoOff` (Fire's Burning: copy > T at fill) is the incoming party at
+  by a `DiscGoOff` (Fire's Burning: copy > T at fill) is an incoming party at
   the node it touches (ADR 0098), its power copy − T, centred on and sized by
   the contact node. `HitGather._go_off` fires the one disc with the node's
-  read and the copy (Fire's add-up, above):
+  read, the copy, and a Fire shape stamped on the same head when there is one
+  (Fire's add-up, above):
   - **Contact node Burning**: one disc, one mark, the centre copy; the node
     and the copy each pay their own solo cost.
   - **Contact node not Burning** (Frozen included: a muted node reads as
@@ -374,16 +461,19 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
   ends at N − D − 1 (ADR 0097). While any party is primed, every reached node
   takes +1 Charge as `effect` on the default `spent_charge_goes_to`
   (Reached node), the combined reach included; on Void nothing lands.
-- **`fire_level_in(world, node, read, source)`** (through `GoOff.fire_with`) is
-  the one go-off at M + N hops from `node` (never `read.node`), N the
-  incoming `GoOffSource`'s level (`level_from`: a copy's `level_of` its read,
-  a shape's `level_for_points`). A copy with a payer pays its own solo cost,
-  the floor plus 1 per node within N hops, as `incoming_cost` (per node in
-  `incoming_at`, so a deeper node's commits at `_release`); a shape pays
-  nothing. M = 0 with a shape is a shape alone: it reaches, no cost, no
-  effect. `max_level` caps only M and N's read; their sum can exceed it.
+- **`fire_level_in(world, node, read, sources)`** (through `GoOff.fire_with`) is
+  the one go-off at M + N hops from `node` (never `read.node`), N the levels
+  of the head's listed incoming parties added up (`level_from` each
+  `GoOffSource`: a copy's `level_of` its read, a shape's `level_for_points`).
+  A Shocked copy at 1 with a 1-point shape on a Shocked node at 1 is one arc
+  at 3 hops (ADR 0104, tentative). A copy with a payer pays its own solo cost,
+  the floor plus 1 per node within its own level's hops, as `incoming_cost`
+  (per node in `incoming_at`, so a deeper node's commits at `_release`); a
+  shape pays nothing. M = 0 with only a shape is a shape alone: it reaches, no
+  cost, no effect. `max_level` caps only each party's own read; their sum can
+  exceed it.
 - **The Shocked vertex.** A vertex whose Charge copy sits in an `EdgeGoOff`
-  band is the incoming party at the node it touches, at the copy's level.
+  band is an incoming party at the node it touches, at the copy's level.
   `HitGather._go_off` fires one arc at M + N with one mark:
   - **Contact node Shocked**: the centre copy lands; the node pays its solo
     cost off its store, the copy its own off its payer.
@@ -396,7 +486,7 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
 - **The Charge addon** (`skill_node/addons/defs/charge_addon.tscn`, look
   `skill_node/addons/visuals/charge_visual.gd`). This is Lightning's element
   addon, rider only: one `ApplyStatusEffect` of `charge` at `power = 1`
-  (tentative knob), costing 1 `lightning_element`.
+  (tentative knob), costing 1 point from `lightning_pool` at launch.
 - **Tentative knobs**: `ladder_exponent` 2, `max_level` 3,
   `spent_charge_goes_to` Reached node, and the base's `void_floor` 1 and
   `floor_when_unreached` on (shared with Fire's disc).
@@ -470,7 +560,8 @@ seams and settles the answer (hit-resolution.md § The beat).
   blade vertex's multiplier, read at fill, not by either answer).
 - **The Cold addon** (`skill_node/addons/defs/cold_addon.tscn`, look
   `skill_node/addons/visuals/cold_visual.gd`): Ice's element addon, rider only,
-  one `ApplyStatusEffect` of `cold` at `power = 1`, costing 1 `ice_element`.
+  one `ApplyStatusEffect` of `cold` at `power = 1`, costing 1
+  point from `ice_pool` at launch.
 - **A blade on Frozen.** The gate (`BladePopResolver.LiveGate.admit`) decides
   as the beat opens, before any rider lands, so it never refuses a contact for
   ice: every contact on Frozen lands. The touch is a third breaker in `breaks`,
@@ -567,28 +658,80 @@ concentrate (#1813), not this section's.
 - **The feed.** `SpellResolver` stamps the cast's shape on each wave-0 head
   (`HitInstance.cast_shape`, `cast_shape_points`), so every seed of a
   multi-seed cast is shaped; later waves and every gather copy carry none
-  (`_clone` clears it). Arrows and blades have no walk and no shape.
+  (`_clone` clears it). An arrow and a blade contact have no
+  walk; they carry their volley's or swing's reach, below.
+- **A volley's reach.** `RangedAttackPlan.resolve_against` stamps the volley's
+  reach (`effective_elements()`: its shape element and points, none on a scout
+  shot) on every arrow's own hit, in the same two fields. An arrow heads its
+  own span, so the route below is unchanged: each arrow lands on the target
+  and, through its own go-off, once on every node the shape reaches, its
+  riders with it (a poison arrow's copies carry its poison; the volley's
+  stacks reach them through the batch). The arrow's `HOSTILE`
+  landing mask decides who takes a copy, so no node of the attacker or an
+  ally does. An arrow vetoed after the kill takes no part, and the launch
+  still pays the whole bill. Each arrow mints its own `BlastMark`: a reach on
+  a 30-arrow volley is 30 blasts on one node. Copies use no leaf shot.
+- **A volley's stacks.** `resolve_against` mints one rider from the stacks
+  (`RangedDamageFormula.stacks_rider`: an `ApplyStatusEffect` of the element's
+  `terrain` at power = the points) and `ride` runs it on every arrow's landing,
+  after the ammo type's own riders: a point is a stack an arrow. No ammo type
+  carries a terrain rider, so this is a volley's only one. A poison arrow with
+  Heat riding plants both. The row
+  is paired to its arrow and shares its `hit_key`, so a vetoed arrow plants
+  nothing. It is a terrain rider, so with a reach on every reached node takes
+  the stacks through the batch and no copy carries a row. Enough arrows prime
+  the target and set it off.
+- **A swing's reach.** `MeleeAttackPlan.swing_context` hands the plan's reach
+  to `SwingContext` (`reach`, `reach_points`) and `SwingResolve._land_batch`
+  stamps it on every vertex contact, in the same two fields. Each contact
+  spreads its own hit, and shapes that overlap each land: with X and Y
+  neighbours, one vertex on X and two on Y at Lightning 1 land three times on
+  each. A vertex touches a node at most once a swing. An edge contact makes no
+  hit and a refused contact spreads nothing. Copies land on hostile nodes
+  only, and an element addon's stacks reach every node its own vertex's
+  contact spreads to, through the batch. The reach is written on no vertex,
+  source node or board.
+- **The volley's share, and the swing's.** The volley's plan also stamps
+  `HitInstance.cast_shape_share` from `HitGatherTunables.volley_shape_share`
+  (`hit_gather_tunables.tres`; 1.0, tentative). `_go_off` multiplies it into
+  the share of every go-off the head's shape took part in, alone or summed
+  with the node's own band of that element, so all that go-off's copies, the
+  centre copy and the deeper reaches it parks included, land at the go-off's
+  share × the volley's: damage × both, riders and the head's terrain stacks
+  rounded up. Untouched: the arrow's own landing, the go-off's own damage, a
+  go-off of another element at the same node, a go-off a copy sets off at
+  another node, and a cast, whose heads keep 1.0. Never shipped: the copies
+  ride the record as hits. `HitGatherTunables.swing_shape_share` (1.0,
+  tentative) is the same factor for a swing, stamped by `_land_batch` with the
+  reach.
 - **The route** (`HitGather`, at the head's own node, after the riders): the
-  gather mints the shape as the head's one incoming party,
-  `GoOffSource.shape(element, points)` (no read, no payer), unless the head
-  already carries a blade copy. `_shape_band` is the element's first band
-  holding a `DiscGoOff` or an `EdgeGoOff`, and an element with none is no
+  gather lists the head's incoming parties, each when present: the copy its
+  `go_off_source()` answers (a blade contact's), then the shape,
+  `GoOffSource.shape(element, points)` (no read, no payer). Each element's
+  go-off takes every listed party that contributes in it (ADR 0104,
+  tentative): a shape adds to a primed copy of its own element into one
+  go-off, fires beside a primed copy of another element as a second go-off,
+  and beside a copy that is not primed goes off as if the head copied nothing.
+  At most one listed party pays, the copy. `HitGather.shape_band` is the element's
+  first band holding a `DiscGoOff` or an `EdgeGoOff`, and an element with none is no
   shape. `_go_off` is the one path (ADR 0098): if the node's band of that
   element goes off, the shape widens it into one combined go-off with one
   centre copy, the node pays its solo cost, and every reached node takes the
-  effect. Otherwise the same call runs with an unprimed node: no cost, no
-  effect, no own damage, no centre copy (ADR 0086 §4). A Frozen node's mute
+  effect. Otherwise the same call runs with an unprimed node: no own damage
+  and no centre copy (ADR 0086 §4), and no cost and no effect unless a primed
+  copy of that element is listed, which pays its own solo bill and lands the
+  effect. A Frozen node's mute
   reads the node as unprimed, so there the shape runs alone. Its mark names
   the band's identity (Fire → Burning, Lightning → Shocked; tentative), so
   `BlastVFX.look_for` plays it in the element's look at the shaped size (a
   shape-alone disc has power 0, which only the stroke width reads).
 - **Lightning**: `EdgeGoOff.level_for_points(points)`, the largest N with
   N(N + 1)/2 ≤ points (1 / 3 / 6 / 10 → 1 / 2 / 3 / 4), into
-  `fire_level_in(…, source)`: reach M + N hops, spend for M alone (0 when not
+  `fire_level_in(…, sources)`: reach M + N hops, spend for M alone (0 when not
   Shocked); the shape pays nothing. No knob.
 - **Fire**: `Element.shape_power(points)` = points × `shape_power_per_point`
   (`Element`'s default 5.0, unset on `fire.tres`; tentative, a ballpark) into
-  `DiscGoOff.fire_shaped_in(…, source)`, which reaches by `shape_disc_radius(shape,
+  `DiscGoOff.fire_shaped_in(…, sources)`, which reaches by `shape_disc_radius(shape,
   excess, R)` = A × (√shape + √excess + B) × R, R the seed node's radius;
   `disc_radius(e, R)` is the same function at shape 0. On a Burning node it
   spends its floor plus the solo disc's nodes; its own damage reads the excess only.
@@ -599,7 +742,9 @@ concentrate (#1813), not this section's.
 - Not built: the aim-time range preview of a shape (`MagicAttackPlan`, #1812's
   U2); a spell-authored shape default (parked).
 - Guards: `test/unit/elements/test_cast_shape_reach.gd`,
-  `test/unit/ui/test_readout_lines.gd`.
+  `test/unit/ui/test_readout_lines.gd`; a volley's reach, stacks and share,
+  `test/unit/attack/test_volley_reach_and_stacks.gd`; a swing's reach and
+  share, `test/unit/attack/melee/test_swing_reach_lands.gd`.
 
 ## Ice on a cast: the concentrate (#1813)
 

@@ -346,6 +346,7 @@ func _reset_board(entity: Entity) -> void:
 	for pool in [board.health, board.deallocation_points]:
 		if pool != null:
 			pool.restore_to_full()
+	_fund_element_pools(entity)
 	if board.spell_damage != null:
 		board.spell_damage.base_value = spell_damage_slider.value
 
@@ -503,6 +504,9 @@ func _arm_plan() -> MagicAttackPlan:
 		# put it back; the seed simply stays unaccepted.
 		if plan.source == null:
 			plan.set_target(caster_node)
+	# A standing plan keeps the shape and ride it was trimmed to; the pools may
+	# have been filled under it since (Reset, a cast's refill, a turn start).
+	_systems.armed_stack.restore_fields(plan)
 	infusion_sockets.bind(plan, _systems.armed_stack)
 	_refresh_load()
 	return plan
@@ -996,3 +1000,11 @@ func _replenish_caster() -> void:
 		return
 	if board.action_points != null:
 		board.action_points.restore_to_full()
+	_fund_element_pools(caster_entity)
+
+
+## Fill [param entity]'s element pools: a cast pays its forged shape and ride
+## points out of them at launch, and no turn start runs between casts to bank
+## the counts back.
+func _fund_element_pools(entity: Entity) -> void:
+	ElementPool.fill(entity)

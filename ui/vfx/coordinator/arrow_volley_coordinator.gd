@@ -7,8 +7,9 @@ extends VFXCoordinator
 ## ramp read off the shot's own [ScheduleEntry]. A pure observer — never calls
 ## take_damage; it runs CONCURRENTLY with the mutation loop and the applier never
 ## waits on it. Every scheduled shot flies and arrives whatever it did
-## ([method _on_arrow_arrived]); typed shots fly their [member AmmoType.visual_scene]
-## via [member ammo_roster]. See docs/domain/vfx-units.md
+## ([method _on_arrow_arrived]). A volley that carries stacks flies every arrow in
+## its stack element's [member Element.arrow_look]; otherwise typed shots fly their
+## [member AmmoType.visual_scene] via [member ammo_roster]. See docs/domain/vfx-units.md
 
 const _DEFAULT_VISUAL: PackedScene = preload("res://ui/vfx/projectile/visual/light_arrow.tscn")
 const _ROSTER: AmmoTypeRoster = preload("res://attack/ammo/ammo_type_roster.tres")
@@ -69,6 +70,10 @@ const _TANGENT_EPS: float = 0.02
 ## [method play] launches to it rather than re-rolling.
 var _parked: Array[Projectile] = []
 var _parked_landings: PackedVector2Array = PackedVector2Array()
+## The element whose stacks the volley carries, null for none. Read off the plan
+## by every [method begin_windup], the one call that is handed it; a bare
+## [method play] flies the arrow types' own looks.
+var _stack_element: Element = null
 ## Leaves dimmed for the wind-up, restored on exit so a cut-short wind-up
 ## never leaves a node under-lit.
 var _dimmed_leaves: Array[SkillNode] = []
@@ -118,6 +123,7 @@ func _focus() -> SwarmFocus:
 ## launches exactly as before, frame for frame — the tempo escape hatch.
 func begin_windup(plan: AttackPlan, tempo: PresentationTempo) -> float:
 	_handed_marker = null
+	_stack_element = _stack_element_of(plan)
 	var draw: float = maxf(0.0, tempo.volley_draw_time) if tempo != null else 0.0
 	if draw <= 0.0:
 		return 0.0
@@ -301,14 +307,37 @@ func _attach_lantern(proj: Projectile, type: AmmoType, attacker: Entity,
 	proj.add_child(lantern)
 
 
+## The element [param plan]'s volley plants with every arrow, or null: no
+## stacks, no ranged plan, or an element without a look of its own to fly.
+func _stack_element_of(plan: AttackPlan) -> Element:
+	var ranged := plan as RangedAttackPlan
+	if ranged == null:
+		return null
+	var carried := ranged.effective_elements()
+	if carried.ride_points <= 0:
+		return null
+	var element := ElementRoster.shared().by_id(carried.ride_element)
+	return element if element != null and element.arrow_look != null else null
+
+
+## The stack element's look when the volley carries stacks, else the type's
+## own, else [member visual_scene].
 func _scene_for(type: AmmoType) -> PackedScene:
+	if _stack_element != null:
+		return _stack_element.arrow_look
 	return type.visual_scene if type != null and type.visual_scene != null else visual_scene
 
 
-## The type's first status rider's [member StatusDef.tint] ([method
-## AmmoType.first_status_def]); transparent when it carries no status.
+## The colour the look of [method _scene_for] flies in: the stack element's
+## terrain tint when the volley carries stacks, else the type's first status
+## rider's [member StatusDef.tint] ([method AmmoType.first_status_def]);
+## transparent, which hides a look's parts, when there is neither.
 func _status_tint_for(type: AmmoType) -> Color:
-	var def: StatusDef = type.first_status_def() if type != null else null
+	var def: StatusDef = null
+	if _stack_element != null:
+		def = _stack_element.terrain
+	elif type != null:
+		def = type.first_status_def()
 	return def.tint if def != null else Color(0, 0, 0, 0)
 
 

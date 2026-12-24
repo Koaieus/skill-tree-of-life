@@ -4,7 +4,7 @@ extends GutTest
 ## and the ride socket each show their field ([method Infusion.shape_of] /
 ## [method Infusion.ride_of]), mark a pick as adds / replaces against that
 ## field's authored default, grey a refused element in the ride socket only,
-## and offer an element's count less the other socket's spend on it.
+## and offer what an element's pool holds less the other socket's spend on it.
 
 const _BOLT: SpellDef = preload("res://attack/spell/defs/lightning_bolt.tres")
 const _SPARK: SpellDef = preload("res://attack/spell/defs/spark.tres")
@@ -20,9 +20,9 @@ func before_each() -> void:
 	h = SpellTestHelper.new()
 
 
-## Every aspect zeroed but poison ([param poison]); each element holds
-## [param counts]' entry (0 when absent); INT [param intelligence].
-func _caster(counts: Dictionary = {}, intelligence: float = 100.0, poison: float = 2.0) -> Entity:
+## Every aspect zeroed but poison ([param poison]); each element's pool holds
+## [param held]'s entry (0 when absent) and its count is 0; INT [param intelligence].
+func _caster(held: Dictionary = {}, intelligence: float = 100.0, poison: float = 2.0) -> Entity:
 	var graph := h.make_graph([[0, 1]], self)
 	var atk := h.make_entity(graph, "ATK", Color.RED)
 	var board := atk.stat_board
@@ -32,7 +32,8 @@ func _caster(counts: Dictionary = {}, intelligence: float = 100.0, poison: float
 			board.get_stat(aspect.stat.id).base_value = 0.0
 	board.facet(&"poison", StatDef.Role.COUNT).base_value = poison
 	for element in ElementRoster.shared().elements:
-		board.get_stat(element.stat.id).base_value = float(counts.get(element.id(), 0))
+		board.get_stat(element.stat.id).base_value = 0.0
+		TestPools.hold(self, atk, element.id(), int(held.get(element.id(), 0)))
 	return atk
 
 
@@ -48,10 +49,6 @@ func _entry(plan: MagicAttackPlan, field: int, id: StringName) -> AspectWheelEnt
 		if e.id == id:
 			return e
 	return null
-
-
-func _count(caster: Entity, id: StringName) -> int:
-	return AspectCurrency.cap_of(caster, AspectCurrency.stat_of(id))
 
 
 ## A copy of spark whose one ride row is [param id] at rate 0.
@@ -132,14 +129,16 @@ func test_a_repick_steps_one_point_up_to_the_offer() -> void:
 	InfusionChoices.pick_element(plan, SHAPE, &"fire")
 	assert_eq(plan.infusion.shape_points, 2, "a re-pick adds one")
 	InfusionChoices.pick_element(plan, SHAPE, &"fire")
-	assert_eq(plan.infusion.shape_points, _count(plan.attacker, &"fire"), "never past the count")
+	assert_eq(plan.infusion.shape_points, 2, "never past what the pool holds")
 
 
 func test_right_click_clears_the_ride_only() -> void:
 	var plan := _plan(_caster({&"fire": 2}, 100.0))
 	plan.set_socket(0, &"poison")
-	InfusionChoices.pick_element(plan, RIDE, &"fire")
+	assert_true(InfusionChoices.pick_element(plan, RIDE, &"fire"), "fixture: the ride pick is taken")
+	assert_eq(plan.infusion.ride_points, 1, "fixture: a ride to clear")
 	var points := plan.infusion.points.duplicate()
+	assert_false(points.is_empty(), "fixture: an aspect to leave alone")
 	var sockets: InfusionSockets = _SOCKETS_SCENE.instantiate()
 	add_child_autofree(sockets)
 	sockets.bind(plan)
@@ -170,21 +169,35 @@ func test_ride_socket_greys_a_refused_element_and_ignores_its_pick() -> void:
 	assert_true(_entry(plan, SHAPE, &"fire").is_pickable(), "the shape socket does not grey it")
 
 
-# ── AC3a: one count, two sockets ────────────────────────────────────────────
+# ── AC3a: one pool, two sockets ─────────────────────────────────────────────
 
-func test_one_count_feeds_both_sockets() -> void:
+func test_one_pool_feeds_both_sockets() -> void:
 	var caster := _caster({&"fire": 3, &"ice": 2})
 	var plan := _plan(caster, _SPARK)
-	var n := _count(caster, &"fire")
+	var n := ElementPool.held(caster, &"fire")
 	plan.set_shape(&"fire", n - 1)
 	var k := plan.infusion.shape_points
-	assert_true(_entry(plan, RIDE, &"fire").value <= n - k, "ride offered at most N - k")
-	assert_eq(_entry(plan, RIDE, &"ice").value, _count(caster, &"ice"), "another element: its full count")
+	assert_eq(k, n - 1, "fixture: the shape took N - 1")
+	assert_eq(_entry(plan, RIDE, &"fire").value, n - k, "the ride is offered N - k")
+	assert_eq(_entry(plan, RIDE, &"ice").value, ElementPool.held(caster, &"ice"), "another element: its full pool")
 	plan.set_shape(&"", 0)
 	plan.set_ride(&"fire", n - 1)
 	k = plan.infusion.ride_points
-	assert_true(_entry(plan, SHAPE, &"fire").value <= n - k, "shape offered at most N - k")
+	assert_eq(k, n - 1, "fixture: the ride took N - 1")
+	assert_eq(_entry(plan, SHAPE, &"fire").value, n - k, "the shape is offered N - k")
 	assert_eq(_entry(plan, RIDE, &"fire").value, n, "a socket's own spend is not held against it")
+
+
+func test_the_offer_and_the_socket_text_follow_the_pool_not_the_count() -> void:
+	var caster := _caster({&"fire": 1})
+	caster.stat_board.facet(&"fire", StatDef.Role.COUNT).base_value = 3.0
+	var plan := _plan(caster, _SPARK)
+	assert_eq(_entry(plan, SHAPE, &"fire").value, 1, "count 3 with 1 held offers 1")
+	plan.set_shape(&"fire", 1)
+	var sockets: InfusionSockets = _SOCKETS_SCENE.instantiate()
+	add_child_autofree(sockets)
+	sockets.bind(plan)
+	assert_eq(sockets.socket(SHAPE).line_text(), "1/1")
 
 
 # ── The click path: socket → MagicMode → InfusionPickMode → the plan ────────
@@ -216,7 +229,7 @@ func _armed() -> PlayerInputController:
 	ctl.player = attacker
 	add_child_autofree(ctl)
 	attacker.stat_board.intelligence.base_value = 100.0
-	attacker.stat_board.get_stat(ElementRoster.shared().by_id(&"fire").stat.id).base_value = 3.0
+	TestPools.hold(self, attacker, &"fire", 3)
 	ctl.armed_stack.select_spell(ctl.player, _BOLT)
 	ctl.arm_attack(BattleSystem.AttackMode.MAGIC)
 	return ctl
@@ -299,6 +312,33 @@ func test_a_click_outside_the_wheel_closes_it_but_a_socket_or_the_wheel_does_not
 	assert_null(ctl.armed_stack.find(InfusionPickMode), "closing twice is harmless")
 
 
+## What the seat remembers of lightning_bolt's shape and ride.
+func _wish(ctl: PlayerInputController) -> Dictionary:
+	return ctl.armed_stack.memory_for(ctl.player).magic.last_fields.get(_BOLT.id, {})
+
+
+func test_only_the_forges_own_edits_move_the_wish() -> void:
+	var ctl := _armed()
+	var sockets := _open_ride(ctl)
+	sockets.wheel().picked.emit(&"fire")
+	(ctl.armed_stack.find(MagicMode) as MagicMode).toggle_socket(RIDE)
+	sockets.wheel().picked.emit(&"fire")
+	assert_eq(_wish(ctl), {"ride": {"id": "fire", "points": 2}}, "each pick writes the wish")
+	TestPools.hold(self, ctl.player, &"fire", 1)
+	ctl.armed_stack.cancel_attack()
+	ctl.arm_attack(BattleSystem.AttackMode.MAGIC)
+	var plan := ctl.armed_stack.attack_plan() as MagicAttackPlan
+	assert_eq(plan.infusion.ride_points, 1, "the arming is trimmed")
+	sockets.bind(plan, ctl.armed_stack)
+	(ctl.armed_stack.find(MagicMode) as MagicMode).toggle_socket(RIDE)
+	sockets.wheel().picked.emit(&"fire")
+	assert_eq(_wish(ctl), {"ride": {"id": "fire", "points": 2}}, "a pick the pool stops writes nothing")
+	assert_eq(plan.infusion.ride_points, 1, "fixture: a ride to clear")
+	_press(sockets.socket(RIDE), MOUSE_BUTTON_RIGHT)
+	assert_eq(plan.infusion.ride_points, 0, "the right-click clears")
+	assert_eq(_wish(ctl), {}, "and the wish goes with it")
+
+
 # ── The readout follows an element socket's hover ───────────────────────────
 
 func test_hovering_the_ride_socket_expands_only_the_ride_line() -> void:
@@ -321,3 +361,77 @@ func test_hovering_the_ride_socket_expands_only_the_ride_line() -> void:
 	readout.set_hovered_socket(-1)
 	assert_false(readout.line_nodes().any(func(n: CrucibleReadoutLine) -> bool: return n.is_expanded()),
 			"unhover collapses")
+
+
+# ── A socket on its own, and a plan that is not a cast ───────────────────────
+
+const _SOCKET_SCENE := preload("res://ui/hud/command_tray/bodies/infusion_socket.tscn")
+
+
+func _bare_socket() -> InfusionSocket:
+	var s: InfusionSocket = _SOCKET_SCENE.instantiate()
+	add_child_autofree(s)
+	return s
+
+
+func _volley(caster: Entity) -> RangedAttackPlan:
+	var plan := RangedAttackPlan.new()
+	plan.attacker = caster
+	return plan
+
+
+func _press(socket: InfusionSocket, button: MouseButton) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = true
+	socket._gui_input(ev)
+
+
+func test_a_bare_socket_shows_a_volleys_field_over_what_the_other_leaves() -> void:
+	var plan := _volley(_caster({&"fire": 5}))
+	plan.set_reach(&"fire", 2)
+	plan.set_stacks(&"fire", 1)
+	var reach := _bare_socket()
+	var stacks := _bare_socket()
+	reach.show_field(InfusionChoices.field_of(plan, SHAPE))
+	stacks.show_field(InfusionChoices.field_of(plan, RIDE))
+	assert_eq(reach.state, InfusionSocket.State.FILLED, "the reach socket is filled")
+	assert_eq(reach.shown_id, &"fire")
+	assert_eq(reach.line_text(), "2/4", "its points over what the stacks leave of 5")
+	assert_eq(stacks.line_text(), "1/3", "the stacks over what the reach leaves")
+	plan.clear_reach()
+	reach.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_eq(reach.state, InfusionSocket.State.EMPTY, "no reach and no default: empty")
+
+
+func test_the_casts_sockets_read_over_the_whole_pool() -> void:
+	var plan := _plan(_caster({&"fire": 5}), _SPARK)
+	var sockets: InfusionSockets = _SOCKETS_SCENE.instantiate()
+	add_child_autofree(sockets)
+	sockets.bind(plan)
+	plan.set_shape(&"fire", 2)
+	plan.set_ride(&"fire", 1)
+	assert_eq(sockets.socket(SHAPE).line_text(), "2/5")
+	assert_eq(sockets.socket(RIDE).line_text(), "1/5")
+
+
+func test_a_disabled_socket_reads_empty_and_neither_click_leaves_it() -> void:
+	var plan := _volley(_caster({&"fire": 5}))
+	plan.set_reach(&"fire", 2)
+	var s := _bare_socket()
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	s.disabled = true
+	assert_eq(s.state, InfusionSocket.State.EMPTY, "disabling empties what it showed")
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_eq(s.state, InfusionSocket.State.EMPTY, "and it reads empty whatever it is shown")
+	assert_eq(s.line_text(), "")
+	watch_signals(s)
+	_press(s, MOUSE_BUTTON_LEFT)
+	_press(s, MOUSE_BUTTON_RIGHT)
+	assert_signal_not_emitted(s, "toggled")
+	assert_signal_not_emitted(s, "cleared")
+	s.disabled = false
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_eq(s.state, InfusionSocket.State.FILLED, "enabled again, it shows its field")
+	_press(s, MOUSE_BUTTON_LEFT)
+	assert_signal_emitted(s, "toggled")

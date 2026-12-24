@@ -164,8 +164,7 @@ extends StatBoard
 @export var range: ScalarStat			## Per-leaf firing distance in scene pixels. Localized on leaves.
 @export var ranged_damage: ScalarStat	## Damage per shot. Base 1, +1 per 20 DEX. Node-local addons add on top per-node via node_board.
 ## The Quiver: current = plain arrows, max = capacity; each special AmmoType
-## banks beside it up to its own per-type cap — `max_stock`, or
-## `stock_cap_reloads × mint` when that product is positive (ADR 0041).
+## banks beside it up to its own type's `max_stock` (ADR 0041).
 ## Authored here + on `default_entity_board.tres` exactly like `skill_points`
 ## — NEVER minted by `StatBoard._mint_stat`, which would mint a plain PoolStat
 ## with no bins.
@@ -175,7 +174,7 @@ extends StatBoard
 ## each. Its own value is never read. Default 0.
 @export var aspects: ScalarStat
 @export var max_shots_per_leaf: ScalarStat	## Per-turn shot budget for a single leaf node. Node-local via get_local_value, scaled by allocation level (#956).
-@export var volleys_per_turn: ScalarStat	## Per-turn cap on ranged volleys an entity may launch. Innate ADD_BONUS reads board max_shots_per_leaf (#956).
+@export var volleys_per_target: ScalarStat	## Cap on ranged volleys an entity may launch at ONE target node in a turn; a scout shot never counts. The count per target is Entity.volleys_at.
 
 @export_group("Magic")
 @export var cast_range_distance: ScalarStat	## EUCLIDEAN spell reach, in pixels. Base 0 by contract — the spell's authored max_distance folds in as an overlay (SpellRangeRules.reach), so +N adds pixels, % increased scales the authored reach, SET replaces it. INT contributes % increased via intrinsic. Node-local.

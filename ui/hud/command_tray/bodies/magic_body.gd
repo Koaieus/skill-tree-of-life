@@ -15,6 +15,9 @@ extends CommandTrayBodyBase
 ## [constant SpellPickerBar.COMPACT_BUTTON_PX] once a second row exists.
 const MAX_VISIBLE_ROWS: int = 2
 
+## What the sockets say while a cast flies.
+const _HELD := "The cast is under way: its infusion is set"
+
 ## Gap between %PickerPanel's bottom edge and the body's top edge.
 @export_range(0, 32, 1, "suffix:px") var picker_gap_px: int = 4:
 	set(v):
@@ -88,6 +91,7 @@ const MAX_VISIBLE_ROWS: int = 2
 @onready var _tally: Label = %Tally
 @onready var _base_cap_reset: Button = %BaseCapReset
 @onready var _trim_notice: Label = %TrimNotice
+@onready var _reason: Label = %Reason
 
 # The plan whose [signal MagicAttackPlan.loadout_trimmed] the notice listens to.
 var _trim_plan: MagicAttackPlan = null
@@ -290,6 +294,7 @@ func _on_can_act_changed(can_act: bool) -> void:
 func _refresh() -> void:
 	var plan := _armed_plan() as MagicAttackPlan
 	_infusion_sockets.bind(plan, _armed_stack)
+	_infusion_sockets.held_reason = _HELD if _is_own_launch_in_flight(BattleSystem.AttackMode.MAGIC) else ""
 	_readout.bind(plan)
 	_wire_socket_hover()
 	_queue_traces()
@@ -309,6 +314,22 @@ func _refresh() -> void:
 	_launch_button.text = "Cast %s" % spell_name
 	var can_act := _input_ctl == null or (_input_ctl.can_player_act() and _input_ctl.can_afford(plan))
 	_launch_button.set_enabled(plan != null and plan.is_valid() and can_act)
+	_refresh_reason(plan)
+
+
+## Why the cast cannot launch: [method MagicAttackPlan.validate]'s errors,
+## verbatim, else the AP it lacks. Nothing before a target or an aim is picked,
+## and nothing while this seat's cast flies.
+func _refresh_reason(plan: MagicAttackPlan) -> void:
+	var paid := _is_own_launch_in_flight(BattleSystem.AttackMode.MAGIC)
+	var errors: Array[String] = []
+	if plan != null and plan.spell != null and not paid \
+			and (not is_nan(plan.aim_angle) if plan.is_aimed() else plan.target != null):
+		errors = plan.validate()
+		if errors.is_empty() and _input_ctl != null and not _input_ctl.can_afford(plan):
+			errors.append(NOT_ENOUGH_AP)
+	_reason.text = "\n".join(errors)
+	_reason.visible = not errors.is_empty()
 
 
 ## Forward each socket's hover to the readout, once per socket node — the

@@ -253,7 +253,7 @@ func test_exertions_burn_no_shot() -> void:
 		if hit is DamageInstance:
 			arrows += 1
 	assert_gt(_exerts(outcome).size(), 0, "precondition: the volley exerted")
-	(ctx.bs as BattleSystem)._consume_volley(plan, outcome)
+	(ctx.bs as BattleSystem)._consume_volley(plan)
 	var fired := 0
 	for n in [ctx.nodes.core, ctx.nodes.leaf]:
 		fired += (n as SkillNode).shots_fired_this_turn

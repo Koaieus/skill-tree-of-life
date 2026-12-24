@@ -217,10 +217,11 @@ See `docs/domain/determinism-probe.md`.
 A cheap "do two peers hold the same world?" checksum, for the multiplayer
 harness AND #527's join handshake.
 
-Folds four tiers (`GraphSnapshot`'s own tier table): ownership, topology (node identity +
+Folds six tiers (`GraphSnapshot`'s own tier table): ownership, topology (node identity +
 edges), ACCUMULATED per-node state — stake level, allocation level,
 regen stacks, node HP and the staking channel (target, progress) — and per-node STATUSES (#879: `(id, power)`
-pairs, see `_status_rows`). It does NOT fold derived `StatBoard` totals: the
+pairs, see `_status_rows`), terrain, and a node's per-turn state (shots fired, the regen
+gate). It does NOT fold derived `StatBoard` totals: the
 tier table says totals never cross the wire, so folding them would assert
 agreement on a quantity the sync layer deliberately does not transmit — a
 fingerprint that can fail for reasons the sync layer cannot cause is a

@@ -128,10 +128,13 @@ func test_the_infusion_sockets_rebind_to_the_plan_armed_after_a_cast() -> void:
 	_panel._battle.instant_mutation = false
 	_panel.load_spell(_SPARK)
 	_panel._on_target_clicked(_node("d_hub"))
-	await _panel._cast()
 	var sockets: InfusionSockets = _panel.infusion_sockets
 	var stack: ArmedStack = _panel._systems.armed_stack
+	var cast_plan := stack.attack_plan()
+	assert_not_null(cast_plan, "fixture: a plan is armed before the cast")
+	await _panel._cast()
 	await wait_until(func() -> bool: return stack.attack_plan() != null and sockets.visible, 2.0)
+	assert_ne(stack.attack_plan(), cast_plan, "the cast launched: a refused one leaves its plan armed")
 	assert_true(sockets.visible, "the sockets vanish after a cast")
 	assert_eq(sockets._plan, stack.attack_plan(), "bound to the plan the stack now holds")
 
@@ -305,6 +308,7 @@ func test_the_infusion_survives_a_cast() -> void:
 	await _panel._cast()
 	assert_false(_panel.status_label.text.contains("refused"), "got: %s" % _panel.status_label.text)
 	var again: MagicAttackPlan = _panel._arm_plan()
+	assert_ne(again, plan, "the cast launched: a refused one leaves its plan armed")
 	assert_eq(again.infusion.points.get(&"poison", 0), 4)
 
 
@@ -320,3 +324,37 @@ func test_the_sockets_fill_to_the_aspect_ceiling() -> void:
 	sockets.wheel().picked.emit(&"poison")
 	assert_false(sockets.wheel().visible, "the pick closes it")
 	assert_eq(plan.infusion.points.get(&"poison", 0), 4)
+
+
+## A forged element point is paid from the caster's pool at every cast, and no
+## turn start runs here to bank the count back: the panel keeps the pools full.
+func test_a_forged_element_point_is_payable_cast_after_cast() -> void:
+	var pool := _caster.stat_board.get_stat(ElementRoster.shared().by_id(&"fire").pool.id) as PoolStat
+	assert_not_null(pool, "fixture: the caster has a Fire pool")
+	_panel.load_spell(_SPARK)
+	_panel._on_target_clicked(_node("d_hub"))
+	for i in 2:
+		var plan: MagicAttackPlan = _panel._arm_plan()
+		plan.set_shape(&"fire", 1)
+		await _panel._cast()
+		assert_false(_panel.status_label.text.contains("refused"),
+				"cast %d: %s" % [i + 1, _panel.status_label.text])
+		assert_eq(ElementPool.held(_caster, &"fire"), int(pool.get_value()) - 1,
+				"cast %d paid its point out of a full pool" % [i + 1])
+
+
+## The wish outlives each launch's payment: every re-arm restores it over the
+## refilled pools instead of casting the load the last one was trimmed to.
+func test_a_wish_above_half_the_pool_casts_whole_every_time() -> void:
+	_panel.load_spell(_SPARK)
+	_panel._on_target_clicked(_node("d_hub"))
+	var plan: MagicAttackPlan = _panel._arm_plan()
+	var before := plan.infusion.fields_to_dict()
+	plan.set_shape(&"lightning", 6)
+	_panel._systems.armed_stack.remember_fields(plan, before)
+	for i in 3:
+		await _panel._cast()
+		assert_false(_panel.status_label.text.contains("refused"), _panel.status_label.text)
+		assert_eq(ElementPool.held(_caster, &"lightning"), 4, "cast %d paid 6 of 10" % [i + 1])
+	_panel._reset_state()
+	assert_eq(_panel._arm_plan().infusion.shape_points, 6, "a Reset puts the wish back")

@@ -192,7 +192,7 @@ func test_reload_row_shows_projected_yield_and_ap() -> void:
 	assert_eq(base, 8, "authored arrows_per_reload is 2 → +8")
 	var expected := base + _starter_mint(_attacker)
 	assert_eq(_reload_button().text, "⟳ Reload  +%d  −1 AP" % expected,
-			"the base plus one flat arrow per starter Catalyst and element count")
+			"the base plus one flat arrow per starter Catalyst count")
 	assert_false(_reload_button().disabled, "enabled with AP to spend — the stock Button look is not a disabled state")
 
 
@@ -207,6 +207,11 @@ func test_cards_show_stock_and_gain_per_owned_type() -> void:
 	assert_eq(poison.gain, int(_attacker.stat_board.facet(&"poison", StatDef.Role.COUNT).get_value()))
 	assert_true(arrow.has_fill_toggle, "the base card carries the fill toggle")
 	assert_false(poison.has_fill_toggle, "specials do not")
+	for card in _body.cards():
+		var label := card.get_node("%StockLabel") as Label
+		assert_false(label.text.contains("/"), "%s shows its stock alone, no bin cap" % card.type.id)
+		assert_false(&"bin_cap" in card, "a card holds no bin cap")
+		assert_false(card.has_method(&"set_bin_cap"), "and takes none")
 
 
 func test_hot_seat_rebind_swaps_the_roster() -> void:
@@ -265,11 +270,9 @@ func _set_local(node: SkillNode, id: StringName, value: float, priority := 0) ->
 	node.add_local_modifier(m)
 
 
-## #1036: at a sensed-only target only scouts fly, so the composer reads every
-## other bin as empty — the default composition is all the scouts in stock and
-## validates, rather than opening on the mix error.
-func test_a_sensed_target_composes_scouts_only() -> void:
-	_attacker.stat_board.arrows.add(&"scout", 2)
+## A viewer fog in which `_target` is sensed and not seen: the plan that reads
+## it aims a scout shot.
+func _sensed_vision() -> VisionSystem:
 	_graph.add_edge(_near, _target)
 	for n in [_mid, _near, _mid_leaf, _far]:
 		_set_local(n, &"vision_range", 10.0)
@@ -282,6 +285,15 @@ func test_a_sensed_target_composes_scouts_only() -> void:
 	await get_tree().process_frame
 	vision._recompute()
 	assert_true(vision.is_sensed(_target) and not vision.is_visible(_target), "fixture: target is sensed-only")
+	return vision
+
+
+## #1036: at a sensed-only target only scouts fly, so the composer reads every
+## other bin as empty — the default composition is all the scouts in stock and
+## validates, rather than opening on the mix error.
+func test_a_sensed_target_composes_scouts_only() -> void:
+	_attacker.stat_board.arrows.add(&"scout", 2)
+	var vision: VisionSystem = await _sensed_vision()
 	_body.set_special(_POISON, 1)
 	assert_false(_body.fill(), "fixture: lowering poison past the base bin turns fill off")
 	assert_true(_counts().has(_POISON) and _counts().has(_ARROW), "control: without the viewer fog poison and base fire")
@@ -414,12 +426,9 @@ func _stock_or_gain_ids(entity: Entity) -> Array:
 	return out
 
 
-## The counts that mint one flat arrow per reload: Catalyst and each element.
+## The starter counts that mint one flat arrow per reload: Catalyst's.
 func _starter_count_ids() -> Array[StringName]:
-	var out: Array[StringName] = [&"catalyst_aspect"]
-	for element in ElementRoster.shared().elements:
-		out.append(element.stat.id)
-	return out
+	return [&"catalyst_aspect"]
 
 
 func _starter_mint(entity: Entity) -> int:
@@ -454,8 +463,160 @@ func test_capacity_hint_shows_only_below_max() -> void:
 	assert_false(hint.visible, "hidden again at max")
 
 
-## Four stocked cards and no gain-only ones: the starter counts would add a
-## card per Catalyst and element arrow that the plan never fires.
+func _hint() -> Label:
+	return _body.get_node("%Hint") as Label
+
+
+func _capacity_hint() -> Label:
+	return _body.get_node("%CapacityHint") as Label
+
+
+func _launch_button() -> LaunchAttackButton:
+	return _body.get_node("%LaunchButton") as LaunchAttackButton
+
+
+## `_target` has taken its volleys and is aimed again: the restore moves no
+## plan state, so the re-aim is what repaints the tray.
+func _spend_target() -> void:
+	var limit := int(_attacker.stat_board.volleys_per_target.value)
+	assert_gt(limit, 0, "sanity: the cap allows a volley")
+	var counts: Dictionary[SkillNode, int] = {_target: limit}
+	_attacker.restore_volleys_by_target(counts)
+	_plan.set_target(_target2)
+	_plan.set_target(_target)
+	assert_has(_plan.validate(), RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT, "sanity: the plan refuses")
+
+
+func test_a_spent_target_says_why() -> void:
+	assert_true(_launch_button().enabled, "fixture: a fresh target launches")
+	assert_false(_hint().visible, "fixture: no line for a fresh target")
+	_spend_target()
+	assert_false(_launch_button().enabled, "the launch is refused")
+	assert_true(_hint().visible, "the reason shows")
+	assert_eq(_hint().text, String(RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT), "in the refusal's own words")
+	assert_eq(_body.n(), _body.max_n(), "sanity: at max")
+	assert_false(_capacity_hint().visible, "no room line at max")
+	_body.set_n(_body.max_n() - 1)
+	assert_lt(_body.n(), _body.max_n(), "sanity: below max")
+	assert_false(_capacity_hint().visible, "nor below max")
+	assert_true(_hint().visible, "the reason stays through a recompose")
+
+
+func test_a_fresh_target_beside_a_spent_one_shows_no_reason() -> void:
+	_spend_target()
+	assert_true(_hint().visible, "the spent target's reason shows")
+	_plan.set_target(_target2)
+	assert_false(_hint().visible, "a fresh target has no reason to show")
+	assert_true(_launch_button().enabled, "and launches")
+	assert_false(_capacity_hint().visible, "no room line at max")
+	_body.set_n(_body.max_n() - 1)
+	assert_true(_capacity_hint().visible, "the room line is back below max")
+
+
+func test_the_prompt_comes_back_once_no_target_is_aimed() -> void:
+	var prompt := _hint().text
+	var reason := String(RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT)
+	assert_ne(prompt, "", "sanity: the scene authors a prompt")
+	assert_ne(prompt, reason, "sanity: the two lines differ")
+	_spend_target()
+	assert_eq(_hint().text, reason, "the reason took the prompt's line")
+	_plan.reset()
+	assert_true(_hint().visible, "the prompt shows with no target")
+	assert_eq(_hint().text, prompt, "and reads as authored")
+
+
+## Every refusal takes the line, not the spent target's alone.
+func test_an_empty_quiver_says_why() -> void:
+	_attacker.stat_board.arrows.take(_ARROW, 9)
+	_attacker.stat_board.arrows.take(_POISON, 2)
+	var errors := _plan.validate()
+	assert_has(errors, RangedAttackPlan.ERR_NO_AMMO, "sanity: the plan refuses")
+	assert_true(_hint().visible, "the refusal shows")
+	assert_eq(_hint().text, errors[0], "in the plan's own words, its first")
+	assert_false(_capacity_hint().visible, "and takes the room line's place")
+	assert_false(_launch_button().enabled, "nothing launches")
+
+
+## The launch gate's own refusal: the plan has no objection, the seat no AP.
+func test_a_volley_the_seat_cannot_afford_says_why() -> void:
+	_attacker.stat_board.arrows.add(&"scout", 2)
+	var vision: VisionSystem = await _sensed_vision()
+	_plan.viewer_vision = vision
+	_plan.reset()
+	_plan.set_target(_target)
+	assert_eq(_plan.validate(), [] as Array[String], "fixture: the plan itself has no objection")
+	assert_gt(_plan.ap_cost(), 0, "fixture: this volley costs AP")
+	assert_false(_hint().visible, "affordable: no reason")
+	var ap: PoolStat = _attacker.stat_board.action_points
+	ap.deplete(ap.current)
+	_plan.state_changed.emit()
+	assert_false(_ctl.can_afford(_plan), "fixture: the seat cannot pay")
+	assert_true(_hint().visible, "the reason shows")
+	assert_eq(_hint().text, "Not enough AP")
+	assert_false(_launch_button().enabled, "nothing launches")
+
+
+## [param check] runs while the armed volley is in the air, its bill paid; back
+## once control is, on the fresh plan the level re-armed with, aimed again.
+func _fly_volley(check: Callable) -> void:
+	FastPresentation.on_battle_system(_battle)
+	assert_true(_plan.is_valid(), "fixture: the volley launches: %s" % str(_plan.validate()))
+	var ran: Array = []
+	_battle.attack_committed.connect(func(_outcome: AttackOutcome, _by: Entity) -> void:
+		ran.append(true)
+		check.call(), CONNECT_ONE_SHOT)
+	_battle.launch_attack(_plan)
+	await wait_until(func() -> bool: return not _battle.is_launching, 5.0)
+	assert_eq(ran.size(), 1, "fixture: the volley committed")
+	await get_tree().process_frame
+	_plan = _ctl.armed_stack.attack_plan() as RangedAttackPlan
+	assert_not_null(_plan, "fixture: the arm is back with a fresh plan")
+
+
+## The commit counts a volley against its target before the arrows land: the
+## line holds while it flies and speaks once control is back.
+func test_the_line_holds_while_a_volley_flies() -> void:
+	_body.set_n(4)
+	await _fly_volley(func() -> void:
+		_spend_target()
+		assert_false(_hint().visible, "mid-flight the line is as it stood"))
+	_plan.set_target(_target)
+	assert_true(_hint().visible, "control back: the reason shows")
+	assert_eq(_hint().text, String(RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT))
+
+
+## The reason is the info row's longest line; it must fit the tray slot too.
+func test_the_reason_stays_inside_the_tray_budget() -> void:
+	_spend_target()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true(_hint().visible, "precondition: the reason is on the row being measured")
+	assert_lt(_body.get_combined_minimum_size().x, 891.0, "min width inside the tray slot")
+
+
+## The leaf line grows a term per reaching leaf: its label bounds it, so it
+## asks no more width at thirteen leaves than at three. Measured on the label:
+## the body's authored floor would hide a growth below it.
+func test_many_leaves_stay_inside_the_tray_budget() -> void:
+	var leaves := _body.get_node("%LeavesLabel") as Label
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var at_three := leaves.get_combined_minimum_size().x
+	for i in 10:
+		var leaf := _leaf(Vector2(300.0 + 20.0 * i, 200.0))
+		_alloc.force_allocate(_attacker, leaf)
+		_set_stat(leaf, &"range", 1000.0)
+	_plan.reset()
+	_plan.set_target(_target)
+	assert_eq(_body.leaf_readouts().size(), 13, "fixture: thirteen leaves reach")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_eq(leaves.get_combined_minimum_size().x, at_three, "the leaf count moves no minimum")
+	assert_lt(_body.get_combined_minimum_size().x, 891.0, "min width inside the tray slot")
+
+
+## Four stocked cards and no gain-only ones: the starter count would add a
+## Catalyst card that the plan never fires.
 func _four_types() -> void:
 	for id in _starter_count_ids():
 		_attacker.stat_board.get_stat(id).base_value = 0.0
@@ -563,51 +724,18 @@ func test_a_rebind_flies_nothing() -> void:
 ## The first refresh after a launch recomposes against the spent quiver: the
 ## arrows that left must not fly back to the piles.
 func test_the_refresh_after_a_launch_flies_nothing_back() -> void:
-	var fired := _plan.ammo.duplicate()
-	_battle.is_launching = true
-	_attacker.stat_board.arrows.take(_ARROW, 4)
-	# The plan still lists the volley that fired when control resumes.
-	_plan.ammo = fired
-	_battle.is_launching = false
-	_flights().requested.clear()
-	_body.set_fill(true)
-	assert_eq(_counts()[_ARROW], 5, "the plan shrank to the spent bin")
+	# All but two of the leaves' shots: the drained bin still holds more, so the
+	# list is cut at the release and not while the volley flies.
+	_attacker.stat_board.arrows.add(_ARROW, 9)
+	_body.set_n(_body.max_n() - 2)
+	var fired := int(_counts()[_ARROW])
+	var stock: int = _attacker.stat_board.arrows.stock_of(_ARROW)
+	await _fly_volley(func() -> void: _flights().requested.clear())
+	assert_eq(_attacker.stat_board.arrows.stock_of(_ARROW), stock - fired, "fixture: the arrows left")
+	assert_gt(stock - fired, 2, "fixture: the bin holds more than the shots left")
 	assert_eq(_flights().requested.size(), 0)
-	_attacker.stat_board.arrows.take(_ARROW, 1)
+	_plan.set_target(_target)
+	_body.set_fill(true)
+	assert_eq(_counts()[_ARROW], 2, "the next volley is the two shots left")
+	_attacker.stat_board.arrows.take(_ARROW, stock - fired - 1)
 	assert_eq(_requested(_ARROW, ArrowFlightLayer.TO_PILE), 1, "outside a launch a shrink flies again")
-
-
-## #1810 acceptance 4: stocked element bins get one card each, placed by the
-## type's authored `order` like any card, and reorder through the row.
-func test_element_arrows_get_a_card_each_and_reorder_like_any_card() -> void:
-	var elements: Array[StringName] = [&"fire", &"ice", &"lightning"]
-	for id in elements:
-		assert_not_null(_ROSTER.by_id(id), "%s arrow registered" % id)
-		_attacker.stat_board.arrows.add(id, 1)
-	for id in elements:
-		_body.set_special(id, 1)
-	await get_tree().process_frame
-	var expected: Array[StringName] = []
-	for t in _ROSTER.sorted():
-		if _attacker.stat_board.arrows.stock_of(t.id) > 0 or t.id == _ARROW \
-				or int(_attacker.reload_yield().get(t.id, 0)) > 0:
-			expected.append(t.id)
-	var before := _card_ids()
-	assert_eq(before, expected, "one card per stocked type, in authored order")
-	for id in elements:
-		assert_true(before.has(id), "%s has a card" % id)
-	var row := _body.get_node_or_null("%Roster") as ReorderRow
-	assert_not_null(row)
-	if row == null or before.size() < 3:
-		return
-	var moved: Array[StringName] = [before[2]]
-	for i in before.size():
-		if i != 2:
-			moved.append(before[i])
-	watch_signals(row)
-	var third := row.items()[2]
-	row.begin_drag(third, third.position.x + 5.0)
-	row.drag_to(-20.0 + 5.0)
-	row.end_drag()
-	assert_signal_emitted_with_parameters(row, "order_changed", [moved])
-	assert_eq(_ctl.armed_stack.memory_for(_attacker).ranged.order, moved, "the preference holds it")

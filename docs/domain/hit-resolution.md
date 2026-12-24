@@ -127,7 +127,15 @@ spends once per key.
   terrain at the larger share. The hit node is never merged. Stage two is the
   drain itself: each entry is pushed as a copy of its hit's span at damage ×
   s + own damage, riders ceil(r × s), one row per status id, and a shatter's
-  burst is pushed after its generation's entries.
+  burst is pushed after its generation's entries. s is the go-off's
+  `GoOff.share`, times the head's `HitInstance.cast_shape_share` when the
+  head's stamped shape took part in that go-off (`_go_off` scales its fresh
+  `GoOffResult` before `_append_reach`, so the centre copy and the parked
+  deeper reaches take it too). That factor is 1.0 on every head but an arrow
+  of a volley with a reach (`HitGatherTunables.volley_shape_share`) and a
+  vertex contact of a swing with one (`swing_shape_share`); it never scales own damage. A
+  copy's damage still lands in whole hit points, so a share under 1.0 rounds
+  up at the node. See [elements.md](elements.md) § "Cast shapes".
 - **`HitQueue`** (`attack/outcome/hit_queue.gd`) is the open worklist.
   `HitQueue.over(hits, from)` orders `hits[from..]` by `in_arrival_order` and
   holds a cursor at the next hit to land. `push(hit)` appends to the record

@@ -78,13 +78,15 @@ func test_the_players_turn_ending_clears_the_armed_stack_to_its_root() -> void:
 
 
 func test_ending_a_turn_the_seat_is_not_holding_leaves_the_stack_armed() -> void:
-	assert_true(_ctl.arm_attack(BattleSystem.AttackMode.MAGIC), "fixture: armed")
-	assert_true(_ctl.has_armed_level(), "fixture: armed")
+	# Armed off the seat's turn: a level the seat's own turn end never saw.
+	_tm.abandon_turn(_player)
+	var npc: Entity = _enemy()
+	_tm.adopt_turn(npc, _tm.turns_taken)
+	_ctl.arm_verb(PlayerInputController.ManageVerb.DEALLOCATE)
+	assert_true(_ctl.has_armed_level(), "fixture: armed while the NPC holds the turn")
 
 	# An NPC's turn ending must not touch this seat's stack — the guard reads
 	# the entity the signal names.
-	var npc: Entity = _enemy()
-	_tm.adopt_turn(npc, _tm.turns_taken)
 	_tm.abandon_turn(npc)
 
 	assert_true(_ctl.has_armed_level(),

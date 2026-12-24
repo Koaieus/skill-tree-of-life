@@ -12,8 +12,16 @@ const PATH := "res://elements/element_roster.tres"
 @export var elements: Array[Element] = []
 
 
+## The one instance, held once read: an unheld `load()` is freed with its last
+## user, and the next call would read the file again. Every caller shares it, so
+## a test that writes to the roster restores what it wrote.
+static var _shared: ElementRoster = null
+
+
 static func shared() -> ElementRoster:
-	return load(PATH) as ElementRoster
+	if _shared == null:
+		_shared = load(PATH) as ElementRoster
+	return _shared
 
 
 func by_id(id: StringName) -> Element:

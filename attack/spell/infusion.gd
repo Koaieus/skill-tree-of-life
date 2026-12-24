@@ -24,16 +24,28 @@ const ICE := &"ice"
 ## the host's [method MagicAttackPlan.aspect_overrun] caps. Empty = innate.
 var points: Dictionary[StringName, int] = {}
 
-## The cast's forged **shape** element (ADR 0085 §1) and the points it draws
-## from that element's count. Inert here: stored, count-checked, remembered and
-## wired, never read by the walk, the seed or the load. `&""` or 0 = none.
-var shape_element: StringName = &""
-var shape_points: int = 0
-## The cast's forged **ride**: one terrain element whose load replaces or adds
-## to the spell's innate ride ([method load_of]). `&""` or 0 = none. Neither
-## field takes an aspect slot nor counts in [method total_points].
-var ride_element: StringName = &""
-var ride_points: int = 0
+## The cast's forged **shape** and **ride** (ADR 0085 §1): the points forged on
+## top of what the spell is built with, and what the cast's launch is billed
+## for ([method ElementFields.bill]). The four members below read and write it.
+## Neither field takes an aspect slot nor counts in [method total_points].
+var fields := ElementFields.new()
+
+## The forged shape element and its points. Stored, billed, remembered and
+## wired here; the walk reads them through [method shape_of]. `&""` or 0 = none.
+var shape_element: StringName:
+	get: return fields.shape_element
+	set(v): fields.shape_element = v
+var shape_points: int:
+	get: return fields.shape_points
+	set(v): fields.shape_points = v
+## The forged ride: one terrain element whose load replaces or adds to the
+## spell's innate ride ([method load_of]). `&""` or 0 = none.
+var ride_element: StringName:
+	get: return fields.ride_element
+	set(v): fields.ride_element = v
+var ride_points: int:
+	get: return fields.ride_points
+	set(v): fields.ride_points = v
 
 
 ## The spell's innate infusion — no points spent.
@@ -61,26 +73,22 @@ func rebuilt(spell: SpellDef, spent: Dictionary) -> Infusion:
 	return out
 
 
-## Forge [param points] of element [param id] as the shape; an empty id, an id
-## that names no [Element] (an aspect never fills a field) or non-positive
-## points clears it.
+## Forge [param points_in] of element [param id] as the shape; an empty id, an
+## id that names no [Element] (an aspect never fills a field) or non-positive
+## points clears it ([method ElementFields.set_shape]).
 func set_shape(id: StringName, points_in: int) -> void:
-	var on := is_element(id) and points_in > 0
-	shape_element = id if on else &""
-	shape_points = points_in if on else 0
+	fields.set_shape(id, points_in)
 
 
-## Forge [param points] of element [param id] as the ride; cleared as
+## Forge [param points_in] of element [param id] as the ride; cleared as
 ## [method set_shape] is.
 func set_ride(id: StringName, points_in: int) -> void:
-	var on := is_element(id) and points_in > 0
-	ride_element = id if on else &""
-	ride_points = points_in if on else 0
+	fields.set_ride(id, points_in)
 
 
 ## True iff [param id] names an [Element] (`&"fire"`, `&"ice"`, `&"lightning"`).
 static func is_element(id: StringName) -> bool:
-	return not id.is_empty() and ElementRoster.shared().by_id(id) != null
+	return ElementFields.is_element(id)
 
 
 ## True iff [param intake] runs a [ConcentrateUse] — a concentrate row.
@@ -140,34 +148,22 @@ func shape_load(spell: SpellDef) -> int:
 	return innate_load + gained(spell, ICE, forged, RowKind.CONCENTRATE)
 
 
-## Points this cast draws from [param element]'s count: the shape's if it is
-## that element plus the ride's if it is. The one count-spend read.
+## Points this cast forges on [param element]: the shape's if it is that
+## element plus the ride's if it is ([method ElementFields.spent_on]).
 func spent_on(element: StringName) -> int:
-	var out := 0
-	if shape_points > 0 and shape_element == element:
-		out += shape_points
-	if ride_points > 0 and ride_element == element:
-		out += ride_points
-	return out
+	return fields.spent_on(element)
 
 
 ## The two element fields as wire/memory form: `"shape"` and `"ride"`, each
 ## `{id, points}`, each only when set.
 func fields_to_dict() -> Dictionary:
-	var d := {}
-	if shape_points > 0:
-		d["shape"] = {"id": String(shape_element), "points": shape_points}
-	if ride_points > 0:
-		d["ride"] = {"id": String(ride_element), "points": ride_points}
-	return d
+	return fields.to_dict()
 
 
-## Read [method fields_to_dict]'s form back into this infusion, ungated.
+## Read [method fields_to_dict]'s form back into this infusion, ungated, points
+## up to [constant ElementFields.MAX_READ_POINTS].
 func read_fields(d: Dictionary) -> void:
-	var shape: Dictionary = d.get("shape", {}) as Dictionary
-	var ride: Dictionary = d.get("ride", {}) as Dictionary
-	set_shape(StringName(shape.get("id", "")), int(shape.get("points", 0)))
-	set_ride(StringName(ride.get("id", "")), int(ride.get("points", 0)))
+	fields.read(d)
 
 
 ## Aspects this cast spends points on — what `infusion_slots` caps.

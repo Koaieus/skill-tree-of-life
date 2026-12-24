@@ -23,7 +23,7 @@ signal dismissed
 		radius_px = v
 		update_minimum_size()
 		queue_redraw()
-## Radius of the hub — the dead centre that shows the hovered wedge's text. Tentative.
+## Radius of the hub — the dead centre the hovered wedge's text is centred on. Tentative.
 @export_range(0.0, 128.0, 1.0) var inner_radius_px: float = 28.0:
 	set(v):
 		inner_radius_px = v
@@ -43,6 +43,17 @@ signal dismissed
 @export_range(8, 64) var badge_px: int = 20:
 	set(v):
 		badge_px = v
+		queue_redraw()
+## Room round the hub text on its plate. Tentative.
+@export_range(0.0, 16.0, 0.5, "suffix:px") var hub_pad_px: float = 4.0:
+	set(v):
+		hub_pad_px = v
+		queue_redraw()
+## Alpha of the dark plate under the hub text, which may lie over the wedges
+## and over whatever the hub shows through to. Tentative.
+@export_range(0.0, 1.0, 0.01) var hub_plate_alpha: float = 0.9:
+	set(v):
+		hub_plate_alpha = v
 		queue_redraw()
 ## Alpha of a wedge's filled area (hovered wedges draw opaque-er). Tentative.
 @export_range(0.0, 1.0, 0.01) var fill_alpha: float = 0.35:
@@ -69,6 +80,7 @@ signal dismissed
 		queue_redraw()
 
 const _ARC_STEPS_PER_TURN := 96
+const _HUB_FONT_PX := 11
 
 var _entries: Array[AspectWheelEntry] = []
 var _hovered_id: StringName = &""
@@ -245,7 +257,7 @@ func _draw() -> void:
 	var hovered_entry := _entry(_hovered_id)
 	if hovered_entry != null:
 		var text := hovered_entry.hub_text if hovered_entry.is_pickable() else hovered_entry.disabled_reason
-		_draw_centered(font, center, text, 11, _tint(hovered_entry, true), inner_radius_px * 1.8)
+		_draw_hub_text(center, text, _tint(hovered_entry, true))
 
 
 func _tint(entry: AspectWheelEntry, is_hover: bool) -> Color:
@@ -253,6 +265,28 @@ func _tint(entry: AspectWheelEntry, is_hover: bool) -> Color:
 		return Color(Emissive.neutral(Emissive.stops(Emissive.Tier.INERT)), 0.45)
 	var hue := entry.identity.tint if entry.identity != null else Emissive.NEUTRAL
 	return Emissive.at(hue, Emissive.stops(hover_tier if is_hover else emissive_tier))
+
+
+## [param text] as the hub sets it: whole words, wrapped between the badges of
+## two side wedges, the plate's pad included.
+func hub_paragraph(text: String) -> TextParagraph:
+	var badge_edge := (inner_radius_px + radius_px) * 0.5 - badge_px * 0.5
+	var p := TextParagraph.new()
+	p.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND
+	p.width = maxf(1.0, (badge_edge - hub_pad_px) * 2.0)
+	p.add_string(text, get_theme_default_font(), _HUB_FONT_PX)
+	return p
+
+
+## The plate hugs the text, so a short name covers no wedge.
+func _draw_hub_text(center: Vector2, text: String, color: Color) -> void:
+	if text.is_empty():
+		return
+	var p := hub_paragraph(text)
+	var extent := p.get_size()
+	draw_rect(Rect2(center - extent * 0.5, extent).grow(hub_pad_px), Color(Color.BLACK, hub_plate_alpha))
+	p.draw(get_canvas_item(), center - Vector2(p.width, extent.y) * 0.5, color)
 
 
 func _arc_points(center: Vector2, span: Vector2, r: float) -> PackedVector2Array:
@@ -271,10 +305,10 @@ func _sector(center: Vector2, span: Vector2, r0: float, r1: float) -> PackedVect
 	return outer
 
 
-func _draw_centered(font: Font, at: Vector2, text: String, font_size: int, color: Color, width: float = -1.0) -> void:
+func _draw_centered(font: Font, at: Vector2, text: String, font_size: int, color: Color) -> void:
 	if text.is_empty():
 		return
-	var w := width if width > 0.0 else font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var baseline := at + Vector2(-w * 0.5, (font.get_ascent(font_size) - font.get_descent(font_size)) * 0.5)
 	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_CENTER, w, font_size, color)
 

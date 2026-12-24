@@ -28,12 +28,14 @@ const _R_SCENE := 8      ## `scene_file_path` interned into `res`, -1 for none �
 const _R_NAME := 9       ## Entity.display_name — carried only so a materialized row is not nameless
 const _R_SPELL_IDS := 10 ## Array of indices into `spells`, or null — see [method _encode_spell_ids]
 const _R_TURNS := 11     ## Entity.turns_taken — see [method restore_turn_cursor]
-const _R_VOLLEYS := 12   ## Entity.volleys_launched_this_turn — a mid-turn arrival keeps the budget spent
+const _R_VOLLEYS := 12   ## Entity.get_volleys_by_target() as [stable_id, count] pairs — pass 2 only
 const _R_TURN_LEAVES := 13 ## Entity.get_turn_start_leaves() as stable_ids — pass 2 only
 const _R_CORE_MOVED := 14 ## Entity.core_moved_this_turn — a mid-turn arrival must not exert a second time
 const _R_RING_SPENT := 15 ## Entity.ring_spent as Strings (ring cell names); the ring_points pool rides _R_BOARD
+const _R_SHOTS := 16 ## Entity.get_shots_fired() as [stable_id, count] pairs — pass 2 only
+const _R_READY := 17 ## In [constant Entity.READY_GROUP]: crossed its initiative cap, not yet served
 ## Row length: one past the last `_R_*` index.
-const _ROW_SIZE := 16
+const _ROW_SIZE := 18
 
 
 ## Build the payload for every [Entity] under `graph.entities_container`.
@@ -111,12 +113,17 @@ static func _prune_entities(graph: Graph, rows: Array) -> void:
 		# [method Graph.get_by_entity_id] answering with a doomed entity for
 		# the rest of this frame — which is exactly the window the graph half
 		# of the resync decodes in.
+		# Its shots go first: the counts sit on the leaves it fired from, and
+		# nobody else's turn end resets them.
+		e.restore_shots_fired({})
 		e.get_parent().remove_child(e)
 		e.queue_free()
 
 
 ## Pass 2 — the entity->node references, after [method GraphSnapshot.decode]
-## has built the nodes: `core_location`, and every effect a node granted. The
+## has built the nodes: `core_location`, the turn-start leaves, the volleys per
+## target, the shots per leaf, and every effect a node granted; plus who is
+## ready to act. The
 ## board is reconciled again afterwards so the modifiers those grants just put
 ## on it are recognised rather than churned; see this class's docblock.
 static func resolve_graph_refs(
@@ -136,8 +143,53 @@ static func resolve_graph_refs(
 			if node != null:
 				e.core_location = node
 		_restore_turn_start_leaves(e, graph, row as Array)
+		_restore_volleys(e, graph, row as Array)
 		_grant_effects(e, graph, row as Array, res, true)
 		_restore_board(e, row as Array)
+	_restore_shots(graph, payload.get("entities", []) as Array)
+	_restore_ready(graph, payload.get("entities", []) as Array)
+
+
+## Who has crossed the initiative cap and still waits to be served. The clock
+## wraps at the crossing, so no board value says it. Replaces the group: every
+## entity leaves it, then the rows' join. Their order needs no carrying:
+## [method TurnManager.order_ready] derives it.
+static func _restore_ready(graph: Graph, rows: Array) -> void:
+	if rows.is_empty():
+		return
+	for e in entities_of(graph):
+		e.restore_ready(false)
+	for row in rows:
+		# Width-guarded like [constant _R_TURNS].
+		if (row as Array).size() <= _R_READY:
+			continue
+		var e := graph.get_by_entity_id(int(row[_R_ENTITY_ID]))
+		if e != null:
+			e.restore_ready(bool(row[_R_READY]))
+
+
+## This turn's shots per leaf, by stable_id, for every entity at once: the
+## count lives on the node, so all records empty before any fills, or a stale
+## firer would clear what another's row just restored. After the boards, which
+## set each leaf's budget. A leaf the graph no longer has is dropped.
+static func _restore_shots(graph: Graph, rows: Array) -> void:
+	if rows.is_empty():
+		return
+	for e in entities_of(graph):
+		e.restore_shots_fired({})
+	for row in rows:
+		# Width-guarded like [constant _R_TURNS].
+		if (row as Array).size() <= _R_SHOTS or not row[_R_SHOTS] is Array:
+			continue
+		var e := graph.get_by_entity_id(int(row[_R_ENTITY_ID]))
+		if e == null:
+			continue
+		var counts: Dictionary[SkillNode, int] = {}
+		for pair in (row[_R_SHOTS] as Array):
+			var node := graph.get_by_stable_id(int(pair[0]))
+			if node != null:
+				counts[node] = int(pair[1])
+		e.restore_shots_fired(counts)
 
 
 ## The per-turn reload producer set, by stable_id. Replaced wholesale, so a
@@ -153,6 +205,21 @@ static func _restore_turn_start_leaves(e: Entity, graph: Graph, row: Array) -> v
 		if node != null:
 			leaves.append(node)
 	e.restore_turn_start_leaves(leaves)
+
+
+## This turn's volleys per target, by stable_id. Replaced wholesale, an empty
+## record included: a resync must clear a target the authority holds unspent.
+## A target the graph no longer has is dropped. Width-guarded like
+## [constant _R_TURNS].
+static func _restore_volleys(e: Entity, graph: Graph, row: Array) -> void:
+	if row.size() <= _R_VOLLEYS or not row[_R_VOLLEYS] is Array:
+		return
+	var counts: Dictionary[SkillNode, int] = {}
+	for pair in (row[_R_VOLLEYS] as Array):
+		var node := graph.get_by_stable_id(int(pair[0]))
+		if node != null:
+			counts[node] = int(pair[1])
+	e.restore_volleys_by_target(counts)
 
 
 ## Bytes-per-entity at the CURRENT roster size — the sibling of
@@ -204,6 +271,16 @@ static func _encode_entity(
 	for n in e.get_turn_start_leaves():
 		if is_instance_valid(n) and graph.get_stable_id(n) != 0:
 			leaves.append(graph.get_stable_id(n))
+	var volleys: Array = []
+	var volleys_by_target := e.get_volleys_by_target()
+	for n in volleys_by_target:
+		if is_instance_valid(n) and graph.get_stable_id(n) != 0:
+			volleys.append([graph.get_stable_id(n), volleys_by_target[n]])
+	var shots: Array = []
+	var shots_fired := e.get_shots_fired()
+	for n in shots_fired:
+		if graph.get_stable_id(n) != 0:
+			shots.append([graph.get_stable_id(n), shots_fired[n]])
 	var row: Array
 	row.resize(_ROW_SIZE)
 	row[_R_SCENE] = table.intern(e.scene_file_path) if e.scene_file_path != "" else -1
@@ -218,13 +295,15 @@ static func _encode_entity(
 	row[_R_EFFECTS] = effects
 	row[_R_SPELL_IDS] = _encode_spell_ids(e.spellbook, spell_table)
 	row[_R_TURNS] = e.turns_taken
-	row[_R_VOLLEYS] = e.volleys_launched_this_turn
+	row[_R_VOLLEYS] = volleys
 	row[_R_TURN_LEAVES] = leaves
 	row[_R_CORE_MOVED] = e.core_moved_this_turn
 	var ring: Array = []
 	for cell in e.ring_spent:
 		ring.append(String(cell))
 	row[_R_RING_SPENT] = ring
+	row[_R_SHOTS] = shots
+	row[_R_READY] = e.is_in_group(Entity.READY_GROUP)
 	return row
 
 
@@ -392,8 +471,6 @@ static func _decode_identity(e: Entity, row: Array, res: Array, spells: Array,
 	# slot decodes as "says nothing" rather than as 0.
 	if row.size() > _R_TURNS:
 		e.turns_taken = int(row[_R_TURNS])
-	if row.size() > _R_VOLLEYS:
-		e.volleys_launched_this_turn = int(row[_R_VOLLEYS])
 	if row.size() > _R_CORE_MOVED:
 		e.core_moved_this_turn = bool(row[_R_CORE_MOVED])
 	# Replaced, never appended: decode runs once per pass and must stay idempotent.

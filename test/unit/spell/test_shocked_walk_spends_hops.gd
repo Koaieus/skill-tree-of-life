@@ -16,7 +16,7 @@ var _go_offs: Array = []
 
 func before_each() -> void:
 	CombatWorld.reset_live()
-	# Held: an unheld roster reloads its defs and drops a swapped field.
+	# The roster is one instance for the run: after_each restores the go-offs.
 	_light = ElementRoster.shared().by_id(&"lightning")
 	_go_offs = []
 	for band in _light.bands:

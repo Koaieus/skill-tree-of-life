@@ -36,7 +36,7 @@ func autofill(placeable_in_order: Array[PackedScene]) -> void:
 	_fill(placeable_in_order)
 
 
-## An aspect went from 0 to above 0: each of [param kinds_of_that_aspect]
+## An aspect count or an element's pool went from 0 to above 0: each of [param kinds_of_that_aspect]
 ## takes the next open slot until the bar is full.
 func on_aspect_gained(kinds_of_that_aspect: Array[PackedScene]) -> void:
 	_fill(kinds_of_that_aspect)

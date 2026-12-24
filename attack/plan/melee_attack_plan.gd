@@ -56,6 +56,13 @@ var swing_cw: bool = false: set = _set_swing_cw
 # this plan calls mirror_add / mirror_remove directly.
 var _blade_mirror: GraphMirror = null
 
+## The swing's **reach**, in the shape field; the ride stays unset, because a
+## swing's stacks are its addons. The swing pays for it, once, whatever it
+## contacts ([method element_bill]). Written through [method set_reach] and
+## [method clear_reach]. It clears wherever the pivot clears, so one set before
+## the first pivot survives arming it. Not remembered by [MeleeMemory].
+var elements: ElementFields = ElementFields.new()
+
 ## Timed gate fuses: gate -> t, a fraction of the hot window
 ## ([method hot_window_duration]) in 0..1. Plan INPUT, resolved with the swing
 ## on the shadow world — never live input during the replay
@@ -192,6 +199,8 @@ func _notification(what: int) -> void:
 ## [method SkillNodeAddon.get_kind]) under `temps`, only when there
 ## are any, so an un-upgraded plan's dict is unchanged. Until launch the
 ## `is_temporary` addons they name exist only on the planning seat.
+##
+## The reach crosses as [ElementFields]' `"shape"`, only when set.
 func to_dict(graph: Graph) -> Dictionary:
 	var d := super(graph)
 	d["source"] = graph.get_stable_id(source) if graph != null and source != null else 0
@@ -221,6 +230,7 @@ func to_dict(graph: Graph) -> Dictionary:
 					temps.append([graph.get_stable_id(n), a.get_kind()])
 		if not temps.is_empty():
 			d["temps"] = temps
+	d.merge(elements.to_dict())
 	return d
 
 
@@ -235,9 +245,15 @@ func to_dict(graph: Graph) -> Dictionary:
 ##
 ## Temp upgrades resolve through [param catalog] — the composing scene's, never
 ## a loaded default — and attach UNGATED: the host judges their cost once, at
-## launch ([method budget_overrun]). An identical `is_temporary` addon already on
+## launch ([method budget_overrun], [method aspect_overrun],
+## [method element_bill]). An identical `is_temporary` addon already on
 ## the node (the originating seat's own preview) is adopted, never stacked. A
 ## rebuilt plan owns the addons it names: [method reset] frees them.
+##
+## The reach is read as sent, its points up to
+## [constant ElementFields.MAX_READ_POINTS], ungated as the temps are:
+## [method validate] is what refuses one on an element that gives a swing none.
+## A `"ride"` is not read — a swing has no such field.
 static func from_dict(d: Dictionary, graph: Graph,
 		catalog: TempUpgradeCatalog = null) -> MeleeAttackPlan:
 	var plan := MeleeAttackPlan.new()
@@ -263,6 +279,9 @@ static func from_dict(d: Dictionary, graph: Graph,
 				graph.get_by_stable_id(int(entry[1])))
 		if gate != null:
 			plan._gate_fuses[gate] = float(entry[2])
+	# After the pivot, whose arming may clear a reach; before the temps, whose
+	# missing catalog returns early.
+	plan.elements.read({"shape": d.get("shape", {})})
 	var temps: Array = d.get("temps", [])
 	if not temps.is_empty() and catalog == null:
 		push_warning("MeleeAttackPlan.from_dict: no catalog, %d temp upgrade(s) dropped"
@@ -312,6 +331,37 @@ func toggle_member(node: SkillNode) -> bool:
 	if blade_nodes.has(node):
 		_deselect_blade(node)
 	elif not _try_select_path(node):
+		return false
+	_notify_selection_changed()
+	return true
+
+
+# ── Reach ──────────────────────────────────────────────────────────────────
+
+## Whether [param element] can be this swing's reach
+## ([method HitGather.takes_shape]).
+func can_reach_with(element: StringName) -> bool:
+	return HitGather.takes_shape(element)
+
+
+## Set the swing's reach to [param points] of [param element], on the cast's
+## shape ladder. [method RangedAttackPlan.set_reach]'s contract, in its order:
+## an id [method can_reach_with] refuses changes nothing, whatever the points;
+## 0 points then clear the reach; anything else writes it. Returns whether the
+## plan changed, emitting [signal state_changed] once when it did. Needs no
+## pivot and is not gated by the pools — their say is [method validate]'s and
+## the launch's.
+func set_reach(element: StringName, points: int) -> bool:
+	if not _write_reach(elements, element, points):
+		return false
+	_notify_selection_changed()
+	return true
+
+
+## Drop the swing's reach. Returns whether there was one, emitting
+## [signal state_changed] once when there was.
+func clear_reach() -> bool:
+	if not _drop_reach(elements):
 		return false
 	_notify_selection_changed()
 	return true
@@ -423,6 +473,11 @@ func validate() -> Array[String]:
 		errors.append(&'No source node selected')
 	if blade_nodes.is_empty():
 		errors.append(&'No blade nodes selected')
+	# A reach only on an element that takes a shape, and a bill — the reach's
+	# points and the addons' — the pools can pay.
+	if elements.shape_points > 0 and not can_reach_with(elements.shape_element):
+		errors.append(&'%s gives a swing no reach' % elements.shape_element)
+	errors.append_array(_unpaid_lines())
 	return errors
 
 
@@ -479,19 +534,65 @@ func max_blades() -> int:
 	return int(source.get_local_value(_BLADE_SIZE_ID))
 
 
-## The per-swing cap of currency [param id]: `blade_size` is [method max_blades],
-## any other (a `<concept>_aspect`) is the attacker's live stat, floored. A
-## pooled budget — nothing is consumed, the cap is the most one swing carries.
+## The most one swing may spend of currency [param id]: `blade_size` is
+## [method max_blades], an element's count stat is what that element's pool
+## holds (the count itself caps nothing), and a `<concept>_aspect` is the
+## attacker's live stat, floored. Placing consumes none of them; only an
+## element is paid, at launch ([method element_bill]).
 func currency_cap(id: StringName) -> int:
 	if id == _BLADE_SIZE_ID:
 		return max_blades()
-	return AspectCurrency.cap_of(attacker, id)
+	return held_toward(attacker, id)
+
+
+## What [param entity] holds toward temp cost [param id]: an element cost's
+## banked points ([method ElementPool.held], what the swing pays from), any
+## other cost's live count. Not for `blade_size`, which is read off a pivot
+## ([method max_blades]).
+static func held_toward(entity: Entity, id: StringName) -> int:
+	var element := _element_of(id)
+	if element != null:
+		return ElementPool.held(entity, element.id())
+	return AspectCurrency.cap_of(entity, id)
+
+
+## The element whose pool pays currency [param id], or null for `blade_size`
+## and every `<concept>_aspect`.
+static func _element_of(id: StringName) -> Element:
+	return ElementRoster.shared().for_stat(id)
+
+
+## The reach's points plus the carried temps' element costs, summed per element
+## id; the swing pays it once, whatever it contacts. Read off the plan's own
+## content, never off what the pools hold: the plan outlives its own payment.
+func element_bill() -> Dictionary[StringName, int]:
+	var bill := elements.bill()
+	for priced in temp_prices():
+		var costs: Dictionary = priced[1]
+		for id: StringName in costs:
+			var element := _element_of(id)
+			if element != null and costs[id] > 0:
+				bill[element.id()] = bill.get(element.id(), 0) + int(costs[id])
+	return bill
+
+
+## What the swing bills per element beside its reach: [method element_bill] less
+## [member elements]' shape. A new reach is paid from what this leaves.
+func element_bill_beside_reach() -> Dictionary[StringName, int]:
+	var bill := element_bill()
+	if elements.shape_points > 0:
+		bill[elements.shape_element] -= elements.shape_points
+	return bill
 
 
 ## What the swing spends of currency [param id]: 1 `blade_size` per member plus
-## every carried temp's cost vector entry for [param id].
+## every carried temp's cost vector entry for [param id], plus the reach's
+## points when [param id] is its element's count stat.
 func currency_spent(id: StringName) -> int:
 	var total := blade_nodes.size() if id == _BLADE_SIZE_ID else 0
+	var element := _element_of(id)
+	if element != null:
+		total += elements.spent_on(element.id())
 	return total + _temp_spent(id)
 
 
@@ -569,20 +670,29 @@ func next_temp_costs(scene: PackedScene) -> Dictionary[StringName, int]:
 func _affords(scene: PackedScene) -> bool:
 	if not SkillNodeAddon.temp_placeable_of(scene):
 		return false
+	return _short_currencies(scene).is_empty()
+
+
+## Is some `<concept>_aspect` of `scene`'s cost vector short?
+func _short_of_aspect(scene: PackedScene) -> bool:
+	return _short_currencies(scene).any(func(id: StringName) -> bool:
+		return id != _BLADE_SIZE_ID and _element_of(id) == null)
+
+
+## Is some element pool of `scene`'s cost vector short?
+func _short_of_pool(scene: PackedScene) -> bool:
+	return _short_currencies(scene).any(func(id: StringName) -> bool:
+		return _element_of(id) != null)
+
+
+## Every currency one more temp of `scene`'s kind would overspend.
+func _short_currencies(scene: PackedScene) -> Array[StringName]:
+	var out: Array[StringName] = []
 	var costs := next_temp_costs(scene)
 	for id in costs:
 		if currency_remaining(id) < costs[id]:
-			return false
-	return true
-
-
-## Is some non-`blade_size` currency of `scene`'s cost vector short?
-func _short_of_aspect(scene: PackedScene) -> bool:
-	var costs := next_temp_costs(scene)
-	for id in costs:
-		if id != _BLADE_SIZE_ID and currency_remaining(id) < costs[id]:
-			return true
-	return false
+			out.append(id)
+	return out
 
 
 ## The swing's temp upgrades as one overlay on [param node]'s read of
@@ -714,8 +824,9 @@ func budget_overrun() -> int:
 	return maxi(0, -_budget_remaining())
 
 
-## How far the carried temps run past their non-`blade_size` currencies'
-## caps, summed over currencies — the host's launch-time aspect check (ADR 0035).
+## How far the carried temps run past their `<concept>_aspect` caps, summed
+## over aspects — the host's launch-time aspect check (ADR 0035). An element
+## cost is [method element_bill]'s to judge, never counted here.
 func aspect_overrun() -> int:
 	var ids: Array[StringName] = []
 	for node in _temp_upgrade_carriers():
@@ -723,7 +834,7 @@ func aspect_overrun() -> int:
 			if not a.is_temporary:
 				continue
 			for id in a.get_temp_costs():
-				if id != _BLADE_SIZE_ID and not ids.has(id):
+				if id != _BLADE_SIZE_ID and _element_of(id) == null and not ids.has(id):
 					ids.append(id)
 	var total := 0
 	for id in ids:
@@ -755,6 +866,8 @@ func temp_upgrade_denial_reason(node: SkillNode, scene: PackedScene) -> String:
 		return "temp_upgrade_denied_slot_full"
 	if _short_of_aspect(scene):
 		return "temp_upgrade_denied_aspect"
+	if _short_of_pool(scene):
+		return "temp_upgrade_denied_pool"
 	return "temp_upgrade_denied_budget"
 
 
@@ -819,6 +932,7 @@ func _set_pivot(node: SkillNode) -> void:
 
 func _clear_pivot() -> void:
 	_ensure_mirror()
+	var had_selection := source != null or not blade_nodes.is_empty()
 	# Mutate all plan state first, free addons last: remove_child fires
 	# _detach_addon synchronously (modifier removal touches stat-board
 	# signals), so a handler reacting to that mid-call must never see a
@@ -831,6 +945,9 @@ func _clear_pivot() -> void:
 		to_free.append(source)
 		_blade_mirror.mirror_remove(source)
 	source = null
+	# Arming the first pivot clears none, so a reach set ahead of it stays.
+	if had_selection:
+		elements.set_shape(&"", 0)
 	for n in to_free:
 		_free_temp_addons(n)
 
@@ -874,9 +991,10 @@ func _try_select_path(node: SkillNode) -> bool:
 
 
 func reset() -> void:
-	if source == null and blade_nodes.is_empty():
+	if source == null and blade_nodes.is_empty() and elements.shape_points <= 0:
 		return
 	_clear_pivot()
+	elements.set_shape(&"", 0)
 	_notify_selection_changed()
 
 
@@ -1046,7 +1164,12 @@ func prediction() -> SwingResult:
 ## kill cascades and changes a later defender's board mid-swing. That is one
 ## more entry on the list of accepted mispredicts, not a reason to show the
 ## player a roll that has not happened yet.
+##
+## An invalid plan has no prediction: a no-op.
 func refresh_prediction() -> void:
+	if not is_valid():
+		_cancel_pending_prediction()
+		return
 	# ONE implementation, driven to the end: an unbounded budget makes
 	# [method advance_prediction] bake the whole remaining swing in one call,
 	# which is exactly what this method used to do inline.
@@ -1133,12 +1256,18 @@ func prediction_duration() -> float:
 
 ## Drop the cached prediction, and CANCEL any slice run in flight. Called from
 ## every site that emits [signal HighlightProvider.state_changed] — the
-## selection, the swing direction and the temp-upgrade set are all inputs to the
+## selection, the swing direction, the reach and the temp-upgrade set are all inputs to the
 ## resolve.
 func _invalidate_prediction() -> void:
 	_prediction = null
 	_predicted_defenders.clear()
 	_cancel_pending_prediction()
+
+
+## The world under this swing was replaced (a resync landed): the selection
+## stands, what it was predicted against does not.
+func world_moved() -> void:
+	_notify_selection_changed()
 
 
 ## Release the in-flight run and its shadow world. The run is simply dropped:
@@ -1154,7 +1283,7 @@ func _cancel_pending_prediction() -> void:
 
 ## Drop the prediction and tell the surfaces. Every site in this plan that used
 ## to emit [signal HighlightProvider.state_changed] goes through here instead:
-## the selection, the swing direction and the temp-upgrade set are all inputs to
+## the selection, the swing direction, the reach and the temp-upgrade set are all inputs to
 ## the resolve, so "the state changed" and "the prediction is stale" are the same
 ## event and must never be able to drift apart.
 func _notify_selection_changed() -> void:
@@ -1274,6 +1403,9 @@ func swing_context(world: CombatWorld,
 	ctx.origin = source
 	ctx.hit_source = self
 	ctx.overlays_for = overlays_for
+	if elements.shape_points > 0:
+		ctx.reach = ElementRoster.shared().by_id(elements.shape_element)
+		ctx.reach_points = elements.shape_points
 	return ctx
 
 

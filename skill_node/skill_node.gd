@@ -571,7 +571,7 @@ var regen_stacks: int = 0:
 ## touched by (de)allocation, so a same-turn dealloc → re-allocate keeps the
 ## count (owner: "on deallocation preserves shot count until end of turn");
 ## a fresh node starts full. Reset to 0 by the FIRER's
-## [method Entity._on_turn_ended] over exactly the nodes it fired from
+## [method Entity.finish_turn] over exactly the nodes it fired from
 ## ([member Entity._fired_nodes_this_turn]) — never a sweep, and regardless
 ## of who owns the node by then. Bumped only by [method mark_shot_fired],
 ## called from the command commit path so mirrors reproduce it.
@@ -581,7 +581,7 @@ var shots_fired_this_turn: int = 0:
 	set(value):
 		state.shots_fired_this_turn = value
 		# Both writers — mark_shot_fired's `+=` and the firer's turn-end
-		# `= 0` in Entity._on_turn_ended — land here, so the pip row refreshes
+		# `= 0` in Entity.finish_turn — land here, so the pip row refreshes
 		# off the write itself and never per frame.
 		if is_node_ready():
 			_sync_shot_pips()
@@ -1523,7 +1523,7 @@ func notify_refilled(prev: float, after: float, silent: bool) -> void:
 
 
 ## Turn-start regen upkeep (D-9), called once per owned node from
-## [code]Entity._on_turn_started[/code]. Gated, ramping heal:
+## [method Entity.begin_turn]. Gated, ramping heal:
 ##
 ## - took damage since the last upkeep -> [member regen_stacks] resets to 0,
 ##   no base heal;

@@ -53,6 +53,7 @@ below unless noted otherwise.
 | `action_points` | `ui/hud/turn_resources_panel/turn_resources_panel.gd` |
 | `deallocation_points` | `ui/hud/turn_resources_panel/turn_resources_panel.gd` |
 | `movement_points` | `ui/hud/turn_resources_panel/turn_resources_panel.gd` |
+| `*_pool` (`fire_pool`, `ice_pool`, `lightning_pool`) | `ui/hud/turn_resources_panel/turn_resources_panel.gd` (`%ElementPools`, one row per `ElementRoster` element, found through `Element.pool`): lit cells = the points banked, cells = the cap, the "+N" beside them the `*_element` count. Also the points an element socket offers, `ui/hud/command_tray/bodies/infusion_choices.gd` (`field_entries`) |
 | `skill_points` | `ui/hud/turn_resources_panel/turn_resources_panel.gd` |
 | `wound_heal_per_turn` | `ui/hud/turn_resources_panel/turn_resources_panel.gd` |
 | `health` | `ui/hud/hero_sigil_card/hero_sigil_card.gd`; also the live pool at `skill_node/core_health_bar.gd` |
@@ -104,10 +105,10 @@ above).
 | `arrows` | `ui/hud/command_tray/bodies/ranged_body.gd` (base arrows are the remainder `N − Σ specials`) and `volley_bar.gd` |
 | `arrows_per_reload` | node-local (`skill_node/addons/defs/watchtower_addon.tscn`); no row of its own |
 | `max_shots_per_leaf` | `skill_node/shots_pips.gd` (per-leaf shot pips) |
-| `volleys_per_turn` | no row; derived from `max_shots_per_leaf` (innate intrinsic) |
+| `volleys_per_target` | no row; a plain board scalar, no formula. A spent target disables the ranged tray's launch control, which says why |
 | `infusion_slots` | `ui/hud/command_tray/bodies/infusion_sockets.gd` (one socket per slot, plus a ghost socket labelled with the next INT threshold) |
 | `*_aspect` (`bleeding`, `blindness`, `catalyst`, `corruption`, `curse`, `greed`, `hex`, `mark`, `poison`, `scout`, `sunder`, `weakness`, `wither`) | caster load in `ui/hud/command_tray/bodies/readout_lines.gd` (the crucible readout's lines) and `infusion_choices.gd` (the aspect wheel entries); also the per-reload stat of a special ammo type |
-| `*_element` (`fire_element`, `ice_element`, `lightning_element`; shown "Fire attunement" etc.) | always shown (reads the count; `default_value` on a default entity) in `infusion_choices.gd`, after the aspect wedges (`_element_entries`, `ElementRoster` order): tinted and badged by the `Element.identity`, hub reads "Fire attunement: N"; disabled ("is not infusable"), since a count is no infusion currency. No readout line: `readout_lines.gd` lists only what a cast lands. Also the per-reload stat of the element's arrow (`fire` / `ice` / `lightning` ammo types): each reload mints the count into that type's bin beside the plain pool, capped at `AmmoType.stock_cap_reloads` × the count, and the ranged tray shows the bin as one ammo card like any special. `docs/domain/elements.md` |
+| `*_element` (`fire_element`, `ice_element`, `lightning_element`; shown "Fire attunement" etc.) | always shown (reads the count; `default_value` on a default entity) in `infusion_choices.gd`, after the aspect wedges (`_element_entries`, `ElementRoster` order): tinted and badged by the `Element.identity`, hub reads "Fire attunement: N"; disabled ("is not infusable"), since a count is no infusion currency. No readout line: `readout_lines.gd` lists what a cast lands and what a swing draws from its pools, never a count. Also the "+N" of the element's gauge in `ui/hud/turn_resources_panel/turn_resources_panel.gd`, which is what the pool gains at a turn start. No reload reads it. `docs/domain/elements.md` |
 | `*_stacks_per_hit` (`bleeding`, `blindness`, `catalyst`, `corruption`, `curse`, `greed`, `hex`, `mark`, `poison`, `scout`, `sunder`, `weakness`, `wither`) | `readout_lines.gd`, shown by `crucible_readout.gd` (through `StatusDef.stacks_per_hit`) |
 | `*_resistance` (`bleeding`, `blindness`, `catalyst`, `charge`, `cold`, `corruption`, `curse`, `heat`, `poison`) | `ui/tooltip_fan/panels/node_stats_panel.gd` (dynamic, when a node or its owner carries one); also `addons/status_sandbox/` |
 | `healing_received` | no row; read at the heal doors (`NodeCombat.heal_damage`, `EntityCombat.heal`) |
@@ -141,6 +142,7 @@ Review these for intentionality when adding a component that re-displays an alre
 | Stat | Locations | Why |
 |---|---|---|
 | `action_points` | `turn_resources_panel`, `action_cluster`, `command_tray` | pool overview, action readiness, spending gate |
+| `*_pool` | `turn_resources_panel`, the element sockets | what is banked vs what this cast may still forge |
 | `strength` / `dexterity` | attributes panel (+radar), combat cards (effective), node stats panel (mods) | raw vs effective vs mod breakdown |
 | `health` | `hero_sigil_card` (entity gauge), `skill_node/core_health_bar.gd` | entity-level vs node-level |
 | `armor` | `combat_card_defense`, node stats panel | effective vs mod breakdown |

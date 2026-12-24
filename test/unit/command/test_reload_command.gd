@@ -127,13 +127,39 @@ func test_special_arrows_are_flat_never_times_leaves() -> void:
 	assert_eq(w.quiver().stock_of(&"arrow"), 4 * w.per_leaf())
 	var catalyst := floori(w.player.stat_board.get_value(&"catalyst_aspect"))
 	assert_eq(w.quiver().stock_of(&"catalyst"), catalyst, "the starter Catalyst, flat too")
-	var elements := 0
-	for element in ElementRoster.shared().elements:
-		var count := floori(w.player.stat_board.get_value(element.stat.id))
-		assert_eq(w.quiver().stock_of(element.ammo.id), count, "%s's arrow, flat too" % element.id())
-		elements += count
-	assert_eq(w.quiver().total_stock(), 4 * w.per_leaf() + 1 + catalyst + elements)
+	assert_eq(w.quiver().total_stock(), 4 * w.per_leaf() + 1 + catalyst)
 	assert_eq(roundi(w.quiver().current), 4 * w.per_leaf(), "current is the plain bin alone")
+
+
+func test_a_special_bin_fills_to_its_types_max_stock() -> void:
+	const MINT := 4
+	var max_stock := (load("res://attack/ammo/types/curse.tres") as AmmoType).max_stock
+	assert_lt(MINT, max_stock, "fixture: one reload fits")
+	assert_gt(MINT * 2, max_stock, "fixture: two reloads do not")
+	var w: World = await _build_world(0.0, {&"curse_aspect": float(MINT)})
+	assert_gte(w.ap(), 2, "fixture: AP for two reloads")
+	w.applier.submit(_reload(w))
+	assert_eq(w.quiver().stock_of(&"curse"), MINT, "the whole mint banks")
+	w.applier.submit(_reload(w))
+	assert_eq(w.quiver().stock_of(&"curse"), max_stock, "then the bin is full")
+
+
+## An element's count pays its pool and never the quiver, however high it is.
+func test_an_element_count_mints_no_arrow() -> void:
+	var elements := ElementRoster.shared().elements
+	var counts: Dictionary = {}
+	for element in elements:
+		counts[element.stat.id] = 3.0
+	var w: World = await _build_world(1.0, counts)
+	for element in elements:
+		assert_eq(int(w.player.stat_board.get_value(element.stat.id)), 3, "fixture: %s reads 3" % element.stat.id)
+	var y: Dictionary = w.player.reload_yield()
+	w.applier.submit(_reload(w))
+	for element in elements:
+		assert_false(y.has(element.id()), "the yield has no %s key" % element.id())
+		assert_eq(w.quiver().stock_of(element.id()), 0, "no %s arrow enters the quiver" % element.id())
+	assert_eq(w.quiver().stock_of(&"arrow"), 4 * w.per_leaf(), "the base arrow mints as before")
+	assert_eq(w.quiver().stock_of(&"poison"), 1, "and so does an aspect arrow")
 
 
 func test_reload_is_refused_without_ap() -> void:
@@ -150,10 +176,13 @@ func test_reload_replays_identically_on_a_mirror() -> void:
 	# so the mirror's entity finds its own (two worlds, one scene tree).
 	host.tm.remove_from_group(TurnManager.GROUP)
 	var mirror: World = await _build_world(1.0)
+	var ap_before := host.ap()
 	var cmd := _reload(host)
 	var wire := cmd.to_dict()
 	host.applier.submit(cmd)
 	mirror.applier.submit(CommandCodec.from_dict(wire))
+	assert_eq(host.quiver().stock_of(&"arrow"), 4 * host.per_leaf(), "the host's reload minted")
+	assert_eq(host.ap(), ap_before - 1, "and cost it 1 AP")
 	assert_eq(mirror.quiver().to_dict(), host.quiver().to_dict(),
 			"the same dict yields the same quiver on both peers")
 	assert_eq(mirror.ap(), host.ap())

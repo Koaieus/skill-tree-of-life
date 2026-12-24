@@ -414,6 +414,7 @@ func _land_batch(
 	var sub := AttackOutcome.new()
 	sub.cadence = ScheduleEntry.Cadence.SWING
 	sub.resolve_seed = _ctx.resolve_seed
+	var reach_share := HitGather.tunables.swing_shape_share if HitGather.tunables != null else 1.0
 	for ev in batch:
 		# An EDGE contact produces no DamageInstance at all (ADR 0005): edges
 		# give rigidity, nodes deal damage. It stays in `last_events` — it is a
@@ -447,6 +448,12 @@ func _land_batch(
 		# [member PresentationTempo.swing_duration], which is what lets the
 		# picture be stretched without re-simulating the blade.
 		di.structural_key = ev.t / maxf(0.001, _ctx.swing_duration)
+		# The swing's reach rides the contact as a volley's rides an arrow: the
+		# gather lists it beside the vertex's copy and spreads this one contact.
+		if _ctx.reach != null:
+			di.cast_shape = _ctx.reach
+			di.cast_shape_points = _ctx.reach_points
+			di.cast_shape_share = reach_share
 		sub.hits.append(di)
 		# Every contact is its own landing's head, riders or not, so a primed
 		# struck node goes off through the gather like any hit sets it off.

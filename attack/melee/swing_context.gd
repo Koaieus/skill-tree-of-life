@@ -43,6 +43,11 @@ var hit_source: Variant = null
 ## [method MeleeAttackPlan.overlays_for]. Unset when no plan built the context;
 ## the resolver then binds no overlays to its rider landings.
 var overlays_for: Callable = Callable()
+## The swing's reach: the element and points stamped on every vertex contact
+## ([member HitInstance.cast_shape]), so each lands across the shape around the
+## node it touched. Null / 0 on a swing with none.
+var reach: Element = null
+var reach_points: int = 0
 ## The stamped crit seed ([member AttackPlan.resolve_seed]); 0 for an
 ## unstamped preview.
 var resolve_seed: int = 0

@@ -198,8 +198,11 @@ func test_validate_third_state() -> void:
 	assert_has(p.validate(), RangedAttackPlan.ERR_NO_SHOTS)
 	_near.shots_fired_this_turn = 0
 	assert_true(p.validate().is_empty())
-	_attacker.volleys_launched_this_turn = int(_attacker.stat_board.volleys_per_turn.value)
-	assert_has(p.validate(), RangedAttackPlan.ERR_VOLLEY_LIMIT)
+	var target_cap := int(_attacker.stat_board.volleys_per_target.value)
+	assert_gt(target_cap, 0, "precondition: the board grants volleys at a target")
+	var at_cap: Dictionary[SkillNode, int] = {_target: target_cap}
+	_attacker.restore_volleys_by_target(at_cap)
+	assert_has(p.validate(), RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT)
 
 
 # ── Consumption at commit (#957 acceptance 2) ────────────────────────────
@@ -222,7 +225,7 @@ func _battle_system() -> BattleSystem:
 	return bs
 
 
-func test_launch_consumes_bins_leaf_shots_and_a_volley_slot_but_no_ap() -> void:
+func test_launch_consumes_bins_leaf_shots_and_counts_one_volley_but_no_ap() -> void:
 	_attacker.stat_board.action_points.base_value = 2.0
 	_attacker.stat_board.action_points.current = 2.0
 	var bs := _battle_system()
@@ -240,29 +243,10 @@ func test_launch_consumes_bins_leaf_shots_and_a_volley_slot_but_no_ap() -> void:
 	assert_eq(_near.shots_fired_this_turn, 3)
 	assert_eq(_mid_leaf.shots_fired_this_turn, 2)
 	assert_eq(_far.shots_fired_this_turn, 3, "1 before the volley + 2 fired")
-	assert_eq(_attacker.volleys_launched_this_turn, 1)
+	assert_eq(_attacker.volleys_at(_target), 1, "one volley, counted at the node it was aimed at")
 	assert_eq(_attacker.stat_board.action_points.available(), 2, "firing costs no AP")
 	for leaf in [_near, _mid_leaf, _far]:
 		assert_true(_attacker._fired_nodes_this_turn.has(leaf), "%s is in the firer's reset set" % leaf.name)
-
-
-func test_volley_limit_reached_fails_validate_with_the_volleys_reason() -> void:
-	# A sturdy target: five 1-arrow volleys must not kill it on the way.
-	_set_stat(_target, &"node_health", 1000.0)
-	var bs := _battle_system()
-	var limit := int(_attacker.stat_board.volleys_per_turn.value)
-	assert_gt(limit, 0, "precondition: the board grants volleys")
-	for i in limit:
-		var plan := bs.new_plan(BattleSystem.AttackMode.RANGED, bs.turn_manager.current_entity) as RangedAttackPlan
-		plan.set_target(_target)
-		plan.ammo = [{"type": _ARROW, "count": 1}]
-		assert_true(plan.is_valid(), "volley %d: %s" % [i, str(plan.validate())])
-		await bs.launch_attack(plan)
-	assert_eq(_attacker.volleys_launched_this_turn, limit)
-	var extra := bs.new_plan(BattleSystem.AttackMode.RANGED, bs.turn_manager.current_entity) as RangedAttackPlan
-	extra.set_target(_target)
-	extra.ammo = [{"type": _ARROW, "count": 1}]
-	assert_has(extra.validate(), RangedAttackPlan.ERR_VOLLEY_LIMIT)
 
 
 func test_a_target_that_dies_mid_volley_still_consumes_every_arrow() -> void:
@@ -331,70 +315,3 @@ func _worked_board() -> EntityStatBoard:
 	b.node_health.base_value = 10.0
 	b.min_damage_taken.base_value = 3.0
 	return b
-
-
-# ── Element arrows (#1810) ───────────────────────────────────────────────
-
-const _HEAT := &"fire"
-const _CHARGE := &"lightning"
-const _COLD := &"ice"
-const _AMMO_ROSTER: AmmoTypeRoster = preload("res://attack/ammo/ammo_type_roster.tres")
-
-
-## The authored stacks one arrow of [param id] plants: its one rider's power.
-func _rider_stacks(id: StringName) -> int:
-	var t := _AMMO_ROSTER.by_id(id)
-	assert_not_null(t, "%s arrow registered" % id)
-	if t == null:
-		return -1
-	return int((t.on_hit_effects[0] as ApplyStatusEffect).power)
-
-
-## An element-arrow volley onto [_target], landed synchronously. Crit pinned
-## to 0: an arrow's crit is drawn at land, and a crit must not move the stacks.
-func _fire_elements(ammo: Array[Dictionary]) -> void:
-	_attacker.stat_board.crit_chance.base_value = 0.0
-	# The fixture's target is degree 0, so T = 0 and any stack is past the cap
-	# and goes off; three unowned neighbours lift T above a volley's stacks.
-	for i in 3:
-		var n := _SKILL_NODE_SCENE.instantiate() as SkillNode
-		n.position = _target.position + Vector2(0, 40 * (i + 1))
-		_graph.add_skill_node(n)
-		_graph.add_edge(n, _target)
-	assert_gt(_target.get_combat().terrain_threshold(), 3, "fixture: the volley stays below T")
-	for entry in ammo:
-		_attacker.stat_board.arrows.add(entry.type, entry.count)
-	var bs := _battle_system()
-	var plan := bs.new_plan(BattleSystem.AttackMode.RANGED, bs.turn_manager.current_entity) as RangedAttackPlan
-	plan.set_target(_target)
-	plan.ammo = ammo
-	assert_eq(plan.validate(), [] as Array[String], "no per-volley element cap")
-	await bs.launch_attack(plan)
-
-
-func test_a_mixed_element_volley_fires_in_list_order() -> void:
-	for id in [_HEAT, _CHARGE, _COLD]:
-		_attacker.stat_board.arrows.add(id, 1)
-	var p := _plan()
-	p.ammo = [{"type": _HEAT, "count": 1}, {"type": _CHARGE, "count": 1}, {"type": _COLD, "count": 1}]
-	assert_eq(p.validate(), [] as Array[String], "one of each element passes, no cap")
-	assert_eq(_seq_ids(p), [_HEAT, _CHARGE, _COLD] as Array[StringName])
-
-
-func test_a_mixed_element_volley_nets_heat_against_cold_and_adds_charge() -> void:
-	var combat := _target.get_combat()
-	var t0 := combat.terrain_t()
-	var c0 := combat.charge()
-	await _fire_elements([{"type": _HEAT, "count": 1}, {"type": _CHARGE, "count": 1},
-			{"type": _COLD, "count": 1}] as Array[Dictionary])
-	assert_eq(combat.charge() - c0, _rider_stacks(_CHARGE), "Charge rises by its rider's stacks")
-	assert_eq(combat.terrain_t() - t0, _rider_stacks(_HEAT) - _rider_stacks(_COLD),
-			"t moves by Heat − Cold")
-
-
-func test_a_lone_heat_arrow_raises_t_by_its_stacks() -> void:
-	var combat := _target.get_combat()
-	var t0 := combat.terrain_t()
-	await _fire_elements([{"type": _HEAT, "count": 1}] as Array[Dictionary])
-	assert_eq(combat.terrain_t() - t0, _rider_stacks(_HEAT))
-

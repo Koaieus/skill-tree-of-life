@@ -10,8 +10,8 @@ extends LightArrow
 ## § Arrow). This script only drives the parts; it never names one.
 ##
 ## [member status_tint] is stamped per shot by [ArrowVolleyCoordinator] from
-## the shot's [method AmmoType.first_status_def] `tint` — never authored per
-## scene. Each part lifts it to its own [Emissive] tier. A transparent tint (no
+## the shot's [method AmmoType.first_status_def] `tint`, or the stack element's
+## terrain tint when the volley carries stacks — never authored per scene. Each part lifts it to its own [Emissive] tier. A transparent tint (no
 ## status) hides every part, leaving exactly a [LightArrow].
 ##
 ## The lifecycle: launch → parts launch; arrival → parts stop; the

@@ -433,19 +433,25 @@ var is_taking_turn: bool = false
 ## EXACTLY these nodes' [member SkillNode.shots_fired_this_turn] and clears
 ## the set — sparse, never a sweep of the owned subgraph — and does so
 ## regardless of who owns the node by then (a leaf lost mid-turn still belongs to this firer's budget).
+## Carried by [EntitySnapshot] with each node's count, so a resync or a load
+## partway through a turn leaves a spent leaf spent.
 var _fired_nodes_this_turn: Array[SkillNode] = []
 
-## Volleys this entity has launched this turn, checked against the board's
-## `volleys_per_turn` by the plan side. Reset in
-## [method begin_turn]. Derived from commands, so mirrors reproduce it — and
-## also carried by [EntitySnapshot], so a resync or a load partway through a
-## turn does not refill the budget.
-var volleys_launched_this_turn: int = 0
+## Volleys this entity has launched at each target node this turn: what
+## [method RangedAttackPlan.validate] reads against the board's
+## `volleys_per_target`. A volley counts once, at the node it was aimed at and
+## at no other, whatever it hits; a scout shot never counts. One writer, the
+## launch commit through [method note_volley_at]; emptied in
+## [method begin_turn]. Per entity: one entity's volleys never spend a target
+## for another. Carried by [EntitySnapshot], so a resync or a load partway
+## through a turn leaves a spent target spent.
+var _volleys_at: Dictionary[SkillNode, int] = {}
 
 ## Whether this entity's core has moved this turn — the once-per-turn guard on
 ## the core's exertion ([method exert_core_move]). Reset in [method begin_turn].
-## Derived from commands, so a mirror replaying the move reproduces it; NOT in
-## [EntitySnapshot] (turn-transient).
+## Derived from commands, so a mirror replaying the move reproduces it; carried
+## by [EntitySnapshot], so a resync or a load partway through a turn does not
+## exert the core a second time.
 var core_moved_this_turn: bool = false
 
 ## The leaf set this entity held when its turn STARTED — the producer
@@ -697,9 +703,8 @@ func reload_yield() -> Dictionary:
 
 ## Reload the quiver: 1 AP, then every AmmoType gets its
 ## [method reload_yield] mint, clamped by its bin's room — plain arrows by
-## capacity, a special by its type's [method AmmoType.stock_cap] of that
-## mint (an element bin banks `stock_cap_reloads` reloads). Returns the number of arrows
-## actually added. A full quiver still pays.
+## capacity, a special by its type's [member AmmoType.max_stock]. Returns the
+## number of arrows actually added. A full quiver still pays.
 func reload() -> int:
 	if not can_reload():
 		return 0
@@ -710,8 +715,7 @@ func reload() -> int:
 	var mint := reload_yield()
 	for id in mint:
 		var t := _AMMO_TYPES.by_id(id)
-		var n := int(mint[id])
-		added += quiver.add(id, n, t.stock_cap(n) if t != null else Quiver.DEFAULT_MAX_STOCK)
+		added += quiver.add(id, int(mint[id]), t.max_stock if t != null else Quiver.DEFAULT_MAX_STOCK)
 	return added
 
 
@@ -725,6 +729,60 @@ func get_turn_start_leaves() -> Array[SkillNode]:
 ## keeps a repeated decode idempotent.
 func restore_turn_start_leaves(leaves: Array[SkillNode]) -> void:
 	_turn_start_leaves = leaves.duplicate()
+
+
+## Volleys this entity has launched at [param target] this turn; 0 for a node
+## it never aimed at.
+func volleys_at(target: SkillNode) -> int:
+	return int(_volleys_at.get(target, 0))
+
+
+## One more volley at [param target]. The launch commit's door and nothing
+## else's: a test or a restore goes through
+## [method restore_volleys_by_target].
+func note_volley_at(target: SkillNode) -> void:
+	if target == null:
+		return
+	_volleys_at[target] = volleys_at(target) + 1
+
+
+## This turn's volley count per target node, by value: writing the returned
+## dictionary leaves the record alone.
+func get_volleys_by_target() -> Dictionary[SkillNode, int]:
+	return _volleys_at.duplicate()
+
+
+## Replace this turn's volley record wholesale: a restore for a world that
+## arrives partway through a turn, and a test's arrange step. Replacing, never
+## merging, keeps a repeated restore idempotent.
+func restore_volleys_by_target(counts: Dictionary[SkillNode, int]) -> void:
+	_volleys_at = counts.duplicate()
+
+
+## Shots fired this turn per leaf this entity fired from, by value: writing the
+## returned dictionary leaves the counts alone. A freed leaf is left out.
+func get_shots_fired() -> Dictionary[SkillNode, int]:
+	var out: Dictionary[SkillNode, int] = {}
+	for n in _fired_nodes_this_turn:
+		if is_instance_valid(n):
+			out[n] = n.shots_fired_this_turn
+	return out
+
+
+## Replace this turn's shots per leaf wholesale: a restore for a world that
+## arrives partway through a turn, and a test's arrange step. A leaf of the old
+## record that [param counts] does not name gets its full budget back; the rest
+## are written, never added to, and [method finish_turn] resets them all. The
+## count lives on the node, so a restore of several entities empties every
+## record before it fills any.
+func restore_shots_fired(counts: Dictionary[SkillNode, int]) -> void:
+	for n in _fired_nodes_this_turn:
+		if is_instance_valid(n):
+			n.shots_fired_this_turn = 0
+	_fired_nodes_this_turn.clear()
+	for n in counts:
+		n.shots_fired_this_turn = counts[n]
+		_fired_nodes_this_turn.append(n)
 
 
 ## The authority's cursor arrived as a RESULT ([method TurnManager.adopt_turn]):
@@ -744,18 +802,24 @@ func begin_turn() -> void:
 	if stat_board == null:
 		turn_began.emit()
 		return
-	# The reload producer set, before the first-turn gate below: the
-	# opening turn has no income, but it may reload — the quiver starts empty.
+	# The reload producer set, before the first-turn gate below: the opening
+	# turn skips upkeep (but for the pools that fill on it), yet it may
+	# reload — the quiver starts empty.
 	_turn_start_leaves = navigator.get_leaf_nodes() if navigator != null \
 			else ([] as Array[SkillNode])
 	# Counted before the gate, so the tally stays honest about turns SERVED.
 	turns_taken += 1
-	# The volley budget is per turn, first turn included — above the
+	# The volleys per target are this turn's, first turn included — above the
 	# turns_taken == 1 upkeep skip on purpose.
-	volleys_launched_this_turn = 0
+	_volleys_at.clear()
 	core_moved_this_turn = false
 	if turns_taken > 1:
 		_apply_turn_upkeep()
+	else:
+		# The first turn runs no upkeep except for the pools that open on one
+		# turn's income (the element pools). Their rate is read here, so after
+		# intrinsics, the core class and the level's setup grants.
+		stat_board.apply_first_turn_upkeep()
 	turn_began.emit()
 
 
@@ -835,7 +899,8 @@ func _spread_owned_node_statuses() -> void:
 
 ## The per-turn upkeep of a turn that is not the entity's first: pools,
 ## node regen, class hook, the `_on_turn_start` dispatch. None of it runs on
-## the first turn: you open in the state you spawned in ([member turns_taken]).
+## the first turn: you open in the state you spawned in ([member turns_taken]),
+## plus what [method StatBoard.apply_first_turn_upkeep] banks.
 func _apply_turn_upkeep() -> void:
 	# All pool upkeep is declarative — each pool replenishes per its def's
 	# per_turn_mode (AP/DP/movement REFILL, xp ADD, skill_points CUSTOM
@@ -919,6 +984,15 @@ func _transfer_unused_ap_to_surplus() -> void:
 ## so `current` is back near zero — readiness is the group membership, not the value.
 func _on_initiative_ready() -> void:
 	add_to_group(READY_GROUP)
+
+
+## Set the readiness a snapshot carried ([EntitySnapshot]). Play never calls
+## it: the clock's crossing is what makes an entity ready.
+func restore_ready(ready_to_act: bool) -> void:
+	if ready_to_act:
+		add_to_group(READY_GROUP)
+	else:
+		remove_from_group(READY_GROUP)
 
 
 ## Listens for xp.replenished (pool crossed into full). Pool growth + current

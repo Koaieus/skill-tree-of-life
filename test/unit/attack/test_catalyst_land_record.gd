@@ -22,8 +22,8 @@ var _def: CatalystStatus
 var _fire: Element
 var _lightning: Element
 var _shadow: CombatWorld
-## Held for the whole test: [method StatusRoster.shared] loads the roster, and
-## an unheld one is reloaded without the def the test seated.
+## [method StatusRoster.shared] is one instance for the run: a def a test seats
+## stays in it until [method after_each] erases it.
 var _roster: StatusRoster
 
 

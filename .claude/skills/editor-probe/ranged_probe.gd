@@ -1,9 +1,9 @@
 @tool
 extends RefCounted
-## Worked example: on the Sandbox host's Arrow Gallery tab, fire a Fire volley
-## at the target (its terrain bars + the tooltip fan's Effects), then flip the
-## terrain-bars readout OFF; state lines + a world and a whole-editor screenshot
-## at each step.
+## Worked example: on the Sandbox host's Arrow Gallery tab, fire a volley of base
+## arrows with Fire stacks at the target (its terrain bars + the tooltip fan's
+## Effects), then flip the terrain-bars readout OFF; state lines + a world and a
+## whole-editor screenshot at each step.
 
 var plugin: EditorPlugin
 var out := OS.get_environment("PROBE_OUT")
@@ -55,14 +55,23 @@ func run(p: EditorPlugin) -> void:
 	var gal := tab.get_node("Layout/Split/PanelHost/ArrowGalleryPanel")
 	var world: SubViewport = gal.get_node("%World")
 	var fire_i := -1
-	for i in gal.type_count():
-		if gal.type_at(i).id == &"fire":
+	for i in gal.stack_count():
+		var element: Element = gal.stack_at(i)
+		if element != null and element.id() == &"fire":
 			fire_i = i
+	var arrow_i := -1
+	for i in gal.type_count():
+		if gal.type_at(i).id == AmmoTypeRoster.BASE_ID:
+			arrow_i = i
 	var tl: OptionButton = gal.get_node("%TypeList")
-	tl.select(fire_i)
-	tl.item_selected.emit(fire_i)
+	tl.select(arrow_i)
+	tl.item_selected.emit(arrow_i)
+	var sl: OptionButton = gal.get_node("%StackList")
+	sl.select(fire_i)
+	sl.item_selected.emit(fire_i)
 	var target: SkillNode = (gal.get("_nodes") as Dictionary)["d_target"]
-	print("PROBE ranged tab=", tab, " menu.visible=", menu.visible, " fire_i=", fire_i, " type=", tl.get_item_text(tl.selected))
+	print("PROBE ranged tab=", tab, " menu.visible=", menu.visible, " type=", tl.get_item_text(tl.selected),
+			" fire_i=", fire_i, " stacks=", sl.get_item_text(sl.selected))
 	_state("R0 before", [target])
 	await _shot("ranged_0_before", world)
 	(gal.get_node("%FireBtn") as Button).pressed.emit()

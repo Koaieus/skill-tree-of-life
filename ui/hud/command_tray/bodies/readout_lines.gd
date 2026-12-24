@@ -1,7 +1,7 @@
 class_name ReadoutLines
 extends RefCounted
 
-## The crucible readout's lines — one per aspect a cast lands, phrased as a
+## The tray readouts' lines. A cast's ([method lines]) are one per aspect it lands, phrased as a
 ## behaviour change: `+ applies 95 poison stacks per hit (15 innate + 80
 ## infused)`. Socketed aspects first, in socket order (the insertion order of
 ## [member Infusion.points]), then the spell's innate-only aspects in authored
@@ -9,24 +9,31 @@ extends RefCounted
 ## the points, [method Infusion.load_of] the load, [method
 ## StatusDef.stacks_per_hit] the per-hit fold and [InfusionExchange] the
 ## exchange text — nothing here derives a second number.
+##
+## Any plan's pool lines ([method pool_lines]) are one per element its bill
+## draws on: the points held back and what the pool keeps.
 
 
 ## What a line reads: an aspect, the cast's ride (an element's load, named by
 ## the terrain it plants), or its shape (the element, its points and the reach
-## they buy: [method shape_reach]).
-enum Kind { ASPECT, RIDE, SHAPE }
+## they buy: [method shape_reach]), or an element pool the plan draws on
+## ([method pool_lines]).
+enum Kind { ASPECT, RIDE, SHAPE, POOL }
 
 
-## One aspect, the ride or the shape in play.
+## One aspect, the ride, the shape or a drawn pool in play.
 class ReadoutLine extends RefCounted:
 	var kind: Kind = Kind.ASPECT
-	## The concept id (`&"poison"`); the element's for a ride or shape line.
+	## The concept id (`&"poison"`); the element's for a ride, shape or pool line.
 	var aspect_id: StringName = &""
 	## Index of the socket holding this aspect, −1 for an innate-only aspect.
 	var socket: int = -1
 	## Points the cast spends on this aspect, or on the forged ride or shape
-	## (0 when innate-only).
+	## (0 when innate-only); a POOL line's are the points held back.
 	var points: int = 0
+	## What a POOL line's pool keeps past [member points]; negative when the
+	## pool is short by that much. 0 else.
+	var pool_left: int = 0
 	## The spell's innate load of the concept, summed over its listed rows.
 	var innate: int = 0
 	## The load the spent points add: [method Infusion.gained].
@@ -38,7 +45,7 @@ class ReadoutLine extends RefCounted:
 	## A Lightning shape's level ([method EdgeGoOff.level_for_points]); 0 else.
 	var shape_level: int = 0
 	## Points a Lightning shape needs on top of [member points] for the next
-	## level; 0 else.
+	## level; 0 else, and at the last level its caster's pool can bank at its current cap.
 	var shape_next_points: int = 0
 	## A Fire shape's disc radius in node radii ([method
 	## DiscGoOff.shape_disc_radius] of the shape alone at node radius 1); 0 else.
@@ -61,6 +68,10 @@ class ReadoutLine extends RefCounted:
 	## The behaviour-change line, as [BadgeText] (`{poison:4}` is the hoverable
 	## concept token).
 	func text() -> String:
+		if kind == Kind.POOL:
+			return "{%s}: %d %s held back, %s" % [aspect_id, points,
+					"point" if points == 1 else "points",
+					"%d left in the pool" % pool_left if pool_left >= 0 else "%d short" % -pool_left]
 		if kind == Kind.SHAPE:
 			if not shape_refused.is_empty():
 				return "+ {%s} shape refused (%d points): %s" % [aspect_id, points, shape_refused]
@@ -80,9 +91,10 @@ class ReadoutLine extends RefCounted:
 				" + ".join(parts)]
 
 	## The socket's or forged ride's exchange line ([method
-	## InfusionExchange.line]); "" innate-only and for a shape (no shape row).
+	## InfusionExchange.line]); "" innate-only, for a shape (no shape row) and for
+	## a pool.
 	func exchange(spell: SpellDef) -> String:
-		if kind == Kind.SHAPE:
+		if kind == Kind.SHAPE or kind == Kind.POOL:
 			return ""
 		if kind == Kind.RIDE:
 			return InfusionExchange.line(spell, aspect_id, points) if points > 0 else ""
@@ -91,8 +103,10 @@ class ReadoutLine extends RefCounted:
 		return InfusionExchange.line(spell, aspect_id, points)
 
 	## The listed [AspectIntake] of [param spell] for this concept, or null;
-	## an Ice shape line's is the concentrate row.
+	## an Ice shape line's is the concentrate row. Null for a pool line.
 	func intake_of(spell: SpellDef) -> AspectIntake:
+		if kind == Kind.POOL:
+			return null
 		if kind == Kind.SHAPE and aspect_id == Infusion.ICE:
 			return Infusion.intake_of(spell, aspect_id, Infusion.RowKind.CONCENTRATE)
 		return Infusion.intake_of(spell, aspect_id)
@@ -108,7 +122,7 @@ class ReadoutLine extends RefCounted:
 static func lines(plan: MagicAttackPlan) -> Array[ReadoutLine]:
 	if plan == null or plan.spell == null:
 		return for_infusion(null, null, null)
-	return for_infusion(plan.spell, _board_of(plan), plan.infusion)
+	return for_infusion(plan.spell, _board_of(plan), plan.infusion, plan.attacker)
 
 
 ## [param plan]'s lines were [param aspect_id] socketed at [param socket] —
@@ -118,14 +132,36 @@ static func preview(plan: MagicAttackPlan, socket: int, aspect_id: StringName) -
 	if plan == null or plan.spell == null:
 		return for_infusion(null, null, null)
 	var points := plan.socket_points(plan.socket_order_with(socket, aspect_id))
-	return for_infusion(plan.spell, _board_of(plan), plan.infusion.rebuilt(plan.spell, points))
+	return for_infusion(plan.spell, _board_of(plan), plan.infusion.rebuilt(plan.spell, points),
+			plan.attacker)
+
+
+## One line per element [param plan]'s launch would take points from
+## ([method AttackPlan.element_bill]), in bill order: held back, and
+## [method ElementPool.held] less that. Read it before the launch pays — after,
+## the bill is out of the pool already.
+static func pool_lines(plan: AttackPlan) -> Array[ReadoutLine]:
+	var out: Array[ReadoutLine] = []
+	if plan == null or plan.attacker == null:
+		return out
+	var bill := plan.element_bill()
+	for element in bill:
+		var line := ReadoutLine.new()
+		line.kind = Kind.POOL
+		line.aspect_id = element
+		line.points = bill[element]
+		line.pool_left = ElementPool.held(plan.attacker, element) - bill[element]
+		out.append(line)
+	return out
 
 
 ## The lines [param infusion] lands for [param spell] on [param board]'s fold.
 ## Aspects landing nothing, or with no status, are dropped; the ride's element
 ## (forged, else innate — a replaced one lands nothing) reads as one RIDE line,
-## the forged shape as one SHAPE line.
-static func for_infusion(spell: SpellDef, board: StatBoard, infusion: Infusion) -> Array[ReadoutLine]:
+## the forged shape as one SHAPE line, bounded by [param caster]'s pools
+## ([method shape_reach]).
+static func for_infusion(spell: SpellDef, board: StatBoard, infusion: Infusion,
+		caster: Entity = null) -> Array[ReadoutLine]:
 	var out: Array[ReadoutLine] = []
 	if spell == null:
 		return out
@@ -169,7 +205,7 @@ static func for_infusion(spell: SpellDef, board: StatBoard, infusion: Infusion) 
 		line.kind = Kind.SHAPE
 		line.aspect_id = shape
 		line.points = infusion.shape_points
-		shape_reach(line, spell, infusion)
+		shape_reach(line, spell, infusion, caster)
 		out.append(line)
 	if ride != null:
 		out.append(ride)
@@ -178,25 +214,27 @@ static func for_infusion(spell: SpellDef, board: StatBoard, infusion: Infusion) 
 
 ## Fill [param line]'s (a SHAPE line's) reach off the pure functions the gather
 ## reads, by element — the one place a shape's effect is phrased: Lightning's
-## level ([method EdgeGoOff.level_for_points]) and the points to the next;
+## level ([method EdgeGoOff.level_for_points]) and the points to the next, unless
+## [param caster]'s pool cannot bank them at its current cap ([method ElementPool.cap]);
 ## Fire's disc ([method DiscGoOff.shape_disc_radius] of the shape alone, at node
 ## radius 1, so in node radii — the seed's own radius scales it); Ice's cut and
 ## multiplier ([method LoadBag.hops_removed], [method LoadBag.multiplier] on
 ## [param infusion]'s bag — what [SpellResolver] reads), or why [param spell]
 ## refuses it. Any other element leaves the line at element and points.
-static func shape_reach(line: ReadoutLine, spell: SpellDef = null, infusion: Infusion = null) -> void:
+static func shape_reach(line: ReadoutLine, spell: SpellDef = null, infusion: Infusion = null,
+		caster: Entity = null) -> void:
 	var element := ElementRoster.shared().by_id(line.aspect_id)
 	if element == null:
 		return
 	match line.aspect_id:
 		&"lightning":
 			line.shape_level = EdgeGoOff.level_for_points(line.points)
-			line.shape_next_points = 1
-			while EdgeGoOff.level_for_points(line.points + line.shape_next_points) == line.shape_level:
-				line.shape_next_points += 1
-			line.shape_effect = "level %d, every node within %d %s (%d more for level %d)" % [
-					line.shape_level, line.shape_level, "hop" if line.shape_level == 1 else "hops",
-					line.shape_next_points, line.shape_level + 1]
+			line.shape_effect = "level %d, every node within %d %s" % [
+					line.shape_level, line.shape_level, "hop" if line.shape_level == 1 else "hops"]
+			var next := EdgeGoOff.points_for_level(line.shape_level + 1)
+			if caster == null or next <= ElementPool.cap(caster, line.aspect_id):
+				line.shape_next_points = next - line.points
+				line.shape_effect += " (%d more for level %d)" % [line.shape_next_points, line.shape_level + 1]
 		&"fire":
 			var disc := _disc_of(element)
 			if disc == null:

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## What a [GoOff] answers ([method GoOff.fire_with]): the nodes it reached, two
 ## separate quantities (ADR 0098) — each primed party's **cost** (the node's
-## [member cost] + [member nodeless_cost]; the incoming party's
+## [member cost] + [member nodeless_cost]; the paying incoming party's
 ## [member incoming_cost]) and the one **effect** on the reached nodes — the
 ## share and its own damage. The cost never funds the effect. [HitGather]
 ## commits both as returned and never recounts them from the reach.
@@ -40,10 +40,11 @@ var nodeless_cost: int = 0
 ## node". Lands whether or not any payer could cover its cost; never capped by
 ## the once-per-node set.
 var effect: Dictionary = {}
-## The incoming party's solo bill ([GoOffSource]): [member GoOff.void_floor]
-## plus 1 per node inside its own reach, measured from the hit node; 0 for a
-## party with no payer (a shape) or not primed in this element. Kept apart
-## from [method spend], which is the node's.
+## The paying incoming party's solo bill ([GoOffSource]; a head lists at most
+## one party with a payer): [member GoOff.void_floor] plus 1 per node inside
+## its own reach, measured from the hit node, whatever the other parties add
+## to the go-off; 0 with no payer (shapes only) or a copy not primed in this
+## element. Kept apart from [method spend], which is the node's.
 var incoming_cost: int = 0
 ## `SkillNode -> int`: the per-reached part of [member incoming_cost], so a
 ## deeper node's commits at its release (spend follows landings, ADR 0093 §5).

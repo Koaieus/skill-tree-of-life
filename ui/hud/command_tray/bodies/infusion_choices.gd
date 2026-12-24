@@ -1,54 +1,285 @@
 class_name InfusionChoices
 extends RefCounted
 
-## The wedges an infusion socket's [AspectWheel] offers — statics over a
-## [MagicAttackPlan]; the plan owns what an aspect pick would do
-## ([method MagicAttackPlan.socket_order_with] / [method MagicAttackPlan.socket_points]).
-## The one write here is [method pick_element], an element socket's pick.
+## The wedges an infusion socket's [AspectWheel] offers — statics over an
+## [AttackPlan]. An aspect socket is a cast's alone: the [MagicAttackPlan] owns
+## what an aspect pick would do ([method MagicAttackPlan.socket_order_with] /
+## [method MagicAttackPlan.socket_points]). An element socket is any plan's that
+## has one, read and written through its [InfusionChoices.Field]
+## ([method field_of]). The one write here is [method pick_element].
 
 ## The shape socket's index: not one of the aspect sockets. Below −1, which
-## stays "no socket" everywhere a socket index is read (a hover, a line).
+## stays "no socket" everywhere a socket index is read (a hover, a line). A
+## volley's or a swing's reach sits here.
 const SHAPE_SOCKET := -2
-## The ride socket's index: not one of the aspect sockets.
+## The ride socket's index: not one of the aspect sockets. A volley's stacks
+## sit here.
 const RIDE_SOCKET := -3
 ## The id of an element chooser's "none" wedge: picking it clears the socket.
 const CLEAR := &"__clear"
 
 
-## Pick element [param id] in element socket [param field] ([constant SHAPE_SOCKET]
-## or [constant RIDE_SOCKET]): a fresh element forges one point, a re-pick of
-## the one already there one more, never past its offer ([method field_entries]'
-## `value`); [constant CLEAR] empties the socket. A greyed entry is a no-op. True iff the pick was taken.
-static func pick_element(plan: MagicAttackPlan, field: int, id: StringName) -> bool:
-	if plan == null or plan.spell == null:
+## One element socket of one plan, as the picker sees it: the elements it
+## offers, what it holds, what a pick may still cost, and the write. A plan
+## kind subclasses it with its own verbs and nothing else and joins
+## [method InfusionChoices.field_of]; the stepping and the pools' say are
+## [method InfusionChoices.pick_element]'s and
+## [method InfusionChoices.field_entries]', the same for every plan.
+class Field extends RefCounted:
+	## [constant SHAPE_SOCKET] or [constant RIDE_SOCKET].
+	var socket: int = InfusionChoices.SHAPE_SOCKET
+
+	## The plan's element fields as they stand; never written here.
+	func fields() -> ElementFields:
+		return null
+
+	## Whose element pools pay.
+	func payer() -> Entity:
+		return null
+
+	## Put [param _points] of [param _id] in this socket, 0 emptying it,
+	## through the plan's own verb. True iff the plan changed.
+	func write(_id: StringName, _points: int) -> bool:
 		return false
-	if id == CLEAR:
-		if field == SHAPE_SOCKET:
-			plan.set_shape(&"", 0)
-		else:
-			plan.set_ride(&"", 0)
+
+	## Whether the socket offers [param _id] at all.
+	func offers(_id: StringName) -> bool:
 		return true
+
+	## Why an offered [param _id] cannot be taken whatever the pools hold; ""
+	## when it can.
+	func refusal(_id: StringName) -> String:
+		return ""
+
+	## The element the socket shows with nothing in it; `&""` for none.
+	func default_id() -> StringName:
+		return &""
+
+	## What the socket shows its points over.
+	func over(id: StringName) -> int:
+		return ElementPool.held(payer(), id)
+
+	## The element in this socket and its points, as `[id, points]`;
+	## `[&"", 0]` when empty.
+	func forged() -> Array:
+		var f := fields()
+		return InfusionChoices.held_in(f, socket) if f != null else [&"", 0]
+
+	## The element the socket shows: the one in it, else [method default_id].
+	func shown() -> StringName:
+		var mine := forged()
+		return mine[0] if mine[1] > 0 else default_id()
+
+	## The points of [param id] in this socket.
+	func own(id: StringName) -> int:
+		var mine := forged()
+		return mine[1] if mine[0] == id else 0
+
+	## What the plan spends of [param id] outside this socket: its other field.
+	func spent_elsewhere(id: StringName) -> int:
+		var f := fields()
+		return f.spent_on(id) - own(id) if f != null else 0
+
+	## The most this socket may hold of [param id]: what its pool holds
+	## ([method ElementPool.held]) less [method spent_elsewhere].
+	func budget(id: StringName) -> int:
+		return maxi(0, ElementPool.held(payer(), id) - spent_elsewhere(id))
+
+	## Whether the pool, at its current cap, could bank [param points] of [param id]
+	## ([method ElementPool.cap]), whatever it holds now.
+	func reachable(id: StringName, points: int) -> bool:
+		return points <= ElementPool.cap(payer(), id)
+
+	## Whether a re-pick of [param id] climbs level by level: the shape socket,
+	## on an element [method ArmedStack.climbs_by_level] says walks edges.
+	func climbs(id: StringName) -> bool:
+		return socket == InfusionChoices.SHAPE_SOCKET and ArmedStack.climbs_by_level(id)
+
+
+## A cast's shape or ride: [member Infusion.fields], written by
+## [method MagicAttackPlan.set_shape] / [method MagicAttackPlan.set_ride].
+class _CastField extends Field:
+	var _plan: MagicAttackPlan
+
+	func _init(plan: MagicAttackPlan, p_socket: int) -> void:
+		_plan = plan
+		socket = p_socket
+
+	func fields() -> ElementFields:
+		return _plan.infusion.fields
+
+	func payer() -> Entity:
+		return _plan.attacker
+
+	func write(id: StringName, points: int) -> bool:
+		var before := forged()
+		if socket == InfusionChoices.SHAPE_SOCKET:
+			_plan.set_shape(id, points)
+		else:
+			_plan.set_ride(id, points)
+		return forged() != before
+
+	## A ride the spell refuses (rate 0), or an Ice shape its concentrate row
+	## refuses (concentrate-kind rate 0).
+	func refusal(id: StringName) -> String:
+		var spell := _plan.spell
+		var refused := Infusion.rate_of(spell, id) <= 0.0
+		if socket == InfusionChoices.SHAPE_SOCKET:
+			refused = id == Infusion.ICE \
+					and Infusion.rate_of(spell, id, Infusion.RowKind.CONCENTRATE) <= 0.0
+		return "refused by %s" % spell.name if refused else ""
+
+	func default_id() -> StringName:
+		return InfusionChoices.default_of(_plan.spell, socket)
+
+
+## A volley's reach (the shape socket) or stacks (the ride socket):
+## [method RangedAttackPlan.effective_elements], written by the plan's verbs.
+## The reach offers what [method RangedAttackPlan.can_reach_with] allows; a
+## scout shot carries no element, so neither socket offers any.
+class _VolleyField extends Field:
+	var _plan: RangedAttackPlan
+
+	func _init(plan: RangedAttackPlan, p_socket: int) -> void:
+		_plan = plan
+		socket = p_socket
+
+	func fields() -> ElementFields:
+		return _plan.effective_elements()
+
+	func payer() -> Entity:
+		return _plan.attacker
+
+	func write(id: StringName, points: int) -> bool:
+		if socket == InfusionChoices.SHAPE_SOCKET:
+			return _plan.set_reach(id, points) if points > 0 else _plan.clear_reach()
+		return _plan.set_stacks(id, points) if points > 0 else _plan.clear_stacks()
+
+	func offers(id: StringName) -> bool:
+		if _plan.is_scout_shot():
+			return false
+		return socket != InfusionChoices.SHAPE_SOCKET or _plan.can_reach_with(id)
+
+	## Each setting reads what the other leaves of its pool.
+	func over(id: StringName) -> int:
+		return budget(id)
+
+
+## A swing's reach, the shape socket: [member MeleeAttackPlan.elements]. The
+## swing's addons draw on the same pools, so it reads what they leave.
+class _SwingField extends Field:
+	var _plan: MeleeAttackPlan
+
+	func _init(plan: MeleeAttackPlan) -> void:
+		_plan = plan
+		socket = InfusionChoices.SHAPE_SOCKET
+
+	func fields() -> ElementFields:
+		return _plan.elements
+
+	func payer() -> Entity:
+		return _plan.attacker
+
+	func write(id: StringName, points: int) -> bool:
+		return _plan.set_reach(id, points) if points > 0 else _plan.clear_reach()
+
+	func offers(id: StringName) -> bool:
+		return _plan.can_reach_with(id)
+
+	func over(id: StringName) -> int:
+		return budget(id)
+
+	func spent_elsewhere(id: StringName) -> int:
+		return _plan.element_bill_beside_reach().get(id, 0)
+
+
+## What [param fields] keeps for element socket [param socket], as
+## `[id, points]`; `[&"", 0]` when nothing.
+static func held_in(fields: ElementFields, socket: int) -> Array:
+	if socket == SHAPE_SOCKET:
+		return [fields.shape_element, fields.shape_points] if fields.shape_points > 0 else [&"", 0]
+	return [fields.ride_element, fields.ride_points] if fields.ride_points > 0 else [&"", 0]
+
+
+## Empty what [param fields] keeps for element socket [param socket].
+static func empty_in(fields: ElementFields, socket: int) -> void:
+	if socket == SHAPE_SOCKET:
+		fields.set_shape(&"", 0)
+	else:
+		fields.set_ride(&"", 0)
+
+
+## Why an element whose pool has nothing left for a socket is not taken.
+static func none_left(element: Element) -> String:
+	return "no %s left" % element.identity.noun
+
+
+## Call [param fn] (no arguments) whenever one of [param payer]'s element pools
+## moves, a snapshot's restore included, until [param subs] is cleared.
+static func watch_pools(payer: Entity, subs: SubBag, fn: Callable) -> void:
+	if payer == null or payer.stat_board == null:
+		return
+	for element in ElementRoster.shared().elements:
+		if element == null or element.pool == null:
+			continue
+		var pool := payer.stat_board.get_stat(element.pool.id)
+		if pool != null:
+			subs.on(pool.value_changed, fn)
+
+
+## Element socket [param field] ([constant SHAPE_SOCKET] or
+## [constant RIDE_SOCKET]) of [param plan], or null when the plan has none
+## there. A cast with a spell and a volley have both; a swing has the shape
+## socket alone. The one place a plan kind joins the picker.
+static func field_of(plan: AttackPlan, field: int) -> Field:
+	if field != SHAPE_SOCKET and field != RIDE_SOCKET:
+		return null
+	var cast := plan as MagicAttackPlan
+	if cast != null:
+		return _CastField.new(cast, field) if cast.spell != null else null
+	var volley := plan as RangedAttackPlan
+	if volley != null:
+		return _VolleyField.new(volley, field)
+	var swing := plan as MeleeAttackPlan
+	if swing != null and field == SHAPE_SOCKET:
+		return _SwingField.new(swing)
+	return null
+
+
+## Pick element [param id] in element socket [param field] of [param plan]: a
+## fresh element takes one point, a re-pick of the one already there one more,
+## never past its offer ([method field_entries]' `value`). A shape that goes off
+## along edges (Lightning) steps to its next level's points instead
+## ([method EdgeGoOff.points_for_level]), and a level past the offer is not
+## taken. [constant CLEAR] empties the socket. A greyed or missing entry is a
+## no-op. True iff the plan changed.
+static func pick_element(plan: AttackPlan, field: int, id: StringName) -> bool:
+	var f := field_of(plan, field)
+	if f == null:
+		return false
+	var current := f.forged()
+	if id == CLEAR:
+		return current[1] > 0 and f.write(&"", 0)
 	var entry: AspectWheelEntry = null
 	for e in field_entries(plan, field):
 		if e.id == id:
 			entry = e
 	if entry == null or not entry.is_pickable():
 		return false
-	var current := _forged(plan.infusion, field)
-	var pts := mini(current[1] + 1 if current[0] == id else 1, entry.value)
-	if field == SHAPE_SOCKET:
-		plan.set_shape(id, pts)
-	else:
-		plan.set_ride(id, pts)
-	return true
+	var pts := 1
+	if current[0] == id:
+		if f.climbs(id):
+			pts = _next_level_points(current[1])
+			if pts > entry.value:
+				return false
+		else:
+			pts = mini(current[1] + 1, entry.value)
+	return f.write(id, pts)
 
 
-## The element [param field] forges on [param infusion] and its points, as
-## `[id, points]`; `[&"", 0]` when none.
-static func _forged(infusion: Infusion, field: int) -> Array:
-	if field == SHAPE_SOCKET:
-		return [infusion.shape_element, infusion.shape_points] if infusion.shape_points > 0 else [&"", 0]
-	return [infusion.ride_element, infusion.ride_points] if infusion.ride_points > 0 else [&"", 0]
+## The points of the level above the one [param points] buys.
+static func _next_level_points(points: int) -> int:
+	return EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(points) + 1)
 
 
 ## [param spell]'s authored default for element socket [param field] — what an
@@ -58,31 +289,29 @@ static func default_of(spell: SpellDef, field: int) -> StringName:
 	return bare.shape_of(spell) if field == SHAPE_SOCKET else bare.ride_of(spell)
 
 
-## The wedges element socket [param field] offers: every [ElementRoster]
-## element, in roster order, then a [constant CLEAR] wedge while something is
-## forged here. `value` = the element's count less what the OTHER
-## socket spends on it ([method Infusion.spent_on] less this socket's own),
-## `checked` = forged here, `mark` = adds / replaces against [method default_of]
-## (none against an empty default), `disabled_reason` = the ride refused by the
-## spell (rate 0; the ride socket only), or an Ice shape its concentrate row
-## refuses (concentrate-kind rate 0; the shape socket only), else nothing left
-## of the count.
-static func field_entries(plan: MagicAttackPlan, field: int) -> Array[AspectWheelEntry]:
+## The wedges element socket [param field] of [param plan] offers: every
+## [ElementRoster] element the field offers ([method Field.offers]), in roster
+## order, then a [constant CLEAR] wedge while something sits here. `value` =
+## [method Field.budget] (the pool less what the plan spends on it elsewhere),
+## `checked` = in this socket, `mark` = adds / replaces against
+## [method Field.default_id] (none against an empty default), `hub_text` = the
+## noun and the value, led by the points still missing when the shape's next
+## level is past the value but within the pool's cap, `disabled_reason` = [method Field.refusal], else
+## nothing left in the pool. Empty for a plan with no such field.
+static func field_entries(plan: AttackPlan, field: int) -> Array[AspectWheelEntry]:
 	var out: Array[AspectWheelEntry] = []
-	if plan == null or plan.spell == null:
+	var f := field_of(plan, field)
+	if f == null:
 		return out
-	var spell := plan.spell
-	var forged := _forged(plan.infusion, field)
-	var default_id := default_of(spell, field)
+	var forged := f.forged()
+	var default_id := f.default_id()
 	var default_element := ElementRoster.shared().by_id(default_id)
 	for element in ElementRoster.shared().elements:
-		if element == null or element.stat == null:
+		if element == null or not f.offers(element.id()):
 			continue
 		var id := element.id()
 		var own: int = forged[1] if forged[0] == id else 0
-		var held := AspectCurrency.cap_of(plan.attacker, element.stat.id)
-		var entry := AspectWheelEntry.new(id, element.identity,
-				maxi(0, held - (plan.infusion.spent_on(id) - own)))
+		var entry := AspectWheelEntry.new(id, element.identity, f.budget(id))
 		entry.checked = own > 0
 		var mark_text := ""
 		if default_element != null:
@@ -91,13 +320,16 @@ static func field_entries(plan: MagicAttackPlan, field: int) -> Array[AspectWhee
 			mark_text = " · %s %s" % ["adds to" if adds else "replaces",
 					default_element.identity.noun]
 		entry.hub_text = "%s: %d%s" % [element.identity.noun, entry.value, mark_text]
-		if field == RIDE_SOCKET and Infusion.rate_of(spell, id) <= 0.0:
-			entry.disabled_reason = "refused by %s" % spell.name
-		elif field == SHAPE_SOCKET and id == Infusion.ICE \
-				and Infusion.rate_of(spell, id, Infusion.RowKind.CONCENTRATE) <= 0.0:
-			entry.disabled_reason = "refused by %s" % spell.name
+		if own > 0 and f.climbs(id):
+			var next := _next_level_points(own)
+			if next > entry.value and f.reachable(id, next):
+				entry.hub_text = "%d more for level %d · %s" % [next - own,
+						EdgeGoOff.level_for_points(next), entry.hub_text]
+		var refusal := f.refusal(id)
+		if not refusal.is_empty():
+			entry.disabled_reason = refusal
 		elif entry.value <= 0:
-			entry.disabled_reason = "no %s left" % element.identity.noun
+			entry.disabled_reason = none_left(element)
 		out.append(entry)
 	if forged[1] > 0:
 		var none := AspectWheelEntry.new(CLEAR, null, 0)
@@ -110,34 +342,36 @@ static func field_entries(plan: MagicAttackPlan, field: int) -> Array[AspectWhee
 ## as offered to socket [param socket]: `value` = held, `checked` = sits in
 ## another socket, `disabled_reason` = refused by the spell or no capacity left,
 ## `hub_text` = the [InfusionExchange] line were it socketed here. A negative
-## [param socket] is an element socket: [method field_entries].
-static func entries(plan: MagicAttackPlan, socket: int) -> Array[AspectWheelEntry]:
+## [param socket] is an element socket: [method field_entries]. An aspect
+## socket is a cast's alone: any other plan offers none.
+static func entries(plan: AttackPlan, socket: int) -> Array[AspectWheelEntry]:
 	if socket < 0:
 		return field_entries(plan, socket)
 	var out: Array[AspectWheelEntry] = []
-	if plan == null or plan.spell == null:
+	var cast := plan as MagicAttackPlan
+	if cast == null or cast.spell == null:
 		return out
-	var spell := plan.spell
-	var order := plan.infusion.points.keys()
+	var spell := cast.spell
+	var order := cast.infusion.points.keys()
 	for aspect in AspectRoster.shared().aspects:
 		if aspect == null or aspect.stat == null:
 			continue
-		var held := AspectCurrency.cap_of(plan.attacker, aspect.stat.id)
+		var held := AspectCurrency.cap_of(cast.attacker, aspect.stat.id)
 		if held <= 0:
 			continue
 		var id := aspect.id()
 		var entry := AspectWheelEntry.new(id, aspect.identity, held)
 		var at := order.find(id)
 		entry.checked = at >= 0 and at != socket
-		var pts: int = plan.socket_points(plan.socket_order_with(socket, id)).get(id, 0)
+		var pts: int = cast.socket_points(cast.socket_order_with(socket, id)).get(id, 0)
 		entry.hub_text = InfusionExchange.line(spell, id, pts)
 		if Infusion.rate_of(spell, id) <= 0.0:
 			entry.disabled_reason = "refused by %s" % spell.name
 		elif pts <= 0:
 			entry.disabled_reason = "At %s's infusion capacity (%d points)" \
-					% [spell.name, maxi(0, plan.capacity())]
+					% [spell.name, maxi(0, cast.capacity())]
 		out.append(entry)
-	out.append_array(_element_entries(plan))
+	out.append_array(_element_entries(cast))
 	return out
 
 

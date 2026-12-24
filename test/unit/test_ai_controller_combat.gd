@@ -29,6 +29,13 @@ var _nodes: Array[SkillNode] # N0 (AI core) - N1 (AI leaf)      H0 (hostile core
 
 var _decisions: Array[String] = []
 var _launches: Array[BattleSystem.AttackMode] = []
+## Per launch, in launch order: the element load on the committed plan as a
+## decide-line suffix (`""` for none), and the pools once the launch has paid.
+var _loads: Array[String] = []
+var _held_after: Array = []
+## Every landing of every committed outcome: `[node name, ownership bit]`, the
+## bit read from the AI's side as the launch commits.
+var _landings: Array = []
 
 
 func _make_entity(ent_name: String, faction: Faction = null) -> Entity:
@@ -64,6 +71,9 @@ func _make_entity(ent_name: String, faction: Faction = null) -> Entity:
 func before_each() -> void:
 	_decisions = []
 	_launches = []
+	_loads = []
+	_held_after = []
+	_landings = []
 
 	_graph = TestWorld.create(self, "TestGraph").graph
 
@@ -137,9 +147,15 @@ func before_each() -> void:
 	# No SP to spend — isolates the attack loop from the frontier-growth step
 	# except where a test explicitly grants SP.
 	_enemy.stat_board.skill_points.set_current(0)
+	# No element income either: the pools hold only what a test puts in them
+	# (`_hold`), so every other test here launches with no load.
+	for element in ElementRoster.shared().elements:
+		_enemy.stat_board.get_stat(element.stat.id).base_value = 0.0
 
 	_ai.decided.connect(_on_ai_decision)
 	_bs.attack_launched.connect(_on_attack_launched)
+	_bs.in_flight_plan_changed.connect(_on_in_flight_plan)
+	_bs.attack_committed.connect(_on_attack_committed)
 
 
 func _on_ai_decision(summary: String) -> void:
@@ -148,6 +164,18 @@ func _on_ai_decision(summary: String) -> void:
 
 func _on_attack_launched(mode: BattleSystem.AttackMode, _spell: SpellDef) -> void:
 	_launches.append(mode)
+	_held_after.append(_held())
+
+
+func _on_in_flight_plan(plan: AttackPlan) -> void:
+	if plan != null:
+		_loads.append(_load_on(plan))
+
+
+func _on_attack_committed(outcome: AttackOutcome, _attacker: Entity) -> void:
+	for hit in outcome.hits:
+		if hit.target != null and not hit is ExertInstance:
+			_landings.append([String(hit.target.name), hit.target.ownership_bit(_enemy)])
 
 
 ## Routes through Graph.add_edge (emits edge_added) rather than a raw child-add
@@ -988,6 +1016,36 @@ func test_reloads_when_the_quiver_is_empty_then_fires_what_it_minted() -> void:
 			"and the reload's mint went out as a volley the same turn")
 
 
+## An archer out of plain arrows still has the volley it would compose: the
+## candidate filter judges the specials it carries.
+func test_a_quiver_of_specials_alone_still_offers_and_fires_a_volley() -> void:
+	_set_stock(0)
+	var quiver: Quiver = _enemy.stat_board.arrows
+	var poison := _AMMO_ROSTER.by_id(&"poison")
+	quiver.add(&"poison", 3, poison.max_stock)
+	var held := quiver.stock_of(&"poison")
+	var h0 := _nodes[2]
+	var plan := RangedAttackPlan.new()
+	plan.attacker = _enemy
+	plan.target = h0
+	assert_eq(_stock(), 0, "fixture: no plain arrow")
+	assert_gt(held, 0, "fixture: poison in stock")
+	assert_gt(plan.max_n(), 0, "fixture: a leaf in range has shots for it")
+
+	var offered := _ai._gather_ranged_candidates([h0] as Array[SkillNode])
+	assert_eq(offered.size(), 1, "the volley it would compose is a candidate")
+	if offered.is_empty():
+		return
+	assert_eq(offered[0].ammo.map(func(e: Dictionary) -> StringName: return e.type), [&"poison"])
+
+	# Adopted, not started: `start_turn` would run the AI's own turn.
+	_tm.adopt_turn(_enemy, 1)
+	var volleys := _enemy.volleys_at(h0)
+	assert_true(await _ai._execute_candidate(offered[0]), "and it launches")
+	assert_eq(quiver.stock_of(&"poison"), held - int(offered[0].ammo[0].count), "spending the poison")
+	assert_eq(_enemy.volleys_at(h0), volleys + 1)
+
+
 func test_fires_before_reloading_when_a_kill_is_on_the_table() -> void:
 	# Stock below the leaves' shot budget and a killable target: the volley
 	# goes first; the reload comes after.
@@ -1011,28 +1069,275 @@ func test_fires_before_reloading_when_a_kill_is_on_the_table() -> void:
 	assert_ne(h1.owned_by, _hostile, "H1 died")
 
 
-func test_never_exceeds_volleys_per_turn() -> void:
-	# Two killable hostile leaves, plenty of arrows and shots — but the volley
-	# counter is parked one below the cap once the turn has opened, so the
-	# first kill takes the last slot and the second is left on the table.
+func test_a_spent_target_gets_no_volley_while_the_other_hostile_does() -> void:
+	# Two killable hostile leaves, arrows and shots for both — but H1 has taken
+	# its volleys this turn, so only H2 is shot at.
 	await _grow_two_more_leaves()
+	_set_stock(12)
 	var h1: SkillNode = await _add_hostile_leaf("H1")
 	var h2: SkillNode = await _add_hostile_leaf("H2")
 	var per_arrow := _effective_per_arrow(h1)
 	_true_damage(h1, h1.get_current_hp() - per_arrow * 0.5)
 	_true_damage(h2, h2.get_current_hp() - per_arrow * 0.5)
-	var limit := int(_enemy.stat_board.volleys_per_turn.value)
-	assert_gt(limit, 1, "fixture: more than one slot, so the park is what binds")
+	var limit := int(_enemy.stat_board.volleys_per_target.value)
+	assert_gt(limit, 0, "precondition: the board grants volleys at a target")
 
 	# A non-zero delay parks take_turn on its opening beat, AFTER turn start
-	# reset the counter and BEFORE the first pick.
+	# emptied the record and BEFORE the first pick.
 	_ai.turn_delay = 0.01
 	_tm.start_turn(_enemy)
-	_enemy.volleys_launched_this_turn = limit - 1
+	var spent: Dictionary[SkillNode, int] = {h1: limit}
+	_enemy.restore_volleys_by_target(spent)
 	await _await_enemy_turn_end()
 
-	assert_eq(_launches.count(BattleSystem.AttackMode.RANGED), 1, "one slot left, one volley")
-	assert_eq(_enemy.volleys_launched_this_turn, limit, "at the cap, never past it")
-	assert_true(h1.owned_by != _hostile or h2.owned_by != _hostile, "the slot bought a kill")
-	assert_true(h1.owned_by == _hostile or h2.owned_by == _hostile, "and the other kill waits")
+	var volleys := _decisions.filter(func(d: String) -> bool: return d.begins_with("[RANGED"))
+	var at_h1 := volleys.filter(func(d: String) -> bool: return d.begins_with("[RANGED→H1]"))
+	var at_h2 := volleys.filter(func(d: String) -> bool: return d.begins_with("[RANGED→H2]"))
+	assert_eq(at_h1.size(), 0, "no volley at the spent target: %s" % str(volleys))
+	assert_gt(at_h2.size(), 0, "the other hostile is shot at: %s" % str(volleys))
+	assert_eq(_enemy.volleys_at(h1), limit, "the spent target's count never moved")
+	assert_eq(h1.owned_by, _hostile, "so its kill waits")
+	assert_ne(h2.owned_by, _hostile, "and the other kill was taken")
 	assert_ne(_tm.current_entity, _enemy, "and the turn ended cleanly")
+
+
+# ---------------------------------------------------------------------------
+# The AI spends its element pools: from `element_spend_tier` up, the attack it
+# chose is launched with the largest reach and then the stacks its pools afford
+# ---------------------------------------------------------------------------
+
+const _ELEMENTS: Array[StringName] = [&"fire", &"ice", &"lightning"]
+const _FRIENDLY := SkillNode.Ownership.MINE | SkillNode.Ownership.ALLY
+
+
+## An AI whose load is always more than any pool pays.
+class _Overloader extends AIController:
+	func _element_load(_plan: AttackPlan) -> ElementFields:
+		var load := ElementFields.new()
+		load.set_shape(&"fire", 99)
+		return load
+
+
+func _held() -> Array[int]:
+	var out: Array[int] = []
+	for element in _ELEMENTS:
+		out.append(ElementPool.held(_enemy, element))
+	return out
+
+
+## The element load [param plan] carries, written as the decide line writes it.
+func _load_on(plan: AttackPlan) -> String:
+	var fields := AIController._elements_on(plan)
+	var out := ""
+	if fields.shape_points > 0:
+		out += " reach=%s:%d" % [fields.shape_element, fields.shape_points]
+	if fields.ride_points > 0:
+		out += " stacks=%s:%d" % [fields.ride_element, fields.ride_points]
+	return out
+
+
+## Run one AI turn holding these points.
+func _turn_holding(fire: int, ice: int, lightning: int) -> void:
+	TestPools.hold_all(self, _enemy, fire, ice, lightning)
+	_tm.start_turn(_enemy)
+	await _await_enemy_turn_end()
+
+
+## The decide lines of the launches, in order.
+func _launch_lines() -> Array[String]:
+	var out: Array[String] = []
+	for d in _decisions:
+		if d.begins_with("[RANGED") or d.begins_with("[MAGIC") or d.begins_with("[MELEE"):
+			out.append(d)
+	return out
+
+
+## H0 off the ranged `range` of both owned nodes and on N1's swing circle
+## around N0: only a swing connects.
+func _only_a_swing_connects() -> void:
+	_enemy.stat_board.vision_range.base_value = 1000.0
+	_nodes[1].global_position = Vector2(500.0, 0.0)
+	_nodes[2].global_position = Vector2(0.0, 500.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+
+func test_a_volley_launches_with_the_reach_and_stacks_the_pools_afford() -> void:
+	await _turn_holding(4, 2, 3)
+
+	assert_eq(_launches[0], BattleSystem.AttackMode.RANGED, "fixture: the first launch is a volley")
+	assert_eq(_loads[0], " reach=fire:4 stacks=lightning:3", "the launched volley's load")
+	assert_eq(_held_after[0], [0, 2, 0] as Array[int], "the launch paid for it")
+	var lines := _launch_lines()
+	assert_true(lines[0].ends_with(" reach=fire:4 stacks=lightning:3"),
+			"the decide line ends in the load: %s" % lines[0])
+
+
+func test_a_cast_launches_with_the_shape_and_ride_the_pools_afford() -> void:
+	_make_ranged_unreachable_but_magic_reachable()
+	_enemy.get_spellbook().learn(_SPARK_SPELL)
+	await _turn_holding(4, 2, 3)
+
+	assert_eq(_launches[0], BattleSystem.AttackMode.MAGIC, "fixture: the first launch is a cast")
+	assert_eq(_loads[0], " reach=fire:4 stacks=lightning:3", "the launched cast's load")
+	assert_eq(_held_after[0], [0, 2, 0] as Array[int], "the launch paid for it")
+
+
+func test_a_swing_launches_with_the_reach_the_pools_afford_and_no_stacks() -> void:
+	await _only_a_swing_connects()
+	await _turn_holding(2, 5, 6)
+
+	assert_eq(_launches[0], BattleSystem.AttackMode.MELEE, "fixture: the first launch is a swing")
+	assert_eq(_loads[0], " reach=lightning:6", "the launched swing's load")
+	assert_eq(_held_after[0], [2, 5, 0] as Array[int], "the launch paid for the reach alone")
+	assert_true(_launch_lines()[0].ends_with(" reach=lightning:6"),
+			"a part that is not set is not written: %s" % _launch_lines()[0])
+
+
+func test_below_the_spend_tier_a_launch_carries_no_element() -> void:
+	_ai.ai_tier = AIController.Tier.BRAWLER
+	await _turn_holding(4, 2, 3)
+
+	assert_gt(_launches.size(), 0, "fixture: it attacked")
+	assert_eq(_loads.size(), _launches.size(), "fixture: a load read per launch")
+	for load in _loads:
+		assert_eq(load, "", "a BRAWLER loads nothing")
+	assert_eq(_held(), [4, 2, 3] as Array[int], "and its pools are untouched")
+	assert_gt(_launch_lines().size(), 0, "fixture: its launches were decided aloud")
+	for line in _launch_lines():
+		assert_false(line.contains(" reach=") or line.contains(" stacks="),
+				"its decide line names no load: %s" % line)
+
+
+func test_the_spend_tier_is_a_knob_above_the_default_tier() -> void:
+	_ai.element_spend_tier = AIController.Tier.WARLORD
+	assert_eq(_ai.ai_tier, AIController.Tier.TACTICIAN, "fixture: the default tier")
+	await _turn_holding(4, 2, 3)
+
+	assert_gt(_launches.size(), 0, "fixture: it attacked")
+	assert_eq(_held(), [4, 2, 3] as Array[int], "a TACTICIAN below the knob spends nothing")
+
+
+func test_the_spend_tier_is_a_knob_down_to_the_lowest_tier() -> void:
+	_ai.ai_tier = AIController.Tier.BRAWLER
+	_ai.element_spend_tier = AIController.Tier.BRAWLER
+	await _turn_holding(4, 2, 3)
+
+	assert_eq(_loads[0], " reach=fire:4 stacks=lightning:3", "a BRAWLER at the knob loads")
+
+
+## It does not save up: each launch takes what the pools hold as it launches.
+func test_two_casts_in_one_turn_each_spend_what_the_pools_hold_then() -> void:
+	_make_ranged_unreachable_but_magic_reachable()
+	_enemy.get_spellbook().learn(_SPARK_SPELL)
+	await _turn_holding(1, 1, 1)
+
+	assert_gte(_loads.size(), 2, "fixture: two launches in the turn: %s" % str(_launches))
+	assert_eq(_launches.slice(0, 2),
+			[BattleSystem.AttackMode.MAGIC, BattleSystem.AttackMode.MAGIC] as Array[BattleSystem.AttackMode],
+			"fixture: both launches are casts")
+	assert_eq(_loads[0], " reach=fire:1 stacks=ice:1", "the first takes Fire, then Ice")
+	assert_eq(_loads[1], " reach=lightning:1", "the second takes what is left")
+	assert_eq(_held(), [0, 0, 0] as Array[int])
+
+
+## A load never costs the AI its attack: a loaded plan that does not validate
+## is launched as it was scored.
+func test_a_load_the_plan_refuses_is_dropped_and_the_attack_still_launches() -> void:
+	_enemy.remove_child(_ai)
+	_ai.free()
+	_ai = _Overloader.new()
+	_ai.turn_delay = 0.0
+	_ai.command_applier = _applier
+	_ai.battle_system = _bs
+	_enemy.add_child(_ai)
+	_ai.decided.connect(_on_ai_decision)
+	await _turn_holding(4, 2, 3)
+
+	assert_true(_launches.has(BattleSystem.AttackMode.RANGED), "the volley still fired")
+	assert_eq(_loads.size(), _launches.size(), "fixture: a load read per launch")
+	for load in _loads:
+		assert_eq(load, "", "without the load it could not pay for")
+	assert_eq(_held(), [4, 2, 3] as Array[int], "nothing was spent")
+	assert_gt(_launch_lines().size(), 0, "fixture: its launches were decided aloud")
+	for line in _launch_lines():
+		assert_false(line.contains(" reach="), "its decide line names no load: %s" % line)
+	assert_ne(_tm.current_entity, _enemy, "and the turn went on to its end")
+
+
+## One line per candidate of the three gathers, in gather order, then the
+## candidate and promoted counts.
+func _scored() -> Array[String]:
+	var visible := AiRecon.visible_enemy_nodes(_enemy)
+	var gathers: Array[Callable] = [_ai._gather_ranged_candidates,
+			_ai._gather_magic_candidates, _ai._gather_melee_candidates]
+	var out: Array[String] = []
+	_ai.rng.seed = 7
+	for gather in gathers:
+		for c: AiCombatScorer.ScoredCandidate in gather.call(visible):
+			out.append("%d %s<-%s %s infusion=%s ammo=%s blade=%d" % [c.mode,
+					c.target.name if c.target != null else &"-",
+					c.source_node.name if c.source_node != null else &"-",
+					c.trace, str(c.infusion), str(c.ammo), c.blade_nodes.size()])
+	out.append("counts %d/%d %d/%d" % [_ai.last_ranged_candidate_count,
+			_ai.last_ranged_promoted_count, _ai.last_magic_candidate_count,
+			_ai.last_magic_promoted_count])
+	return out
+
+
+## The load is not scored: what the pools hold changes no candidate.
+func test_full_pools_and_empty_pools_gather_the_same_candidates() -> void:
+	_add_edge(_nodes[1], _nodes[2])
+	_enemy.get_spellbook().learn(_SPARK_SPELL)
+	await get_tree().process_frame
+	TestPools.hold_all(self, _enemy, 0, 0, 0)
+	var empty := _scored()
+	TestPools.hold_all(self, _enemy, 10, 10, 10)
+	var full := _scored()
+
+	assert_eq(full, empty, "same candidates, order, totals, traces and counts")
+	assert_true(empty.any(func(line: String) -> bool:
+		return line.begins_with("%d " % BattleSystem.AttackMode.RANGED)), "fixture: a volley was scored")
+	assert_true(empty.any(func(line: String) -> bool:
+		return line.begins_with("%d " % BattleSystem.AttackMode.MAGIC)), "fixture: a cast was scored")
+	assert_eq(_held(), [10, 10, 10] as Array[int], "and scoring spends nothing")
+
+
+## A volley's reach never lands on the AI's own node: N1 is one hop from the
+## target, as the hostile core is, and only the core takes the copy.
+func test_a_volleys_reach_lands_on_no_node_of_the_ais_own_side() -> void:
+	var h1: SkillNode = await _add_hostile_leaf()
+	_add_edge(_nodes[1], h1)
+	await get_tree().process_frame
+	await _turn_holding(0, 0, 1)
+
+	assert_eq(_loads[0], " reach=lightning:1", "fixture: the volley carries a one-hop reach")
+	var names := _landings.map(func(l: Array) -> String: return l[0])
+	assert_has(names, "H1", "fixture: the volley landed on its target")
+	assert_has(names, "N2", "fixture: the reach copied onto the hostile node one hop out")
+	for landing in _landings:
+		assert_eq(int(landing[1]) & _FRIENDLY, 0, "no landing on the AI's side: %s" % str(landing))
+
+
+## A swing's reach never lands on the AI's own node: the blade node N1 is one
+## hop from the contact, as the hostile leaf is, and only the leaf takes the copy.
+func test_a_swings_reach_lands_on_no_node_of_the_ais_own_side() -> void:
+	await _only_a_swing_connects()
+	_add_edge(_nodes[1], _nodes[2])
+	var leaf := _SKILL_NODE_SCENE.instantiate() as SkillNode
+	leaf.name = "H1"
+	_graph.add_skill_node(leaf)
+	_add_edge(_nodes[2], leaf)
+	leaf.global_position = Vector2(0.0, 900.0)
+	await get_tree().process_frame
+	_alloc.force_allocate(_hostile, leaf)
+	await get_tree().physics_frame
+	await _turn_holding(0, 0, 1)
+
+	assert_eq(_launches[0], BattleSystem.AttackMode.MELEE, "fixture: the first launch is a swing")
+	assert_eq(_loads[0], " reach=lightning:1", "fixture: the swing carries a one-hop reach")
+	var names := _landings.map(func(l: Array) -> String: return l[0])
+	assert_has(names, "N2", "fixture: the swing landed on the hostile core")
+	assert_has(names, "H1", "fixture: the reach copied onto the hostile node one hop out")
+	for landing in _landings:
+		assert_eq(int(landing[1]) & _FRIENDLY, 0, "no landing on the AI's side: %s" % str(landing))

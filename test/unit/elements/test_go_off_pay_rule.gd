@@ -21,8 +21,8 @@ var _red: Entity
 var _blue: Entity
 var _saved_disc: Array = []
 var _saved_edge: Array = []
-## Held for the test: an unreferenced roster reloads its defs fresh, dropping
-## a knob write.
+## The roster's own defs, shared by every script of the run: a knob write is
+## restored after the test.
 var _fire_el: Element = null
 var _light_el: Element = null
 
@@ -327,7 +327,8 @@ func test_a_wire_of_four_goes_off_once_each_and_voids_four() -> void:
 
 ## A cast shape of [param power] as the incoming party (a bare element whose
 ## one point buys exactly that power).
-func _shape(power: float) -> GoOffSource:
+func _shape(power: float) -> Array[GoOffSource]:
 	var e := Element.new()
 	e.shape_power_per_point = power
-	return GoOffSource.shape(e, 1)
+	var out: Array[GoOffSource] = [GoOffSource.shape(e, 1)]
+	return out

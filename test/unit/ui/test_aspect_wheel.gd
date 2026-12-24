@@ -164,3 +164,34 @@ func test_read_only_hovers_but_never_picks_or_dismisses() -> void:
 	# Dismissing and marking the input handled share one branch, so no
 	# dismissal here means the HUD still gets its Escape.
 	assert_signal_not_emitted(_wheel, "dismissed")
+
+
+# ── The hub text ─────────────────────────────────────────────────────────────
+
+## The longest lines the wheel's hosts bind.
+const _HUB_LINES: Array[String] = [
+	"Lightning: 10",
+	"3 more for level 3 · Lightning: 5 · replaces Fire",
+	"At Chain Lightning's infusion capacity (12 points)",
+	"Lightning attunement is not infusable",
+	"clear (back to Lightning)",
+]
+
+
+func test_the_hub_text_keeps_every_word_whole() -> void:
+	for line in _HUB_LINES:
+		var p := _wheel.hub_paragraph(line)
+		var shown := ""
+		for i in p.get_line_count():
+			var r := p.get_line_range(i)
+			assert_true(r.x == 0 or line[r.x - 1] == " ", "'%s' line %d starts a word" % [line, i])
+			shown += line.substr(r.x, r.y - r.x)
+		assert_eq(shown.replace(" ", ""), line.replace(" ", ""), "nothing is dropped")
+
+
+func test_the_hub_text_stays_between_the_wedge_badges() -> void:
+	var badge_edge := (_wheel.inner_radius_px + _wheel.radius_px) * 0.5 - _wheel.badge_px * 0.5
+	for line in _HUB_LINES:
+		var half := _wheel.hub_paragraph(line).get_size() * 0.5
+		assert_lte(half.x, badge_edge, "'%s' ends short of a side wedge's badge" % line)
+		assert_lte(half.y, badge_edge, "'%s' ends short of a top wedge's badge" % line)

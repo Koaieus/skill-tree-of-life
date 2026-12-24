@@ -13,8 +13,16 @@ const PATH := "res://aspects/aspect_roster.tres"
 @export var aspects: Array[Aspect] = []
 
 
+## The one instance, held once read: an unheld `load()` is freed with its last
+## user, and the next call would read the file again. Every caller shares it, so
+## a test that writes to the roster restores what it wrote.
+static var _shared: AspectRoster = null
+
+
 static func shared() -> AspectRoster:
-	return load(PATH) as AspectRoster
+	if _shared == null:
+		_shared = load(PATH) as AspectRoster
+	return _shared
 
 
 func by_id(id: StringName) -> Aspect:

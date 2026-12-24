@@ -2,7 +2,7 @@
 class_name AmmoCard
 extends PanelContainer
 ## One tall card of the ranged inventory: an [AmmoType]'s count in this
-## volley, a [SendBar] over a [SheafPile] of its stock, `stock +gain` (`stock/cap +gain` for a bin with a bank cap), and its
+## volley, a [SendBar] over a [SheafPile] of its stock, `stock +gain`, and its
 ## name; the effect line is the hover tooltip. Pure view: fed numbers, it asks
 ## for changes through its signals and never sets its own count.
 ##
@@ -47,11 +47,7 @@ var type: AmmoType = null
 var stock: int = 0
 var gain: int = 0
 var count: int = 0
-## The most "all" gives: min(bin, what the volley still holds).
-var cap: int = 0
 var fill: bool = true
-## The bin's bank cap shown beside its stock (`stock/cap`), 0 for none.
-var bin_cap: int = 0
 ## The stock the label shows — [member stock], or on its way there.
 var shown_stock: float = 0.0
 var _stock_tween: Tween
@@ -107,18 +103,10 @@ func pile_anchor() -> Vector2:
 	return _pile.get_global_rect().get_center()
 
 
-func set_count(p_count: int, p_cap: int) -> void:
+func set_count(p_count: int) -> void:
 	count = p_count
-	cap = p_cap
 	if is_node_ready():
 		_paint()
-
-
-## The bin's bank cap, shown as `stock/cap`; 0 shows the stock alone.
-func set_bin_cap(p_cap: int) -> void:
-	bin_cap = maxi(p_cap, 0)
-	if is_node_ready():
-		_paint_stock()
 
 
 func set_fill(on: bool) -> void:
@@ -188,8 +176,7 @@ func _paint_status() -> void:
 
 func _paint_stock() -> void:
 	var shown := roundi(shown_stock)
-	var bank := ("%d/%d" % [shown, bin_cap]) if bin_cap > 0 else "%d" % shown
-	_stock_label.text = ("%s  +%d" % [bank, gain]) if gain > 0 else bank
+	_stock_label.text = ("%d  +%d" % [shown, gain]) if gain > 0 else "%d" % shown
 
 
 func _set_shown_stock(v: float) -> void:

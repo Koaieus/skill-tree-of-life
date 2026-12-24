@@ -38,7 +38,7 @@ func _ready() -> void:
 		_row.add_child(card)
 		card.setup(t)
 		card.set_stock(3, 1)
-		card.set_count(1, 3)
+		card.set_count(1)
 	_settle.value_changed.connect(func(v: float) -> void: _row.settle_secs = v)
 	_lift.value_changed.connect(func(v: float) -> void: _row.lift_scale = v)
 	_row.order_changed.connect(_on_order_changed)

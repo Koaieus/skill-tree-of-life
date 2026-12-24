@@ -54,8 +54,9 @@ all of that already happened.
   (`Entity.finish_turn` moves unused AP into next turn's surplus), and the
   surplus the repair should end with is already in the restored board. A repair
   has no presentation semantics and must never acquire any.
-- A no-op when the cursor already agrees (the ordinary mid-run repair), which
-  keeps it idempotent like every other step of a resync decode.
+- No `turn_started` when the cursor already agrees (the ordinary mid-run
+  repair). It always emits `forecast_changed`, since the restore replaced who is
+  ready, and never touches `Entity.READY_GROUP` itself.
 - `rounds`, `round_open` and `waiting` are the authority's round state
   (`rounds_completed`, whether a round is open, `round_waiting`), adopted
   outright for the same reason as the tally: a mirror counting its own would end

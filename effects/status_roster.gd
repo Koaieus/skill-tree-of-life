@@ -17,8 +17,16 @@ const PATH := "res://effects/status_roster.tres"
 @export var statuses: Array[StatusDef] = []
 
 
+## The one instance, held once read: an unheld `load()` is freed with its last
+## user, and the next call would read the file again. Every caller shares it, so
+## a test that writes to the roster restores what it wrote.
+static var _shared: StatusRoster = null
+
+
 static func shared() -> StatusRoster:
-	return load(PATH) as StatusRoster
+	if _shared == null:
+		_shared = load(PATH) as StatusRoster
+	return _shared
 
 
 ## The status of concept [param concept_id] — keyed on

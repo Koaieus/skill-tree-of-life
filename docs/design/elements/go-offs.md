@@ -39,8 +39,8 @@ whose reach sums their sizes, every primed party pays its own solo bill (the
 floor plus 1 per node inside its own reach, measured from the hit node; the
 copy pays through its own store, never the source node's), and every node
 the combined reach touches takes +1 once, except the node the copy was
-copied from: a swing never writes to its source, cost or effect. A cast's shape enters the same slot
-but pays nothing, and alone (on an unprimed node) it only reaches: the effect
+copied from: a swing never writes to its source, cost or effect. A stamped shape is listed beside the
+copy (ADR 0104, tentative) but pays nothing, and alone (on an unprimed node) it only reaches: the effect
 needs a primed party. Void and move are per-element balance knobs (ADR 0097 §3), as is
 the floor (owner, 2026-12-11: *"The exact mechanics for how much is voided at
 a go-off is still up for tweaking but we got *some* designs for it now that
@@ -109,8 +109,9 @@ each a tiny unit of play the rule must produce, all need the node primed:
    the curse arcs to every neighbour, and further hops as the Charge climbs
    the size ladder.
 
-Reach reads the same for an arrow, a blade vertex and a spell hit, since
-none carries any. **Planting** (a goo arrow laying Catalyst, an ice spell laying
+Reach reads the same for an arrow, a blade vertex and a spell hit: the struck
+node's own, widened by the attack's when it has one (a volley's or a swing's
+reach, [pool.md](pool.md); a cast's shape, [casting.md](casting.md)). **Planting** (a goo arrow laying Catalyst, an ice spell laying
 Cold on a chokepoint — the player control #1716 asks for) is a ride row like
 any rider, and a planting hit is a hit: on a primed node it sets it off like
 any other.

@@ -50,9 +50,22 @@ enum LoadResult { OK, MISSING, CORRUPT, VERSION_MISMATCH }
 ##     moved. Older files are refused.
 ## 16: the board's stat set lost `spikes`, `spike_regen` and `blunting`; no
 ##     row moved. Older files are refused.
-const FORMAT_VERSION := 16
+## 17: an entity row's `_R_VOLLEYS` went from one int to `[stable_id, count]`
+##     pairs, and the board's stat set lost a volley stat; no row moved. Older
+##     files are refused.
+## 18: the ammo types `fire`, `ice` and `lightning` are gone, and a quiver's
+##     `bins` name ammo ids: an older file restores arrows nothing can spend.
+##     No stat id and no interned path went; no row moved. Older files
+##     are refused.
+## 19: an entity row carries `_R_SHOTS` (the shots each leaf fired this turn).
+##     An 18 still loads: the absent row decodes as nothing fired.
+## 20: a node row carries `_R_DAMAGED` (hit since its last upkeep, so no regen).
+##     A 19 still loads: the absent column decodes as not damaged.
+## 21: an entity row carries `_R_READY` (crossed its initiative cap, not yet
+##     served). A 20 still loads: the absent column decodes as not ready.
+const FORMAT_VERSION := 21
 ## The oldest file that still loads — see [constant FORMAT_VERSION].
-const MIN_FORMAT_VERSION := 16
+const MIN_FORMAT_VERSION := 18
 ## The single slot — mirrors [constant Settings.SAVE_PATH]'s `user://` home.
 const SLOT_PATH := "user://save.bin"
 const MAGIC := "STLS"

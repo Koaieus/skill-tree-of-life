@@ -40,6 +40,27 @@ sessions as briefs (`/handoff` writes the next session's starting point to
 `docs/handoffs/`). An unreviewed one can mislead an agent, but only through
 the normal channel of an agent reading prose; it cannot run anything.
 
+## Prerequisite: an Actions policy that allows the trigger
+
+Since 2026-12-02 GitHub blocks `pull_request_target` by default in public
+repositories. Without a repository policy that allows it, every run ends
+`startup_failure` with "GitHub restricts `pull_request_target` on public
+repositories by default", before any job starts. No change to the workflow file
+fixes that; the owner adds the policy by hand, under **Settings → Actions →
+Policies**:
+
+- enforcement: active;
+- target workflow: `.github/workflows/cloud-docs-automerge.yml` only;
+- restrict events: allow `pull_request_target` only;
+- no actor restriction and no lockfile requirement.
+
+Keep the policy scoped to this one file, so that any later workflow using the
+trigger stays blocked until someone decides otherwise. If the workflow file is
+renamed, the policy's path must follow. Blocked runs are listed under
+**Policy insights**. GitHub's text:
+[default policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target),
+[configuring one](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution).
+
 ## Why it is safe
 
 - **`pull_request_target`** runs master's workflow and gate, never the PR's,

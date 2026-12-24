@@ -5,8 +5,16 @@ extends CommandTrayBodyBase
 ## Swing CW/CCW toggle, Launch. Only ever bound while [BattleSystem]'s
 ## attack mode is MELEE, so [member CommandTrayBodyBase._battle_system]'s
 ## plan is a [MeleeAttackPlan] whenever this body exists.
+##
+## %ReachSocket sets the swing's reach: the cast's socket scene and wheel
+## (%ElementWheel), driven by one [InfusionSockets.Chooser] through
+## [method InfusionChoices.field_of]. It is per swing, never remembered.
 
 @onready var _hint: Label = %Hint
+## One [CrucibleReadoutLine] per element pool the swing draws on; hidden at none.
+@onready var _pool_lines: VBoxContainer = %PoolLines
+## Why a picked blade is refused (and so has no ghost); hidden when it is not.
+@onready var _reason: Label = %Reason
 @onready var _blade_blips: CapacityBlips = %BladeBlips
 @onready var _upgrade_blips: CapacityBlips = %UpgradeBlips
 @onready var _count_label: Label = %CountLabel
@@ -19,6 +27,11 @@ extends CommandTrayBodyBase
 @onready var _fuse_scrubber: FuseScrubber = %FuseScrubber
 @onready var _receipt: HFlowContainer = %Receipt
 @onready var _detail: AddonItem = %Detail
+@onready var _reach_socket: InfusionSocket = %ReachSocket
+@onready var _wheel: AspectWheel = %ElementWheel
+
+var _chooser := InfusionSockets.Chooser.new()
+var _pool_subs := SubBag.new()
 
 ## Blip tint per addon kind in the battle system's catalog — used for the
 ## upgrade-spend pips, the addon-outline decoration on blade-region pips and the
@@ -39,6 +52,18 @@ static func _upgrade_color(scene: PackedScene) -> Color:
 ## those means "enter" can arrive twice for one node, and a plain set would let
 ## the first "exit" un-hover a node the cursor is still over.
 var _hover_counts: Dictionary = {}
+
+
+func _ready() -> void:
+	_wheel.visible = false
+	_chooser.wheel = _wheel
+	_reach_socket.index = InfusionChoices.SHAPE_SOCKET
+	var sockets: Array[InfusionSocket] = [_reach_socket]
+	_chooser.sockets = sockets
+	_reach_socket.toggled.connect(_on_reach_toggled)
+	_reach_socket.cleared.connect(_on_reach_cleared)
+	_wheel.picked.connect(_on_reach_picked)
+	_wheel.dismissed.connect(_chooser.dismiss)
 
 
 func _on_bound() -> void:
@@ -66,10 +91,19 @@ func _on_bound() -> void:
 	if not _quickbar.changed.is_connected(_on_quickbar_changed):
 		_quickbar.changed.connect(_on_quickbar_changed)
 	_build_upgrade_buttons()
+	_pool_subs.clear()
+	InfusionChoices.watch_pools(_player, _pool_subs, _on_pool_changed)
 	_refresh()
 
 
+## An element pool moved: the sockets and an open wheel's offers follow it.
+func _on_pool_changed() -> void:
+	_refresh()
+	_chooser.rebind()
+
+
 func teardown() -> void:
+	_pool_subs.clear()
 	if _armed_stack != null and _armed_stack.attack_plan_state_changed.is_connected(_refresh):
 		_armed_stack.attack_plan_state_changed.disconnect(_refresh)
 	if _input_ctl != null and _input_ctl.player_can_act_changed.is_connected(_refresh.unbind(1)):
@@ -96,6 +130,8 @@ func teardown() -> void:
 	if _quickbar != null and _quickbar.changed.is_connected(_on_quickbar_changed):
 		_quickbar.changed.disconnect(_on_quickbar_changed)
 	_close_swap_fan()
+	_chooser.dismiss()
+	_chooser.bind(null, null)
 	_push_fuse_stranded([] as Array[SkillNode])
 	_clear_hover()
 
@@ -221,6 +257,7 @@ func _on_slot_gui_input(event: InputEvent, i: int) -> void:
 func open_swap_picker(i: int) -> void:
 	if _input_ctl == null or i < 0 or i >= _quickbar_row.get_child_count():
 		return
+	_chooser.dismiss()
 	_swap_slot = i
 	var current := _quickbar.scene_at(i)
 	var lit: Array[PackedScene] = []
@@ -355,6 +392,9 @@ func _refresh() -> void:
 		btn.affordable = plan != null and can_act and plan.has_temp_upgrade_budget(upgrade) \
 				and (_input_ctl == null or _input_ctl.can_arm_temp_upgrade())
 
+	_refresh_reach(plan)
+	_rebuild_pool_lines(plan)
+	_refresh_reason(plan)
 	_rebuild_receipt(plan)
 	_fuse_scrubber.sync(plan)
 	# _clear_hover() above dropped the marker's hover with everything else.
@@ -365,16 +405,104 @@ func _refresh() -> void:
 		_refresh_fuse_warning(plan)
 
 
+## The socket shows [param plan]'s reach. It is off while no blade is up, as the
+## addon cards are, and while the swing flies: the launch has paid for it. Off
+## turn it still shows the reach and only [method _can_edit_reach] stops an edit.
+## In both of the last two [method _reach_held_reason] is its tooltip.
+func _refresh_reach(plan: MeleeAttackPlan) -> void:
+	_chooser.bind(plan, _armed_stack)
+	_reach_socket.disabled = plan == null or plan.source == null or _is_swing_in_flight() \
+			or (_input_ctl != null and not _input_ctl.can_arm_temp_upgrade())
+	if not _can_edit_reach():
+		_chooser.dismiss()
+	_reach_socket.held_reason = _reach_held_reason()
+	_reach_socket.show_field(InfusionChoices.field_of(plan, _reach_socket.index))
+
+
+func _can_edit_reach() -> bool:
+	return not _reach_socket.disabled and _reach_held_reason().is_empty()
+
+
+## Why a reach that could be set takes no edit now; "" when nothing holds it.
+func _reach_held_reason() -> String:
+	if _is_swing_in_flight():
+		return "The swing is under way: its reach is set"
+	if _input_ctl != null and not _input_ctl.can_player_act():
+		return "You cannot act right now"
+	return ""
+
+
+func _on_reach_toggled(index: int) -> void:
+	if _can_edit_reach():
+		_close_swap_fan()
+		_chooser.toggle(index)
+
+
+func _on_reach_cleared(index: int) -> void:
+	if _can_edit_reach():
+		_chooser.clear(index)
+
+
+## The wheel's pick. One the pools cannot pay beside the swing's addons changes
+## nothing and is announced as a refused temp addon is.
+func _on_reach_picked(id: StringName) -> void:
+	var plan := _armed_plan() as MeleeAttackPlan
+	if plan == null or not _can_edit_reach() or _chooser.open() == null:
+		return
+	if not _chooser.pick(id) and id != InfusionChoices.CLEAR and plan.source != null:
+		Events.node_action_denied.emit(plan.source, "temp_upgrade_denied_pool")
+
+
+func _input(event: InputEvent) -> void:
+	_chooser.outside_click(event)
+
+
+func _is_swing_in_flight() -> bool:
+	return _is_own_launch_in_flight(BattleSystem.AttackMode.MELEE)
+
+
+const _POOL_LINE := preload("res://ui/hud/command_tray/bodies/crucible_readout_line.tscn")
+
+
+## The points [param plan] holds back per element and what each pool keeps
+## ([method ReadoutLines.pool_lines]). None once the launch has paid them.
+func _rebuild_pool_lines(plan: MeleeAttackPlan) -> void:
+	for child in _pool_lines.get_children():
+		_pool_lines.remove_child(child)
+		child.queue_free()
+	if not _is_swing_in_flight():
+		for line in ReadoutLines.pool_lines(plan):
+			var row := _POOL_LINE.instantiate() as CrucibleReadoutLine
+			_pool_lines.add_child(row)
+			row.bind(line, null, null)
+	_pool_lines.visible = _pool_lines.get_child_count() > 0
+
+
+## [method MeleeAttackPlan.validate]'s errors, verbatim, once there is a blade to
+## refuse: [MeleePreview] draws no ghost for an invalid plan. Before that the
+## hint already says what to pick.
+func _refresh_reason(plan: MeleeAttackPlan) -> void:
+	var errors: Array[String] = []
+	if plan != null and plan.source != null and not plan.blade_nodes.is_empty() \
+			and not _is_swing_in_flight():
+		errors = plan.validate()
+	_reason.text = "\n".join(errors)
+	_reason.visible = not errors.is_empty()
+
+
 ## The plan-time self-cut warning: the fused swing's predicted stranded union
 ## feeds the chip and the gate-cut highlight. Resolved whole, here, only while a
 ## fuse is armed — the warning must match what launching commits, and an
 ## unfused aim never pays for it (MeleePreview's sliced pump is untouched).
 ## [method MeleeAttackPlan.refresh_prediction] is idempotent per selection, so
-## this and the preview's pump never resolve one selection twice.
+## this and the preview's pump never resolve one selection twice. A swing in
+## flight keeps the prediction it launched with.
 func _refresh_fuse_warning(plan: MeleeAttackPlan) -> void:
 	var stranded: Array[SkillNode] = []
-	if plan != null and plan.is_valid() and not plan.gate_fuses().is_empty():
-		plan.refresh_prediction()
+	var in_flight := _is_swing_in_flight()
+	if plan != null and not plan.gate_fuses().is_empty() and (in_flight or plan.is_valid()):
+		if not in_flight:
+			plan.refresh_prediction()
 		var p := plan.prediction()
 		if p != null:
 			stranded = p.predicted_stranded()

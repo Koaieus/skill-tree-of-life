@@ -49,12 +49,16 @@ issue. The mechanics stay because the same rows carry multiplayer sync.
   → 8 is that case — v8 appended the staking channel
   (`_R_CHANNEL_TARGET`/`_R_CHANNEL_PROGRESS`) and `_R_STAKE_CEILING_LIFTS`
   (procgen ceiling lifts live on the node board, not in `_R_MODS`); a v7 row
-  loads with no channel and its lifts re-derived from the stake. A change
+  loads with no channel and its lifts re-derived from the stake; 18 → 19 is
+  another (`_R_SHOTS`: an 18 loads with nothing fired this turn), and so are 19 → 20
+  (`_R_DAMAGED`: a 19 loads with no node hit since its upkeep) and 20 → 21
+  (`_R_READY`: a 20 loads with nobody waiting to be served). A change
   that moves or reshapes a column raises `MIN_FORMAT_VERSION` to the new
-  version. So does a rename of an interned `res://` path or a stat id (Sunder
-  11, Mark 12, Catalyst 15, the spike stats 16): an older file would `load()` a path that no
-  longer exists and drop its rows silently, or name stats this build no
-  longer defines. The build `short_sha` is recorded for diagnostics only: a
+  version. So does a rename or removal of an interned `res://` path, a stat id
+  or an ammo id (Sunder 11, Mark 12, Catalyst 15, the spike stats 16, the
+  per-turn volley cap 17, the element arrows 18): an older file would `load()`
+  a path that no longer exists and drop its rows silently, name stats this
+  build no longer defines, or fill quiver bins no code can spend. The build `short_sha` is recorded for diagnostics only: a
   dev save survives a commit.
 - **Atomic write** — `<slot>.tmp`, then rename over the slot.
 - **`bytes_to_var` only**, never `_with_objects`: a save file cannot carry code.
@@ -94,5 +98,5 @@ issue. The mechanics stay because the same rows carry multiplayer sync.
    this turn's upkeep (regen, income, `turns_taken`). A local human holder
    needs nothing — the HUD reacts to the `turn_started` `adopt_turn` emits.
 
-The per-turn fields that make a mid-turn save honest (`volleys_launched_this_turn`,
-the turn-start leaves) ride `EntitySnapshot`; see `docs/domain/entity-snapshot.md`.
+The per-turn fields that make a mid-turn save honest (the volleys per target,
+the shots each leaf fired, the turn-start leaves) ride `EntitySnapshot`; see `docs/domain/entity-snapshot.md`.

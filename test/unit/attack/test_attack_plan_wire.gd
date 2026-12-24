@@ -169,9 +169,15 @@ func test_a_melee_plan_does_not_wire_its_resolution_residue() -> void:
 	plan.attacker = _attacker
 	plan.set_pivot(_nodes.A)
 	plan.toggle_member(_nodes.B)
+	plan.last_events.append(BladeHitEvent.new())
+	plan.last_hits.append(HitInstance.new())
+	plan.last_trajectory = BladeTrajectory.new()
+	plan.last_pops = BladePopResolver.Result.new()
+	plan.last_live_gate = BladePopResolver.LiveGate.new(null, null)
 	var d := plan.to_dict(_graph)
 	for key in ["last_events", "last_hits", "last_trajectory", "last_pops",
 			"last_live_gate"]:
+		assert_true(true if plan.get(key) else false, "fixture: the plan holds %s" % key)
 		assert_false(d.has(key), "%s is resolution residue, not plan input" % key)
 
 
@@ -228,6 +234,27 @@ func test_a_rebuild_adopts_a_preview_addon_already_on_the_node() -> void:
 	plan.reset()
 
 
+## The reach crosses even when no catalog came to resolve the temps, and a
+## stray `"ride"` is not read: a swing's stacks are its addons.
+func test_a_melee_plan_round_trips_its_reach_and_no_ride() -> void:
+	var plan := MeleeAttackPlan.new()
+	plan.attacker = _attacker
+	plan.set_pivot(_nodes.A)
+	plan.toggle_member(_nodes.B)
+	var bare := plan.to_dict(_graph)
+	assert_false(bare.has("shape"), "no reach, no key")
+	assert_true(plan.set_reach(&"lightning", 3))
+	var d := plan.to_dict(_graph)
+	_assert_no_live_references(d)
+	assert_eq(d.get("shape"), {"id": "lightning", "points": 3})
+	d["ride"] = {"id": "fire", "points": 2}
+	var back := AttackPlanCodec.from_dict(d, _graph) as MeleeAttackPlan
+	assert_eq([back.elements.shape_element, back.elements.shape_points], [&"lightning", 3])
+	assert_eq(back.elements.ride_points, 0)
+	plan.clear_reach()
+	assert_eq(plan.to_dict(_graph), bare, "a cleared reach leaves today's dictionary")
+
+
 # ── Codec ───────────────────────────────────────────────────────────────────
 
 func test_the_codec_refuses_an_unknown_mode_rather_than_half_building() -> void:
@@ -273,3 +300,52 @@ func test_a_plan_with_one_field_writes_only_that_key() -> void:
 	d = plan.to_dict(_graph)
 	assert_true(d.has("shape"))
 	assert_false(d.has("ride"))
+
+
+# ── hostile points on the wire ──────────────────────────────────────────────
+
+## What a modified client could send: a shape and a ride of Fire, so many
+## points each.
+func _with_fire_fields(plan: AttackPlan, shape: int, ride: int) -> AttackPlan:
+	var d := plan.to_dict(_graph)
+	d["shape"] = {"id": "fire", "points": shape}
+	d["ride"] = {"id": "fire", "points": ride}
+	return AttackPlanCodec.from_dict(d, _graph, null, TestSpells.CATALOG)
+
+
+func _volley_plan() -> RangedAttackPlan:
+	var plan := RangedAttackPlan.new()
+	plan.attacker = _attacker
+	plan.target = _nodes.D
+	return plan
+
+
+func test_two_huge_fields_of_one_element_stay_an_unpayable_bill() -> void:
+	ElementPool.fill(_attacker)
+	assert_gt(ElementPool.held(_attacker, &"fire"), 1, "fixture: the Fire pool holds points")
+	for plan: AttackPlan in [_volley_plan(), _bolt_plan()]:
+		var paid := _with_fire_fields(plan, 1, 1)
+		assert_eq(paid._unpaid_lines().size(), 0, "fixture: a point each is payable")
+		for huge: int in [1 << 62, 9223372036854775807]:
+			var back := _with_fire_fields(plan, huge, huge)
+			assert_gt(back.element_bill().get(&"fire", 0), 0, "the bill does not wrap: %d" % huge)
+			assert_eq(back._unpaid_lines().size(), 1, "and the pools refuse it: %d" % huge)
+
+
+func test_a_huge_reach_on_a_swing_leaves_its_bill_room_for_the_temps() -> void:
+	var plan := MeleeAttackPlan.new()
+	plan.attacker = _attacker
+	plan.set_pivot(_nodes.A)
+	var d := plan.to_dict(_graph)
+	d["shape"] = {"id": "lightning", "points": 9223372036854775807}
+	var back := AttackPlanCodec.from_dict(d, _graph, null, TestSpells.CATALOG) as MeleeAttackPlan
+	var points := back.elements.shape_points
+	assert_gt(points, 0, "the reach is kept, not dropped")
+	assert_gt(points + points, 0, "and a temp's cost on top of it cannot wrap the line")
+
+
+func test_negative_points_leave_a_field_clear_and_take_nothing_off_the_other() -> void:
+	for plan: AttackPlan in [_volley_plan(), _bolt_plan()]:
+		var back := _with_fire_fields(plan, -5, 3)
+		assert_eq(back.element_bill(), {&"fire": 3} as Dictionary[StringName, int])
+		assert_false(back.to_dict(_graph).has("shape"), "the negative field is unset")

@@ -83,10 +83,17 @@ var last_magic_promoted_count: int = 0
 ## + enemy-weak-point and self-shape risk; WARLORD + kill-XP ("hunts the rich
 ## kill"). The same int also drives the melee handle ladder
 ## ([method AiBladeRollout._propose_blade_selections]). Names are placeholders.
+## One habit sits outside the scorer: from [member element_spend_tier] up every
+## launch carries the element load its pools afford ([AiElementLoad]).
 enum Tier { BRAWLER, FIGHTER, TACTICIAN, WARLORD }
 const DEFAULT_TIER := Tier.TACTICIAN
 ## The controller's single behavior-shaping knob — see [enum Tier].
 @export var ai_tier: Tier = DEFAULT_TIER
+## The lowest [member ai_tier] that spends its element pools: from this rung up
+## the attack the AI chose is launched with the largest reach and then the
+## stacks its pools afford ([method _element_load]), unscored. Tentative, easy
+## to change; it gates behaviour and draws nothing.
+@export var element_spend_tier: Tier = Tier.FIGHTER
 ## Seeded off [code]GameSession.config.seed[/code] (owner 2026-09-10:
 ## "AI only runs by authority so option 1 should be fine even for
 ## multiplayer") mixed with a per-ENTITY discriminator — every AI on the
@@ -217,7 +224,7 @@ func take_turn() -> void:
 	# dent-then-finish fall out naturally instead of needing special-casing.
 	#
 	# Two economies: melee and magic cost AP; a volley costs
-	# 0 AP and spends arrows + per-leaf shots + a volley slot instead. So the
+	# 0 AP and spends arrows + per-leaf shots + a volley at its target instead. So the
 	# loop runs while EITHER can still act — at 0 AP only ranged is gathered —
 	# and the owner's fire-to-kill / reload policy (owner, 2026-09-18) sits
 	# in front of the pick: *"fires min(shots_left, arrows-to-kill + margin)
@@ -254,15 +261,15 @@ func take_turn() -> void:
 			# true since it awaited the call. Without this guard the loop would
 			# re-enumerate, re-pick the same candidate, and spin forever
 			# (synchronously, at turn_delay = 0). Break on no observed progress
-			# — AP for melee/magic, the volley counter for ranged — instead of
+			# — AP for melee/magic, the volleys at the target for ranged — instead of
 			# trusting the return value alone.
 			var ap_before: float = ap.current if ap != null else 0.0
-			var volleys_before := entity.volleys_launched_this_turn
+			var volleys_before := entity.volleys_at(best.target)
 			if not await _execute_candidate(best):
 				_decide("attack execution failed: %s" % best.trace)
 				break
 			var ap_now: float = ap.current if ap != null else 0.0
-			if ap_now >= ap_before and entity.volleys_launched_this_turn <= volleys_before:
+			if ap_now >= ap_before and entity.volleys_at(best.target) <= volleys_before:
 				_decide("attack committed but nothing was spent — stopping: %s" % best.trace)
 				break
 			_decide(best.trace)
@@ -445,8 +452,8 @@ func _best_attack_candidate(visible_enemies: Array[SkillNode], ranged_only: bool
 ## is on the table"* — the kill half is the caller's; this is the stock half,
 ## plus what makes the AP worth it: the entity can pay ([method Entity
 ## .can_reload]) and some bin has room — plain arrows below capacity, or a
-## special the reload mints below its own [method AmmoType.stock_cap] (ADR 0041: specials bank
-## outside capacity, so a full plain quiver is not a full quiver). Stock is
+## special the reload mints below its own [member AmmoType.max_stock] (ADR 0041:
+## specials bank outside capacity, so a full plain quiver is not a full quiver). Stock is
 ## every arrow held, plain and special. Σ shots_left is over every firing
 ## position the entity holds, not one target's reaching subset — the question
 ## is "could my leaves fire more than I carry", whoever the target is.
@@ -475,7 +482,7 @@ func _reload_has_room(quiver: Quiver) -> bool:
 		if id == AmmoTypeRoster.BASE_ID:
 			continue
 		var t := _AMMO_TYPES.by_id(id)
-		if t != null and quiver.room_for(id, t.stock_cap(int(mint[id]))) > 0:
+		if t != null and quiver.room_for(id, t.max_stock) > 0:
 			return true
 	return false
 
@@ -530,7 +537,9 @@ func _gather_melee_candidates(visible_enemies: Array[SkillNode]) -> Array[AiComb
 
 ## Two-tier gated: [method AttackPlan.is_valid] is the cheap PASS
 ## 1 — no shadow world, no snapshot (see [method AttackPlan.validate]) — so
-## every reachable target is enumerated and cheaply ranked for free. Only the
+## every reachable target is enumerated and cheaply ranked for free. It judges
+## the largest volley [method _compose_volley] makes, the one PASS 2 resolves,
+## never the plan's plain-arrow default. Only the
 ## top [constant _CANDIDATE_GATE_K] then pay for the real
 ## [method AttackPlan.resolve] in PASS 2. `order.sort()` after the promotion
 ## restores fog-list order among the survivors: below the gate (the common
@@ -550,6 +559,7 @@ func _gather_ranged_candidates(visible_enemies: Array[SkillNode]) -> Array[AiCom
 		var plan := RangedAttackPlan.new()
 		plan.attacker = entity
 		plan.target = target
+		plan.ammo = _compose_volley(plan.max_n())
 		if plan.is_valid():
 			reachable.append(target)
 	var order := AiBladeRollout.top_k_indices(
@@ -760,11 +770,80 @@ func _arm_magic_plan(plan: MagicAttackPlan, candidate: AiCombatScorer.ScoredCand
 	_apply_infusion(plan, candidate.infusion)
 
 
+## The element load [param plan] is launched with: what the attacker's pools
+## afford on it as they stand ([method AiElementLoad.pick]). Read once per
+## launch, after the candidate's own fields are on the plan; the caller drops
+## it again if the plan stops validating under it.
+func _element_load(plan: AttackPlan) -> ElementFields:
+	return AiElementLoad.pick(entity, plan)
+
+
+## From [member element_spend_tier] up, put [method _element_load] on
+## [param plan] and return its decide-line suffix,
+## ` reach=<element>:<points> stacks=<element>:<points>`, each part only when
+## the plan took it; `""` below the tier or with nothing loaded. The launch
+## pays the bill ([method BattleSystem._commit]), not the AI.
+func _load_elements(plan: AttackPlan) -> String:
+	if ai_tier < element_spend_tier:
+		return ""
+	var load := _element_load(plan)
+	if load == null or load.bill().is_empty():
+		return ""
+	_put_elements(plan, load)
+	var on_plan := _elements_on(plan)
+	var suffix := ""
+	if on_plan.shape_points > 0:
+		suffix += " reach=%s:%d" % [on_plan.shape_element, on_plan.shape_points]
+	if on_plan.ride_points > 0:
+		suffix += " stacks=%s:%d" % [on_plan.ride_element, on_plan.ride_points]
+	return suffix
+
+
+## Write [param load] on [param plan] through the plan's own doors: a cast's
+## shape and ride, a volley's reach and stacks, a swing's reach (a swing takes
+## no stacks). An unset field clears its door, so empty fields take the whole
+## load off again.
+static func _put_elements(plan: AttackPlan, load: ElementFields) -> void:
+	if plan is MagicAttackPlan:
+		var cast := plan as MagicAttackPlan
+		cast.set_shape(load.shape_element, load.shape_points)
+		cast.set_ride(load.ride_element, load.ride_points)
+	elif plan is RangedAttackPlan:
+		var volley := plan as RangedAttackPlan
+		if load.shape_points > 0:
+			volley.set_reach(load.shape_element, load.shape_points)
+		else:
+			volley.clear_reach()
+		if load.ride_points > 0:
+			volley.set_stacks(load.ride_element, load.ride_points)
+		else:
+			volley.clear_stacks()
+	elif plan is MeleeAttackPlan:
+		var swing := plan as MeleeAttackPlan
+		if load.shape_points > 0:
+			swing.set_reach(load.shape_element, load.shape_points)
+		else:
+			swing.clear_reach()
+
+
+## The element fields [param plan] carries, read and never assigned.
+static func _elements_on(plan: AttackPlan) -> ElementFields:
+	if plan is MagicAttackPlan:
+		return (plan as MagicAttackPlan).infusion.fields
+	if plan is RangedAttackPlan:
+		return (plan as RangedAttackPlan).effective_elements()
+	if plan is MeleeAttackPlan:
+		return (plan as MeleeAttackPlan).elements
+	return ElementFields.new()
+
+
 ## Builds its OWN plan with [method BattleSystem.new_plan] and copies the scored
 ## candidate's target/source/spell onto it, rather than committing the throwaway
 ## plan [method _gather_ranged_candidates] / [method _gather_magic_candidates]
 ## scored against — and never through a seat's [ArmedStack], which holds the
 ## seated human's plan-in-progress: the AI neither arms, cancels nor reads it.
+## A load that went on ([method _load_elements]) is appended to
+## [param candidate]'s trace, the decide line.
 func _execute_candidate(candidate: AiCombatScorer.ScoredCandidate) -> bool:
 	var bs := battle_system
 	if bs == null or candidate == null:
@@ -798,10 +877,19 @@ func _execute_candidate(candidate: AiCombatScorer.ScoredCandidate) -> bool:
 				plan.toggle_temp_upgrade(node, clamp)
 		_:
 			return false
-	if not attack.is_valid():
+	# The load goes on the attack as it was chosen and never costs the AI that
+	# attack: a loaded plan that does not validate is launched without it.
+	var loaded := _load_elements(attack)
+	var valid := attack.is_valid()
+	if not valid and not loaded.is_empty():
+		_put_elements(attack, ElementFields.new())
+		loaded = ""
+		valid = attack.is_valid()
+	if not valid:
 		# Never launched, so its temp-upgrade addons would otherwise outlive it.
 		attack.reset()
 		return false
+	candidate.trace += loaded
 	# A plain call, and deliberately so: `launch_attack` IS the
 	# routing — it builds the [LaunchAttackCommand], submits it, and awaits that
 	# command's own `command_applied`. Building a command here instead would be

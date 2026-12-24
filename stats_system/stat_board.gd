@@ -691,24 +691,32 @@ func apply_intrinsics() -> void:
 		add_modifier(m)
 
 
-## Sorted lexicographically so repeated calls return the same order (Dictionary
-## iteration order isn't a contract to lean on for UI row stability).
 ## Every stat id LIVE on this board: non-null typed fields plus everything
 ## dynamically minted. This is what a UI enumerating "what's actually on this
 ## node" wants — [method get_dynamic_stat_ids] answers the strictly narrower
 ## "what got minted", and promoting a stat to a typed field silently drops it
-## from that answer. Sorted lexicographically, same stability contract.
+## from that answer. In the order of [method ids_by_text]: [method to_dict] writes
+## its rows in it, so it must not differ between a host and a peer.
 ##
 ## Read-only: creates nothing, and skips a declared-but-null field (an entity
 ## board with a sparse `.tres` reports only what it carries).
 func get_stat_ids() -> Array[StringName]:
-	var ids: Array[StringName] = []
+	var names := PackedStringArray()
 	for prop_name in _stat_property_names():
 		if get(prop_name) is Stat:
-			ids.append(StringName(prop_name))
+			names.append(prop_name)
 	for id in _extra_stats:
-		ids.append(id)
-	ids.sort()
+		names.append(String(id))
+	return ids_by_text(names)
+
+
+## [param names] as ids, ascending by text. Sorted while still Strings: a
+## StringName compares by its interned pointer, an order no two processes share.
+static func ids_by_text(names: PackedStringArray) -> Array[StringName]:
+	names.sort()
+	var ids: Array[StringName] = []
+	for n in names:
+		ids.append(StringName(n))
 	return ids
 
 
@@ -937,23 +945,32 @@ func release() -> void:
 
 ## The ids of every DYNAMICALLY-created stat on this board — the sparse
 ## [member _extra_stats] set only. Typed `@export` fields are never included;
-## use [method get_stat_ids] if you want everything.
+## use [method get_stat_ids] if you want everything. Ascending by text.
 func get_dynamic_stat_ids() -> Array[StringName]:
-	var ids: Array[StringName] = []
+	var names := PackedStringArray()
 	for id in _extra_stats:
-		ids.append(id)
-	ids.sort()
-	return ids
+		names.append(String(id))
+	return ids_by_text(names)
 
 
-## Every PoolStat field on this board, discovered by introspection so adding a
-## new pool needs no registration here. Includes SkillPointStat (a PoolStat).
+## Every PoolStat on this board: the typed fields first, discovered by
+## introspection so adding a new pool needs no registration here (includes
+## SkillPointStat, a PoolStat), then the minted pools in ascending id order.
+## This is the order the upkeep sweep runs in, so host and peer must agree on
+## it: minted ids are compared as Strings, never in mint order.
 func get_pool_stats() -> Array[PoolStat]:
 	var pools: Array[PoolStat] = []
 	for prop_name in _stat_property_names():
 		var v: Variant = get(prop_name)
 		if v is PoolStat:
 			pools.append(v)
+	var minted: Array[String] = []
+	for id in _extra_stats:
+		if _extra_stats[id] is PoolStat:
+			minted.append(String(id))
+	minted.sort()
+	for id in minted:
+		pools.append(_extra_stats[StringName(id)])
 	return pools
 
 
@@ -964,3 +981,14 @@ func get_pool_stats() -> Array[PoolStat]:
 func apply_per_turn_upkeep() -> void:
 	for pool in get_pool_stats():
 		pool.run_turn_upkeep(self)
+
+
+## The first turn's share of the sweep: upkeep for exactly the pools whose def
+## sets [member PoolStatDef.fills_on_first_turn]; every other pool skips its
+## owner's first turn. [method Entity.begin_turn] calls it in place of
+## [method apply_per_turn_upkeep], never beside it.
+func apply_first_turn_upkeep() -> void:
+	for pool in get_pool_stats():
+		var def := pool.pool_definition
+		if def != null and def.fills_on_first_turn:
+			pool.run_turn_upkeep(self)

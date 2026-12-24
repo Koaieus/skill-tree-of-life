@@ -13,6 +13,7 @@ func before_each() -> void:
 	h = SpellTestHelper.new()
 
 
+## Each id in [param held] gets that count, and an element's pool as many points.
 func _caster(held: Dictionary, intelligence: float = 10000.0) -> Entity:
 	var graph := h.make_graph([[0, 1]], self)
 	var atk := h.make_entity(graph, "ATK", Color.RED)
@@ -23,6 +24,8 @@ func _caster(held: Dictionary, intelligence: float = 10000.0) -> Entity:
 			board.get_stat(aspect.stat.id).base_value = 0.0
 	for id in held:
 		board.facet(id, StatDef.Role.COUNT).base_value = float(held[id])
+		if board.facet(id, StatDef.Role.POOL) != null:
+			TestPools.hold(self, atk, id, int(held[id]))
 	return atk
 
 
@@ -219,3 +222,208 @@ func test_with_no_ice_row_the_shape_socket_offers_ice() -> void:
 	var shape := _by_id(InfusionChoices.entries(plan, InfusionChoices.SHAPE_SOCKET))
 	for id in [&"fire", &"lightning", &"ice"]:
 		assert_eq((shape[id] as AspectWheelEntry).disabled_reason, "", "%s not greyed" % id)
+
+
+## The points element socket [param field] forges after each of [param picks]
+## successive picks of [param id].
+func _climb(plan: MagicAttackPlan, field: int, id: StringName, picks: int) -> Array[int]:
+	var out: Array[int] = []
+	for _i in picks:
+		InfusionChoices.pick_element(plan, field, id)
+		out.append(plan.infusion.shape_points if field == InfusionChoices.SHAPE_SOCKET
+				else plan.infusion.ride_points)
+	return out
+
+
+func _shape_entry(plan: MagicAttackPlan, id: StringName) -> AspectWheelEntry:
+	return _by_id(InfusionChoices.entries(plan, InfusionChoices.SHAPE_SOCKET))[id]
+
+
+func test_a_lightning_shape_steps_level_by_level() -> void:
+	var plan := _plan(_caster({&"lightning": 10}), _walk_spell(false))
+	assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, &"lightning", 4), [1, 3, 6, 10] as Array[int])
+
+
+func test_a_level_the_pool_cannot_pay_is_not_taken_and_the_entry_says_what_is_missing() -> void:
+	var plan := _plan(_caster({&"lightning": 5}), _walk_spell(false))
+	assert_false(_shape_entry(plan, &"lightning").hub_text.contains("more for"), "nothing forged yet")
+	InfusionChoices.pick_element(plan, InfusionChoices.SHAPE_SOCKET, &"lightning")
+	assert_false(_shape_entry(plan, &"lightning").hub_text.contains("more for"), "level 2 is payable")
+	InfusionChoices.pick_element(plan, InfusionChoices.SHAPE_SOCKET, &"lightning")
+	assert_eq(plan.infusion.shape_points, 3, "sanity: level 2")
+	assert_false(InfusionChoices.pick_element(plan, InfusionChoices.SHAPE_SOCKET, &"lightning"))
+	assert_eq(plan.infusion.shape_points, 3, "5 held cannot pay the 6 of level 3")
+	var entry := _shape_entry(plan, &"lightning")
+	assert_string_contains(entry.hub_text, "3 more for level 3")
+	assert_true(entry.checked and entry.is_pickable(), "still lit and checked")
+
+
+## "N more" is a promise the pool can keep: a level that costs more than the
+## pool's cap is never named.
+func test_a_level_past_the_pools_cap_is_not_offered() -> void:
+	var caster := _caster({&"lightning": 10})
+	var cap := ElementPool.cap(caster, &"lightning")
+	assert_eq(cap, 10, "fixture: level 4 costs the whole pool")
+	var plan := _plan(caster, _walk_spell(false))
+	assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, &"lightning", 4)[3], 10, "fixture: level 4")
+	assert_eq(_shape_entry(plan, &"lightning").hub_text, "Lightning: 10",
+			"level 5 costs 15, which no banking reaches")
+
+
+## A Lightning ride on the same pool counts against what the next level can take.
+func test_a_ride_on_the_same_pool_holds_the_next_level_back() -> void:
+	var plan := _plan(_caster({&"lightning": 6}), _walk_spell(false))
+	InfusionChoices.pick_element(plan, InfusionChoices.RIDE_SOCKET, &"lightning")
+	assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, &"lightning", 3), [1, 3, 3] as Array[int])
+
+
+func test_fire_and_ice_shapes_and_every_ride_step_by_one() -> void:
+	var held := {&"fire": 10, &"ice": 10, &"lightning": 10}
+	for id in [&"fire", &"ice"]:
+		var plan := _plan(_caster(held), _walk_spell(false))
+		assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, id, 3), [1, 2, 3] as Array[int], "%s shape" % id)
+	for id in [&"fire", &"ice", &"lightning"]:
+		var plan := _plan(_caster(held), _walk_spell(false))
+		assert_eq(_climb(plan, InfusionChoices.RIDE_SOCKET, id, 3), [1, 2, 3] as Array[int], "%s ride" % id)
+
+
+# ── A plan that is not a cast: a volley's reach and stacks ───────────────────
+
+const _SHAPE := InfusionChoices.SHAPE_SOCKET
+const _RIDE := InfusionChoices.RIDE_SOCKET
+
+
+## A volley that is always a scout shot.
+class ScoutVolley extends RangedAttackPlan:
+	func is_scout_shot() -> bool:
+		return true
+
+
+func _volley(caster: Entity) -> RangedAttackPlan:
+	var plan := RangedAttackPlan.new()
+	plan.attacker = caster
+	return plan
+
+
+func _ids(entries: Array[AspectWheelEntry]) -> Array:
+	return entries.map(func(e: AspectWheelEntry) -> StringName: return e.id)
+
+
+## The points [param plan] carries in element socket [param field] after each
+## of [param picks] successive picks of [param id].
+func _volley_climb(plan: RangedAttackPlan, field: int, id: StringName, picks: int) -> Array[int]:
+	var out: Array[int] = []
+	for _i in picks:
+		InfusionChoices.pick_element(plan, field, id)
+		var carried := plan.effective_elements()
+		out.append(carried.shape_points if field == _SHAPE else carried.ride_points)
+	return out
+
+
+func test_a_volleys_reach_offers_fire_and_lightning_and_its_stacks_all_three() -> void:
+	var plan := _volley(_caster({&"fire": 5, &"ice": 5, &"lightning": 5}))
+	assert_eq(_ids(InfusionChoices.entries(plan, _SHAPE)), [&"fire", &"lightning"],
+			"the reach: Ice takes no shape, so it is not offered")
+	assert_eq(_ids(InfusionChoices.entries(plan, _RIDE)), [&"fire", &"ice", &"lightning"], "the stacks")
+	plan.set_reach(&"fire", 1)
+	plan.set_stacks(&"ice", 1)
+	assert_eq(_ids(InfusionChoices.entries(plan, _SHAPE)), [&"fire", &"lightning", InfusionChoices.CLEAR],
+			"a set reach offers its clear")
+	assert_eq(_ids(InfusionChoices.entries(plan, _RIDE)),
+			[&"fire", &"ice", &"lightning", InfusionChoices.CLEAR], "set stacks offer theirs")
+
+
+func test_a_volleys_picks_step_as_the_casts_do() -> void:
+	var held := {&"fire": 10, &"ice": 10, &"lightning": 10}
+	assert_eq(_volley_climb(_volley(_caster(held)), _SHAPE, &"fire", 3), [1, 2, 3] as Array[int],
+			"a Fire reach, a point a pick")
+	assert_eq(_volley_climb(_volley(_caster(held)), _SHAPE, &"lightning", 4), [1, 3, 6, 10] as Array[int],
+			"a Lightning reach, level by level")
+	for id in [&"fire", &"ice", &"lightning"]:
+		assert_eq(_volley_climb(_volley(_caster(held)), _RIDE, id, 3), [1, 2, 3] as Array[int],
+				"%s stacks, a point a pick" % id)
+
+
+func test_a_volley_pick_the_pools_cannot_pay_beside_the_other_setting_is_refused() -> void:
+	var plan := _volley(_caster({&"fire": 2, &"lightning": 6}))
+	plan.set_stacks(&"lightning", 1)
+	assert_eq(_volley_climb(plan, _SHAPE, &"lightning", 2), [1, 3] as Array[int], "level 2 beside one stack")
+	watch_signals(plan)
+	assert_false(InfusionChoices.pick_element(plan, _SHAPE, &"lightning"),
+			"6 held less the stack cannot pay the 6 of level 3")
+	assert_eq(plan.elements.shape_points, 3, "the reach stands")
+	assert_signal_not_emitted(plan, "state_changed")
+	var bolt: AspectWheelEntry = _by_id(InfusionChoices.entries(plan, _SHAPE)).get(&"lightning")
+	assert_not_null(bolt, "the Lightning wedge")
+	if bolt != null:
+		assert_string_contains(bolt.hub_text, "3 more for level 3", true)
+	plan.set_stacks(&"fire", 2)
+	assert_false(InfusionChoices.pick_element(plan, _RIDE, &"fire"), "no third Fire point to take")
+	assert_eq(plan.elements.ride_points, 2, "the stacks stand")
+	var fire: AspectWheelEntry = _by_id(InfusionChoices.entries(plan, _SHAPE)).get(&"fire")
+	assert_not_null(fire, "the Fire wedge")
+	if fire != null:
+		assert_eq(fire.disabled_reason,
+				"no %s left" % ElementRoster.shared().by_id(&"fire").identity.noun)
+	assert_false(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the stacks hold every Fire point")
+	assert_eq(plan.elements.shape_element, &"lightning", "the reach is as it was")
+
+
+func test_a_volleys_clear_goes_through_its_verbs() -> void:
+	var plan := _volley(_caster({&"fire": 5}))
+	plan.set_reach(&"fire", 2)
+	plan.set_stacks(&"fire", 1)
+	assert_true(InfusionChoices.pick_element(plan, _SHAPE, InfusionChoices.CLEAR), "the reach's clear")
+	assert_eq(plan.elements.shape_points, 0, "the reach is gone")
+	assert_eq(plan.elements.ride_points, 1, "the stacks stay")
+	assert_false(InfusionChoices.pick_element(plan, _SHAPE, InfusionChoices.CLEAR), "nothing left to clear")
+	assert_true(InfusionChoices.pick_element(plan, _RIDE, InfusionChoices.CLEAR), "the stacks' clear")
+	assert_eq(plan.elements.ride_points, 0, "the stacks are gone")
+
+
+func test_each_volley_field_reads_what_the_other_leaves_and_a_casts_the_whole_pool() -> void:
+	var caster := _caster({&"fire": 5})
+	var volley := _volley(caster)
+	volley.set_reach(&"fire", 2)
+	volley.set_stacks(&"fire", 1)
+	var reach := InfusionChoices.field_of(volley, _SHAPE)
+	var stacks := InfusionChoices.field_of(volley, _RIDE)
+	assert_not_null(reach, "a volley has a reach field")
+	assert_not_null(stacks, "a volley has a stacks field")
+	if reach == null or stacks == null:
+		return
+	assert_eq(reach.forged(), [&"fire", 2])
+	assert_eq(reach.over(&"fire"), 4, "5 held less the 1 the stacks take")
+	assert_eq(stacks.over(&"fire"), 3, "5 held less the 2 the reach takes")
+	var cast := _plan(caster, _walk_spell(false))
+	cast.set_shape(&"fire", 2)
+	cast.set_ride(&"fire", 1)
+	var shape := InfusionChoices.field_of(cast, _SHAPE)
+	assert_eq(shape.over(&"fire"), 5, "a cast's socket reads over the pool")
+	assert_eq(shape.budget(&"fire"), 4, "and offers what the ride leaves")
+
+
+func test_a_scout_shot_offers_nothing_and_takes_no_pick() -> void:
+	var plan := ScoutVolley.new()
+	plan.attacker = _caster({&"fire": 5})
+	plan.elements.set_shape(&"fire", 2)
+	assert_true(InfusionChoices.entries(plan, _SHAPE).is_empty(), "no reach on a scout shot")
+	assert_true(InfusionChoices.entries(plan, _RIDE).is_empty(), "no stacks on a scout shot")
+	assert_false(InfusionChoices.pick_element(plan, _SHAPE, &"fire"))
+	assert_false(InfusionChoices.pick_element(plan, _SHAPE, InfusionChoices.CLEAR))
+	assert_eq(plan.elements.shape_points, 2, "what the volley was set to is kept")
+
+
+func test_no_plan_has_no_field() -> void:
+	assert_null(InfusionChoices.field_of(null, _SHAPE))
+	assert_true(InfusionChoices.entries(null, _SHAPE).is_empty())
+	assert_false(InfusionChoices.pick_element(null, _SHAPE, &"fire"))
+
+
+func test_a_cast_pick_answers_whether_the_plan_changed() -> void:
+	var plan := _plan(_caster({&"fire": 2}), _walk_spell(false))
+	assert_false(InfusionChoices.pick_element(plan, _SHAPE, InfusionChoices.CLEAR), "nothing to clear")
+	assert_true(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the first point")
+	assert_true(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the second")
+	assert_false(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the pool holds no third")
+	assert_eq(plan.infusion.shape_points, 2, "the shape stands")

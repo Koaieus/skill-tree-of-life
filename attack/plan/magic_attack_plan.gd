@@ -186,8 +186,9 @@ static func from_dict(d: Dictionary, graph: Graph,
 	# stale one.
 	plan.spell = spell_catalog.by_id(StringName(d.get("spell", &""))) \
 			if spell_catalog != null else null
-	# Read ungated (ADR 0035): the host's only check is affordability, via
-	# aspect_overrun at launch.
+	# Read ungated (ADR 0035): the host's only check is affordability at launch
+	# — aspect_overrun for the aspects, element_bill against the pools for the
+	# shape and the ride.
 	plan.infusion = Infusion.for_cast(plan.spell, d.get("infusion", {}) as Dictionary)
 	plan.infusion.read_fields(d)
 	plan.source = graph.get_by_stable_id(int(d.get("source", 0))) if graph != null else null
@@ -363,6 +364,7 @@ func validate() -> Array[String]:
 				errors.append(&'Aim does not match its claimed targets')
 	elif target == null:
 		errors.append(&'No target selected')
+	errors.append_array(_unpaid_lines())
 	return errors
 
 
@@ -566,7 +568,7 @@ func _rebuild_preview() -> void:
 			null, infusion)
 	preview_resolves += 1
 	_record_preview(outcome, graph)
-	_record_shape([preview_target], graph, caster)
+	_record_shape([preview_target], caster)
 
 
 func _clear_preview() -> void:
@@ -609,7 +611,7 @@ func _rebuild_aimed_preview() -> void:
 	world.free_shadow()
 	preview_resolves += 1
 	_record_preview(outcome, graph)
-	_record_shape(seeds, graph, source)
+	_record_shape(seeds, source)
 
 
 ## Reads [param outcome]'s timeline into the preview's hit set and edge list.
@@ -629,31 +631,22 @@ func _record_preview(outcome: AttackOutcome, graph: Graph) -> void:
 			_preview_edges.append(edge)
 
 
-## The cast shape's own reach at each of [param seeds] (ADR 0084 §1), off the
-## pure functions the gather reads, since the shadow walk's timeline carries no
-## shape landing: a Fire shape's disc ([method DiscGoOff.shape_disc_radius] of
-## the shape alone, the seed's radius) as a ring, a Lightning shape's
-## [method EdgeGoOff.level_for_points] hops ([method GraphMirror.nodes_within]
-## on the global mirror, the seed and [param caster] excluded, so a hovered
-## preview's would-be caster keeps its role) as PROPAGATION nodes. Never the
-## add-up with a primed seed (the riders that tip it land with the hit) nor a
-## node's own go-off; an element whose band takes no shape draws nothing.
-func _record_shape(seeds: Array[SkillNode], graph: Graph, caster: SkillNode) -> void:
-	var e := ElementRoster.shared().by_id(infusion.shape_of(spell))
-	var band := HitGather._shape_band(e)
-	var points := infusion.shape_points
-	if band == null or points <= 0:
+## The cast shape's own reach at each of [param seeds] (ADR 0084 §1), as
+## [ShapeReach] sizes it, since the shadow walk's timeline carries no shape
+## landing: a Fire shape's disc as a ring, a Lightning shape's hop ball as
+## PROPAGATION nodes, [param caster] excluded so a hovered preview's would-be
+## caster keeps its role.
+func _record_shape(seeds: Array[SkillNode], caster: SkillNode) -> void:
+	if infusion.shape_points <= 0:
 		return
+	var e := ElementRoster.shared().by_id(infusion.shape_of(spell))
 	for s in seeds:
-		if s == null:
-			continue
-		if band.go_off is DiscGoOff:
-			var reach := (band.go_off as DiscGoOff).shape_disc_radius(e.shape_power(points), 0.0, s.radius)
-			_preview_shape_rings.append(RangeVisual.Ring.new(s.global_position, reach))
-		elif band.go_off is EdgeGoOff and graph.navigator != null:
-			for n: SkillNode in graph.navigator.nodes_within(s, EdgeGoOff.level_for_points(points)):
-				if n != null and n != s and n != caster:
-					_preview_shape_nodes[n] = true
+		var reach := ShapeReach.of(e, infusion.shape_points, s)
+		if reach.ring != null:
+			_preview_shape_rings.append(reach.ring)
+		for n in reach.nodes:
+			if n != caster:
+				_preview_shape_nodes[n] = true
 
 
 ## One O(edges) pass building predecessor->target->Edge lookup, so
@@ -754,7 +747,7 @@ func set_infusion(aspect_id: StringName, points: int) -> void:
 
 
 ## Forge [param points] of element [param id] as this cast's shape (0 clears
-## it). Not gated — the element's count is [method aspect_overrun]'s.
+## it). Not gated — what the pools can pay is [method element_bill]'s.
 func set_shape(id: StringName, points: int) -> void:
 	var next := infusion.rebuilt(spell, infusion.points)
 	next.set_shape(id, points)
@@ -762,7 +755,8 @@ func set_shape(id: StringName, points: int) -> void:
 
 
 ## Forge [param points] of element [param id] as this cast's ride (0 clears
-## it). Not gated — the count and the spell's rate are [method aspect_overrun]'s.
+## it). Not gated — the pools' price is [method element_bill]'s, the spell's
+## rate [method aspect_overrun]'s.
 func set_ride(id: StringName, points: int) -> void:
 	var next := infusion.rebuilt(spell, infusion.points)
 	next.set_ride(id, points)
@@ -853,8 +847,9 @@ func socket_points(order: Array[StringName]) -> Dictionary[StringName, int]:
 ## capacity ([member SpellTargetUnion.source_capacity]; [method capacity] with
 ## no source stamped), and every point on a
 ## concept the spell refuses (rate 0). The shape and the ride sit outside the
-## cap (ADR 0094 §6): per element either names, [method Infusion.spent_on]
-## above that element's count, plus every ride point on a refused element.
+## cap (ADR 0094 §6) and are no count's to cap: their price is
+## [method element_bill], paid by the pools. What stays here is every ride
+## point on an element the spell refuses.
 ## There is no shared points pool: an aspect's depth is what the caster holds.
 func aspect_overrun() -> int:
 	var over := 0
@@ -868,17 +863,17 @@ func aspect_overrun() -> int:
 	if spell != null and not is_inf(spell.infusion_capacity):
 		var cap: int = union().source_capacity.get(source, 0) if source != null else capacity()
 		over += maxi(0, infusion.total_points() - cap)
-	var elements := {}
-	if infusion.shape_points > 0:
-		elements[infusion.shape_element] = true
-	if infusion.ride_points > 0:
-		elements[infusion.ride_element] = true
-		if Infusion.rate_of(spell, infusion.ride_element) <= 0.0:
-			over += infusion.ride_points
-	for element: StringName in elements:
-		over += maxi(0, infusion.spent_on(element)
-				- AspectCurrency.cap_of(attacker, AspectCurrency.stat_of(element)))
+	if infusion.ride_points > 0 and Infusion.rate_of(spell, infusion.ride_element) <= 0.0:
+		over += infusion.ride_points
 	return over
+
+
+## The cast's forged shape and ride points per element
+## ([method ElementFields.bill]). A built-in ride and a built-in Ice shape are
+## not in it: [method Infusion.load_of] and [method Infusion.shape_load] load
+## them without a point being forged.
+func element_bill() -> Dictionary[StringName, int]:
+	return infusion.fields.bill()
 
 
 ## The aspect points a socket write may fill to — the cap in force (ADR 0089):

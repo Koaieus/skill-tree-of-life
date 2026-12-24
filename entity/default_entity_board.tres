@@ -61,7 +61,7 @@
 [ext_resource type="Resource" uid="uid://vtw8ktmktkgq" path="res://stats_system/defs/strength.tres" id="def_strength"]
 [ext_resource type="Resource" path="res://stats_system/defs/tempo.tres" id="def_tempo"]
 [ext_resource type="Resource" path="res://stats_system/defs/vision_range.tres" id="def_vision_range"]
-[ext_resource type="Resource" path="res://stats_system/defs/volleys_per_turn.tres" id="def_volleys_per_turn"]
+[ext_resource type="Resource" path="res://stats_system/defs/volleys_per_target.tres" id="def_volleys_per_target"]
 [ext_resource type="Resource" uid="uid://dvpjmk8e3m08k" path="res://stats_system/defs/wisdom.tres" id="def_wisdom"]
 [ext_resource type="Resource" uid="uid://dj0fpcgn42hcn" path="res://stats_system/defs/wound_heal_per_turn.tres" id="def_wound_heal_per_turn"]
 [ext_resource type="Resource" uid="uid://b04rych6tmpxr" path="res://stats_system/defs/xp.tres" id="def_xp"]
@@ -436,17 +436,6 @@ script = ExtResource("12_3edt8")
 stat_id = &"constitution"
 formula = ExtResource("formula_level_scaling")
 
-[sub_resource type="Resource" id="formula_max_shots_to_volleys"]
-script = ExtResource("script_linear")
-source_stat_id = &"max_shots_per_leaf"
-
-[sub_resource type="Resource" id="mod_max_shots_to_volleys"]
-resource_name = "+1 bonus Volleys Per Turn per MAX"
-script = ExtResource("12_3edt8")
-stat_id = &"volleys_per_turn"
-operation = 3
-formula = SubResource("formula_max_shots_to_volleys")
-
 [sub_resource type="Resource" id="scalar_level"]
 resource_name = "level"
 script = ExtResource("2_scalar")
@@ -568,10 +557,11 @@ script = ExtResource("2_scalar")
 definition = ExtResource("def_vision_range")
 base_value = 500.0
 
-[sub_resource type="Resource" id="scalar_volleys_per_turn"]
-resource_name = "volleys_per_turn"
+[sub_resource type="Resource" id="scalar_volleys_per_target"]
+resource_name = "volleys_per_target"
 script = ExtResource("2_scalar")
-definition = ExtResource("def_volleys_per_turn")
+definition = ExtResource("def_volleys_per_target")
+base_value = 2.0
 
 [sub_resource type="Resource" id="scalar_wisdom"]
 resource_name = "wisdom"
@@ -644,7 +634,7 @@ arrows = SubResource("quiver_arrows")
 arrows_per_reload = SubResource("scalar_arrows_per_reload")
 aspects = SubResource("scalar_aspects")
 max_shots_per_leaf = SubResource("scalar_max_shots_per_leaf")
-volleys_per_turn = SubResource("scalar_volleys_per_turn")
+volleys_per_target = SubResource("scalar_volleys_per_target")
 cast_range_distance = SubResource("scalar_cast_range_distance")
 cast_range_hops = SubResource("scalar_cast_range_hops")
 infusion_slots = SubResource("scalar_infusion_slots")
@@ -656,4 +646,4 @@ blade_speed_half = SubResource("scalar_blade_speed_half")
 blade_temperature_speed = SubResource("scalar_blade_temperature_speed")
 crit_chance = SubResource("scalar_crit_chance")
 crit_multiplier = SubResource("scalar_crit_multiplier")
-intrinsic_modifiers = Array[ExtResource("12_3edt8")]([SubResource("mod_per_to_vision"), SubResource("mod_per_to_sensor"), SubResource("mod_wis_to_xp_pt"), SubResource("mod_str_to_blade_damage"), SubResource("mod_str_to_blade_size"), SubResource("mod_dex_to_range"), SubResource("mod_int_to_cast_range_distance"), SubResource("mod_int_to_cast_range_hops"), SubResource("mod_int_to_infusion_slots"), SubResource("mod_dex_to_ranged_damage"), SubResource("mod_int_to_spell_damage"), SubResource("mod_con_to_node_health"), SubResource("mod_con_to_health"), SubResource("mod_level_to_con"), SubResource("mod_max_shots_to_volleys"), SubResource("mod_innate_blade_damage"), SubResource("mod_innate_ranged_damage"), SubResource("mod_innate_spell_damage")])
+intrinsic_modifiers = Array[ExtResource("12_3edt8")]([SubResource("mod_per_to_vision"), SubResource("mod_per_to_sensor"), SubResource("mod_wis_to_xp_pt"), SubResource("mod_str_to_blade_damage"), SubResource("mod_str_to_blade_size"), SubResource("mod_dex_to_range"), SubResource("mod_int_to_cast_range_distance"), SubResource("mod_int_to_cast_range_hops"), SubResource("mod_int_to_infusion_slots"), SubResource("mod_dex_to_ranged_damage"), SubResource("mod_int_to_spell_damage"), SubResource("mod_con_to_node_health"), SubResource("mod_con_to_health"), SubResource("mod_level_to_con"), SubResource("mod_innate_blade_damage"), SubResource("mod_innate_ranged_damage"), SubResource("mod_innate_spell_damage")])

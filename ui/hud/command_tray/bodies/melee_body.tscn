@@ -8,6 +8,8 @@
 [ext_resource type="PackedScene" path="res://ui/hud/command_tray/bodies/fuse_scrubber.tscn" id="6_fuse"]
 [ext_resource type="PackedScene" path="res://ui/card_fan/card_fan.tscn" id="7_fan"]
 [ext_resource type="PackedScene" path="res://ui/tooltip_fan/addon_item.tscn" id="8_addon_item"]
+[ext_resource type="PackedScene" path="res://ui/hud/command_tray/bodies/infusion_socket.tscn" id="9_socket"]
+[ext_resource type="PackedScene" path="res://ui/aspect_wheel/aspect_wheel.tscn" id="10_wheel"]
 
 [node name="MeleeBody" instance=ExtResource("1_base")]
 script = ExtResource("2_script")
@@ -21,20 +23,61 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="Title" type="Label" parent="BodyContent/Row/Info"]
+[node name="Head" type="HBoxContainer" parent="BodyContent/Row/Info"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Text" type="VBoxContainer" parent="BodyContent/Row/Info/Head"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="BodyContent/Row/Info/Head/Text"]
 layout_mode = 2
 theme_type_variation = &"CinzelHeader"
 theme_override_font_sizes/font_size = 12
 modulate = Color(0.9066, 0.4841, 0.302, 1)
 text = "⚔ Phantom Blade"
 
-[node name="Hint" type="Label" parent="BodyContent/Row/Info"]
+[node name="Hint" type="Label" parent="BodyContent/Row/Info/Head/Text"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 modulate = Color(0.784, 0.824, 0.902, 0.75)
 autowrap_mode = 2
 text = "Right-click a pivot, left-click to grow the blade up to N connected nodes. The shape is copied and swung once."
+
+[node name="PoolLines" type="VBoxContainer" parent="BodyContent/Row/Info/Head/Text"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Reason" type="Label" parent="BodyContent/Row/Info/Head/Text"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+modulate = Color(0.9451, 0.2689, 0.2453, 1)
+autowrap_mode = 2
+
+[node name="Reach" type="VBoxContainer" parent="BodyContent/Row/Info/Head"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Caption" type="Label" parent="BodyContent/Row/Info/Head/Reach"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+modulate = Color(0.667, 0.714, 0.824, 0.6)
+text = "Reach"
+horizontal_alignment = 1
+
+[node name="ReachSocket" parent="BodyContent/Row/Info/Head/Reach" instance=ExtResource("9_socket")]
+unique_name_in_owner = true
+layout_mode = 2
+crystal = true
+empty_tooltip = "Click to give the swing a reach: each contact spreads from where it lands"
+disabled_tooltip = "Pick a pivot first"
 
 [node name="BladeRow" type="HBoxContainer" parent="BodyContent/Row/Info"]
 layout_mode = 2
@@ -157,6 +200,12 @@ layout_mode = 2
 custom_minimum_size = Vector2(150, 44)
 tint = Color(0.9451, 0.2689, 0.2453, 1)
 text = "⚔ Launch"
+
+[node name="ElementWheel" parent="." instance=ExtResource("10_wheel")]
+unique_name_in_owner = true
+visible = false
+top_level = true
+layout_mode = 0
 
 [node name="SwapFan" parent="." instance=ExtResource("7_fan")]
 unique_name_in_owner = true

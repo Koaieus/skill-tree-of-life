@@ -98,22 +98,56 @@ func sync_attack_plan() -> void:
 	attack_plan_state_changed.emit()
 
 
-## Record [param plan]'s infusion as its spell's entry in its attacker's
+## Record [param plan]'s aspects as its spell's entry in its attacker's
 ## [member MagicMemory.last_infusion]. Taken when a magic plan leaves a spell
 ## (re-equip, disarm, launch) — never off [signal AttackPlan.state_changed],
 ## since [method MagicAttackPlan.set_spell] resets the infusion before it
-## emits. Spells with an empty [member SpellDef.id] are not remembered.
+## emits. Spells with an empty [member SpellDef.id] are not remembered. The
+## shape and the ride are [method remember_fields]'s: a plan may carry them
+## trimmed.
 func remember_infusion(plan: MagicAttackPlan) -> void:
 	if plan.spell == null or plan.spell.id.is_empty():
 		return
-	var magic := memory_for(plan.attacker).magic
-	magic.last_infusion[plan.spell.id] = plan.infusion.points.duplicate()
-	magic.last_fields[plan.spell.id] = plan.infusion.fields_to_dict()
+	memory_for(plan.attacker).magic.last_infusion[plan.spell.id] = plan.infusion.points.duplicate()
 
 
-## Put back the remembered infusion of [param plan]'s spell, clamped by
-## [method clamp_infusion] (the aspects) and [method clamp_fields] (the shape
-## and the ride). Nothing remembered leaves the plan as it is.
+## Record the player's forge edit on [param plan] as the wish
+## ([member MagicMemory.last_fields]); [param before] is the plan's
+## [method Infusion.fields_to_dict] from ahead of the edit. Only a field that
+## moved is written, so editing one field of a trimmed arm leaves the other's
+## larger wish alone, and an edit that changed nothing writes nothing.
+func remember_fields(plan: MagicAttackPlan, before: Dictionary) -> void:
+	if plan.spell == null or plan.spell.id.is_empty():
+		return
+	var after := plan.infusion.fields_to_dict()
+	if after == before:
+		return
+	var last := memory_for(plan.attacker).magic.last_fields
+	var wish: Dictionary = last.get(plan.spell.id, {})
+	write_wish(wish, before, after)
+	last[plan.spell.id] = wish
+
+
+## Fold a player's edit into [param wish], a remembered pair of element fields
+## in [method ElementFields.to_dict]'s form: [param before] and [param after]
+## are the plan's fields around the edit, in that form. Only a field that moved
+## is written (or erased, when the edit emptied it), so an edit of one field of
+## a trimmed plan leaves the other's larger wish alone. A cast's wish and a
+## volley's ([member VolleyPreference.fields]) are kept by this one rule.
+static func write_wish(wish: Dictionary, before: Dictionary, after: Dictionary) -> void:
+	for field in ["shape", "ride"]:
+		if after.get(field, {}) == before.get(field, {}):
+			continue
+		if after.has(field):
+			wish[field] = after[field]
+		else:
+			wish.erase(field)
+
+
+## Put back the remembered infusion of [param plan]'s spell: its aspects,
+## clamped by [method clamp_infusion], and its shape and ride
+## ([method restore_fields]). The memory itself is only read. Nothing
+## remembered leaves the plan as it is.
 func restore_infusion(plan: MagicAttackPlan) -> void:
 	var magic := memory_for(plan.attacker).magic
 	if plan.spell == null:
@@ -127,10 +161,24 @@ func restore_infusion(plan: MagicAttackPlan) -> void:
 				plan.set_infusion(id, 0)
 		for id in kept:
 			plan.set_infusion(id, kept[id])
-	if magic.last_fields.has(plan.spell.id):
-		var fields := clamp_fields(plan.spell, plan.attacker, magic.last_fields[plan.spell.id])
+	restore_fields(plan)
+
+
+## Put the wish back on [param plan]: its spell's remembered shape and ride,
+## clamped by [method clamp_fields] to the pools as they stand, less a ride the
+## spell refuses. For a standing plan too, once its attacker's pools were filled
+## under it. Nothing remembered leaves both fields as they are.
+func restore_fields(plan: MagicAttackPlan) -> void:
+	if plan.spell == null:
+		return
+	var last := memory_for(plan.attacker).magic.last_fields
+	if last.has(plan.spell.id):
+		var wish := ElementFields.new()
+		wish.read(last[plan.spell.id])
+		var fields := clamp_fields(plan.attacker, wish)
 		plan.set_shape(fields.shape_element, fields.shape_points)
-		plan.set_ride(fields.ride_element, fields.ride_points)
+		var refused := Infusion.rate_of(plan.spell, fields.ride_element) <= 0.0
+		plan.set_ride(fields.ride_element, 0 if refused else fields.ride_points)
 
 
 ## The remembered aspects of [param points] (`{concept id: points}`) socketed
@@ -169,26 +217,40 @@ static func clamp_infusion(spell: SpellDef, attacker: Entity,
 	return out
 
 
-## The remembered shape and ride [param fields] (
-## [method Infusion.fields_to_dict]'s form) cut to what [param attacker] holds
-## today, as an [Infusion] carrying only the two fields. Each keeps its
-## remembered points and is only cut, never refilled: the shape to its
-## element's count, then the ride to what that count leaves (on one element
-## the ride gives way first), and to 0 on an element [param spell] refuses.
-## The capacity never cuts either. Its [method MagicAttackPlan.aspect_overrun]
-## field terms are 0.
-static func clamp_fields(spell: SpellDef, attacker: Entity, fields: Dictionary) -> Infusion:
-	var wanted := Infusion.new()
-	wanted.read_fields(fields)
-	var out := Infusion.new()
-	if wanted.shape_points > 0:
-		var shape_count := AspectCurrency.cap_of(attacker, AspectCurrency.stat_of(wanted.shape_element))
-		out.set_shape(wanted.shape_element, mini(wanted.shape_points, shape_count))
-	if wanted.ride_points > 0 and Infusion.rate_of(spell, wanted.ride_element) > 0.0:
-		var left := AspectCurrency.cap_of(attacker, AspectCurrency.stat_of(wanted.ride_element)) \
-				- out.spent_on(wanted.ride_element)
-		out.set_ride(wanted.ride_element, mini(wanted.ride_points, left))
+## [param wanted] cut to what [param attacker]'s element pools hold today
+## ([method ElementPool.held]) less [param spent_elsewhere], the points per
+## element something other than the two fields spends (a swing's addons); its
+## [method ElementFields.bill] is payable beside those. Each field is only cut,
+## never refilled: the shape first, then the ride to what the shape leaves, so
+## on one element the ride gives way first. A shape
+## that goes off along edges ([method climbs_by_level]) is cut to the highest
+## level the pool pays in full ([method EdgeGoOff.points_for_level]), any other
+## point by point. No spell's: a cast's wish and a volley's remembered reach
+## and stacks are trimmed here alike.
+static func clamp_fields(attacker: Entity, wanted: ElementFields,
+		spent_elsewhere: Dictionary[StringName, int] = {}) -> ElementFields:
+	var out := ElementFields.new()
+	var shape_points := wanted.shape_points
+	var shape_held := maxi(0, ElementPool.held(attacker, wanted.shape_element)
+			- int(spent_elsewhere.get(wanted.shape_element, 0)))
+	if shape_points > shape_held:
+		shape_points = shape_held
+		if climbs_by_level(wanted.shape_element):
+			shape_points = EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(shape_held))
+	out.set_shape(wanted.shape_element, shape_points)
+	var left := ElementPool.held(attacker, wanted.ride_element) \
+			- int(spent_elsewhere.get(wanted.ride_element, 0)) - out.spent_on(wanted.ride_element)
+	out.set_ride(wanted.ride_element, mini(wanted.ride_points, left))
 	return out
+
+
+## Whether a shape of [param element_id] climbs the level ladder
+## ([method EdgeGoOff.points_for_level]) and not point by point: its shape band
+## goes off along edges, where an effect moves only at a whole level. False for
+## an id that names no element. What a trim and a re-pick both ask.
+static func climbs_by_level(element_id: StringName) -> bool:
+	var band := HitGather.shape_band(ElementRoster.shared().by_id(element_id))
+	return band != null and band.go_off is EdgeGoOff
 
 
 ## The armed plan's mode, or NONE when no attack level holds one.
@@ -218,6 +280,14 @@ func root() -> ArmedMode:
 
 func top() -> ArmedMode:
 	return _branch.back() if not _branch.is_empty() else null
+
+
+## Push [param leaf], or swap it in for [param rival] — another leaf open on
+## the branch — in one [signal changed]: two choosers never stand open together.
+func open_leaf(leaf: ArmedMode, rival: ArmedMode = null) -> bool:
+	if rival == null:
+		return push(leaf)
+	return switch_to(leaf, _branch[_branch.find(rival) - 1])
 
 
 ## Root first. A copy — mutate through the stack's own operations.

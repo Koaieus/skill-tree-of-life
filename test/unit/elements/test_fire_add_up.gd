@@ -203,7 +203,8 @@ func test_on_a_frozen_node_the_shape_runs_alone() -> void:
 
 ## A cast shape of [param power] as the incoming party (a bare element whose
 ## one point buys exactly that power).
-func _shape(power: float) -> GoOffSource:
+func _shape(power: float) -> Array[GoOffSource]:
 	var e := Element.new()
 	e.shape_power_per_point = power
-	return GoOffSource.shape(e, 1)
+	var out: Array[GoOffSource] = [GoOffSource.shape(e, 1)]
+	return out

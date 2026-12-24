@@ -283,5 +283,7 @@ func test_a_frozen_contact_runs_the_disc_alone() -> void:
 
 ## Vertex 1's copy as the incoming party, with a payer that records nothing
 ## (so a go-off's [member GoOffResult.incoming_cost] reads the copy's bill).
-func _copy(s: BladeState) -> GoOffSource:
-	return GoOffSource.new(s, 1, s.copy_read(1), func(_e: Element, _n: int) -> void: pass)
+func _copy(s: BladeState) -> Array[GoOffSource]:
+	var out: Array[GoOffSource] = [
+		GoOffSource.new(s, 1, s.copy_read(1), func(_e: Element, _n: int) -> void: pass)]
+	return out

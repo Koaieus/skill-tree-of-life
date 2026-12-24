@@ -22,13 +22,14 @@ func test_a_save_after_one_volley_resumes_the_same_turn() -> void:
 	var enemy_hp_before := _territory_hp(root, enemy)
 	await root.battle_system.launch_attack(plan)
 	await _settle(root)
-	assert_eq(_human(root).volleys_launched_this_turn, 1, "fixture: one volley launched")
+	assert_eq(_human(root).volleys_at(enemy.core_location), 1, "fixture: one volley launched")
 	assert_lt(_territory_hp(root, enemy), enemy_hp_before, "fixture: the volley did damage")
 
 	var before := await _save_and_reload(root)
 	_assert_same_world(before)
 	var human := _human(_root)
-	assert_eq(human.volleys_launched_this_turn, 1, "the volley budget is not refilled")
+	assert_eq(human.volleys_at(_ai(_root).core_location), 1,
+			"the spent volley at the rival core is not refilled")
 	assert_true(human.is_taking_turn, "the human's turn resumed")
 
 	# The turn cursor really resumed: ending it hands the turn on and back.

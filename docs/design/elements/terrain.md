@@ -28,11 +28,14 @@ count > T (owner: *"T = 2*graph_degree, so a leaf node fits 2 stacks of any
 without any effects, the third would be 3"*), a knob. The **excess** is
 count − T; the band above the cap k × T is the **overflow**.
 
-**Reach is terrain-only.** A hit is damage plus riders and carries no reach of
-its own; reach is read off the node it lands on. Owner, 2026-11-08: *"Think that charge settles it in favor of the
+**Terrain gives reach by itself.** A hit is damage plus riders, and a primed
+node it lands on spreads it. Owner, 2026-11-08, on Charge: *"Think that charge settles it in favor of the
 "there's 1 and its just the terrain stacks": if 1 "charge as direct arc
 reach" is infused it reintroduces "which one neighbor then?" While a system
-where "charge Level = 1" means you got enough to hit *all* nbs."* What an
+where "charge Level = 1" means you got enough to hit *all* nbs."* An attack
+can add a reach of its own: a cast's Fire or Lightning shape
+([casting.md](casting.md)), a volley's or a swing's reach setting
+([pool.md](pool.md)). What an
 element infusion does is an open set of uses (ADR 0070's swappable
 `LoadUse`; owner, 2026-11-08: *"spell infusions may also do bespoke stuff
 instead of simply adding riders, we are free to design what feels useful and
@@ -40,8 +43,8 @@ fun to have"*). A ride row planting Heat or Charge is one use, so an infused
 AoE spell ramps: its early hits warm the ground, its later hits blow it. A
 bespoke `shape` use is another, as Firecracker's blast waves and Ice
 concentrate are; it may shape the cast (Ice trading hops for payload at cast
-time) but never gives a hit a reach entry. ADR 0075 records the threshold
-model and terrain-only reach.
+time). ADR 0075 records the threshold model, ADR 0084 a cast's shape and
+ADR 0104 a volley's and a swing's reach.
 
 **Sweep speed acts per contact** (owner, 2026-11-10, picked *option 1*, "seems
 best"): the temperature factor scales the speed the existing speed-to-damage

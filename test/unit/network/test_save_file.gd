@@ -61,6 +61,23 @@ const _ROW_LAYOUT_PINS := {
 	# 16: the board lost `spikes`, `spike_regen` and `blunting`. No row moved,
 	# so the hash is 15's; older files are refused (MIN is 16).
 	16: "4bc004d19d93bf5ed8d09b9c486f4d0a84da50f75d2f70cfe6cfb88cd40fe51e",
+	# 17: `_R_VOLLEYS` went from one int to `[stable_id, count]` pairs, and the
+	# board lost a volley stat. No row moved, so the hash is 16's; older files
+	# are refused (MIN is 17).
+	17: "4bc004d19d93bf5ed8d09b9c486f4d0a84da50f75d2f70cfe6cfb88cd40fe51e",
+	# 18: the ammo types `fire`, `ice` and `lightning` are gone and a quiver's
+	# `bins` name ammo ids. No row moved, so the hash is 17's; older files are
+	# refused (MIN is 18).
+	18: "4bc004d19d93bf5ed8d09b9c486f4d0a84da50f75d2f70cfe6cfb88cd40fe51e",
+	# 19: EntitySnapshot gained `_R_SHOTS` (16), the shots each leaf fired this
+	# turn. An 18 still loads: its short row decodes as nothing fired.
+	19: "393474dd65f0619b3f987c188d568f36c338d214e5d61f6034f0e951333750d9",
+	# 20: GraphSnapshot gained `_R_DAMAGED` (22), the closed regen gate. A 19
+	# still loads: its short row decodes as not damaged.
+	20: "0b945bf821917e4c5883ac512a16ac6dc089d1bca87ac4e10baa37477982f42a",
+	# 21: EntitySnapshot gained `_R_READY` (17), who is due but not yet served. A
+	# 20 still loads: its short row decodes as not ready.
+	21: "792c749f79a83cef85a7aeb9dac9fd81cc8c2ad6a9b5113687276888af3ae969",
 }
 
 

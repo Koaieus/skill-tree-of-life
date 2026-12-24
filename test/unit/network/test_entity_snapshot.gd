@@ -381,17 +381,153 @@ func test_decoding_twice_is_idempotent() -> void:
 # --- Per-turn fields (#1334) -----------------------------------------------
 
 ## A world that arrives partway through a turn (resync, load) must not refill
-## the turn's volley budget: the count crosses by value.
-func test_volleys_launched_this_turn_round_trips() -> void:
-	var source := await _line_graph(1)
+## a spent target: the volleys at each node cross by stable_id and resolve in
+## pass 2, like the turn-start leaves.
+func test_volleys_by_target_round_trip() -> void:
+	var source := await _line_graph(3)
 	var target := await _line_graph(0)
 	var src_owner := _new_entity(source)
 	var dst_owner := _new_entity(target)
-	src_owner.volleys_launched_this_turn = 2
+	var src_nodes := source.get_skill_nodes()
+	var counts: Dictionary[SkillNode, int] = {src_nodes[0]: 2, src_nodes[2]: 1}
+	src_owner.restore_volleys_by_target(counts)
+
+	var entity_bytes := EntitySnapshot.encode(source)
+	EntitySnapshot.decode(entity_bytes, target)
+	GraphSnapshot.decode(GraphSnapshot.encode(source), target)
+	for pass_name in ["once", "twice"]:
+		EntitySnapshot.resolve_graph_refs(entity_bytes, target)
+		var read: Array[int] = []
+		for n in src_nodes:
+			read.append(dst_owner.volleys_at(target.get_by_stable_id(source.get_stable_id(n))))
+		assert_eq(read, [2, 0, 1] as Array[int], "volleys per target, decoded %s" % pass_name)
+
+
+## A resync replaces the receiver's record even when the sender's is empty: a
+## peer must not keep a target spent that the authority holds unspent.
+func test_an_empty_volley_record_replaces_a_stale_one() -> void:
+	var source := await _line_graph(1)
+	var target := await _line_graph(0)
+	_new_entity(source)
+	var dst_owner := _new_entity(target)
+	_transfer(source, target)
+	var node := target.get_skill_nodes()[0]
+	var stale: Dictionary[SkillNode, int] = {node: 2}
+	dst_owner.restore_volleys_by_target(stale)
+	assert_eq(dst_owner.volleys_at(node), 2, "fixture: the receiver holds a stale count")
+
+	EntitySnapshot.resolve_graph_refs(EntitySnapshot.encode(source), target)
+	assert_eq(dst_owner.volleys_at(node), 0, "the stale count outlived the resync")
+
+
+## The shots a leaf fired this turn cross: a world that arrives partway through
+## a turn must not hand a spent leaf its shots, or the volley its N, back.
+func test_shots_fired_round_trip() -> void:
+	var source := await _line_graph(4)
+	var target := await _line_graph(0)
+	var src_owner := _new_entity(source)
+	var src_enemy := _new_entity(source)
+	var dst_owner := _new_entity(target)
+	_new_entity(target)
+	var src_nodes := source.get_skill_nodes()
+	src_owner.faction = preload("res://entity/factions/player.tres")
+	src_owner.stat_board.add_modifier(_mod(&"range", 1000.0))
+	src_owner.stat_board.arrows.add(&"arrow", 20)
+	for i in 2:
+		_own(src_nodes[i], src_owner)
+	_own(src_nodes[3], src_enemy)
+	src_owner.navigator.reconcile()
+	var full := _max_n(src_owner, src_nodes[3])
+	var counts: Dictionary[SkillNode, int] = {src_nodes[0]: 3, src_nodes[1]: 1}
+	src_owner.restore_shots_fired(counts)
+	var want_n := _max_n(src_owner, src_nodes[3])
+	assert_eq(want_n, full - 4, "fixture: shots, not stock, bound the volley")
 
 	_transfer(source, target)
-	assert_eq(dst_owner.volleys_launched_this_turn, 2,
-			"the volley budget was refilled across the snapshot")
+	for pass_name in ["once", "twice"]:
+		for n in src_nodes.slice(0, 2):
+			var decoded := target.get_by_stable_id(source.get_stable_id(n))
+			assert_eq(decoded.shots_left(), n.shots_left(),
+					"shots left on node %d, decoded %s" % [source.get_stable_id(n), pass_name])
+		assert_eq(_max_n(dst_owner, target.get_by_stable_id(source.get_stable_id(src_nodes[3]))),
+				want_n, "max N, decoded %s" % pass_name)
+		EntitySnapshot.resolve_graph_refs(EntitySnapshot.encode(source), target)
+
+
+func _max_n(attacker: Entity, at: SkillNode) -> int:
+	var plan: RangedAttackPlan = autofree(RangedAttackPlan.new())
+	plan.attacker = attacker
+	plan.set_target(at)
+	return plan.max_n()
+
+
+## A restored count is still this turn's: the firer's turn end clears every
+## restored leaf, one it has since lost included, and its next turn opens full.
+func test_restored_shots_come_back_on_the_firers_next_turn() -> void:
+	var source := await _line_graph(3)
+	var target := await _line_graph(0)
+	var src_owner := _new_entity(source)
+	var src_enemy := _new_entity(source)
+	var dst_owner := _new_entity(target)
+	_new_entity(target)
+	var src_nodes := source.get_skill_nodes()
+	_own(src_nodes[0], src_owner)
+	_own(src_nodes[1], src_enemy)
+	var full: Array[int] = [src_nodes[0].shots_left(), src_nodes[1].shots_left()]
+	var counts: Dictionary[SkillNode, int] = {src_nodes[0]: 2, src_nodes[1]: 1}
+	src_owner.restore_shots_fired(counts)
+
+	_transfer(source, target)
+	var kept := target.get_by_stable_id(source.get_stable_id(src_nodes[0]))
+	var lost := target.get_by_stable_id(source.get_stable_id(src_nodes[1]))
+	assert_eq([kept.shots_left(), lost.shots_left()], [full[0] - 2, full[1] - 1],
+			"the spent shots did not cross")
+	dst_owner.finish_turn()
+	dst_owner.begin_turn()
+	assert_eq([kept.shots_left(), lost.shots_left()], full,
+			"a restored leaf never got its shots back")
+
+
+## A resync replaces the receiver's shots, never adds to them. The count lives
+## on the node, so a stale firer decoded after the real one must not clear it.
+func test_a_resync_replaces_stale_shots() -> void:
+	var source := await _line_graph(2)
+	var target := await _line_graph(0)
+	var src_firer := _new_entity(source)
+	_new_entity(source)
+	var dst_firer := _new_entity(target)
+	var dst_stale := _new_entity(target)
+	_transfer(source, target)
+	var src_nodes := source.get_skill_nodes()
+	var shared := target.get_by_stable_id(source.get_stable_id(src_nodes[0]))
+	var unspent := target.get_by_stable_id(source.get_stable_id(src_nodes[1]))
+	var fired: Dictionary[SkillNode, int] = {src_nodes[0]: 2}
+	src_firer.restore_shots_fired(fired)
+	var stale: Dictionary[SkillNode, int] = {shared: 4, unspent: 3}
+	dst_stale.restore_shots_fired(stale)
+
+	EntitySnapshot.resolve_graph_refs(EntitySnapshot.encode(source), target)
+	assert_eq(shared.shots_fired_this_turn, 2, "the authority's count, not the stale one nor a sum")
+	assert_eq(unspent.shots_fired_this_turn, 0, "a stale count outlived the resync")
+	assert_eq(dst_firer.get_shots_fired().keys(), [shared], "the firer resets what it fired from")
+	assert_eq(dst_stale.get_shots_fired().size(), 0, "the stale firer still holds the leaf")
+
+
+## An entity the payload drops takes its shots with it: nobody is left to reset
+## the leaves it fired from.
+func test_a_pruned_firer_leaves_no_spent_leaf() -> void:
+	var source := await _line_graph(1)
+	var target := await _line_graph(0)
+	_new_entity(source)
+	_new_entity(target)
+	_transfer(source, target)
+	var dropped := _new_entity(target)
+	var node := target.get_skill_nodes()[0]
+	var stale: Dictionary[SkillNode, int] = {node: 3}
+	dropped.restore_shots_fired(stale)
+
+	_transfer(source, target)
+	assert_eq(node.shots_fired_this_turn, 0, "the pruned firer's count stayed on the leaf")
 
 
 ## The turn-start producer set crosses by stable_id and resolves in pass 2,

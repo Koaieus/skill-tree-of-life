@@ -76,9 +76,10 @@ enum Role { OFFENCE, DEBUFF, DEFENCE, UTILITY, UNSET }
 ## `k * base + step * k * (k - 1) / 2` whatever order they were placed in. 0 never
 ## escalates. Only temps count; a permanent addon of the kind is free of it.
 @export_range(0, 10, 1, "or_greater") var temp_cost_step_blade_size: int = 0
-## Extra per-swing currencies this temp spends, keyed by a `<concept>_aspect`
-## stat (the `aspects` family); each is a pooled budget capped by the
-## attacker's live stat value. Every cost must be > 0.
+## Extra per-swing currencies this temp spends, keyed by stat id: a
+## `<concept>_aspect` (the `aspects` family) is a pooled budget capped by the
+## attacker's live stat value, an element's count stat is paid at launch from
+## that element's pool. Every cost must be > 0.
 @export var temp_cost_aspects: Dictionary[StringName, int] = {}:
 	set(v):
 		temp_cost_aspects = v

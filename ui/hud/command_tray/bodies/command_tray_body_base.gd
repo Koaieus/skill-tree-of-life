@@ -17,6 +17,10 @@ extends MarginContainer
 ## chrome sees this body's real minimum size, same reasoning as
 ## CombatReadoutCard (see that class's doc comment).
 
+## What a body says when the plan has no objection and the seat lacks its AP
+## ([method PlayerInputController.can_afford]).
+const NOT_ENOUGH_AP := "Not enough AP"
+
 var _player: Entity
 var _battle_system: BattleSystem
 var _input_ctl: PlayerInputController
@@ -41,6 +45,14 @@ func _on_bound() -> void:
 ## The seat's armed plan, or null.
 func _armed_plan() -> AttackPlan:
 	return _armed_stack.attack_plan() if _armed_stack != null else null
+
+
+## Whether this seat's own launch in [param mode] is in the air: its bill is paid,
+## so what the armed plan says of the pools and the AP is no longer about it.
+## Asked by attacker, not by plan: a client's own launch flies as a rebuilt copy.
+func _is_own_launch_in_flight(mode: BattleSystem.AttackMode) -> bool:
+	var flying := _battle_system.in_flight_plan if _battle_system != null else null
+	return flying != null and flying.mode == mode and flying.attacker == _player
 
 
 ## The RESET button: clear the armed plan's selection.

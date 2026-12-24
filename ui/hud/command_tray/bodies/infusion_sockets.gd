@@ -8,7 +8,7 @@ extends Control
 ## plus one locked ghost for the next tier labelled with its INT threshold
 ## ([method EntityStatBoard.next_threshold]); none at the cap.
 ##
-## Left-click on a socket is [method MagicMode.toggle_socket]; right-click on a
+## Left-click on a socket is [method InfusionPickMode.toggle]; right-click on a
 ## filled one is `set_socket(i, &"")`. The [AspectWheel] (%Wheel) floats
 ## `top_level`, centred on the open socket, outside this control's rect and
 ## minimum size. The STACK decides its visibility — shown iff an
@@ -19,6 +19,9 @@ extends Control
 ## left-click outside the wheel that lands on no socket (a socket's own click
 ## toggles or switches the chooser itself). An element chooser also offers a
 ## "none" wedge ([constant InfusionChoices.CLEAR]) while its field is forged.
+## The wheel's driving is an [InfusionSockets.Chooser], which any host of
+## element sockets shares; this arc, its ghost and the memory of an edit
+## ([method ArmedStack.remember_fields]) are the cast's.
 ##
 ## Flanking the arc stand the forge's two element sockets — %ShapeSocket (the
 ## crystal) left of it, %RideSocket right of it, so the arc keeps its centre
@@ -27,7 +30,7 @@ extends Control
 ## [constant InfusionChoices.SHAPE_SOCKET] / [constant InfusionChoices.RIDE_SOCKET]
 ## — so both take a pick at 0 `infusion_slots` and with every aspect socket full.
 ## Each shows its field ([method Infusion.shape_of] / [method Infusion.ride_of]):
-## the forged points over the element's count, or "innate" for the spell's
+## the forged points over what the element's pool holds, or "innate" for the spell's
 ## authored default.
 ##
 ## Positioned children report no minimum size, so [method _get_minimum_size]
@@ -82,6 +85,14 @@ signal locked_tapped(threshold_line: String)
 		element_gap_px = v
 		_layout()
 
+## Why no socket takes an edit just now, "" when they do: every socket but the
+## locked ghost says it ([member InfusionSocket.held_reason]) and no click on one
+## opens a chooser or empties it.
+var held_reason: String = "":
+	set(v):
+		held_reason = v
+		_sync_held()
+
 const _SOCKET_SCENE := preload("res://ui/hud/command_tray/bodies/infusion_socket.tscn")
 const _NO_ASPECTS_HINT := "no aspects held"
 const _SLOTS_STAT := &"infusion_slots"
@@ -92,6 +103,7 @@ const _SLOTS_STAT := &"infusion_slots"
 
 var _plan: MagicAttackPlan = null
 var _stack: ArmedStack = null
+var _chooser := Chooser.new()
 var _sockets: Array[InfusionSocket] = []
 var _owned: int = 0
 var _ghost: String = ""
@@ -99,14 +111,17 @@ var _ghost: String = ""
 
 func _ready() -> void:
 	_wheel.visible = false
+	_chooser.wheel = _wheel
 	_wheel.picked.connect(_on_wheel_picked)
-	_wheel.dismissed.connect(_on_wheel_dismissed)
+	_wheel.dismissed.connect(_chooser.dismiss)
 	_shape_socket.index = InfusionChoices.SHAPE_SOCKET
 	_ride_socket.index = InfusionChoices.RIDE_SOCKET
 	for s in [_shape_socket, _ride_socket]:
 		s.toggled.connect(_on_socket_toggled)
 		s.cleared.connect(_on_socket_cleared)
+	_sync_chooser()
 	_refresh()
+	_chooser.repaint()
 
 
 ## Show and drive [param plan]'s sockets; the choosers open on [param stack]
@@ -121,14 +136,9 @@ func bind(plan: MagicAttackPlan, stack: ArmedStack = null) -> void:
 		_plan = plan
 		if _plan != null:
 			_plan.state_changed.connect(_refresh)
-	if stack != _stack:
-		if _stack != null and _stack.changed.is_connected(_repaint_wheel):
-			_stack.changed.disconnect(_repaint_wheel)
-		_stack = stack
-		if _stack != null:
-			_stack.changed.connect(_repaint_wheel)
+	_stack = stack
 	_refresh()
-	_repaint_wheel()
+	_chooser.bind(_plan, _stack)
 
 
 ## Owned sockets (the ghost excluded).
@@ -177,10 +187,8 @@ func _refresh() -> void:
 		_rebuild(count)
 	if not visible:
 		return
-	_show_field(_shape_socket, _plan.infusion.shape_of(_plan.spell), _plan.infusion.shape_element,
-			_plan.infusion.shape_points)
-	_show_field(_ride_socket, _plan.infusion.ride_of(_plan.spell), _plan.infusion.ride_element,
-			_plan.infusion.ride_points)
+	_shape_socket.show_field(InfusionChoices.field_of(_plan, InfusionChoices.SHAPE_SOCKET))
+	_ride_socket.show_field(InfusionChoices.field_of(_plan, InfusionChoices.RIDE_SOCKET))
 	var order := _plan.infusion.points.keys()
 	for i in _owned:
 		var s := _sockets[i]
@@ -195,20 +203,17 @@ func _refresh() -> void:
 			s.show_empty()
 	if not _ghost.is_empty():
 		_sockets[_owned].show_locked(_ghost)
-	_mark_open()
+	_sync_held()
+	_chooser.mark_open()
 
 
-## Paint element socket [param s] showing [param shown] — forged as
-## [param forged_id] × [param points] when those name it, else the default.
-func _show_field(s: InfusionSocket, shown: StringName, forged_id: StringName, points: int) -> void:
-	var element := ElementRoster.shared().by_id(shown)
-	if element == null:
-		s.show_empty()
+func _sync_held() -> void:
+	if not is_node_ready():
 		return
-	var held := AspectCurrency.cap_of(_caster(), element.stat.id)
-	var forged := points > 0 and forged_id == shown
-	s.show_filled(element.identity, points if forged else 0, held,
-			"%d/%d" % [points, held] if forged else "innate")
+	_shape_socket.held_reason = held_reason
+	_ride_socket.held_reason = held_reason
+	for i in _sockets.size():
+		_sockets[i].held_reason = held_reason if i < _owned else ""
 
 
 func _rebuild(count: int) -> void:
@@ -224,6 +229,7 @@ func _rebuild(count: int) -> void:
 		s.locked_tapped.connect(_on_socket_locked_tapped)
 		add_child(s)
 		_sockets.append(s)
+	_sync_chooser()
 	_layout()
 
 
@@ -256,7 +262,7 @@ func _layout() -> void:
 	_ride_socket.position = Vector2(left + _arc_width() + (element_gap_px if n > 0 else 0), 0.0)
 	update_minimum_size()
 	if _wheel.visible:
-		_place_wheel()
+		_chooser.place()
 
 
 ## The aspect arc's width alone; 0 with no aspect socket.
@@ -281,55 +287,24 @@ func _get_minimum_size() -> Vector2:
 			maxf(arc_radius_px * (1.0 - cos(half)) + slot_h, element_h))
 
 
-func _open() -> InfusionPickMode:
-	return _stack.find(InfusionPickMode) as InfusionPickMode if _stack != null else null
-
-
-## Shown iff the stack holds an [InfusionPickMode] for one of these sockets. On
-## [signal ArmedStack.changed] only — never on every plan hover.
-func _repaint_wheel() -> void:
-	if not is_node_ready():
-		return
-	var open := _open()
-	var shown := open != null and _plan != null and socket(open.socket) != null
-	_wheel.visible = shown
-	if shown:
-		_wheel.bind(InfusionChoices.entries(_plan, open.socket))
-		_wheel.size = _wheel.get_combined_minimum_size()
-		_place_wheel()
-	_mark_open()
-
-
-## Centred on the open socket, then slid to stay inside the viewport: the tray
-## is bottom-anchored, so a centred wheel would lose its lower wedges off-screen.
-func _place_wheel() -> void:
-	var open := _open()
-	var s := socket(open.socket) if open != null else null
-	if s == null:
-		return
-	var centre := s.global_position + Vector2(s.size.x * 0.5, s.socket_px * 0.5)
-	var at := centre - _wheel.size * 0.5
-	var limit := get_viewport().get_visible_rect()
-	at.x = clampf(at.x, limit.position.x, limit.end.x - _wheel.size.x)
-	at.y = clampf(at.y, limit.position.y, limit.end.y - _wheel.size.y)
-	_wheel.global_position = at
-
-
-func _mark_open() -> void:
-	var open := _open()
-	for s in _sockets + [_shape_socket, _ride_socket]:
-		s.is_open = open != null and open.socket == s.index
+## Every socket a chooser may open on: the arc's, then the two element sockets.
+func _sync_chooser() -> void:
+	var all: Array[InfusionSocket] = []
+	all.append_array(_sockets)
+	all.append(_shape_socket)
+	all.append(_ride_socket)
+	_chooser.sockets = all
 
 
 ## A socket with nothing to offer opens no chooser: it says so instead.
 func _on_socket_toggled(index: int) -> void:
+	if not held_reason.is_empty():
+		return
 	if index >= 0 and _plan != null and not InfusionChoices.entries(_plan, index).any(
 			func(e: AspectWheelEntry) -> bool: return ElementRoster.shared().by_id(e.id) == null):
 		_sockets[index].flash_hint(_NO_ASPECTS_HINT)
 		return
-	var magic := _stack.find(MagicMode) as MagicMode if _stack != null else null
-	if magic != null:
-		magic.toggle_socket(index)
+	_chooser.toggle(index)
 
 
 func _on_socket_locked_tapped(index: int) -> void:
@@ -337,54 +312,180 @@ func _on_socket_locked_tapped(index: int) -> void:
 
 
 func _on_socket_cleared(index: int) -> void:
-	if _plan == null:
+	if _plan == null or not held_reason.is_empty():
 		return
-	match index:
-		InfusionChoices.SHAPE_SOCKET:
-			_plan.set_shape(&"", 0)
-			_rebind_open_field()
-		InfusionChoices.RIDE_SOCKET:
-			_plan.set_ride(&"", 0)
-			_rebind_open_field()
-		_:
-			_plan.set_socket(index, &"")
+	var before := _plan.infusion.fields_to_dict()
+	if index < 0:
+		_chooser.clear(index)
+	else:
+		_plan.set_socket(index, &"")
+	_remember_edit(_plan, before)
 
 
 func _on_wheel_picked(id: StringName) -> void:
-	var open := _open()
-	if open != null:
-		open.pick(id)
-	_rebind_open_field()
+	var plan := _plan
+	var before := plan.infusion.fields_to_dict() if plan != null else {}
+	_chooser.pick(id)
+	_remember_edit(plan, before)
 
 
-## A left-click outside the open wheel closes it — never consumed, so it still
-## reaches what is under it. A socket's own click is left to its toggle.
+## The player's edit is what the seat remembers of a shape and a ride
+## ([method ArmedStack.remember_fields]); an aspect edit moves neither.
+func _remember_edit(plan: MagicAttackPlan, before: Dictionary) -> void:
+	if _stack != null and plan != null:
+		_stack.remember_fields(plan, before)
+
+
 func _input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed \
-			and event.button_index == MOUSE_BUTTON_LEFT) or not _wheel.visible:
-		return
-	var open := _open()
-	if open == null:
-		return
-	var at: Vector2 = event.global_position
-	var rect := _wheel.get_global_rect()
-	if at.distance_to(rect.get_center()) <= _wheel.radius_px:
-		return
-	for s in _sockets + [_shape_socket, _ride_socket]:
-		if s.get_global_rect().has_point(at):
+	_chooser.outside_click(event)
+
+
+## The chooser half of a socket host: one [AspectWheel] shown over whichever of
+## [member sockets] has an [InfusionPickMode] open on the stack for this plan.
+## The STACK decides its visibility, so every close path hides it for free.
+## The host authors the wheel and the sockets in its scene, forwards their
+## signals and its `_input` here, and keeps its own memory of an edit: a
+## chooser never names one. A plan is any [AttackPlan] with an element socket
+## ([method InfusionChoices.field_of]).
+class Chooser extends RefCounted:
+	## The wheel driven: the host's authored node, `top_level` and hidden.
+	var wheel: AspectWheel = null
+	## The sockets a chooser may open on, each found by its
+	## [member InfusionSocket.index]. The host keeps it current.
+	## An open chooser's wheel follows its socket ([signal InfusionSocket.moved]).
+	var sockets: Array[InfusionSocket] = []:
+		set(v):
+			for s in sockets:
+				if is_instance_valid(s) and s.moved.is_connected(place):
+					s.moved.disconnect(place)
+			sockets = v
+			for s in sockets:
+				if s != null and not s.moved.is_connected(place):
+					s.moved.connect(place)
+
+	var _plan: AttackPlan = null
+	var _stack: ArmedStack = null
+
+	func _init(p_wheel: AspectWheel = null) -> void:
+		wheel = p_wheel
+
+	## Drive [param plan]'s choosers, opened on [param stack] (none: nothing
+	## opens). Null unbinds. Re-binding the bound pair is free — a tray
+	## re-binds on every hover.
+	func bind(plan: AttackPlan, stack: ArmedStack) -> void:
+		if plan == _plan and stack == _stack:
 			return
-	open.pop_self()
+		_plan = plan
+		if stack != _stack:
+			if _stack != null and _stack.changed.is_connected(repaint):
+				_stack.changed.disconnect(repaint)
+			_stack = stack
+			if _stack != null:
+				_stack.changed.connect(repaint)
+		repaint()
 
+	## The one of [member sockets] at [param index], or null.
+	func socket_at(index: int) -> InfusionSocket:
+		for s in sockets:
+			if s != null and s.index == index:
+				return s
+		return null
 
-## Rebind an open element chooser's wedges to the counts a write left (a clear
-## from the socket's right-click while its chooser is open).
-func _rebind_open_field() -> void:
-	var open := _open()
-	if open != null and open.socket < 0 and _wheel.visible and _plan != null:
-		_wheel.bind(InfusionChoices.entries(_plan, open.socket))
+	## The chooser open on the stack when it is one of ours — on this plan, over
+	## one of [member sockets] — else null. Two hosts on one stack each see only
+	## their own.
+	func open() -> InfusionPickMode:
+		var mode := _stack.find(InfusionPickMode) as InfusionPickMode if _stack != null else null
+		if mode == null or _plan == null or mode.arm == null or mode.arm.plan() != _plan:
+			return null
+		return mode if socket_at(mode.socket) != null else null
 
+	## Show the wheel iff a chooser of ours is open, bound to what its socket
+	## offers and placed over it, and mark the open socket. Runs on
+	## [signal ArmedStack.changed] — never on every plan hover.
+	func repaint() -> void:
+		if wheel == null:
+			return
+		var mode := open()
+		wheel.visible = mode != null
+		if mode != null:
+			wheel.bind(InfusionChoices.entries(_plan, mode.socket))
+			wheel.size = wheel.get_combined_minimum_size()
+			place()
+		mark_open()
 
-func _on_wheel_dismissed() -> void:
-	var open := _open()
-	if open != null:
-		open.pop_self()
+	## Put the wheel centred on the open socket, then slid to stay inside the
+	## viewport: a tray is bottom-anchored, so a centred wheel would lose its
+	## lower wedges off-screen. Runs again whenever a socket moves.
+	func place() -> void:
+		var mode := open()
+		var s := socket_at(mode.socket) if mode != null else null
+		if s == null or wheel == null or not wheel.is_inside_tree():
+			return
+		var centre := s.global_position + Vector2(s.size.x * 0.5, s.socket_px * 0.5)
+		var at := centre - wheel.size * 0.5
+		var limit := wheel.get_viewport().get_visible_rect()
+		at.x = clampf(at.x, limit.position.x, limit.end.x - wheel.size.x)
+		at.y = clampf(at.y, limit.position.y, limit.end.y - wheel.size.y)
+		wheel.global_position = at
+
+	func mark_open() -> void:
+		var mode := open()
+		for s in sockets:
+			if s != null:
+				s.is_open = mode != null and mode.socket == s.index
+
+	## Open the chooser on socket [param index], close it when that socket's is
+	## open, or move an open one there ([method InfusionPickMode.toggle] over
+	## the level holding this plan). True iff one is open afterwards.
+	func toggle(index: int) -> bool:
+		var level := _stack.find(AttackArmMode) as AttackArmMode if _stack != null else null
+		if level == null or _plan == null or level.plan() != _plan:
+			return false
+		return InfusionPickMode.toggle(level, index)
+
+	## Take the open chooser's pick of [param id]; it closes either way. True
+	## iff the pick was taken ([method InfusionPickMode.pick]).
+	func pick(id: StringName) -> bool:
+		var mode := open()
+		var taken := mode != null and mode.pick(id)
+		rebind()
+		return taken
+
+	## Empty element socket [param index], as its right-click does. True iff it
+	## held something.
+	func clear(index: int) -> bool:
+		var cleared := InfusionChoices.pick_element(_plan, index, InfusionChoices.CLEAR)
+		rebind()
+		return cleared
+
+	## Rebind an open element chooser's wedges to what a write left of the
+	## pools (a clear from the socket's right-click while its chooser is open).
+	func rebind() -> void:
+		var mode := open()
+		if mode != null and mode.socket < 0 and wheel != null and wheel.visible:
+			wheel.bind(InfusionChoices.entries(_plan, mode.socket))
+
+	## A left press outside the open wheel and off every socket closes the
+	## chooser — never consumed, so it still reaches what is under it. A
+	## socket's own click is left to its toggle. The host's `_input` forwards here.
+	func outside_click(event: InputEvent) -> void:
+		if not (event is InputEventMouseButton and event.pressed \
+				and event.button_index == MOUSE_BUTTON_LEFT) or wheel == null or not wheel.visible:
+			return
+		var mode := open()
+		if mode == null:
+			return
+		var at: Vector2 = event.global_position
+		if at.distance_to(wheel.get_global_rect().get_center()) <= wheel.radius_px:
+			return
+		for s in sockets:
+			if s != null and s.get_global_rect().has_point(at):
+				return
+		mode.pop_self()
+
+	## The wheel's own dismissal closes the chooser.
+	func dismiss() -> void:
+		var mode := open()
+		if mode != null:
+			mode.pop_self()

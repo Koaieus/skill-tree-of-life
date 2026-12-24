@@ -7,8 +7,9 @@
 [ext_resource type="PackedScene" path="res://ui/common/key_chip.tscn" id="5_keychip"]
 [ext_resource type="PackedScene" path="res://ui/hud/command_tray/bodies/ammo_card.tscn" id="6_card"]
 [ext_resource type="PackedScene" path="res://ui/hud/command_tray/bodies/reorder_row.tscn" id="7_row"]
-
 [ext_resource type="Script" path="res://ui/hud/command_tray/bodies/arrow_flight_layer.gd" id="8_flight"]
+[ext_resource type="PackedScene" path="res://ui/hud/command_tray/bodies/infusion_socket.tscn" id="9_socket"]
+[ext_resource type="PackedScene" path="res://ui/aspect_wheel/aspect_wheel.tscn" id="10_wheel"]
 
 [node name="RangedBody" instance=ExtResource("1_base")]
 script = ExtResource("2_script")
@@ -88,13 +89,6 @@ theme_override_font_sizes/font_size = 11
 modulate = Color(0.784, 0.824, 0.902, 0.75)
 text = "Click an enemy node to target."
 
-[node name="LeavesLabel" type="Label" parent="BodyContent/Stack/InfoRow"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 10
-modulate = Color(0.725, 0.765, 0.863, 0.7)
-text = "—"
-
 [node name="CapacityHint" type="Label" parent="BodyContent/Stack/InfoRow"]
 unique_name_in_owner = true
 visible = false
@@ -103,9 +97,21 @@ theme_override_font_sizes/font_size = 10
 modulate = Color(0.725, 0.765, 0.863, 0.55)
 text = "room for 0 more"
 
+[node name="LeavesLabel" type="Label" parent="BodyContent/Stack/InfoRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_font_sizes/font_size = 10
+modulate = Color(0.725, 0.765, 0.863, 0.7)
+text = "—"
+clip_text = true
+text_overrun_behavior = 3
+
 [node name="Keys" type="Label" parent="BodyContent/Stack/InfoRow"]
 layout_mode = 2
-size_flags_horizontal = 10
+size_flags_horizontal = 8
 theme_override_font_sizes/font_size = 9
 modulate = Color(0.667, 0.714, 0.824, 0.45)
 text = "scroll ±1 · Shift ±wave · M max · L fill · Enter launch · R reload"
@@ -117,20 +123,73 @@ tooltip_text = "Drag the cards to set the firing order; this puts them back in t
 theme_override_font_sizes/font_size = 10
 text = "⇆ Default order"
 
-[node name="RosterScroll" type="ScrollContainer" parent="BodyContent/Stack"]
+[node name="RosterRow" type="HBoxContainer" parent="BodyContent/Stack"]
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="RosterScroll" type="ScrollContainer" parent="BodyContent/Stack/RosterRow"]
+layout_mode = 2
+size_flags_horizontal = 3
 vertical_scroll_mode = 0
 horizontal_scroll_mode = 3
 
-[node name="Roster" parent="BodyContent/Stack/RosterScroll" instance=ExtResource("7_row")]
+[node name="Roster" parent="BodyContent/Stack/RosterRow/RosterScroll" instance=ExtResource("7_row")]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="BaseCard" parent="BodyContent/Stack/RosterScroll/Roster" instance=ExtResource("6_card")]
+[node name="BaseCard" parent="BodyContent/Stack/RosterRow/RosterScroll/Roster" instance=ExtResource("6_card")]
 unique_name_in_owner = true
 layout_mode = 2
 has_fill_toggle = true
+
+[node name="Load" type="HBoxContainer" parent="BodyContent/Stack/RosterRow"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 6
+
+[node name="Reach" type="VBoxContainer" parent="BodyContent/Stack/RosterRow/Load"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Caption" type="Label" parent="BodyContent/Stack/RosterRow/Load/Reach"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+modulate = Color(0.667, 0.714, 0.824, 0.6)
+text = "Reach"
+horizontal_alignment = 1
+
+[node name="ReachSocket" parent="BodyContent/Stack/RosterRow/Load/Reach" instance=ExtResource("9_socket")]
+unique_name_in_owner = true
+layout_mode = 2
+crystal = true
+empty_tooltip = "Click to give the volley a reach: each arrow's hit spreads from the target"
+disabled_tooltip = "A scout shot carries no element"
+
+[node name="Stacks" type="VBoxContainer" parent="BodyContent/Stack/RosterRow/Load"]
+custom_minimum_size = Vector2(48, 0)
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="Caption" type="Label" parent="BodyContent/Stack/RosterRow/Load/Stacks"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 9
+modulate = Color(0.667, 0.714, 0.824, 0.6)
+text = "Stacks"
+horizontal_alignment = 1
+
+[node name="StacksSocket" parent="BodyContent/Stack/RosterRow/Load/Stacks" instance=ExtResource("9_socket")]
+unique_name_in_owner = true
+layout_mode = 2
+empty_tooltip = "Click to give the volley stacks: every arrow plants them where it lands"
+disabled_tooltip = "A scout shot carries no element"
+
+[node name="ElementWheel" parent="." instance=ExtResource("10_wheel")]
+unique_name_in_owner = true
+visible = false
+top_level = true
+layout_mode = 0
 
 [node name="ArrowFlightLayer" type="Control" parent="."]
 unique_name_in_owner = true

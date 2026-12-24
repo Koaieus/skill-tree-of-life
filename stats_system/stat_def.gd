@@ -12,7 +12,9 @@ enum ValueType { INT, FLOAT, BOOL }
 ## [method StatBoard.apply_intrinsics] and read typed via [method StatBoard.facet];
 ## [code]NONE[/code] for every stat that is not one concept's per-concept facet.
 ## [code]COUNT[/code] is a concept's count (`poison_aspect`, `fire_element`).
-enum Role { NONE, COUNT, STACKS_PER_HIT, RESISTANCE }
+## [code]POOL[/code] is the banked pool a concept's count pays into at turn
+## start (`fire_pool`). Append only: an authored `role` is its ordinal.
+enum Role { NONE, COUNT, STACKS_PER_HIT, RESISTANCE, POOL }
 
 @export var id: StringName = &""
 @export var display_name: String = ""

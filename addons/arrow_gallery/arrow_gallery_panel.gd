@@ -23,14 +23,16 @@ extends PanelContainer
 ##
 ## [b]Fire keeps the board; Reset rebuilds it.[/b] Volleys of different types
 ## stack on one target (riders, statuses, damage accumulate); before each Fire
-## the attacker's turn budgets (shots per leaf, volleys, AP) are re-armed, and
+## the attacker's turn budgets (shots per leaf, volleys, AP, element pools) are re-armed, and
 ## the quiver is stocked with exactly the Volley count — past the type's real
 ## bin cap, which a sandbox has no business enforcing. A preset change, or a
 ## target change under a preset that arms the target, rebuilds the board: the
 ## preset is board state.
 ##
 ## The type picker is filled from `ammo_type_roster.tres` at runtime, so a new
-## arrow appears with no edit here. This tab owns the arrow LOOKS; the VFX tab's
+## arrow appears with no edit here. The stacks picker is filled the same way from
+## the [ElementRoster], behind a none: the picked element's stacks ride every
+## arrow, and the volley flies in its [member Element.arrow_look]. This tab owns the arrow LOOKS; the VFX tab's
 ## primitive gallery stays a catalogue of the parts a spell coordinator shops for.
 ##
 ## Board: the attacker's core with [constant LEAF_COUNT] reaching leaves (each
@@ -92,6 +94,8 @@ const _FIT_MARGIN := 70.0
 	set(v):
 		gained_min_damage_taken = v
 		_rebuild_from_knob()
+## Points of the picked element's stacks on a volley: each is 1 stack on every arrow.
+@export_range(1, 10, 1) var stack_points: int = 1
 ## [member BattleSystem.instant_mutation] for every fire — the headless smoke
 ## sets it; the tab leaves it off so the reveal clock plays.
 @export var instant: bool = false
@@ -103,6 +107,7 @@ const _FIT_MARGIN := 70.0
 ## every board rebuild (test hook).
 @onready var tooltip_mount: SandboxTooltipFanMount = %TooltipFanMount
 @onready var _type_list: OptionButton = %TypeList
+@onready var _stack_list: OptionButton = %StackList
 @onready var _count: SpinBox = %Count
 @onready var _preset_list: OptionButton = %PresetList
 @onready var _target_list: OptionButton = %TargetList
@@ -112,6 +117,8 @@ const _FIT_MARGIN := 70.0
 
 var _roster: AmmoTypeRoster
 var _types: Array[AmmoType] = []
+## The stacks picker's choices, in its order: null (none), then the roster's elements.
+var _stacks: Array[Element] = []
 var _graph: Graph
 var _sandbox: Node
 var _battle: BattleSystem
@@ -132,6 +139,11 @@ func _ready() -> void:
 	_type_list.clear()
 	for t in _types:
 		_type_list.add_item(t.display_name if t.display_name != "" else str(t.id))
+	_stacks = [null]
+	_stacks.append_array(ElementRoster.shared().elements)
+	_stack_list.clear()
+	for element in _stacks:
+		_stack_list.add_item(element.identity.noun if element != null else "None")
 	_preset_list.clear()
 	for key in Preset.keys():
 		_preset_list.add_item(str(key).capitalize())
@@ -166,11 +178,22 @@ func type_at(i: int) -> AmmoType:
 	return _types[i] if i >= 0 and i < _types.size() else null
 
 
+func stack_count() -> int:
+	return _stacks.size()
+
+
+## The element behind stacks choice [param i]; null for none (choice 0).
+func stack_at(i: int) -> Element:
+	return _stacks[i] if i >= 0 and i < _stacks.size() else null
+
+
 ## Fire [param n] arrows of roster type [param type_index] at the target, on
 ## the live board — rebuilt first only when it was built under another
-## [param preset] / [param target_name] ([method _board_matches]). Returns the
+## [param preset] / [param target_name] ([method _board_matches]) — carrying the
+## stacks of choice [param stack_index] ([method stack_at]). Returns the
 ## committed outcome, or null if nothing launched. Awaits the whole swing.
-func fire(type_index: int, preset: Preset, n: int, target_name: String = "d_target") -> AttackOutcome:
+func fire(type_index: int, preset: Preset, n: int, target_name: String = "d_target",
+		stack_index: int = 0) -> AttackOutcome:
 	var ammo := type_at(type_index)
 	if ammo == null or _busy:
 		return null
@@ -190,9 +213,12 @@ func fire(type_index: int, preset: Preset, n: int, target_name: String = "d_targ
 		_refresh_status()
 		return null
 	plan.ammo = [{"type": ammo.id, "count": volley}] as Array[Dictionary]
+	var stacks := stack_at(stack_index)
+	if stacks != null:
+		plan.set_stacks(stacks.id(), stack_points)
 	await _battle.launch_attack(plan)
 	_show_what_landed(_nodes[target_name])
-	_verdict = _describe(_last_outcome, ammo, preset)
+	_verdict = _describe(_last_outcome, ammo, preset, stacks)
 	_busy = false
 	_refresh_status()
 	return _last_outcome
@@ -216,7 +242,8 @@ func reset(preset: Preset, target_name: String = _TARGETS[0]) -> void:
 
 
 func _on_fire_pressed() -> void:
-	fire(_type_list.selected, _selected_preset(), int(_count.value), _selected_target())
+	fire(_type_list.selected, _selected_preset(), int(_count.value), _selected_target(),
+			_stack_list.selected)
 
 
 func _on_reset_pressed() -> void:
@@ -247,13 +274,15 @@ func _board_matches(preset: Preset, target_name: String) -> bool:
 
 
 ## Hand the attacker a fresh turn's budgets without ending its turn, so volleys
-## stack on one board: shots per leaf, the volley count, action points.
+## stack on one board: shots per leaf, the volley counts, action points and the
+## element pools a volley with stacks pays from.
 func _rearm() -> void:
 	for name_ in _nodes:
 		if name_.begins_with("a_leaf"):
 			_nodes[name_].shots_fired_this_turn = 0
-	_attacker.volleys_launched_this_turn = 0
+	_attacker.restore_volleys_by_target({})
 	_attacker.stat_board.action_points.restore_to_full()
+	ElementPool.fill(_attacker)
 
 
 # ── Board ────────────────────────────────────────────────────────────────────
@@ -394,7 +423,7 @@ func _layout_world() -> void:
 
 # ── Status ───────────────────────────────────────────────────────────────────
 
-func _describe(outcome: AttackOutcome, ammo: AmmoType, preset: Preset) -> String:
+func _describe(outcome: AttackOutcome, ammo: AmmoType, preset: Preset, stacks: Element) -> String:
 	if outcome == null:
 		return "[color=#ff8f6b]%s: nothing committed[/color]" % ammo.id
 	var arrows := arrows_of(outcome)
@@ -411,8 +440,9 @@ func _describe(outcome: AttackOutcome, ammo: AmmoType, preset: Preset) -> String
 			held += 1
 		if a.is_crit:
 			crits += 1
-	return "[color=#8fd6ff]%s × %d · %s[/color] — dud %d · held %d · gained %d · crit %d" \
-			% [ammo.id, arrows.size(), Preset.keys()[preset].capitalize(), duds, held, heals, crits]
+	var riding := " + %s stacks" % stacks.id() if stacks != null else ""
+	return "[color=#8fd6ff]%s%s × %d · %s[/color] — dud %d · held %d · gained %d · crit %d" \
+			% [ammo.id, riding, arrows.size(), Preset.keys()[preset].capitalize(), duds, held, heals, crits]
 
 
 ## The arrows of a committed volley: every hit but the status riders, the

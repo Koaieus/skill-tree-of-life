@@ -13,14 +13,19 @@ extends Resource
 @export var identity: Identity = null
 ## The `<element>_element` count stat: its COUNT facet, no family parent.
 @export var stat: StatDef = null
+## The `<element>_pool` banked pool [member stat] pays into at turn start: its
+## POOL facet. Read and spent through [ElementPool], never directly.
+@export var pool: StatDef = null
 ## The one terrain stack (Heat, Cold, Charge) — side-less, read per node.
 @export var terrain: StatusDef = null
 ## The element's sided movers (Frostbite joins Ice with #1444). Empty in v1.
 @export var movers: Array[StatusDef] = []
 ## The attribute whose pool rolls this count ([code]Kind.ATTRIBUTE[/code]).
 @export var school: Identity = null
-## The element's arrow; each element def authors one.
-@export var ammo: AmmoType = null
+## The look every arrow of a volley flies in while the volley carries this
+## element's stacks, in the [member terrain] stack's tint; it replaces the
+## arrow type's own look. Read by [ArrowVolleyCoordinator].
+@export var arrow_look: PackedScene = null
 ## The element's [SkillNodeAddon] scene. Null until its addon cell lands (#1804).
 @export var addon_scene: PackedScene = null
 ## Spells expressing the element. Empty until its spell cells land.

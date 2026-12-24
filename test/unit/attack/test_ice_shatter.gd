@@ -342,5 +342,5 @@ func test_the_cold_addon_rides_cold_at_power_one_and_changes_no_stat() -> void:
 	assert_eq([addon.entity_modifiers.size(), addon.local_modifiers.size(), addon.effects.size()],
 			[0, 0, 0], "no stat, no effect")
 	assert_eq(addon.temp_cost_aspects, {&"ice_element": 1} as Dictionary[StringName, int],
-			"costs 1 of the ice_element count")
+			"priced at 1 on ice_element, which the Ice pool pays")
 	addon.queue_free()

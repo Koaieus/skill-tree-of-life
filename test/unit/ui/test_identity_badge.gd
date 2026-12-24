@@ -6,7 +6,6 @@ extends GutTest
 ## the identity roster is not this unit's data.
 
 const _BADGE_SCENE := preload("res://ui/identity_badge/identity_badge.tscn")
-const _FRAMES: BadgeFrames = preload("res://ui/identity_badge/badge_frames.tres")
 
 ## Opaque/transparent thresholds: the stroke is anti-aliased, never exact 0/1.
 const _OPAQUE := 0.5
@@ -41,7 +40,7 @@ func _alpha(image: Image, at: Vector2) -> float:
 
 ## Circumradius the composite strokes at, mirroring its own geometry.
 func _radius(size_px: int) -> float:
-	return size_px * 0.5 - _FRAMES.stroke_px * 0.5
+	return size_px * 0.5 - BadgeFrames.shared().stroke_px * 0.5
 
 
 func test_composite_is_a_cached_square_texture_of_the_requested_size() -> void:
@@ -63,7 +62,7 @@ func test_composite_of_a_hexagon_is_opaque_at_its_vertices_and_clear_outside() -
 		return
 	var image := texture.get_image()
 	var center := Vector2(12, 12)
-	var frame := _FRAMES.frame_for(Identity.Kind.ASPECT)
+	var frame := BadgeFrames.shared().frame_for(Identity.Kind.ASPECT)
 	assert_eq(frame.sides, 6, "ASPECT is a hexagon")
 	for vertex in frame.vertices(center, _radius(24)):
 		assert_gt(_alpha(image, vertex), _OPAQUE, "hexagon vertex %s is opaque" % vertex)
@@ -88,7 +87,7 @@ func test_an_icon_fills_the_inset_box() -> void:
 		fail_test("no composite")
 		return
 	var image := texture.get_image()
-	var inset := 48 * _FRAMES.icon_inset
+	var inset := 48 * BadgeFrames.shared().icon_inset
 	assert_gt(_alpha(image, Vector2(inset + 1, inset + 1)), _OPAQUE, "the icon reaches the inset box corner")
 	assert_gt(_alpha(image, Vector2(24, 24)), _OPAQUE, "the icon covers the centre")
 
@@ -104,7 +103,7 @@ func test_each_kind_composites_its_own_polygon() -> void:
 			fail_test("no composite for %s" % name)
 			continue
 		var image := texture.get_image()
-		var frame := _FRAMES.frame_for(kind)
+		var frame := BadgeFrames.shared().frame_for(kind)
 		var vertices := frame.vertices(center, radius)
 		assert_eq(vertices.size(), frame.sides, "%s has its kind's vertex count" % name)
 		for vertex in vertices:
@@ -141,7 +140,7 @@ func test_every_kind_frame_is_mirror_symmetric_about_the_vertical_axis() -> void
 	var center := Vector2(32, 32)
 	for kind: Identity.Kind in Identity.Kind.values():
 		var name: String = Identity.Kind.keys()[kind]
-		var vertices := _FRAMES.frame_for(kind).vertices(center, 30.0)
+		var vertices := BadgeFrames.shared().frame_for(kind).vertices(center, 30.0)
 		for vertex in vertices:
 			var mirror := Vector2(2.0 * center.x - vertex.x, vertex.y)
 			var found := false
@@ -165,7 +164,7 @@ func test_the_icon_spans_the_badge_less_its_inset() -> void:
 	for x in size_px:
 		if image.get_pixel(x, row).a > _OPAQUE:
 			span += 1
-	assert_gte(float(span), (1.0 - 2.0 * _FRAMES.icon_inset) * size_px - 1.0, "the icon is not shrunk past its inset")
+	assert_gte(float(span), (1.0 - 2.0 * BadgeFrames.shared().icon_inset) * size_px - 1.0, "the icon is not shrunk past its inset")
 
 
 ## A half-alpha icon over the frame composites "over" it (a + s·(1 − a)), not

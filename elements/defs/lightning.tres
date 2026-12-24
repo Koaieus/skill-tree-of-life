@@ -1,14 +1,15 @@
-[gd_resource type="Resource" script_class="Element" load_steps=11 format=3]
+[gd_resource type="Resource" script_class="Element" load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://elements/element.gd" id="1_element"]
 [ext_resource type="Script" path="res://elements/element_band.gd" id="2_band"]
 [ext_resource type="Resource" path="res://identity/defs/lightning.tres" id="3_identity"]
 [ext_resource type="Resource" path="res://stats_system/defs/lightning_element.tres" id="4_stat"]
+[ext_resource type="Resource" path="res://stats_system/defs/lightning_pool.tres" id="4b_pool"]
 [ext_resource type="Resource" path="res://effects/status/charge.tres" id="5_terrain"]
 [ext_resource type="Resource" path="res://identity/defs/intelligence.tres" id="6_school"]
 [ext_resource type="Resource" path="res://identity/defs/shocked.tres" id="7_primed"]
 [ext_resource type="Script" path="res://elements/edge_go_off.gd" id="8_edge"]
-[ext_resource type="Resource" path="res://attack/ammo/types/lightning.tres" id="ammo_lightning"]
+[ext_resource type="PackedScene" path="res://ui/vfx/projectile/visual/arrows/lightning_arrow.tscn" id="arrow_look"]
 
 [sub_resource type="Resource" id="edge_go_off"]
 script = ExtResource("8_edge")
@@ -31,8 +32,9 @@ decay_per_world_turn = 2
 script = ExtResource("1_element")
 identity = ExtResource("3_identity")
 stat = ExtResource("4_stat")
+pool = ExtResource("4b_pool")
 terrain = ExtResource("5_terrain")
 school = ExtResource("6_school")
-ammo = ExtResource("ammo_lightning")
+arrow_look = ExtResource("arrow_look")
 decay_per_world_turn = 1
 bands = Array[ExtResource("2_band")]([SubResource("band_primed"), SubResource("band_overflow")])

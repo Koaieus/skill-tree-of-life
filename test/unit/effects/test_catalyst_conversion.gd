@@ -434,7 +434,7 @@ func test_a_landing_that_splits_and_primes_converts_the_leftover_at_settle() -> 
 
 func test_a_heads_own_riders_priming_the_node_convert_the_leftover_at_settle() -> void:
 	_widen()
-	var roster := StatusRoster.shared()  # held: an unheld load() is freed, the append lost
+	var roster := StatusRoster.shared()  # one instance for the run: after_each takes the append back
 	roster.statuses.append(_def)
 	assert_gt(_t(), 2, "fixture: the head's Charge stays under T")
 	_put(_t(), 0)
@@ -451,7 +451,7 @@ func test_a_heads_own_riders_priming_the_node_convert_the_leftover_at_settle() -
 
 func test_a_heads_crossing_reaches_the_seat_when_the_split_converts_nothing() -> void:
 	_widen()
-	var roster := StatusRoster.shared()  # held: an unheld load() is freed, the append lost
+	var roster := StatusRoster.shared()  # one instance for the run: after_each takes the append back
 	roster.statuses.append(_def)
 	_put(_t(), 0)
 	_plant(1)
@@ -461,7 +461,7 @@ func test_a_heads_crossing_reaches_the_seat_when_the_split_converts_nothing() ->
 
 func test_a_heads_riders_on_an_already_primed_node_convert_nothing_more() -> void:
 	_widen()
-	var roster := StatusRoster.shared()  # held: an unheld load() is freed, the append lost
+	var roster := StatusRoster.shared()  # one instance for the run: after_each takes the append back
 	roster.statuses.append(_def)
 	_put(_t() + 1, 0)
 	_plant(1)

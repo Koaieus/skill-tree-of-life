@@ -9,8 +9,10 @@ status: settling
 
 ## The hit: damage and riders (owner, 2026-11-04)
 
-A hit has two kinds of entry, together its **payload**, and no reach of its
-own ([terrain.md](terrain.md) § The threshold model):
+A hit has two kinds of entry, together its **payload**. Reach is neither: it
+comes from the primed node hit ([terrain.md](terrain.md) § The threshold
+model) and from the attack, as a cast's shape ([casting.md](casting.md)) or a
+volley's or a swing's reach ([pool.md](pool.md)):
 
 | Entry | Shape | Lands as |
 |---|---|---|
@@ -34,7 +36,8 @@ by its count, an element-status ride is paid from its element's pool
 budgeted by its own count. Owner, on one rider
 map: held, conditional on aspects being 1:1 (*"depends on the status
 cardinality maybe"*), which [elements.md](../elements.md) § The two axes settles. There is no third entry:
-anything new is a number that lands (payload); where it lands is the node's.
+anything new is a number that lands (payload); where it lands is
+reach, the node's and the attack's.
 
 **Which element statuses ride.** Every counted role — terrain stack, Catalyst,
 mover — can be a rider row (a goo arrow plants Catalyst, an ice spell plants

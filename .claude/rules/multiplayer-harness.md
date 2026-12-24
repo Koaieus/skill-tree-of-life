@@ -55,7 +55,8 @@ command before suspecting the wire.
 verbs `CommandApplier` actually handles — which is now every one of them:
 attacks since #511 (`--autopilot` casts one) and loot since #522. As of #527
 the fingerprint folds ownership + topology (edges) + accumulated per-node
-state (stake/allocation/regen, HP quantized to int) — NOT derived `StatBoard`
+state (stake/allocation/regen, HP quantized to int), statuses, terrain and
+per-turn node state (shots fired, the regen gate) — NOT derived `StatBoard`
 totals, so a stat recompute that changes nothing accumulated still won't move
 it; every effect the fold DOES cover is pinned by tests, not by the overlay.
 

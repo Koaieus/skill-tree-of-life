@@ -155,3 +155,12 @@ func test_decay_rates() -> void:
 			continue
 		assert_gte(element.bands[1].decay_per_world_turn, element.bands[0].decay_per_world_turn,
 				"%s: overflow decays at least as fast as its primed band" % id)
+
+
+func test_every_element_has_its_own_arrow_look() -> void:
+	for element in _elements():
+		var id := element.id()
+		assert_not_null(element.arrow_look, "%s has an arrow look" % id)
+		if element.arrow_look != null:
+			assert_eq(element.arrow_look.resource_path,
+					"res://ui/vfx/projectile/visual/arrows/%s_arrow.tscn" % id, "%s: its look" % id)

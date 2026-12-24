@@ -56,16 +56,65 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
   runs `nodes_islanded_by_removing(node, pivot)` *before* the removal and
   cascade-prunes whatever islanded: the player gets a smaller blade, not a wall.
   Also carries the reform primitives below.
+  - **Reach.** `elements`, an `ElementFields` whose shape is the swing's
+    **reach**; its ride stays unset, because a swing's stacks are its addons.
+    `set_reach(element, points)`, `clear_reach()` and `can_reach_with(element)`
+    follow the volley's contract below. The reach clears wherever the pivot
+    clears (a re-pivot and a reform included) and is not remembered. One set
+    before the first pivot survives arming it; `reset()` drops it either way.
+  - **Bill.** `element_bill()` is the reach's points plus the element addons',
+    per element; the swing pays once at the launch, whatever it contacts.
+    `currency_spent` of an element's count id is that same number, so a reach
+    leaves the addons only what is left of the pool. `validate()` refuses a
+    reach on an element that takes no shape and a bill the pools cannot pay,
+    each naming the element.
+  - **Landing.** `swing_context` hands the reach to `SwingContext`, and
+    `SwingResolve._land_batch` stamps it on every vertex contact, at
+    `HitGatherTunables.swing_shape_share`.
+  - **Validity reads the pools, and the launch drains them.** A mirror's
+    draw-only resim builds its context in `prepare_replay`, before `_commit`
+    pays; built after, it would find the plan invalid and draw no blade.
+  - **Wire.** `"source"`, `"blade"`, `"blade_target"`, `"swing_cw"`, and only
+    when there are any `"fuses"`, `"temps"` (`[stable id, kind]` pairs) and the
+    reach under `"shape"` (`{id, points}`).
 - **`RangedAttackPlan`** — left-click an enemy node sets the target (a different
   hostile node retargets directly); right-click pops it. Firing positions are
   derived from `attacker.navigator.get_leaf_nodes()`; a leaf whose per-node-board
   reach (`get_node_range`) covers the target lights up as `ORIGIN` and fires.
   Shots are ranked wave-major (`get_firing_schedule`), one `DamageInstance` per
   shot, so flat armour reads per hit and tracers can stagger.
+  - **Fields.** `target`; `ammo`, the ordered `{type, count}` list (empty is
+    the bare default, read through `effective_ammo()`); and `elements`, an
+    `ElementFields` whose shape is the volley's **reach** and whose ride is the
+    volley's **stacks**. The two may name different elements.
+  - **Element verbs.** `set_reach(element, points)`, `clear_reach()`,
+    `set_stacks(element, points)`, `clear_stacks()` and
+    `can_reach_with(element)`. Each takes an element id and returns whether the
+    plan changed, emitting `state_changed` once when it did. The order is the
+    contract: the id is judged first (an id the roster does not know, or for a
+    reach an element with no shape-taking band — Ice — changes nothing,
+    whatever the points), then 0 points clear, then the write. The verbs are
+    not gated by the pools.
+  - **What the volley carries.** `effective_elements()`: empty on a scout shot,
+    `elements` otherwise. A scout shot holds its settings without carrying or
+    paying for them, and they are in force again at a visible target. Every
+    reader goes through it, never the raw field.
+  - **Bill.** `element_bill()` is `effective_elements().bill()`: the volley
+    pays once at the launch, whatever its arrow count, a reach and stacks of
+    one element summed into one line. `validate()` refuses a reach on an
+    element that takes no shape and a bill the pools cannot pay, each naming
+    the element; `BattleSystem._can_afford` backs the second, `_commit` pays.
+  - **Wire.** `"target"`, `"ammo"` (the effective list), and the effective
+    settings under `"shape"` and `"ride"`, each `{id, points}`, each only when
+    set. A scout shot's held settings stay off the wire.
+  - **Landing.** `resolve_against` stamps the reach on every arrow's own hit
+    and hands `RangedDamageFormula.ride` the stacks as one more rider for every
+    arrow. See `docs/domain/elements.md` § Cast shapes.
 - **`MagicAttackPlan`** — pick the spell in the tray (`SpellPickMode`,
   `ui/spell_picker_bar`), then left-click a target directly; the cast-from node
   is auto-picked and stamped in the same click (no source-selection step).
-  Right-click pops target and source together. See `SpellTargetUnion`.
+  Right-click pops target and source together. `validate()` refuses a bill the
+  pools cannot pay, naming the element. See `SpellTargetUnion`.
 - **`SpellTargetUnion`** (`attack/targeting/spell_target_union.gd`) — the
   one shared answer to "what can this spell hit, from anywhere I own, and
   from where is each target best hit?" Unions every eligible caster's

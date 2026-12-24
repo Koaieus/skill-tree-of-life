@@ -23,9 +23,11 @@ origin set, selecting targets   (pivot locked, picking members/target)
   a blade member — whatever the current level expects.
 - **Right-click** from "origin set" clears the origin **and everything built
   on it** (blade members, target) in one step, back to "mode armed, no
-  origin". A second right-click exits the mode to idle. **Two pops, worst
-  case, from anywhere to idle**; three in Melee with a temp-upgrade card or a node menu
-  on top. There is no flat "cancel everything" shortcut.
+  origin". A second right-click exits the mode to idle. **Two pops
+  from a set origin or target to idle**, and one more for each level open on
+  top of it (a temp-upgrade card, a node menu, the spell picker, a socket's
+  wheel): three with a wheel over a target, four in Melee with the wheel over
+  an armed card. There is no flat "cancel everything" shortcut.
 - **Re-pivoting is pop-then-push**: right-click clears the pivot, left-click
   sets the new one. Right-click never re-pivots, so one button never means two
   things depending on the node under it.
@@ -69,14 +71,19 @@ under it and moves on events, never by watching the plan: this player's
 `BattleSystem.attack_launched` and the RESET button's
 `BattleSystem.plan_reset` pop it, `TargetMode` also pops on a
 `selected_spell_changed` that dropped the target, and a successful
-`reform_blade` pushes Blade. After a launch the arm itself stays: the slot's
-release (`attack_plan_changed` with null) re-requests its mode, so
-`[Manage, Melee]` stands with a fresh, empty plan.
+`reform_blade` pushes Blade. After a launch the arm itself stays: a launch
+in its mode by this seat's player is the arm's own, and the release
+(`BattleSystem.in_flight_plan_changed` with null) resets the launched plan and
+mints a fresh, empty one, so `[Manage, Melee]` stands. The match is by attacker
+and mode, never by plan object: a LAN client's own launch comes back as a plan
+rebuilt from the wire. The pools were paid at the launch, so the fresh cast is
+re-fitted to what is left.
 
 | Level | Sits on | Armed while | Pop clears |
 |---|---|---|---|
 | `MassActionMode` | whatever is top | a distant-allocate / would-island-deallocate click awaits confirmation | the pending request |
 | `SpellPickMode` | `MagicMode` / `TargetMode` | the spell picker is open | nothing on the plan |
+| `InfusionPickMode` | `MagicMode` / `RangedMode` / `TargetMode` / `BladeMode` / `TempUpgradeMode` | an infusion or element socket's wheel is open | nothing on the plan |
 | `BladeNodeMenuMode` | `BladeMode` | a picked node's menu (un-pick + placeable temps) is open | nothing on the plan |
 | `TempUpgradeMode` | `BladeMode` | a temp-upgrade card (Clamp, Spikes…) is armed — only ever with a blade up (owner, 2026-09-30) | just the arm — never the pivot/members under it |
 | `BladeMode` | `MeleeMode` | a pivot is set | the pivot and every member |

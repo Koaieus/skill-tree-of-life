@@ -27,4 +27,6 @@ Only silent, repo-wide failures here; the rest: `docs/domain/godot-workflow.md`.
   (`docs/domain/sandbox-framework.md`).
 - **`Resource.duplicate(true)` shares typed `Array[Resource]` elements** and drops
   `resource_path` (#726).
+- **`sort()` and `<` on StringNames order by interned pointer, not text**, so the
+  order differs between processes: sort as String (`StatBoard.ids_by_text`).
 - Deferred call with a freed Object arg: [entity-death.md](entity-death.md).
