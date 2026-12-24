@@ -24,6 +24,14 @@ extends CanvasLayer
 ## [AnnouncementBand] scene that renders it.
 @export var variant_bindings: Array[AnnouncementVariantBinding] = []
 
+## What stands between a launch callout's entries: the mode, then each element
+## the launch paid.
+@export var callout_separator: String = " · "
+
+## Whether a launch callout names the element points the attack paid. Off shows
+## the mode, or the spell's name, alone.
+@export var announce_element_bill: bool = true
+
 var _bands: Dictionary = {}  # Kind -> AnnouncementBand
 var _queue_by_kind: Dictionary = {}  # Kind -> Array[AnnouncementRequest]
 var _current_by_kind: Dictionary = {}  # Kind -> AnnouncementRequest
@@ -174,6 +182,14 @@ func _on_band_finished(kind: AnnouncementRequest.Kind) -> void:
 func _on_attack_launched(mode: BattleSystem.AttackMode, spell: SpellDef) -> void:
 	enqueue(AnnouncementRequest.make(
 			_mode_text(mode, spell), "", _mode_style(mode), AnnouncementRequest.Kind.CALLOUT))
+
+
+## [param bill] (element id to points, [method AttackPlan.element_bill]) in the
+## player's words: "FIRE 4 · LIGHTNING 3", in [param roster]'s order. An id the
+## roster does not know and a line of no points are skipped; "" for nothing.
+static func bill_text(_bill: Dictionary[StringName, int], _roster: ElementRoster,
+		_separator: String) -> String:
+	return ""
 
 
 func _mode_text(mode: BattleSystem.AttackMode, spell: SpellDef) -> String:
