@@ -138,7 +138,8 @@ stacks go, picked *Contact node only*: *"Elemental stacks should be limited
 to contact only, aspect stacks can still apply via go offs"*;
 [go-offs.md](go-offs.md) § The reach rule; ADR 0105). A Fire shape with Heat
 riders plants its Heat on the seed and lays damage and aspect stacks over the
-disc.
+disc, and no Heat there unless the seed is primed (open with the owner:
+[go-offs.md](go-offs.md) § The reach rule).
 
 ### What a point of shape buys: measured costs
 
