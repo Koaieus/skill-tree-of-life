@@ -385,8 +385,12 @@ func test_the_hub_line_of_a_level_out_of_reach_says_what_is_missing_or_what_is_l
 	var plan := _plan(caster, _walk_spell(false))
 	plan.set_shape(&"lightning", 6)
 	assert_eq(_hub(plan, shape, &"lightning"), "4 more for level 4", "8 of a pool that banks 10")
-	var capped := _forged(shape, &"lightning", 8, 6)
-	assert_eq(ElementPool.cap(capped.attacker, &"lightning"), 8, "fixture: the pool never banks level 4's 10")
+	var small := _caster({})
+	small.stat_board.facet(&"lightning", StatDef.Role.POOL).base_value = 8.0
+	TestPools.hold(self, small, &"lightning", 8)
+	var capped := _plan(small, _walk_spell(false))
+	capped.set_shape(&"lightning", 6)
+	assert_eq(ElementPool.cap(small, &"lightning"), 8, "fixture: the pool never banks level 4's 10")
 	assert_eq(_hub(capped, shape, &"lightning"), "Lightning 6 · 2 left",
 			"no step and no promise: the points in, and what the pool keeps")
 

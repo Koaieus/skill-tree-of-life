@@ -64,12 +64,25 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   (`InfusionChoices.field_entries`), and its text reads `points/held`
   (`InfusionSocket.show_field`).
 - **The forge's step.** A first pick forges 1 point; a re-pick of the same
-  element steps it (`InfusionChoices.pick_element`). A shape that goes off
-  along edges (Lightning) steps level by level, 1, 3, 6, 10
-  (`EdgeGoOff.points_for_level`, the only ladder), and a level the offer cannot
-  pay is not taken: the wedge stays lit and its text leads with the points
-  missing ("3 more for level 3"), unless the pool's cap is below that level. A Fire or Ice shape and every ride step by
-  one.
+  element steps it. A shape that goes off along edges (Lightning) steps level
+  by level, 1, 3, 6, 10 (`EdgeGoOff.points_for_level`, the only ladder), and a
+  level the offer cannot pay is not taken. A Fire or Ice shape and every ride
+  step by one. The rule lives in one place: `InfusionChoices.held_after`
+  answers what a socket would hold after a pick (`step_of` is its points), and
+  `pick_element` writes exactly that.
+- **The step is shown before the click.** Three readers of `held_after`, so
+  none can disagree with the pick:
+  - the wedge's hub line (`InfusionChoices._hub_line`): "Lightning 3 → 6 · 4
+    left" for a step that would be taken, "4 more for level 4" for a level past
+    the offer but within the pool's cap, "Fire 7 · all 7 in" at the top. The
+    adds / replaces mark is the wedge's `mark` alone;
+  - the cast's readout: `ReadoutLines.preview_field` builds the lines the pick
+    would leave on a copy of the infusion, and `CrucibleReadout.preview_wedge`
+    shows and focuses them while a wedge of an element socket is hovered. A
+    volley's and a swing's trays have no such line and get the hub line only;
+  - the filled socket's tooltip (`InfusionSocket.field_tooltip`): "Shape:
+    Lightning, 6 points (level 3), 10 held. …", the level only for a shape
+    that climbs.
 - **The wish and the trim.** `MagicMemory.last_fields` holds, per spell, the
   shape and ride the player forged. Only an edit in the forge writes it, one
   field at a time (`ArmedStack.remember_fields`); a trim, a launch and a disarm

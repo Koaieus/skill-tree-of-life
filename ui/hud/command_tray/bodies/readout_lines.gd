@@ -136,9 +136,24 @@ static func preview(plan: MagicAttackPlan, socket: int, aspect_id: StringName) -
 			plan.attacker)
 
 
-## Stub: [param plan]'s lines after a pick of [param _id] in element socket [param _field].
-static func preview_field(plan: MagicAttackPlan, _field: int, _id: StringName) -> Array[ReadoutLine]:
-	return lines(plan)
+## [param plan]'s lines were element [param id] picked in element socket
+## [param field] ([constant InfusionChoices.SHAPE_SOCKET] or
+## [constant InfusionChoices.RIDE_SOCKET]) — the write
+## [method InfusionChoices.pick_element] would make
+## ([method InfusionChoices.held_after]), on a copy of the infusion and never
+## on the plan. A pick that is a no-op reads the plan as configured.
+static func preview_field(plan: MagicAttackPlan, field: int, id: StringName) -> Array[ReadoutLine]:
+	if plan == null or plan.spell == null:
+		return for_infusion(null, null, null)
+	if InfusionChoices.field_of(plan, field) == null:
+		return lines(plan)
+	var after := InfusionChoices.held_after(plan, field, id)
+	var next := plan.infusion.rebuilt(plan.spell, plan.infusion.points)
+	if field == InfusionChoices.SHAPE_SOCKET:
+		next.set_shape(after[0], after[1])
+	else:
+		next.set_ride(after[0], after[1])
+	return for_infusion(plan.spell, _board_of(plan), next, plan.attacker)
 
 
 ## One line per element [param plan]'s launch would take points from

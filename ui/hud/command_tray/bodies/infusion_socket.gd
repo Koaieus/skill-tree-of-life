@@ -127,6 +127,9 @@ var _fill: float = 0.0
 var _line: String = ""
 ## Why the waiting setting is not in the socket; "" when none waits.
 var _waiting_reason: String = ""
+## What a filled socket says of itself in place of its line; "" for the line.
+## Every paint sets it, so no other state keeps it.
+var _filled_tooltip: String = ""
 ## Extra alpha of the ghost label above its resting alpha, 1 at the tap, 0 at rest.
 var _flash: float = 0.0:
 	set(v):
@@ -154,7 +157,8 @@ func _get_minimum_size() -> Vector2:
 
 ## Show element socket [param field]: its element and points over
 ## [method InfusionChoices.Field.over], an empty socket's default as "innate",
-## else empty (a null [param field] too).
+## else empty (a null [param field] too). With points in it the tooltip names
+## it ([method field_tooltip]).
 func show_field(field: InfusionChoices.Field) -> void:
 	var element := ElementRoster.shared().by_id(field.shown()) if field != null else null
 	if element == null:
@@ -164,7 +168,23 @@ func show_field(field: InfusionChoices.Field) -> void:
 	var mine := field.forged()
 	var points: int = mine[1] if mine[0] == id else 0
 	var over := field.over(id)
-	show_filled(element.identity, points, over, "%d/%d" % [points, over] if points > 0 else "innate")
+	if points <= 0:
+		show_filled(element.identity, 0, over, "innate")
+		return
+	_paint(State.FILLED, element.identity, clampf(float(points) / maxf(over, 1.0), 0.0, 1.0),
+			"%d/%d" % [points, over], "", field_tooltip(field, element, points, over))
+
+
+## What a filled element socket says of itself, a default text: "Shape:
+## Lightning, 6 points (level 3), 10 held. Click to step up, right-click to
+## empty". The field's name is its socket's ([member InfusionChoices.Field.socket]),
+## the level a shape's that climbs by level ([method InfusionChoices.Field.climbs]).
+static func field_tooltip(field: InfusionChoices.Field, element: Element, points: int,
+		held: int) -> String:
+	var level := " (level %d)" % EdgeGoOff.level_for_points(points) if field.climbs(element.id()) else ""
+	return "%s: %s, %d %s%s, %d held. Click to step up, right-click to empty" % [
+			"Shape" if field.socket == InfusionChoices.SHAPE_SOCKET else "Ride",
+			element.identity.noun, points, "point" if points == 1 else "points", level, held]
 
 
 func show_empty() -> void:
@@ -199,19 +219,21 @@ func line_text() -> String:
 
 
 func _paint(p_state: State, identity: Identity, fill: float, line: String,
-		waiting_reason: String = "") -> void:
+		waiting_reason: String = "", filled_tooltip: String = "") -> void:
 	if disabled:
 		p_state = State.EMPTY
 		identity = null
 		fill = 0.0
 		line = ""
 		waiting_reason = ""
+		filled_tooltip = ""
 	state = p_state
 	_identity = identity
 	shown_id = identity.id if identity != null else &""
 	_fill = fill
 	_line = line
 	_waiting_reason = waiting_reason
+	_filled_tooltip = filled_tooltip
 	_sync_pointer()
 	queue_redraw()
 
@@ -232,6 +254,8 @@ func _tooltip() -> String:
 		State.LOCKED:
 			return "Another infusion socket at %s" % _line
 		State.FILLED:
+			if not _filled_tooltip.is_empty():
+				return _filled_tooltip
 			return "%s — click to change, right-click to empty" % _line
 	if is_remembered():
 		return "%s: %s still set — click to change, right-click to forget it" % [_waiting_reason, _line]

@@ -10,7 +10,9 @@ extends VBoxContainer
 ##
 ## Owns its hover state: [method set_hovered_socket] lights and expands that
 ## socket's line; [method preview_wedge] reads every line as if a wheel wedge
-## were socketed (the plan's own [method MagicAttackPlan.socket_order_with]).
+## were picked — an aspect socketed (the plan's own
+## [method MagicAttackPlan.socket_order_with]), or an element socket stepped
+## ([method ReadoutLines.preview_field]).
 ## [method line_anchor] is where a body routes a socket's trace; re-read it on
 ## [signal anchors_changed].
 ##
@@ -105,8 +107,11 @@ func hovered_socket() -> int:
 	return _hovered_socket
 
 
-## Read every line as if [param aspect_id] sat in socket [param socket] — the
-## hovered wheel wedge — and light that line. The plan is untouched.
+## Read every line as if the hovered wheel wedge were picked — [param aspect_id]
+## in aspect socket [param socket], or the step an element socket's index
+## ([constant InfusionChoices.SHAPE_SOCKET], [constant InfusionChoices.RIDE_SOCKET])
+## would take of element [param aspect_id] — and light that socket's line. The
+## plan is untouched.
 func preview_wedge(socket: int, aspect_id: StringName) -> void:
 	if socket == _preview_socket and aspect_id == _preview_id:
 		return
@@ -159,12 +164,13 @@ func _refresh() -> void:
 	var board := _plan.attacker.stat_board if _plan != null and _plan.attacker != null else null
 	var source := _plan.source if _plan != null else null
 	_refresh_header(spell, board, source)
-	var previewing := _plan != null and _preview_socket >= 0 and not _preview_id.is_empty()
 	var lines: Array[ReadoutLines.ReadoutLine] = []
-	if previewing:
+	if _plan == null or not _is_previewing():
+		lines = ReadoutLines.lines(_plan)
+	elif _preview_socket >= 0:
 		lines = ReadoutLines.preview(_plan, _preview_socket, _preview_id)
 	else:
-		lines = ReadoutLines.lines(_plan)
+		lines = ReadoutLines.preview_field(_plan, _preview_socket, _preview_id)
 	var key := _key_of(spell, lines)
 	if key != _shown_key:
 		_shown_key = key
@@ -204,10 +210,14 @@ func _rebuild_lines(lines: Array[ReadoutLines.ReadoutLine], spell: SpellDef,
 	anchors_changed.emit()
 
 
+## A wedge is hovered over an open socket, aspect or element (−1 is no socket).
+func _is_previewing() -> bool:
+	return _preview_socket != -1 and not _preview_id.is_empty()
+
+
 ## The previewed socket's line wins over the hovered one.
 func _apply_focus() -> void:
-	var focus := _preview_socket if _preview_socket >= 0 and not _preview_id.is_empty() \
-			else _hovered_socket
+	var focus := _preview_socket if _is_previewing() else _hovered_socket
 	for node in line_nodes():
 		var on := focus != -1 and focus_of(node.line()) == focus
 		node.set_highlighted(on)
