@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://ui/hud/command_tray/bodies/arrow_flight_layer.gd" id="8_flight"]
 [ext_resource type="PackedScene" path="res://ui/hud/command_tray/bodies/infusion_socket.tscn" id="9_socket"]
 [ext_resource type="PackedScene" path="res://ui/aspect_wheel/aspect_wheel.tscn" id="10_wheel"]
+[ext_resource type="Script" path="res://ui/identity_badge/badge_label.gd" id="11_label"]
 
 [node name="RangedBody" instance=ExtResource("1_base")]
 script = ExtResource("2_script")
@@ -143,13 +144,73 @@ unique_name_in_owner = true
 layout_mode = 2
 has_fill_toggle = true
 
+[node name="Readout" type="VBoxContainer" parent="BodyContent/Stack/RosterRow"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 2
+
+[node name="ReachLine" type="RichTextLabel" parent="BodyContent/Stack/RosterRow/Readout"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 17)
+layout_mode = 2
+mouse_filter = 1
+theme_type_variation = &"TierLabelRich"
+theme_override_font_sizes/normal_font_size = 12
+scroll_active = false
+autowrap_mode = 0
+script = ExtResource("11_label")
+
+[node name="StacksLine" type="RichTextLabel" parent="BodyContent/Stack/RosterRow/Readout"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 17)
+layout_mode = 2
+mouse_filter = 1
+theme_type_variation = &"TierLabelRich"
+theme_override_font_sizes/normal_font_size = 12
+scroll_active = false
+autowrap_mode = 0
+script = ExtResource("11_label")
+
+[node name="PoolLines" type="VBoxContainer" parent="BodyContent/Stack/RosterRow/Readout"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="PoolNotice" type="Label" parent="BodyContent/Stack/RosterRow/Readout"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 1
+theme_type_variation = &"TierLabel"
+theme_override_font_sizes/font_size = 12
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="VolleysLine" type="RichTextLabel" parent="BodyContent/Stack/RosterRow/Readout"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 17)
+layout_mode = 2
+mouse_filter = 1
+theme_type_variation = &"TierLabelRich"
+theme_override_font_sizes/normal_font_size = 12
+scroll_active = false
+autowrap_mode = 0
+script = ExtResource("11_label")
+
 [node name="Load" type="HBoxContainer" parent="BodyContent/Stack/RosterRow"]
 layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 6
 
 [node name="Reach" type="VBoxContainer" parent="BodyContent/Stack/RosterRow/Load"]
-custom_minimum_size = Vector2(48, 0)
+custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
 theme_override_constants/separation = 2
 
@@ -168,7 +229,7 @@ empty_tooltip = "Click to give the volley a reach: each arrow's hit spreads from
 disabled_tooltip = "A scout shot carries no element"
 
 [node name="Stacks" type="VBoxContainer" parent="BodyContent/Stack/RosterRow/Load"]
-custom_minimum_size = Vector2(48, 0)
+custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
 theme_override_constants/separation = 2
 

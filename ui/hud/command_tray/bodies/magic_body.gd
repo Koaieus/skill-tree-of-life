@@ -426,20 +426,8 @@ static func trim_notice_text(before: int, after: int) -> String:
 ## Shown while the pools are short of the wished shape or ride, off the
 ## sockets' own reading; nothing latches.
 func _refresh_pool_notice() -> void:
-	_pool_notice.text = pool_notice_text(_infusion_sockets.trims())
+	_pool_notice.text = ReadoutLines.pool_notice_text(_infusion_sockets.trims())
 	_pool_notice.visible = not _pool_notice.text.is_empty()
-
-
-## The notice over [param trims], a default text: "Lightning shape 3 of 6, Fire
-## ride 0 of 3: waiting on the pools". Only a field a pool is still short of
-## waits; "" when none does.
-static func pool_notice_text(trims: Array[InfusionSocket.Trim]) -> String:
-	var waiting := PackedStringArray()
-	for t in trims:
-		if t.short > 0:
-			waiting.append("%s %s %d of %d" % [t.element.identity.noun, t.title.to_lower(),
-					t.carried, t.wished])
-	return "%s: waiting on the pools" % ", ".join(waiting) if not waiting.is_empty() else ""
 
 
 ## The shown tally.

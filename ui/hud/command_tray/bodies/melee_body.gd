@@ -393,7 +393,8 @@ func _refresh() -> void:
 				and (_input_ctl == null or _input_ctl.can_arm_temp_upgrade())
 
 	_refresh_reach(plan)
-	_rebuild_pool_lines(plan)
+	# None once the launch has paid them.
+	ReadoutLines.fill_pool_lines(_pool_lines, null if _is_swing_in_flight() else plan)
 	_refresh_reason(plan)
 	_rebuild_receipt(plan)
 	_fuse_scrubber.sync(plan)
@@ -459,23 +460,6 @@ func _input(event: InputEvent) -> void:
 
 func _is_swing_in_flight() -> bool:
 	return _is_own_launch_in_flight(BattleSystem.AttackMode.MELEE)
-
-
-const _POOL_LINE := preload("res://ui/hud/command_tray/bodies/crucible_readout_line.tscn")
-
-
-## The points [param plan] holds back per element and what each pool keeps
-## ([method ReadoutLines.pool_lines]). None once the launch has paid them.
-func _rebuild_pool_lines(plan: MeleeAttackPlan) -> void:
-	for child in _pool_lines.get_children():
-		_pool_lines.remove_child(child)
-		child.queue_free()
-	if not _is_swing_in_flight():
-		for line in ReadoutLines.pool_lines(plan):
-			var row := _POOL_LINE.instantiate() as CrucibleReadoutLine
-			_pool_lines.add_child(row)
-			row.bind(line, null, null)
-	_pool_lines.visible = _pool_lines.get_child_count() > 0
 
 
 ## [method MeleeAttackPlan.validate]'s errors, verbatim, once there is a blade to

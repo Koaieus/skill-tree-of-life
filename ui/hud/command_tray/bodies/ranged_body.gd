@@ -46,6 +46,15 @@ const _ROSTER: AmmoTypeRoster = preload("res://attack/ammo/ammo_type_roster.tres
 const _BASE := AmmoTypeRoster.BASE_ID
 ## What the sockets say while a volley flies.
 const _HELD := "The volley is under way: its reach and stacks are set"
+## The readout's lines, tentative texts. A name goes in as its [BadgeText] token.
+## Element, level, hops: a reach that climbs by level.
+const REACH_LEVEL_LINE := "%s reach: level %d, %s from the target"
+## Element, points: any other reach; the ring on the board carries its size.
+const REACH_POINTS_LINE := "%s reach: %s"
+## Stacks an arrow with the status, arrows, stacks in all.
+const STACKS_LINE := "%s on each of %s (%d in all)"
+## This volley, the target's limit.
+const VOLLEYS_LINE := "volley %d of %d at this target"
 
 @onready var _hint: Label = %Hint
 @onready var _leaves_label: Label = %LeavesLabel
@@ -61,6 +70,12 @@ const _HELD := "The volley is under way: its reach and stacks are set"
 @onready var _reach_socket: InfusionSocket = %ReachSocket
 @onready var _stacks_socket: InfusionSocket = %StacksSocket
 @onready var _wheel: AspectWheel = %ElementWheel
+@onready var _readout: VBoxContainer = %Readout
+@onready var _reach_line: BadgeLabel = %ReachLine
+@onready var _stacks_line: BadgeLabel = %StacksLine
+@onready var _pool_lines: VBoxContainer = %PoolLines
+@onready var _pool_notice: Label = %PoolNotice
+@onready var _volleys_line: BadgeLabel = %VolleysLine
 
 var _special_cards: Array[AmmoCard] = []
 var _quiver: Quiver = null
@@ -689,6 +704,73 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 	_reload_button.text = "⟳ Reload  +%d  −1 AP" % total_yield
 	_reload_button.disabled = not (can_act and _player != null and _player.can_reload())
 	_launch_button.set_enabled(has_target and errors.is_empty() and can_act and affordable)
+
+
+## What the volley's load does, in words: the reach, the stacks, each pool's
+## bill, a setting the pools cut short, the volleys left at the target. A line
+## with nothing to say is gone, and all are on a scout shot. While a volley
+## flies the lines hold as the sockets do, but the pools' go: the bill is paid.
+func _paint_readout(plan: RangedAttackPlan, launching: bool) -> void:
+	var speaks := plan != null and not plan.is_scout_shot()
+	ReadoutLines.fill_pool_lines(_pool_lines, plan if speaks and not launching else null)
+	if not launching:
+		_say(_reach_line, _reach_text(plan) if speaks else "")
+		_say(_stacks_line, _stacks_text(plan) if speaks else "")
+		var trims: Array[InfusionSocket.Trim] = []
+		if speaks:
+			trims = _trims(plan)
+		_pool_notice.text = ReadoutLines.pool_notice_text(trims)
+		_pool_notice.tooltip_text = _pool_notice.text
+		_pool_notice.visible = not _pool_notice.text.is_empty()
+		_say(_volleys_line, _volleys_text(plan) if speaks else "")
+	_readout.visible = _readout.get_children().any(func(c: Control) -> bool: return c.visible)
+
+
+## [param line] is one row and clips: the whole of it is a hover away.
+func _say(line: BadgeLabel, text: String) -> void:
+	line.badge_text = text
+	line.tooltip_text = line.plain_text()
+	line.visible = not text.is_empty()
+
+
+func _reach_text(plan: RangedAttackPlan) -> String:
+	var carried := plan.effective_elements()
+	if carried.shape_points <= 0:
+		return ""
+	var token := "{%s}" % carried.shape_element
+	if not ArmedStack.climbs_by_level(carried.shape_element):
+		return REACH_POINTS_LINE % [token, ReadoutLines.counted(carried.shape_points, "point")]
+	var level := EdgeGoOff.level_for_points(carried.shape_points)
+	return REACH_LEVEL_LINE % [token, level, ReadoutLines.counted(level, "hop")]
+
+
+func _stacks_text(plan: RangedAttackPlan) -> String:
+	var stacks := ReadoutLines.volley_stacks(plan)
+	if stacks == null:
+		return ""
+	return STACKS_LINE % ["{%s:%d}" % [stacks.status.identity.id, stacks.per_arrow],
+			ReadoutLines.counted(stacks.arrows, "arrow"), stacks.total()]
+
+
+## Which volley the next one is at the target, once one was spent there and
+## until none is left: from there `%Hint` carries the plan's refusal.
+func _volleys_text(plan: RangedAttackPlan) -> String:
+	var board := plan.attacker.stat_board if plan.attacker != null else null
+	if plan.target == null or board == null or board.volleys_per_target == null:
+		return ""
+	var taken := plan.attacker.volleys_at(plan.target)
+	var limit := int(board.volleys_per_target.value)
+	return VOLLEYS_LINE % [taken + 1, limit] if taken > 0 and taken < limit else ""
+
+
+## What the sockets carry short of the seat's memory, the reach first.
+func _trims(plan: RangedAttackPlan) -> Array[InfusionSocket.Trim]:
+	var out: Array[InfusionSocket.Trim] = []
+	for s in _chooser.sockets:
+		var trim := InfusionSocket.trim_of(InfusionChoices.field_of(plan, s.index), _remembered())
+		if trim != null:
+			out.append(trim)
+	return out
 
 
 ## The base card always; a special card per type with stock or reload gain.
