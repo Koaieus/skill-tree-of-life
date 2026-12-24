@@ -413,6 +413,39 @@ func test_a_flying_volley_keeps_its_settings() -> void:
 	assert_eq(_wish(), wish, "the preference whole throughout")
 
 
+## The arrows fly with what they were loaded with: a socket that takes no edit
+## then neither offers one nor answers a click.
+func test_a_flying_volleys_sockets_say_why_they_take_no_click() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 4)
+	_pick(_reach(), _FIRE)
+	var wish := _wish().duplicate(true)
+	assert_string_contains(_reach().tooltip_text, "click to change", "fixture: an idle filled socket offers a click")
+	assert_string_contains(_stacks().tooltip_text, "Click", "fixture: and so does an empty one")
+	await _fly_volley(func() -> void:
+		for s: InfusionSocket in [_reach(), _stacks()]:
+			assert_false(s.tooltip_text.to_lower().contains("click"), "offers none: '%s'" % s.tooltip_text)
+			assert_ne(s.tooltip_text, "", "and says why")
+			_press(s)
+			assert_false(_wheel().visible, "a click opens nothing")
+			_press(s, MOUSE_BUTTON_RIGHT)
+		assert_eq(_carried(), [_FIRE, 1, &"", 0], "nor does a right-click empty it"))
+	assert_eq(_wish(), wish, "the memory is as it was")
+	assert_string_contains(_reach().tooltip_text, "click to change", "control back: the offer is too")
+
+
+## Off turn with the plan still held (a resync took the turn away) the offer is
+## true: the edit is the seat's own until launch, so it is taken and shown.
+func test_off_turn_a_held_plans_sockets_take_the_click_they_offer() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 3)
+	_tm.adopt_turn(null, _tm.turns_taken)
+	_ctl.player_can_act_changed.emit(false)
+	assert_false(_ctl.can_player_act(), "fixture: not the player's turn")
+	assert_string_contains(_reach().tooltip_text, "Click")
+	_pick(_reach(), _FIRE)
+	assert_eq(_reach().line_text(), "1/3", "taken and shown")
+	assert_eq(_wish(), {"shape": {"id": "fire", "points": 1}}, "and remembered")
+
+
 # ── 6: a scout shot ─────────────────────────────────────────────────────────
 
 func test_a_scout_shot_disables_both_sockets_and_keeps_the_memory() -> void:

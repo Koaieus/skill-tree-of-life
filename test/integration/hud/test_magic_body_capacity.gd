@@ -220,3 +220,77 @@ func test_a_paid_cast_in_flight_is_not_refused() -> void:
 		return
 	assert_false(seen[0][0], "fixture: the payment left the pool under the bill")
 	assert_eq(seen[0][1], "", "a cast in flight is not refused")
+
+
+func _sockets() -> InfusionSockets:
+	return _control("%InfusionSockets") as InfusionSockets
+
+
+func _press(socket: InfusionSocket, button: MouseButton = MOUSE_BUTTON_LEFT) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = button
+	ev.pressed = true
+	socket._gui_input(ev)
+
+
+## The cast flies with what it was forged with: a socket that takes no edit then
+## neither offers one nor answers a click. The locked ghost says what it always
+## says.
+func test_a_flying_casts_sockets_say_why_they_take_no_click() -> void:
+	await _arm()
+	var plan := _plan()
+	var bs := _ctl.battle_system
+	FastPresentation.on_battle_system(bs)
+	TestPools.hold(self, plan.attacker, &"fire", 3)
+	plan.set_ride(&"fire", 2)
+	plan.set_socket(0, &"poison")
+	assert_true(plan.set_target(_n[3]), "fixture: the target is taken")
+	assert_true(plan.is_valid(), "fixture: the cast is payable: %s" % str(plan.validate()))
+	var sockets := _sockets()
+	var owned: Array[int] = [0, InfusionChoices.SHAPE_SOCKET, InfusionChoices.RIDE_SOCKET]
+	for i in owned:
+		assert_string_contains(sockets.socket(i).tooltip_text.to_lower(), "click",
+				"fixture: idle socket %d offers a click" % i)
+	var ghost := sockets.socket(sockets.socket_count())
+	assert_not_null(ghost, "fixture: a locked ghost shows")
+	var ghost_says := ghost.tooltip_text if ghost != null else ""
+	var loaded := [plan.infusion.points.duplicate(), plan.infusion.fields_to_dict()]
+	var ran: Array = []
+	bs.attack_committed.connect(func(_outcome: AttackOutcome, _by: Entity) -> void:
+		ran.append(true)
+		for i in owned:
+			var s := sockets.socket(i)
+			assert_false(s.tooltip_text.to_lower().contains("click"),
+					"socket %d offers none: '%s'" % [i, s.tooltip_text])
+			assert_ne(s.tooltip_text, "", "and says why")
+			_press(s)
+			assert_false(sockets.wheel().visible, "a click on socket %d opens nothing" % i)
+			_press(s, MOUSE_BUTTON_RIGHT)
+		assert_eq([plan.infusion.points, plan.infusion.fields_to_dict()], loaded, "nor does a right-click empty it")
+		assert_eq(ghost.tooltip_text, ghost_says, "the ghost still names its threshold"))
+	bs.launch_attack(plan)
+	await wait_until(func() -> bool: return not bs.is_launching, 5.0)
+	assert_eq(ran.size(), 1, "fixture: the cast committed")
+	await wait_frames(2)
+	assert_string_contains(sockets.socket(InfusionChoices.RIDE_SOCKET).tooltip_text.to_lower(), "click",
+			"control back: the offer is too")
+
+
+## Off turn with the plan still held (a resync took the turn away) the offer is
+## true: the edit is the seat's own until launch, so it is taken and shown.
+func test_off_turn_a_held_casts_sockets_take_the_click_they_offer() -> void:
+	await _arm()
+	var plan := _plan()
+	TestPools.hold(self, plan.attacker, &"fire", 3)
+	var tm := _ctl.turn_manager
+	tm.adopt_turn(null, tm.turns_taken)
+	_ctl.player_can_act_changed.emit(false)
+	assert_false(_ctl.can_player_act(), "fixture: not the player's turn")
+	assert_eq(_plan(), plan, "fixture: the plan is held")
+	var ride := _sockets().socket(InfusionChoices.RIDE_SOCKET)
+	assert_string_contains(ride.tooltip_text.to_lower(), "click")
+	_press(ride)
+	assert_true(_sockets().wheel().visible, "the click opens the wheel")
+	_sockets().wheel().picked.emit(&"fire")
+	assert_eq(plan.infusion.fields.ride_points, 1, "and the pick is taken")
+	assert_eq(ride.line_text(), "1/3", "and shown")
