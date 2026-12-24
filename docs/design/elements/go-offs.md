@@ -178,12 +178,18 @@ node that is not primed gives none (owner, 2026-11-21, *"No, ride plants"*;
 ADR 0098 §4). A hit carrying Cold onto a Shocked node plants its Cold
 there and lays none along the arcs, an arc's copy replants none of its hit's
 Charge, and a poison arrow on a Burning node still poisons the disc (atomic 1
-above). Pass reading, tentative: the go-off's own +1 is the go-off's stack,
-never the hit's, so "contact only" leaves it standing, as the first of the
-three answers has it. **Open, with the owner** (put to him 2026-12-24): a
-shape or a reach on a node that is not primed now lays no element at all on
-the nodes it covers, no +1 and none of the ride's stacks, where "ride plants"
-used to cover them; whether it should lay something is not settled. The spend, the k × T cap and decay stay the bounds on
+above). **On ground that is not primed, a shape or a reach lays its element
+on the hit node alone**: the nodes it covers take no +1 and none of the
+ride's stacks, so a Fire cast on unprimed ground heats one node, and the fire
+spreads only once that node burns, goes off and pays (owner, 2026-12-24,
+asked whether a wide Fire spell on cold ground should put Heat on the contact
+node only, picked *Yes, contact only stands* over the shape sharing the
+contact's stacks, 1 per covered node, and over the shape giving each covered
+node 1 free; ADR 0105). Pass reading, tentative: the go-off's own +1 is the
+go-off's stack, never the hit's, so "contact only" leaves it standing, as the
+first of the three answers has it and as the option picked last reads (an
+element is laid where the hit lands, and spreads only when terrain goes off
+and pays for it). The spend, the k × T cap and decay stay the bounds on
 what does land: **no terrain stack ships without a decay**, and its rate is
 the knob that tunes buildup.
 
