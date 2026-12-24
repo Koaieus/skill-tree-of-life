@@ -1,30 +1,34 @@
 extends GutTest
-## What a volley with stacks costs to resolve at the shipped level's scale:
-## every arrow plants a stack on the target, and the go-offs those stacks set
-## off across the patch around it are timed with the arrows. Two limits are
-## pinned: no case above [constant _CEILING_MS], and 30 arrows at most
-## [constant _GROWTH_LIMIT] times what 15 cost.
+## What a volley with stacks costs to resolve, record and replay at the shipped
+## level's scale: every arrow plants its stacks on the one target, and the
+## go-offs those stacks set off across the patch around it are timed with the
+## arrows. Twenty cases; the limits bind Charge alone (Fire is printed): no
+## likely case above [constant _CEILING_MS], and 200 arrows at most
+## [constant _GROWTH_LIMIT] times what 100 cost, for the resolve and the replay
+## each.
 ##
-## Run: [code]mise run test:one -- res://test/perf/bench_volley_reach.gd[/code]
+## Run: [code]mise run test:one -- res://test/perf/bench_volley_stacks.gd[/code]
 ## Not collected by the suite (see `bench_allocation_cost.gd` for why `test/perf/`
 ## + the `bench_` prefix is the whole opt-out).
 ##
 ## Fixture: `bench_authoritative_resolve_cost.gd`'s two territories on the
 ## 800-node `first_level.tres`, duplicated rather than imported. The target is
 ## the defender node with the most defender nodes around it ([method
-## _densest_target]). Every defender node is given health enough to outlive the
-## volley: one killed early gates the hits behind it, and the case would time a
-## shorter volley.
+## _densest_target]). The defender and its nodes are given health enough to
+## outlive the volley: a node killed early gates the hits behind it, and the
+## case would time a shorter volley.
 ##
-## The timer wraps [method RangedAttackPlan.resolve_against] alone, on a fresh
-## shadow world a run, so the shadow's lazy node snapshots are in the number.
+## The columns, each on fresh shadow worlds a run, so a shadow's lazy node
+## snapshots are in the number:
+## [br]- landings: the rows of [member AttackOutcome.hits], not arrows;
+## [br]- go-offs: the record's blast rows, one per go-off that sent a copy;
+## [br]- resolve: [method RangedAttackPlan.resolve_against] alone;
+## [br]- capture: [method AttackRecord.capture] and `var_to_bytes`;
+## [br]- rebuild: `bytes_to_var` and [method AttackRecord.rebuild];
+## [br]- replay: the rebuild and [method OutcomeApplier.apply] on the instant
+## clock, all a peer pays.
 ##
-## [b]2026-12-23, Intel Xeon @ 2.10GHz, 4 cores shared (load 1.8 to 2.0)[/b],
-## the sixth smallest of 10 runs, case A alone (D has no recorded row):
-## [codeblock]
-## case                               ms   hits   record bytes   nodes   go-offs
-## A 30 arrows                     237.8    358          46964      27        78
-## [/codeblock]
+## ROWS
 ##
 ## Numbers move with the machine AND with box load: record the CPU and `uptime`
 ## (both printed) beside any row you cite.
@@ -42,18 +46,38 @@ const _ATTACKER_OWNED := 90
 const _MAX_FRONTIER_SEARCH := 400
 
 const _FIRE := &"fire"
-const _ARROWS := 30
+const _CHARGE := &"lightning"
+## The largest case's arrows: the stock and the shots [method _arm] sees to.
+const _MAX_ARROWS := 200
 ## The two sizes [method _densest_target] counts a node's patch by: a Lightning
 ## arc's hops at these points and a Fire disc's radius at those.
 const _LIGHTNING_POINTS := 10
 const _FIRE_POINTS := 9
-const _STACK_POINTS := 1
 const _LEAF_RANGE := 1000000.0
-const _STURDY := 1000000.0
+const _NODE_HEALTH := 1.0e9
+const _DEFENDER_HEALTH := 1.0e12
 
 const _RUNS := 10
 const _CEILING_MS := 250.0
 const _GROWTH_LIMIT := 2.5
+
+## Each case as (arrows, stack points).
+const _CHARGE_CASES: Array[Vector2i] = [
+	Vector2i(30, 1), Vector2i(30, 2), Vector2i(30, 5), Vector2i(30, 10),
+	Vector2i(100, 1), Vector2i(100, 2), Vector2i(100, 5), Vector2i(100, 10),
+	Vector2i(200, 1), Vector2i(200, 5), Vector2i(200, 10),
+]
+const _FIRE_CASES: Array[Vector2i] = [
+	Vector2i(30, 1), Vector2i(30, 5), Vector2i(30, 10),
+	Vector2i(100, 1), Vector2i(100, 5), Vector2i(100, 10),
+	Vector2i(200, 1), Vector2i(200, 5), Vector2i(200, 10),
+]
+## The Charge cases likely in play, the only ones [constant _CEILING_MS] binds.
+const _CEILING_CASES: Array[Vector2i] = [
+	Vector2i(30, 1), Vector2i(30, 2), Vector2i(100, 1), Vector2i(100, 2), Vector2i(30, 10),
+]
+## The points at which 200 arrows are held against 100.
+const _GROWTH_POINTS: Array[int] = [1, 5, 10]
 
 var _graph: Graph
 var _alloc: AllocationSystem
@@ -64,12 +88,12 @@ var _target: SkillNode
 var _built := false
 
 
-## One case's measurements.
+## One case's medians, in ms.
 class Row:
-	var median_ms := 0.0
-	var hits := 0
-	## Distinct defender nodes hit, the target excluded.
-	var reached := 0
+	var resolve_ms := 0.0
+	var capture_ms := 0.0
+	var rebuild_ms := 0.0
+	var replay_ms := 0.0
 
 
 func _ensure_fixture() -> void:
@@ -140,17 +164,35 @@ func _ensure_fixture() -> void:
 
 
 ## Give the attacker range, shots, arrows and points for any case here, the
-## defender health to outlive it, and pick the target.
+## defender health to outlive it, pick the target, and check the largest volley
+## can fly at it.
 func _arm() -> void:
 	for leaf in _attacker.navigator.get_leaf_nodes():
 		VolleyBoardFixture.set_stat(leaf, &"range", _LEAF_RANGE)
-		VolleyBoardFixture.set_stat(leaf, &"max_shots_per_leaf", float(_ARROWS))
-	_attacker.stat_board.arrows.add(Quiver.BASE_ID, _ARROWS)
+		VolleyBoardFixture.set_stat(leaf, &"max_shots_per_leaf", float(_MAX_ARROWS))
+	_set_board_stat(_attacker, &"arrows", _MAX_ARROWS)
+	_attacker.stat_board.arrows.add(Quiver.BASE_ID, _MAX_ARROWS)
 	ElementPool.fill(_attacker)
+	_set_board_stat(_defender, &"health", _DEFENDER_HEALTH)
+	(_defender.stat_board.get_stat(&"health") as PoolStat).restore_to_full()
 	for n in _defender.navigator.get_mirrored_nodes():
-		VolleyBoardFixture.set_stat(n, &"node_health", _STURDY)
+		VolleyBoardFixture.set_stat(n, &"node_health", _NODE_HEALTH)
 		n.refill(true)
 	_target = _densest_target()
+	var plan := RangedAttackPlan.new()
+	plan.attacker = _attacker
+	assert_true(plan.set_target(_target), "the target is a hostile node")
+	assert_gte(_attacker.stat_board.arrows.stock_of(Quiver.BASE_ID), _MAX_ARROWS, "the quiver holds the largest volley")
+	assert_gte(plan.max_n(), _MAX_ARROWS, "the leaves in range have the shots for the largest volley")
+
+
+## Pin a stat of [param entity]'s own board with a SET modifier.
+func _set_board_stat(entity: Entity, id: StringName, value: float) -> void:
+	var m := StatModifier.new()
+	m.stat_id = id
+	m.operation = StatModifier.Operation.SET
+	m.value = value
+	entity.stat_board.add_modifier(m)
 
 
 ## The defender node, its core aside, with the most defender nodes inside the
@@ -228,61 +270,96 @@ func _median(times: Array[int]) -> float:
 	return float(times[times.size() / 2])
 
 
-func _plan(arrows: int, stacks: int) -> RangedAttackPlan:
+func _plan(element: StringName, arrows: int, points: int) -> RangedAttackPlan:
 	var plan := RangedAttackPlan.new()
 	plan.attacker = _attacker
 	plan.resolve_seed = _SEED
 	assert_true(plan.set_target(_target), "the target is a hostile node")
 	plan.ammo = [{"type": AmmoTypeRoster.BASE_ID, "count": arrows}]
-	if stacks > 0:
-		assert_true(plan.set_stacks(_FIRE, stacks), "the stacks are set")
+	assert_true(plan.set_stacks(element, points), "the stacks are set")
 	return plan
 
 
-## Prove the case real on one untimed resolve, then time [constant _RUNS] more
-## and print the row.
-func _measure(label: String, arrows: int, bill: Dictionary[StringName, int],
-		stacks: int = _STACK_POINTS) -> Row:
-	var row := Row.new()
-	var plan := _plan(arrows, stacks)
+## Prove the case real on one untimed run, then time [constant _RUNS] more and
+## print the row.
+func _measure(element: StringName, case: Vector2i) -> Row:
+	var arrows := case.x
+	var points := case.y
+	var label := "%s %d x %d" % [element, arrows, points]
+	var plan := _plan(element, arrows, points)
+	var bill: Dictionary[StringName, int] = {element: points}
 	assert_eq(plan.element_bill(), bill, "%s: the bill is the case's" % label)
-	for element in bill:
-		assert_gte(ElementPool.held(_attacker, element), bill[element], "%s: the %s pool holds the bill" % [label, element])
+	assert_true(ElementPool.can_pay(_attacker, bill), "%s: the pool holds the bill" % label)
 	assert_true(plan.is_valid(), "%s: the volley is valid: %s" % [label, str(plan.validate())])
 	assert_eq(plan.n(), arrows, "%s: the volley's arrows" % label)
 
 	var world := CombatWorld.shadow()
 	var outcome := plan.resolve_against(world)
 	_assert_full_volley(label, outcome, world, arrows)
+	var stacks := _defender_stacks(element, world)
 	world.free_shadow()
-	row.hits = outcome.hits.size()
-	var reached: Dictionary[SkillNode, bool] = {}
-	var marks: Dictionary[BlastMark, bool] = {}
-	for hit in outcome.hits:
-		if hit.target != null and hit.target != _target and hit.target.owned_by == _defender:
-			reached[hit.target] = true
-		if hit.blast_mark != null:
-			marks[hit.blast_mark] = true
-	row.reached = reached.size()
-	var bytes := var_to_bytes(AttackRecord.capture(outcome, _graph)).size()
+	assert_gt(stacks, 0, "%s: the resolve leaves stacks to compare" % label)
+	var landings := outcome.hits.size()
+	var record := AttackRecord.capture(outcome, _graph)
+	var go_offs := _go_offs(record)
+	assert_gt(go_offs, 0, "%s: at least one node went off" % label)
+	var bytes := var_to_bytes(record)
+	world = CombatWorld.shadow()
+	await OutcomeApplier.apply(AttackRecord.rebuild(bytes_to_var(bytes), _graph), world)
+	assert_eq(_defender_stacks(element, world), stacks, "%s: the replay leaves the resolve's stacks" % label)
+	world.free_shadow()
 
-	var samples: Array[int] = []
+	var resolves: Array[int] = []
+	var captures: Array[int] = []
+	var rebuilds: Array[int] = []
+	var replays: Array[int] = []
 	for _s in _RUNS:
 		world = CombatWorld.shadow()
 		var t := Time.get_ticks_usec()
 		outcome = plan.resolve_against(world)
-		samples.append(Time.get_ticks_usec() - t)
+		resolves.append(Time.get_ticks_usec() - t)
 		world.free_shadow()
-		assert_eq(outcome.hits.size(), row.hits, "%s: every run resolves the same volley" % label)
-	row.median_ms = _median(samples) / 1000.0
-	gut.p("%s | upper middle run %.1f ms (min %.1f, max %.1f) | %d hits | %d bytes | %d nodes reached | %d go-offs"
-		% [label, row.median_ms, samples.min() / 1000.0, samples.max() / 1000.0,
-			row.hits, bytes, row.reached, marks.size()])
+		assert_eq(outcome.hits.size(), landings, "%s: every run resolves the same volley" % label)
+
+		t = Time.get_ticks_usec()
+		bytes = var_to_bytes(AttackRecord.capture(outcome, _graph))
+		captures.append(Time.get_ticks_usec() - t)
+
+		world = CombatWorld.shadow()
+		t = Time.get_ticks_usec()
+		var rebuilt := AttackRecord.rebuild(bytes_to_var(bytes), _graph)
+		rebuilds.append(Time.get_ticks_usec() - t)
+		await OutcomeApplier.apply(rebuilt, world)
+		replays.append(Time.get_ticks_usec() - t)
+		world.free_shadow()
+
+	var row := Row.new()
+	row.resolve_ms = _median(resolves) / 1000.0
+	row.capture_ms = _median(captures) / 1000.0
+	row.rebuild_ms = _median(rebuilds) / 1000.0
+	row.replay_ms = _median(replays) / 1000.0
+	gut.p("%-9s %6d %6d %8d %7d %10.1f %10.1f %10.1f %9.1f %12d" % [element, arrows, points,
+			landings, go_offs, row.resolve_ms, row.capture_ms, row.rebuild_ms, row.replay_ms, bytes.size()])
 	return row
 
 
-## Every arrow and every copy landed, and nobody died of them. [param world] is
-## the shadow [param outcome] landed on.
+## The go-offs [param record] carries: one per row of its blast table.
+func _go_offs(record: Dictionary) -> int:
+	var centres: PackedInt32Array = record.get(AttackRecord.KEY_BLAST_CENTRE, PackedInt32Array())
+	return centres.size()
+
+
+## [param element]'s stacks on the defender's nodes in [param world].
+func _defender_stacks(element: StringName, world: CombatWorld) -> int:
+	var e := ElementRoster.shared().by_id(element)
+	var total := 0
+	for n in _defender.navigator.get_mirrored_nodes():
+		total += world.combat_for(n).terrain_count(e)
+	return total
+
+
+## Every arrow landed, and nobody died of the volley. [param world] is the
+## shadow [param outcome] landed on.
 func _assert_full_volley(label: String, outcome: AttackOutcome, world: CombatWorld, arrows: int) -> void:
 	var flown := 0
 	var gated := 0
@@ -306,17 +383,41 @@ func _shell(command: String, args: PackedStringArray) -> String:
 	return str(out[0]).strip_edges() if not out.is_empty() else "n/a"
 
 
-func test_a_volley_with_stacks_at_full_size() -> void:
+## Build the fixture and measure [param cases] in order, `case -> Row`; empty
+## when there is no target to fire at.
+func _measure_all(element: StringName, cases: Array[Vector2i]) -> Dictionary[Vector2i, Row]:
+	var rows: Dictionary[Vector2i, Row] = {}
 	await _ensure_fixture()
 	if _target == null:
 		fail_test("no target: the fixture did not build")
-		return
-	gut.p("--- cpu: %s | load: %s ---" % [OS.get_processor_name(), _shell("uptime", [])])
-	var a := _measure("A: 30 arrows", _ARROWS, {_FIRE: _STACK_POINTS})
-	@warning_ignore("integer_division")  # intended: half the arrows
-	var d := _measure("D: 15 arrows", _ARROWS / 2, {_FIRE: _STACK_POINTS})
-	gut.p("A / D: %.2f | load: %s" % [a.median_ms / maxf(d.median_ms, 0.001), _shell("uptime", [])])
+		return rows
+	gut.p("--- cpu: %s | load: %s | runs: %d ---" % [OS.get_processor_name(), _shell("uptime", []), _RUNS])
+	gut.p("element   arrows points landings go-offs resolve ms capture ms rebuild ms replay ms record bytes")
+	for case in cases:
+		rows[case] = await _measure(element, case)
+	gut.p("--- load: %s ---" % _shell("uptime", []))
+	return rows
 
-	assert_lte(a.median_ms, d.median_ms * _GROWTH_LIMIT, "30 arrows against 15")
-	for row: Row in [a, d]:
-		assert_lte(row.median_ms, _CEILING_MS, "a volley resolves under the ceiling")
+
+func test_a_charge_volley_stays_under_the_limits() -> void:
+	var rows := await _measure_all(_CHARGE, _CHARGE_CASES)
+	if rows.is_empty():
+		return
+	for case in _CEILING_CASES:
+		var label := "charge %d x %d" % [case.x, case.y]
+		assert_lte(rows[case].resolve_ms, _CEILING_MS, "%s: the resolve under the ceiling" % label)
+		assert_lte(rows[case].replay_ms, _CEILING_MS, "%s: the replay under the ceiling" % label)
+	for points in _GROWTH_POINTS:
+		var small := rows[Vector2i(100, points)]
+		var large := rows[Vector2i(200, points)]
+		gut.p("charge x %d, 200 arrows / 100: resolve %.2f, replay %.2f" % [points,
+				large.resolve_ms / maxf(small.resolve_ms, 0.001), large.replay_ms / maxf(small.replay_ms, 0.001)])
+		assert_lte(large.resolve_ms, small.resolve_ms * _GROWTH_LIMIT,
+				"charge x %d: the resolve of 200 arrows against 100" % points)
+		assert_lte(large.replay_ms, small.replay_ms * _GROWTH_LIMIT,
+				"charge x %d: the replay of 200 arrows against 100" % points)
+
+
+## Printed only: no limit binds a Fire row.
+func test_a_fire_volley_is_recorded() -> void:
+	await _measure_all(_FIRE, _FIRE_CASES)
