@@ -229,6 +229,11 @@ in the live pipeline — displays as non-neutral, ONE rolled-up row replaces the
 instead of it vanishing silently (ten `+0`s that sum to a real `+4`). A single hidden
 row is its own "group of one" and degrades to a true hide.
 
+**Threshold row.** A node that holds no element ends on one muted row,
+`THRESHOLD_ROW` with its T (`NodeCombat.terrain_threshold`), where a node that holds
+one reads T in each "name count/T" row; so `has_content()` is true for every bound
+node, and the panel opens on every Shift-hover.
+
 **"Does this affect me"** (mechanism only; no test pins the visual). Per
 `SkillNode.ownership_bit` — never `owned_by == entity` — a row whose
 `NodeEffectReadout.source_entity` reads HOSTILE relative to the hovered node tints
