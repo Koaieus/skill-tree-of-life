@@ -262,9 +262,9 @@ static func clamp_fields(attacker: Entity, wanted: ElementFields,
 	return out
 
 
-## The points [param attacker]'s pool must still gain before [method clamp_fields]
-## leaves [param wanted]'s shape whole, or its ride when [param ride]; 0 or less
-## when it is payable today. A shape that climbs by level is priced at its
+## The points [param attacker]'s pool must still gain to pay [param wanted]'s
+## shape whole, or its ride whole beside its whole shape when [param ride]; 0 or
+## less when it is payable today. A shape that climbs by level is priced at its
 ## level, and a ride waits for a shape on its own element, which is paid first.
 static func short_of(attacker: Entity, wanted: ElementFields, ride: bool) -> int:
 	var shape_price := wanted.shape_points
