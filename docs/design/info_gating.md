@@ -138,6 +138,9 @@ system to land cleanly:
   info level for the caster only, for a duration.
 - **The Fairy** (design, lore) — narrative reveals can be modelled as
   the Fairy opening specific gates at story beats. Same surface.
+- **The scout shot** (a first form is built; its redesign is open) —
+  ranged's way to open gates at a distance. What it should be is not
+  settled: § Open: the scout shot.
 - **PvP fog of war** (design, GDD) — each entity has its own gate
   vector toward every other node. The current single-viewer
   VisionSystem implicitly assumes the player is the one viewer; the
@@ -145,6 +148,86 @@ system to land cleanly:
 
 If we get the surface right once, all of these become "edit a gate
 vector" rather than each one adding a new render path.
+
+---
+
+## Open: the scout shot, ranged's answer to vision
+
+**A design beat opened 2026-12-24 and not converged.** Nothing in this
+section is decided. It holds the owner's thinking in his words, then five
+candidate pictures the design pass put to him, which he has not answered.
+What a scout shot does in the build today, and where that falls short, is
+issue #1915, with the seven forks a redesign has to close.
+
+### The problem ranged has
+
+Owner, 2026-12-24, verbatim:
+
+> my thoughts on scout arrow (these thoughts might as well be in a design doc, maybe it should be if it isn't):
+> almost all attacks need a target node to be in vision before they can be fired at. at least: ranged needs it, magic needs it. melee doesn't need it, they can swing into the dark and hit whatever is in there. magic spells also can bounce off (from the visible primary target) into the darkness doing their thing
+> this puts ranged in a uniquely disadvantaged position: they are ranged but need to have vision close or else they can't see shit.
+> first idea is then: scout arrows. fire them at a node they can see, and that node becomes a light source for you(r camp), scaling with the Scout stacks you manage to land on it
+> great. but this means you can only eat away ~semicircles, like marginal vision gain, diminishing returns because of what has already been made visible.
+> hence i thought: we should get a second mode. that fires into the darkness. but: real darkness? blind shot just pick a position? that'd be totally new -- if you picked *empty space* then an empty space suddenly would act as vision source. would not be the worst but.. does require some entirely new things like some random spot being a vision source instead of a SkillNode being one. still: could be fun to allow it. like firing blindly, hitting one -> hey that's a SkillNode hit like any other and Scout stack(s) could be applied, or hit nothing could also light up the surroundings for a few seconds without a persistent holder and just extinguish.
+> but then i figured a compromise by using the sensor system: sensed nodes you can see the outline of while they may be in the fog of war entirely. can't target them with attacks, can't see stats, you just know that there's a node there and iirc what archetype (≈rim color) they have like "this is a DEX node due to me seeing just a green rim". so i figured: how about a special Scout action or shot (tbd how exactly these can be launched and at what cost and how often; so far the most intuitive direction i got was "you need at least 1 Scout arrow in your quiver for this" but besides that still need to iron out the specifics) that you can fire at a *sensed* node and have it be lit. it suffers somewhat less from the marginal vision gain, or not at all if your `sensor_range` (counted in HOPS) is actually shyte and doesn't extend much or at all beyond your `vision_range` (counted in EUCLIDEAN PX DIST), or when your vision range is shyte but your sensor range is heckin good you can actually fire at a distant sensed node while your vision is nowhere near! to me that sounded like a good unification of sensor × vision × scout. but the exact mechanics/costs etc still need to work out
+
+### The three shapes in that text
+
+The split into three is the pass's reading; the words in quotes are the
+owner's.
+
+- **A scout arrow at a node you can see.** The node becomes a light for
+  the firer's camp, and the light scales with the Scout stacks landed on
+  it. Its limit, as he names it: *"you can only eat away ~semicircles"*,
+  because most of the lit disc was visible already.
+- **A blind shot at a position in real darkness.** A floated alternative,
+  not his direction. If the arrow strikes a node, it is *"a SkillNode hit
+  like any other"* and Scout stacks apply. If it strikes nothing, it
+  lights the spot *"for a few seconds without a persistent holder"* and
+  goes out. It needs what he calls *"some random spot being a vision
+  source instead of a SkillNode being one"*.
+- **A scout shot at a sensed node.** His direction: *"a good unification
+  of sensor × vision × scout"*. The outline is the target, and the node is
+  lit. `sensor_range` counts hops and `vision_range` counts pixels, so the
+  two reach differently: where sensing runs past sight, the shot lights
+  ground the camp could not otherwise see, and the diminishing return of
+  the first shape goes away.
+
+In this doc's terms the third shape makes the **Sensed** profile a
+targeting gate for one action: an open Existence gate is enough to aim.
+Which profile a lit node then opens, for whom and for how long, is part of
+what is open.
+
+### What the owner left to be worked out
+
+His words: *"tbd how exactly these can be launched and at what cost and
+how often"*, with one lean so far, *"you need at least 1 Scout arrow in
+your quiver for this"*, and *"the exact mechanics/costs etc still need to
+work out"*.
+
+### Five candidate pictures
+
+Proposals of the design pass of 2026-12-24. The owner has not answered
+them, and none is a decision.
+
+1. **The lantern** (the owner's direction). Aim at a sensed outline. The
+   arrow sticks, and the node is a light for the camp. `sensor_range`
+   becomes ranged's exploration stat.
+2. **The relay.** A lit node also extends sensing from where it sits, so
+   its neighbours appear as new outlines. Scouting leapfrogs from light
+   to light, which removes the diminishing return.
+3. **The flare** (the owner's blind shot). Fire at empty dark. The area is
+   lit for this turn only, with no holder. If the arrow strikes a node it
+   sticks there as a lantern.
+4. **The tracer.** No separate scout step. A real volley is aimed at an
+   outline and led by a scout arrow: if the arrow reveals a hostile, the
+   rest of the volley lands, and if not, those arrows are spent.
+5. **The painted target.** Scout stacks on a hostile node also help the
+   shots that follow against it, in range or in crit.
+
+The pass's lean, for the owner to argue with: 1 and 2 together as the
+mechanic, 3 as a later wild card, 4 as the boldest, and 5 as cheap to add
+to any of the others.
 
 ---
 
