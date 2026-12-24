@@ -102,9 +102,10 @@ var _preview_hit_nodes: Dictionary[SkillNode, bool] = {}
 var _preview_outcome: AttackOutcome = null
 var _preview_edges: Array[Edge] = []
 ## The cast shape's own reach at each previewed seed ([method _record_shape]):
-## a Fire shape's disc as rings, and what either shape takes in (the disc's
-## nodes, a Lightning shape's hop ball) as nodes.
-var _preview_shape_rings: Array[RangeVisual.Ring] = []
+## a Fire shape's disc as a ring per seed, and what either shape takes in (the
+## disc's nodes, a Lightning shape's hop ball) as nodes. Every seed is kept,
+## seen or not: the preview outlives a change of sight, so fog is asked at the draw.
+var _preview_shape_rings: Dictionary[SkillNode, RangeVisual.Ring] = {}
 var _preview_shape_nodes: Dictionary[SkillNode, bool] = {}
 ## How many times the preview has re-resolved — an aimed drag re-resolves
 ## only when the crossed set changes. Read-only outside the plan.
@@ -395,10 +396,13 @@ func get_range_visual() -> RangeVisual:
 			visual = RangeVisual.new()
 		for e in preview_edges:
 			visual.edges.append(RangeVisual.EdgeEntry.new(e, 0, 0, HighlightRole.PROPAGATION))
-	if not _preview_shape_rings.is_empty():
+	# Fog-gated on the seed: a ring's centre is the seed's exact place.
+	for seed_node in _preview_shape_rings:
+		if not is_instance_valid(seed_node) or not _is_seen(seed_node):
+			continue
 		if visual == null:
 			visual = RangeVisual.new()
-		visual.rings.append_array(_preview_shape_rings)
+		visual.rings.append(_preview_shape_rings[seed_node])
 	return visual
 
 
@@ -626,7 +630,7 @@ func _record_shape(seeds: Array[SkillNode], caster: SkillNode) -> void:
 	for s in seeds:
 		var reach := ShapeReach.of(e, infusion.shape_points, s)
 		if reach.ring != null:
-			_preview_shape_rings.append(reach.ring)
+			_preview_shape_rings[s] = reach.ring
 		for n in reach.nodes:
 			if n != caster:
 				_preview_shape_nodes[n] = true
