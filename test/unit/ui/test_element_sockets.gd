@@ -371,10 +371,10 @@ func _pick(sockets: InfusionSockets, index: int, id: StringName) -> void:
 	(sockets.get_meta(&"stack") as ArmedStack).remember_fields(plan, before)
 
 
-func test_a_trimmed_shape_reads_carried_wished_and_held() -> void:
+func test_a_trimmed_shape_reads_carried_wished_and_banked() -> void:
 	var s := _rearmed([&"lightning", 6], [&"", 0], {&"lightning": 4}).socket(SHAPE)
-	assert_eq(s.line_text(), "3 of 6 · 4 held")
-	assert_string_contains(s.tooltip_text, "Set to 6; the pool pays 3 now, 2 more for the rest.")
+	assert_eq(s.line_text(), "3 of 6 · 4 banked")
+	assert_string_contains(s.tooltip_text, "Set to 6; the pool pays 3 now and is 2 short of the rest.")
 	assert_almost_eq(s.wished_run(), 1.0, 0.001, "a wish past the pool runs the whole edge")
 
 
@@ -388,8 +388,8 @@ func test_a_wish_carried_whole_reads_as_it_always_did() -> void:
 func test_a_trimmed_ride_reads_its_own_wish_beside_a_whole_shape() -> void:
 	var sockets := _rearmed([&"lightning", 6], [&"lightning", 3], {&"lightning": 7})
 	assert_eq(sockets.socket(SHAPE).line_text(), "6/7")
-	assert_eq(sockets.socket(RIDE).line_text(), "1 of 3 · 7 held")
-	assert_string_contains(sockets.socket(RIDE).tooltip_text, "2 more for the rest", "9 for both, 7 held")
+	assert_eq(sockets.socket(RIDE).line_text(), "1 of 3 · 7 banked")
+	assert_string_contains(sockets.socket(RIDE).tooltip_text, "2 short of the rest", "9 for both, 7 banked")
 	assert_almost_eq(sockets.socket(RIDE).wished_run(), 3.0 / 7.0, 0.001)
 
 
@@ -397,8 +397,8 @@ func test_a_ride_given_up_whole_shows_its_badge_waiting() -> void:
 	var s := _rearmed([&"lightning", 6], [&"lightning", 3], {&"lightning": 6}).socket(RIDE)
 	assert_true(s.is_remembered(), "inert, not filled and not innate")
 	assert_eq(s.shown_id, &"lightning")
-	assert_eq(s.line_text(), "0 of 3 · 6 held")
-	assert_string_contains(s.tooltip_text, "Set to 3; the pool pays 0 now, 3 more for the rest.")
+	assert_eq(s.line_text(), "0 of 3 · 6 banked")
+	assert_string_contains(s.tooltip_text, "Set to 3; the pool pays 0 now and is 3 short of the rest.")
 
 
 ## The wished element shows, never the spell's innate Lightning.
@@ -406,21 +406,21 @@ func test_a_given_up_ride_shows_the_wished_element_and_a_right_click_forgets_it(
 	var sockets := _rearmed([&"lightning", 6], [&"fire", 3], {&"lightning": 4, &"fire": 0})
 	var ride := sockets.socket(RIDE)
 	assert_eq(ride.shown_id, &"fire")
-	assert_eq(ride.line_text(), "0 of 3 · 0 held")
+	assert_eq(ride.line_text(), "0 of 3 · 0 banked")
 	_press(ride, MOUSE_BUTTON_RIGHT)
 	assert_eq(ride.line_text(), "innate", "forgotten: the spell's default again")
-	assert_eq(sockets.socket(SHAPE).line_text(), "3 of 6 · 4 held", "the shape's wish stands")
+	assert_eq(sockets.socket(SHAPE).line_text(), "3 of 6 · 4 banked", "the shape's wish stands")
 
 
 ## The pool pays the ride again once the shape is stepped down, and nothing
 ## re-fits a standing plan: the socket says how to get it, not what is missing.
 func test_a_wish_the_pool_now_pays_says_to_arm_again() -> void:
 	var sockets := _rearmed([&"lightning", 6], [&"lightning", 3], {&"lightning": 4})
-	assert_eq(sockets.socket(RIDE).line_text(), "1 of 3 · 4 held")
-	assert_string_contains(sockets.socket(RIDE).tooltip_text, "5 more for the rest")
+	assert_eq(sockets.socket(RIDE).line_text(), "1 of 3 · 4 banked")
+	assert_string_contains(sockets.socket(RIDE).tooltip_text, "5 short of the rest")
 	_press(sockets.socket(SHAPE), MOUSE_BUTTON_RIGHT)
 	_pick(sockets, SHAPE, &"lightning")
-	assert_eq(sockets.socket(RIDE).line_text(), "1 of 3 · 4 held")
+	assert_eq(sockets.socket(RIDE).line_text(), "1 of 3 · 4 banked")
 	assert_string_contains(sockets.socket(RIDE).tooltip_text, "Set to 3; the pool pays it now, arm again to take it.")
 
 
@@ -428,11 +428,25 @@ func test_a_pool_moving_under_a_standing_plan_repaints_the_sockets() -> void:
 	var sockets := _rearmed([&"lightning", 6], [&"", 0], {&"lightning": 4})
 	var plan: MagicAttackPlan = sockets.get_meta(&"plan")
 	TestPools.hold(self, plan.attacker, &"lightning", 5)
-	assert_eq(sockets.socket(SHAPE).line_text(), "3 of 6 · 5 held")
+	assert_eq(sockets.socket(SHAPE).line_text(), "3 of 6 · 5 banked")
 	TestPools.hold(self, plan.attacker, &"lightning", 6)
 	(sockets.get_meta(&"stack") as ArmedStack).restore_fields(plan)
 	assert_eq(sockets.socket(SHAPE).line_text(), "6/6", "the wish put back")
 	assert_eq(sockets.socket(SHAPE).wished_run(), 0.0)
+
+
+## A cast in flight has paid: its sockets keep the line they showed at the
+## launch, over the pool as it was, until control is back.
+func test_sockets_that_take_no_edit_hold_their_line_over_a_payment() -> void:
+	var sockets := _rearmed([&"lightning", 6], [&"", 0], {&"lightning": 9})
+	var plan: MagicAttackPlan = sockets.get_meta(&"plan")
+	assert_eq(sockets.socket(SHAPE).line_text(), "6/9", "fixture")
+	sockets.held_reason = "in flight"
+	ElementPool.pay(plan.attacker, plan.element_bill())
+	assert_eq(ElementPool.held(plan.attacker, &"lightning"), 3, "fixture: the shape is paid")
+	assert_eq(sockets.socket(SHAPE).line_text(), "6/9", "what it showed at the launch")
+	sockets.held_reason = ""
+	assert_eq(sockets.socket(SHAPE).line_text(), "6/3", "let go: the pool as it stands")
 
 
 # ── The readout follows an element socket's hover ───────────────────────────
@@ -511,14 +525,14 @@ func test_a_filled_element_socket_names_itself_in_its_tooltip() -> void:
 	assert_eq(s.line_text(), "6/10", "the line under the socket is as it was")
 	plan.set_shape(&"fire", 1)
 	s.show_field(InfusionChoices.field_of(plan, SHAPE))
-	assert_eq(s.tooltip_text, "Shape: Fire, 1 point, 7 held. Click to step up, right-click to empty",
+	assert_eq(s.tooltip_text, "Shape: Fire, 1 point, 7 banked. Click to step up, right-click to empty",
 			"a Fire shape has no level")
 	plan.set_ride(&"fire", 3)
 	s.show_field(InfusionChoices.field_of(plan, RIDE))
-	assert_eq(s.tooltip_text, "Ride: Fire, 3 points, 7 held. Click to step up, right-click to empty")
+	assert_eq(s.tooltip_text, "Ride: Fire, 3 points, 7 banked. Click to step up, right-click to empty")
 
 
-## "Held" is the pool, whatever the socket's line reads its points over.
+## "Banked" is the pool, whatever the socket's line reads its points over.
 func test_a_volleys_sockets_name_what_the_pool_holds_not_what_the_other_leaves() -> void:
 	var plan := _volley(_caster({&"fire": 5}))
 	plan.set_reach(&"fire", 2)
@@ -529,8 +543,8 @@ func test_a_volleys_sockets_name_what_the_pool_holds_not_what_the_other_leaves()
 	stacks.show_field(InfusionChoices.field_of(plan, RIDE))
 	assert_eq(reach.line_text(), "2/4", "fixture: the line reads over what the stacks leave")
 	assert_eq(stacks.line_text(), "1/3", "fixture: and the stacks over what the reach leaves")
-	assert_string_contains(reach.tooltip_text, "Fire, 2 points, 5 held", "one pool, one figure")
-	assert_string_contains(stacks.tooltip_text, "Fire, 1 point, 5 held", "one pool, one figure")
+	assert_string_contains(reach.tooltip_text, "Fire, 2 points, 5 banked", "one pool, one figure")
+	assert_string_contains(stacks.tooltip_text, "Fire, 1 point, 5 banked", "one pool, one figure")
 
 
 ## The tooltip's word is the tray's own caption over the socket.
