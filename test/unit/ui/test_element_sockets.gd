@@ -404,6 +404,44 @@ func test_a_bare_socket_shows_a_volleys_field_over_what_the_other_leaves() -> vo
 	assert_eq(reach.state, InfusionSocket.State.EMPTY, "no reach and no default: empty")
 
 
+func test_a_filled_element_socket_names_itself_in_its_tooltip() -> void:
+	var plan := _plan(_caster({&"lightning": 10, &"fire": 7}), _SPARK)
+	var s := _bare_socket()
+	plan.set_shape(&"lightning", 6)
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_eq(s.tooltip_text,
+			"Shape: Lightning, 6 points (level 3), 10 held. Click to step up, right-click to empty",
+			"a shape that climbs names its level")
+	assert_eq(s.line_text(), "6/10", "the line under the socket is as it was")
+	plan.set_shape(&"fire", 1)
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_eq(s.tooltip_text, "Shape: Fire, 1 point, 7 held. Click to step up, right-click to empty",
+			"a Fire shape has no level")
+	plan.set_ride(&"fire", 3)
+	s.show_field(InfusionChoices.field_of(plan, RIDE))
+	assert_eq(s.tooltip_text, "Ride: Fire, 3 points, 7 held. Click to step up, right-click to empty")
+
+
+func test_an_empty_element_socket_keeps_its_invitation_and_no_other_paint_keeps_the_name() -> void:
+	var plan := _plan(_caster({&"fire": 7}), _SPARK)
+	var s := _bare_socket()
+	s.empty_tooltip = "Click to forge the shape's element"
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_eq(s.tooltip_text, "Click to forge the shape's element", "nothing forged: the authored invitation")
+	plan.set_shape(&"fire", 2)
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_string_contains(s.tooltip_text, "Shape: Fire, 2 points", "fixture: filled, it names itself")
+	s.show_remembered(ElementRoster.shared().by_id(&"fire").identity, "2/7", "No Fire left")
+	assert_false(s.tooltip_text.contains("Shape:"), "a remembered setting reads its own tooltip")
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	s.held_reason = "in flight"
+	assert_eq(s.tooltip_text, "in flight", "a held socket says why, as before")
+	s.held_reason = ""
+	plan.set_shape(&"", 0)
+	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	assert_eq(s.tooltip_text, "Click to forge the shape's element", "emptied: the invitation again")
+
+
 func test_the_casts_sockets_read_over_the_whole_pool() -> void:
 	var plan := _plan(_caster({&"fire": 5}), _SPARK)
 	var sockets: InfusionSockets = _SOCKETS_SCENE.instantiate()

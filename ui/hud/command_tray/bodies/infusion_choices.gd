@@ -277,6 +277,16 @@ static func pick_element(plan: AttackPlan, field: int, id: StringName) -> bool:
 	return f.write(id, pts)
 
 
+## Stub: the socket's `[id, points]` after a pick of [param id].
+static func held_after(_plan: AttackPlan, _field: int, _id: StringName) -> Array:
+	return [&"", -1]
+
+
+## Stub: the points the socket would hold after a pick of [param id].
+static func step_of(plan: AttackPlan, field: int, id: StringName) -> int:
+	return held_after(plan, field, id)[1]
+
+
 ## The points of the level above the one [param points] buys.
 static func _next_level_points(points: int) -> int:
 	return EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(points) + 1)

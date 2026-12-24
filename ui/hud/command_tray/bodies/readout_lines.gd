@@ -136,6 +136,11 @@ static func preview(plan: MagicAttackPlan, socket: int, aspect_id: StringName) -
 			plan.attacker)
 
 
+## Stub: [param plan]'s lines after a pick of [param _id] in element socket [param _field].
+static func preview_field(plan: MagicAttackPlan, _field: int, _id: StringName) -> Array[ReadoutLine]:
+	return lines(plan)
+
+
 ## One line per element [param plan]'s launch would take points from
 ## ([method AttackPlan.element_bill]), in bill order: held back, and
 ## [method ElementPool.held] less that. Read it before the launch pays — after,

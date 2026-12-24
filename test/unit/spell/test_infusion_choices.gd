@@ -266,7 +266,7 @@ func test_a_level_past_the_pools_cap_is_not_offered() -> void:
 	assert_eq(cap, 10, "fixture: level 4 costs the whole pool")
 	var plan := _plan(caster, _walk_spell(false))
 	assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, &"lightning", 4)[3], 10, "fixture: level 4")
-	assert_eq(_shape_entry(plan, &"lightning").hub_text, "Lightning: 10",
+	assert_eq(_shape_entry(plan, &"lightning").hub_text, "Lightning 10 · all 10 in",
 			"level 5 costs 15, which no banking reaches")
 
 
@@ -285,6 +285,120 @@ func test_fire_and_ice_shapes_and_every_ride_step_by_one() -> void:
 	for id in [&"fire", &"ice", &"lightning"]:
 		var plan := _plan(_caster(held), _walk_spell(false))
 		assert_eq(_climb(plan, InfusionChoices.RIDE_SOCKET, id, 3), [1, 2, 3] as Array[int], "%s ride" % id)
+
+
+# ── The step a pick would take, and the hub line that says it ────────────────
+
+## A cast holding [param payable] of [param id], [param forged] of them in
+## element socket [param field].
+func _forged(field: int, id: StringName, payable: int, forged: int) -> MagicAttackPlan:
+	var plan := _plan(_caster({id: payable}), _walk_spell(false))
+	if field == InfusionChoices.SHAPE_SOCKET:
+		plan.set_shape(id, forged)
+	else:
+		plan.set_ride(id, forged)
+	return plan
+
+
+func _points_in(plan: MagicAttackPlan, field: int) -> int:
+	return plan.infusion.shape_points if field == InfusionChoices.SHAPE_SOCKET \
+			else plan.infusion.ride_points
+
+
+## `[field, id, payable, forged, the points after a pick]`.
+func _step_rows() -> Array:
+	var shape := InfusionChoices.SHAPE_SOCKET
+	var ride := InfusionChoices.RIDE_SOCKET
+	var rows := [
+		[shape, &"lightning", 10, 0, 1],
+		[shape, &"lightning", 10, 1, 3],
+		[shape, &"lightning", 10, 3, 6],
+		[shape, &"lightning", 10, 6, 10],
+		[shape, &"lightning", 10, 10, 10],
+		[shape, &"lightning", 5, 3, 3],
+	]
+	for id in [&"fire", &"ice"]:
+		rows.append_array([[shape, id, 3, 0, 1], [shape, id, 3, 2, 3], [shape, id, 3, 3, 3]])
+	for id in [&"fire", &"ice", &"lightning"]:
+		rows.append_array([[ride, id, 3, 0, 1], [ride, id, 3, 2, 3], [ride, id, 3, 3, 3]])
+	return rows
+
+
+func test_step_of_answers_the_points_a_pick_would_leave() -> void:
+	for row in _step_rows():
+		var plan := _forged(row[0], row[1], row[2], row[3])
+		assert_eq(InfusionChoices.step_of(plan, row[0], row[1]), row[4],
+				"socket %d, %s: %d of %d payable" % [row[0], row[1], row[3], row[2]])
+		assert_eq(_points_in(plan, row[0]), row[3], "asking writes nothing")
+	var plan := _forged(InfusionChoices.SHAPE_SOCKET, &"fire", 3, 2)
+	assert_eq(InfusionChoices.step_of(plan, InfusionChoices.SHAPE_SOCKET, InfusionChoices.CLEAR), 0,
+			"the clear wedge empties the socket")
+
+
+func test_a_pick_leaves_the_socket_at_step_ofs_answer() -> void:
+	for row in _step_rows():
+		var plan := _forged(row[0], row[1], row[2], row[3])
+		var step := InfusionChoices.step_of(plan, row[0], row[1])
+		InfusionChoices.pick_element(plan, row[0], row[1])
+		assert_eq(_points_in(plan, row[0]), step,
+				"socket %d, %s: %d of %d payable" % [row[0], row[1], row[3], row[2]])
+	var plan := _forged(InfusionChoices.RIDE_SOCKET, &"fire", 3, 2)
+	var step := InfusionChoices.step_of(plan, InfusionChoices.RIDE_SOCKET, InfusionChoices.CLEAR)
+	InfusionChoices.pick_element(plan, InfusionChoices.RIDE_SOCKET, InfusionChoices.CLEAR)
+	assert_eq(_points_in(plan, InfusionChoices.RIDE_SOCKET), step, "the clear wedge")
+
+
+## A greyed wedge and a fresh element both answer "1" over a socket holding one
+## point of another element: [method InfusionChoices.held_after] tells them apart.
+func test_held_after_names_the_element_the_socket_would_hold() -> void:
+	var plan := _plan(_caster({&"lightning": 3, &"fire": 2}), _walk_spell(false))
+	plan.set_shape(&"lightning", 1)
+	var shape := InfusionChoices.SHAPE_SOCKET
+	assert_eq(InfusionChoices.held_after(plan, shape, &"fire"), [&"fire", 1], "a fresh element takes the socket")
+	assert_eq(InfusionChoices.held_after(plan, shape, &"ice"), [&"lightning", 1],
+			"a wedge with nothing in its pool leaves the socket as it is")
+	assert_eq(InfusionChoices.step_of(plan, shape, &"ice"), 1, "and its step is the present points")
+	assert_eq(InfusionChoices.held_after(plan, shape, InfusionChoices.CLEAR), [&"", 0])
+
+
+func _hub(plan: MagicAttackPlan, field: int, id: StringName) -> String:
+	return (_by_id(InfusionChoices.entries(plan, field))[id] as AspectWheelEntry).hub_text
+
+
+func test_the_hub_line_says_the_step_and_what_the_pool_keeps() -> void:
+	var shape := InfusionChoices.SHAPE_SOCKET
+	var ride := InfusionChoices.RIDE_SOCKET
+	assert_eq(_hub(_forged(shape, &"lightning", 10, 3), shape, &"lightning"), "Lightning 3 → 6 · 4 left")
+	assert_eq(_hub(_forged(ride, &"fire", 7, 0), ride, &"fire"), "Fire 0 → 1 · 6 left",
+			"an empty socket steps from 0")
+	assert_eq(_hub(_forged(ride, &"fire", 7, 7), ride, &"fire"), "Fire 7 · all 7 in",
+			"at the top of what it may hold")
+	var swap := _plan(_caster({&"lightning": 3, &"fire": 2}), _walk_spell(false))
+	swap.set_shape(&"lightning", 1)
+	assert_eq(_hub(swap, shape, &"fire"), "Fire 0 → 1 · 1 left", "another element's points are not this one's")
+
+
+func test_the_hub_line_of_a_level_out_of_reach_says_what_is_missing_or_what_is_left() -> void:
+	var shape := InfusionChoices.SHAPE_SOCKET
+	var caster := _caster({&"lightning": 10})
+	TestPools.hold(self, caster, &"lightning", 8)
+	var plan := _plan(caster, _walk_spell(false))
+	plan.set_shape(&"lightning", 6)
+	assert_eq(_hub(plan, shape, &"lightning"), "4 more for level 4", "8 of a pool that banks 10")
+	var capped := _forged(shape, &"lightning", 8, 6)
+	assert_eq(ElementPool.cap(capped.attacker, &"lightning"), 8, "fixture: the pool never banks level 4's 10")
+	assert_eq(_hub(capped, shape, &"lightning"), "Lightning 6 · 2 left",
+			"no step and no promise: the points in, and what the pool keeps")
+
+
+## The mark is the wedge's; the hub line carries the step alone.
+func test_the_adds_and_replaces_mark_stays_off_the_hub_line() -> void:
+	var bolt: SpellDef = load("res://attack/spell/defs/lightning_bolt.tres")
+	var plan := _plan(_caster({&"fire": 3, &"lightning": 3}), bolt)
+	var ride := _by_id(InfusionChoices.entries(plan, InfusionChoices.RIDE_SOCKET))
+	assert_eq((ride[&"fire"] as AspectWheelEntry).mark, AspectWheelEntry.MARK_REPLACES, "fixture: marked")
+	assert_eq((ride[&"fire"] as AspectWheelEntry).hub_text, "Fire 0 → 1 · 2 left")
+	assert_eq((ride[&"lightning"] as AspectWheelEntry).hub_text, "Lightning 0 → 1 · 2 left")
 
 
 # ── A plan that is not a cast: a volley's reach and stacks ───────────────────
