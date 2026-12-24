@@ -75,7 +75,7 @@ head carries the gather's state:
 `terrain_ops` rides the record (the `tr_*` columns). An element rider stage one
 landed is `staged` (`FLAG_STAGED`). A gather **copy** is a property clone of
 its hit's span, `paired` to the head and never run through a stamper, so it is
-not on a spell's `ev.hits`. Its staged riders and non-payload kinds are
+not on a spell's `ev.hits`. It is `is_copy`, which ships (`FLAG_COPY`). Its staged riders and non-payload kinds are
 dropped.
 
 A **rider** is any hit with `paired` set or a `land_mask`

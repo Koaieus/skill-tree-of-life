@@ -325,14 +325,11 @@ NodeStats is the NWW one and must take the outer pin, but x-order hands it to
 Owner — so the two outermost traces start on each other's side and have to cross
 to reach their panels. Angular order avoids both structural crossings.
 
-What remains is placement, not structure: IdChip's panel sits ~17px right of
-centre while its pin is at 12 o'clock, so its closing diagonal clips Core's
-trunk. That closes with a hand-authored pass — nudge the panel, or tune that
-unit's own `bend_start` (it is a per-unit `@export` on `FanTrace`, authored in
-each unit scene). Meanwhile `test_route_crossings_do_not_increase_on_the_full_fan`
-caps the six-member fan at 1, and
-`test_an_unowned_nodes_fan_is_genuinely_crossing_free` requires zero for the
-common case — the participation subset an unowned node actually shows.
+A crossing that does turn up is placement, not structure: nudge the panel, or
+tune that unit's own `bend_start` (a per-unit `@export` on `FanTrace`, authored in
+each unit scene). `test_the_full_fan_is_crossing_free` requires zero for the full
+fan and `test_an_unowned_nodes_fan_is_genuinely_crossing_free` zero for the common
+case — the participation subset an unowned node actually shows.
 
 ### The terminus end — derived edge AND derived slide
 

@@ -337,9 +337,9 @@ func _crossings(fan: Node) -> int:
 
 ## Measures ACTUAL polyline intersections, not pin order.
 ##
-## The full fan has none today: the seven pins sit 20° apart, and EffectReadout's
+## The full fan has none: the seven pins sit 20° apart, and EffectReadout's
 ## (-40°, between NodeStats and IdChip) runs up and left to its panel, clear of
-## both neighbours. The bound of 2 is slack left from an older layout.
+## both neighbours.
 func test_the_full_fan_is_crossing_free() -> void:
 	var inst := _instantiate()
 	(inst as FanAnchorDriver).refresh()
