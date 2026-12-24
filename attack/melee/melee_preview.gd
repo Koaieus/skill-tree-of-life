@@ -156,10 +156,9 @@ func _refresh() -> void:
 		var melee := plan as MeleeAttackPlan
 		# The PUSH that keeps the prediction off the repaint path. This is
 		# the only surface that wants one, it already knows the selection is
-		# valid and the swing is not live, and it runs synchronously inside the
-		# `attack_plan_state_changed` dispatch — so the overlay's own repaint,
-		# queued in that same dispatch and drawn at frame end, sees the fresh
-		# marks. A machine with no preview mounted never calls this and pays
+		# valid and the swing is not live. The overlays repaint inside this same
+		# dispatch, before the prediction is whole; its marks reach them on
+		# the plan's own `answers_changed`, when the last slice lands. A machine with no preview mounted never calls this and pays
 		# nothing, which is the shape `BattleSystem`'s draw-only resolve already
 		# wants.
 		#

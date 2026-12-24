@@ -28,7 +28,8 @@ const GROUP := &"highlight_controller"
 ## Fires when the active provider is swapped (incl. to/from null).
 signal provider_changed(provider: HighlightProvider)
 ## Fires when the active provider mutates internally (target picked, drag moved)
-## without a swap. Overlays repaint on both.
+## or a result it was working out comes in
+## ([signal HighlightProvider.answers_changed]), without a swap. Overlays repaint on both.
 signal provider_state_changed
 
 # Scene-wired deps (NodePath @exports — see game_root.tscn).
@@ -69,7 +70,7 @@ var player: Entity:
 		_resolve()
 
 ## The active provider. Setter rebinds its [signal HighlightProvider.state_changed]
-## so internal mutations re-emit as [signal provider_state_changed].
+## and [signal HighlightProvider.answers_changed] so internal mutations re-emit as [signal provider_state_changed].
 var provider: HighlightProvider = null:
 	set = _set_provider
 
@@ -80,8 +81,8 @@ var _mass_action_provider: MassActionHighlightProvider = null
 var _gate_cut_provider: GateCutHighlightProvider = null
 
 ## The armed melee plan's fuse warning — the fused swing's predicted stranded
-## union, pushed by the melee tray body once the prediction is in (nothing
-## signals a prediction completing, so this is a push, never a pull). Non-empty
+## union, pushed by the melee tray body, which resolves a fused swing whole and
+## pushes what it found. Non-empty
 ## overlays [GateCutHighlightProvider] on the armed plan; reset with the plan.
 var fuse_stranded: Array[SkillNode] = []:
 	set(v):
@@ -213,11 +214,15 @@ func _on_core_drag_target_changed(landing: SkillNode) -> void:
 func _set_provider(value: HighlightProvider) -> void:
 	if provider == value:
 		return
-	if provider != null and provider.state_changed.is_connected(_on_provider_state_changed):
-		provider.state_changed.disconnect(_on_provider_state_changed)
+	if provider != null:
+		for repaint: Signal in [provider.state_changed, provider.answers_changed]:
+			if repaint.is_connected(_on_provider_state_changed):
+				repaint.disconnect(_on_provider_state_changed)
 	provider = value
-	if provider != null and not provider.state_changed.is_connected(_on_provider_state_changed):
-		provider.state_changed.connect(_on_provider_state_changed)
+	if provider != null:
+		for repaint: Signal in [provider.state_changed, provider.answers_changed]:
+			if not repaint.is_connected(_on_provider_state_changed):
+				repaint.connect(_on_provider_state_changed)
 	provider_changed.emit(provider)
 
 

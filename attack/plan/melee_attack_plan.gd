@@ -490,7 +490,7 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 		return HighlightRole.MEMBER
 	# What the cached prediction says will bite back. A pure dictionary
 	# read — never a rebuild; see [member _prediction].
-	if _predicted_defenders.has(node):
+	if _predicted_defenders.has(node) and _is_seen(node):
 		return HighlightRole.PREDICTED_THREAT
 	if _reach_marks(node):
 		return HighlightRole.PROPAGATION
@@ -1239,6 +1239,9 @@ func refresh_prediction() -> void:
 ## the resolve routes through [method _invalidate_prediction], which cancels it
 ## and frees that shadow, so a superseded slice can never finish or overwrite a
 ## fresher prediction.
+##
+## Completing emits [signal HighlightProvider.answers_changed], once per run:
+## the marks read off the prediction are new, the selection is not.
 func advance_prediction(max_steps: int) -> bool:
 	if _prediction != null:
 		return true
@@ -1259,6 +1262,7 @@ func advance_prediction(max_steps: int) -> bool:
 		if pop.defender != null:
 			_predicted_defenders[pop.defender] = true
 	_cache_predicted_reaches()
+	answers_changed.emit()
 	return true
 
 
