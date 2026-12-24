@@ -8,6 +8,12 @@ extends Node2D
 ## Magic plans populate it from a [RangeFinder]; core-move populates it with its
 ## reachable / on-route edges. One overlay, many providers.
 ##
+## A ring that carries an [member RangeVisual.Ring.identity] is an element's
+## shape (a Fire reach), not a range circle: it is drawn with the stock ring in
+## that identity's tint at the [code]shape_ring_*[/code] knobs, over a faint
+## wash of the tint this overlay draws itself. Any other ring is the
+## provider's range circle, untouched.
+##
 ## Per-edge colour comes from [member RangeVisual.EdgeEntry.role]: NONE keeps
 ## the finder scene's stock golden look (attack ranges unchanged); other roles
 ## map through [member ROLE_COLORS]. Mounted as a child of [Graph] below
@@ -32,6 +38,29 @@ const ROLE_COLORS: Dictionary[int, Color] = {
 ## edge scenes pick this up via [member RangeEdgeVisual.scaling_mode].
 @export var edge_scaling_mode: RangeEdgeVisual.ScalingMode = RangeEdgeVisual.ScalingMode.DIM_BY_REMAINING
 
+@export_group("Shape ring")
+## Stroke of an element's shape ring, in px; a range circle's is 1.5.
+## Tentative, easy to change.
+@export_range(0.5, 12.0, 0.1) var shape_ring_width: float = 3.0:
+	set(value):
+		shape_ring_width = value
+		_repaint_shapes()
+## How lit the shape ring's tint reads. Tentative, easy to change.
+@export var shape_ring_tier: Emissive.Tier = Emissive.Tier.LABEL:
+	set(value):
+		shape_ring_tier = value
+		_repaint_shapes()
+## Alpha of the wash of the tint inside the disc; 0 draws none. Tentative,
+## easy to change.
+@export_range(0.0, 0.5, 0.01) var shape_ring_fill_alpha: float = 0.06:
+	set(value):
+		shape_ring_fill_alpha = value
+		queue_redraw()
+
+## The shape discs of the last rebuild, for [method _draw]'s wash: each
+## [code][centre (local), radius, tint][/code].
+var _shape_discs: Array[Array] = []
+
 
 func _ready() -> void:
 	if highlight_controller == null:
@@ -45,9 +74,26 @@ func _on_repaint_needed() -> void:
 	_rebuild()
 
 
+## A shape-ring knob moved: the rings are children, so they are rebuilt.
+func _repaint_shapes() -> void:
+	if is_inside_tree():
+		_rebuild()
+
+
+func _draw() -> void:
+	if shape_ring_fill_alpha <= 0.0:
+		return
+	for disc in _shape_discs:
+		var wash: Color = disc[2]
+		wash.a = shape_ring_fill_alpha
+		draw_circle(disc[0], disc[1], wash)
+
+
 func _rebuild() -> void:
 	for child in get_children():
 		child.queue_free()
+	_shape_discs.clear()
+	queue_redraw()
 	if highlight_controller == null:
 		return
 	var provider := highlight_controller.provider
@@ -59,16 +105,26 @@ func _rebuild() -> void:
 	var ring_scene: PackedScene = _provider_scene(provider, true)
 	var edge_scene: PackedScene = _provider_scene(provider, false)
 	for ring_data in visual.rings:
-		if ring_scene == null:
+		# A shape is not the finder's reach: it takes the stock ring whatever
+		# scene the provider's finder carries.
+		var is_shape := ring_data.identity != null
+		var scene := _DEFAULT_RING_SCENE if is_shape else ring_scene
+		if scene == null:
 			continue
-		var ring: RangeRing = ring_scene.instantiate() as RangeRing
+		var ring: RangeRing = scene.instantiate() as RangeRing
 		if ring == null:
 			continue
 		add_child(ring)
 		# `to_local` for the same reason [NodeHighlightOverlay] uses it: a
 		# difference of global points is a screen-space delta, and the ring is
 		# positioned in this overlay's local space.
-		ring.configure(to_local(ring_data.position), ring_data.radius)
+		var centre := to_local(ring_data.position)
+		ring.configure(centre, ring_data.radius)
+		if is_shape:
+			# On the instance's draw colour, never a material of its own.
+			ring.color = Emissive.at(ring_data.identity.tint, Emissive.stops(shape_ring_tier))
+			ring.line_width = shape_ring_width
+			_shape_discs.append([centre, ring_data.radius, ring_data.identity.tint])
 	for shape_data in visual.shapes:
 		var sv := _AIM_SHAPE_SCENE.instantiate() as AimShapeVisual
 		add_child(sv)

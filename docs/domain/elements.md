@@ -739,8 +739,22 @@ concentrate (#1813), not this section's.
   same functions: Lightning's level and the points to the next, Fire's radius
   in node radii (`shape_disc_radius` of the shape alone at R = 1). One
   function, one branch per element.
-- Not built: the aim-time range preview of a shape (`MagicAttackPlan`, #1812's
-  U2); a spell-authored shape default (parked).
+- **The aim-time drawing**: `ShapeReach.of(element, points, centre)` is the one
+  helper a cast's shape (each seed, `MagicAttackPlan._record_shape`) and a
+  volley's reach (its target, `RangedAttackPlan._reach`) are drawn through, the
+  shape alone. `ShapeReach.nodes` is what the shape takes in, the centre
+  excluded: Lightning's hop ball, and for Fire the answer of `DiscGoOff.within`,
+  the query the disc's go-off runs at the strike. The plans turn those into
+  `HighlightRole.PROPAGATION` (a volley: hostile and seen; a cast: seen).
+  `ShapeReach.ring` is Fire's disc, a `RangeVisual.Ring` carrying the element's
+  `identity`; `ShapeReach.element` is the element. `EdgeHighlightOverlay` draws
+  a ring with an identity in that identity's tint over a faint wash of it, at
+  three tentative knobs (`shape_ring_width` 3.0 px, `shape_ring_tier`
+  `Emissive.Tier.LABEL`, `shape_ring_fill_alpha` 0.06), and a ring with none as
+  the provider's range circle. Guards:
+  `test/unit/attack/test_ranged_reach_preview.gd`,
+  `test/unit/attack/test_magic_attack_plan_shape_preview.gd`.
+- Not built: a spell-authored shape default (parked).
 - Guards: `test/unit/elements/test_cast_shape_reach.gd`,
   `test/unit/ui/test_readout_lines.gd`; a volley's reach, stacks and share,
   `test/unit/attack/test_volley_reach_and_stacks.gd`; a swing's reach and

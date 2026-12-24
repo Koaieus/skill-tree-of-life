@@ -633,7 +633,8 @@ func _record_preview(outcome: AttackOutcome, graph: Graph) -> void:
 
 ## The cast shape's own reach at each of [param seeds] (ADR 0084 §1), as
 ## [ShapeReach] sizes it, since the shadow walk's timeline carries no shape
-## landing: a Fire shape's disc as a ring, a Lightning shape's hop ball as
+## landing: a Fire shape's disc as a ring in Fire's identity, and what either
+## shape takes in (the disc's nodes, a Lightning shape's hop ball) as
 ## PROPAGATION nodes, [param caster] excluded so a hovered preview's would-be
 ## caster keeps its role.
 func _record_shape(seeds: Array[SkillNode], caster: SkillNode) -> void:

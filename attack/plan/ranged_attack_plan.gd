@@ -390,8 +390,9 @@ func _ranks_before(a: SkillNode, b: SkillNode) -> bool:
 ## a reload contributor; its marker mutes on [method get_node_range_fill]
 ## 0). [code]ORIGIN[/code] means "will fire": in range of the target with a
 ## shot left, so a spent leaf never reads it.
-## A hostile node reads [code]PROPAGATION[/code] when a Lightning reach takes it
-## in ([method _reach]), else [code]IN_RANGE[/code]; one the viewer cannot see
+## A hostile node reads [code]PROPAGATION[/code] when the reach takes it in
+## ([method _reach]: a Fire disc, a Lightning hop ball), else
+## [code]IN_RANGE[/code]; one the viewer cannot see
 ## reads neither, sensed or not, since a role would tell whose it is.
 func get_node_role(node: SkillNode) -> HighlightRole:
 	if node == null or attacker == null:
@@ -407,7 +408,8 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 	return HighlightRole.NONE
 
 
-## A Fire reach's disc on the committed target, as one ring; null otherwise.
+## A Fire reach's disc on the committed target, as one ring carrying Fire's
+## identity; null otherwise.
 func get_range_visual() -> RangeVisual:
 	var ring := _reach().ring
 	if ring == null:

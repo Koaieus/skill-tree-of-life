@@ -145,12 +145,28 @@ func test_a_fire_reach_puts_one_ring_on_the_target() -> void:
 			continue
 		var ring: RangeVisual.Ring = rings[0]
 		assert_eq(ring.position, _f.target.global_position, "centred on the target")
+		assert_eq(ring.identity, _fire().identity, "%d points: Fire's identity" % points)
 		assert_almost_eq(ring.radius, _fire_radius(points, _f.target), 0.001,
 				"%d points: the reach's own disc" % points)
 	assert_eq(_rings(plan).size(), 1, "a repaint still draws exactly one")
+	assert_not_null(_fire().identity, "fixture: Fire has an identity")
+	assert_eq(ShapeReach.of(_fire(), 2, _f.target).element, _fire(), "the reach carries its element")
+	# A leaf's range circle is no [RangeVisual.Ring] at all (the node overlay
+	# draws it); the ring a finder answers is the range circle that is one.
+	var circles := EuclideanRangeFinder.new().get_visual(_f.attacker, _f.hub).rings
+	assert_eq(circles.size(), 1, "fixture: a finder's range circle")
+	if circles.size() == 1:
+		assert_null(circles[0].identity, "a range circle carries none")
 
 
+## The expected set is the strike's own gather, never a typed list; who is
+## left out of it (the attacker's, an ally's, an unowned, an unseen node) is
+## asked of nodes that gather returns too.
 func test_a_fire_reach_paints_the_hostiles_its_disc_takes_in() -> void:
+	# Unlinked, so the firing squad and the hop sets stay as the fixture built
+	# them; added before the plan's first read, which caches the gather.
+	var near_ally := _f.add_node(&"near_ally", _f.target.position + Vector2(0, -120), _ally.owned_by)
+	var near_neutral := _f.add_node(&"near_neutral", _f.target.position + Vector2(80, -120))
 	var plan := _plan()
 	for points: int in [1, 3]:
 		plan.set_reach(&"fire", points)
@@ -158,19 +174,10 @@ func test_a_fire_reach_paints_the_hostiles_its_disc_takes_in() -> void:
 		assert_gt(want.size(), 0, "fixture: %d points take a hostile in" % points)
 		assert_eq(_painted(plan), want, "%d points: the disc's own gather" % points)
 	assert_ne(_fire_hostiles(1), _fire_hostiles(3), "fixture: a wider reach takes more in")
-	assert_false(_fire_gather(3).has(_deep), "fixture: deep is outside the disc")
+	var gather := _fire_gather(3)
+	assert_false(gather.has(_deep), "fixture: deep is outside the disc")
 	assert_eq(plan.get_node_role(_deep), _IN_RANGE, "a hostile outside it stays a candidate")
 	assert_eq(plan.get_node_role(_f.target), _HOSTILE_TARGET, "the target keeps its role")
-
-
-func test_a_fire_reach_paints_only_what_the_volley_lands_on_and_the_viewer_sees() -> void:
-	# Unlinked, so the firing squad and the hop sets stay as the fixture built
-	# them; added before the plan's first read, which caches the gather.
-	var near_ally := _f.add_node(&"near_ally", _f.target.position + Vector2(0, -120), _ally.owned_by)
-	var near_neutral := _f.add_node(&"near_neutral", _f.target.position + Vector2(80, -120))
-	var plan := _plan()
-	plan.set_reach(&"fire", 3)
-	var gather := _fire_gather(3)
 	for n: SkillNode in [near_ally, near_neutral, _f.cluster[0], _f.cluster[1]]:
 		assert_true(gather.has(n), "fixture: %s is inside the disc" % n.name)
 	var own := 0
@@ -181,29 +188,9 @@ func test_a_fire_reach_paints_only_what_the_volley_lands_on_and_the_viewer_sees(
 	assert_gt(own, 0, "fixture: the disc takes in a node of the attacker's")
 	assert_eq(plan.get_node_role(near_ally), _NONE, "an ally's node reads no reach role")
 	assert_eq(plan.get_node_role(near_neutral), _NONE, "nor an unowned one")
-	assert_eq(plan.get_node_role(_f.cluster[0]), _PROPAGATION, "control: a seen hostile paints")
-	assert_eq(plan.get_node_role(_f.cluster[1]), _PROPAGATION, "control: and the other")
 	_fog(plan, {_f.cluster[0]: false, _f.cluster[1]: true})
 	assert_eq(plan.get_node_role(_f.cluster[0]), _NONE, "a dark one has no role")
 	assert_eq(plan.get_node_role(_f.cluster[1]), _NONE, "nor has a sensed one")
-
-
-## A leaf's range circle is no [RangeVisual.Ring] at all (the node overlay
-## draws it); the ring a finder answers is the range circle that is one.
-func test_the_ring_says_whose_shape_it_is() -> void:
-	var plan := _plan()
-	plan.set_reach(&"fire", 2)
-	assert_not_null(_fire().identity, "fixture: Fire has an identity")
-	var rings := _rings(plan)
-	assert_eq(rings.size(), 1, "one ring")
-	if rings.size() == 1:
-		assert_eq((rings[0] as RangeVisual.Ring).identity, _fire().identity, "Fire's identity")
-	assert_eq(ShapeReach.of(_fire(), 2, _f.target).element, _fire(), "the reach carries its element")
-	var finder := EuclideanRangeFinder.new()
-	var circles := finder.get_visual(_f.attacker, _f.hub).rings
-	assert_eq(circles.size(), 1, "fixture: a finder's range circle")
-	if circles.size() == 1:
-		assert_null(circles[0].identity, "a range circle carries none")
 
 
 func test_the_ring_follows_the_target() -> void:

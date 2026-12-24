@@ -130,6 +130,9 @@ func test_a_fire_shape_paints_the_nodes_its_disc_takes_in() -> void:
 	var plan: MagicAttackPlan = f[1]
 	var nodes: Array = f[2]
 	var tn: SkillNode = nodes[2]
+	# The chain's nodes sit close together: one goes far out, so the disc has
+	# an outside.
+	(nodes[5] as SkillNode).position = tn.position + Vector2(5000, 0)
 	plan.set_shape(&"fire", 3)
 	var gather := _disc().within(tn, _disc().shape_disc_radius(_fire.shape_power(3), 0.0, tn.radius))
 	var inside: Array[SkillNode] = []
