@@ -318,7 +318,7 @@ func test_under_the_cap_there_is_no_carousel_and_no_page_indicator() -> void:
 	_grant_many(ent, 3)
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_false(panel.is_paging(), "three rows under a cap of four must not page")
+	assert_false(panel.is_paging(), "three effects and the threshold row fill the cap of four and must not page")
 	assert_eq(_effect_texts(panel).size(), 3, "every row is up at once")
 	assert_eq(panel._header.subheader, panel._authored_subheader,
 		"the authored subheader survives — no page indicator when there is one page")

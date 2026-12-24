@@ -231,8 +231,10 @@ row is its own "group of one" and degrades to a true hide.
 
 **Threshold row.** A node that holds no element ends on one muted row,
 `THRESHOLD_ROW` with its T (`NodeCombat.terrain_threshold`), where a node that holds
-one reads T in each "name count/T" row; so `has_content()` is true for every bound
-node, and the panel opens on every Shift-hover.
+one reads T in each "name count/T" row. So `has_content()` is true for every bound
+node: the panel opens on every Shift-hover, and on every plain hover where the
+readout policy turns `tooltip.EffectReadout` ON (the Melee, Ranged and Spell
+sandbox tabs).
 
 **"Does this affect me"** (mechanism only; no test pins the visual). Per
 `SkillNode.ownership_bit` — never `owned_by == entity` — a row whose

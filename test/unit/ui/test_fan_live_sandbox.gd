@@ -244,7 +244,7 @@ func test_effect_count_change_reconciles_the_effect_readout_panel() -> void:
 		[EffectReadoutPanel.THRESHOLD_ROW % node.get_combat().terrain_threshold()])
 	assert_eq(_sandbox.get_fixture_state()["effects"], 0)
 	_sandbox.set_effect_count(7)
-	assert_true(_participation()["EffectReadout"])
+	assert_true(panel.is_paging(), "seven effects and the threshold row page")
 	assert_eq(_sandbox.get_fixture_state()["effects"], 7)
 
 
