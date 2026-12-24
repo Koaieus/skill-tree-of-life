@@ -228,3 +228,39 @@ func test_a_cue_after_the_visual_is_done_plays_a_new_one() -> void:
 	var second := _vfx.spawn(_mark([] as Array[Identity]))
 	assert_not_same(second, first, "a done visual takes no repeat")
 	assert_false(second.is_queued_for_deletion(), "the new one is live")
+
+
+## The layer as [param visual] laid it, or null.
+func _first_layer(visual: Node) -> RiderBlastLayer:
+	return visual.get_child(0) as RiderBlastLayer if visual.get_child_count() > 0 else null
+
+
+## A finished sweep draws nothing (a spent layer stops processing), and the
+## arc's next cue is not a new sweep.
+func test_a_rider_sweeps_once_under_an_arc_as_under_a_disc() -> void:
+	var mark := _mark([_POISON] as Array[Identity])
+	var disc := _first_layer(_vfx.spawn(mark))
+	mark.go_off = _go_off(true)
+	mark.power = 1
+	var arc := _first_layer(_vfx.spawn_arc(mark, ElementRoster.shared()))
+	for layer: RiderBlastLayer in [disc, arc]:
+		var kind := "arc" if layer == arc else "disc"
+		assert_not_null(layer, "%s: fixture: one generic layer" % kind)
+		if layer == null:
+			continue
+		assert_true(layer.is_processing(), "%s: sweeping from the parent's play" % kind)
+		assert_false(layer.is_spent(), "%s: not over at the start" % kind)
+		layer._process(layer.duration)
+		assert_true(layer.is_spent(), "%s: over after one duration" % kind)
+		assert_false(layer.is_processing(), "%s: and at rest" % kind)
+	mark.power = 3
+	_vfx.spawn_arc(mark, ElementRoster.shared())
+	assert_true(arc.is_spent(), "a re-pulse starts no second sweep")
+	assert_false(arc.is_processing(), "still at rest")
+
+
+func test_a_rider_layer_alone_rests_on_the_full_ring() -> void:
+	var layer := _GENERIC.instantiate() as RiderBlastLayer
+	add_child_autofree(layer)
+	assert_false(layer.is_processing(), "no sweep")
+	assert_false(layer.is_spent(), "the ring stays drawn")
