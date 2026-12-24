@@ -29,18 +29,19 @@ ADR 0005 gave each blade part one counter: a spike popped a vertex, by draining 
 
 ## Decision
 1. **The pop budget is retired.** Owner, 2026-10-16 (#1369): *"Spike Ring becomes Bleeding × Addon (#1437). The pop budget, `spike_regen` and Blunting die."* A node carrying a Spike Ring is an ordinary hit target to a blade.
-2. **A vertex pops only through an element's primed state, and no aspect owns an anti-blade face** (owner, 2026-11-19, picked *The elements cover it*). Today that is Ice's primed band, Frozen and Deep freeze, in two ways: a vertex touches a node that is still Frozen after the contact's riders (ADR 0094 §7, which stands), whoever holds the node; or the vertex is itself the copy of a Frozen node, and pops on its first admitted contact. Neither drains a budget. The pivot never pops.
+2. **A vertex pops only through an element's primed state, and no aspect owns an anti-blade face** (owner, 2026-11-19, picked *The elements cover it*). Today that is Ice's two primed bands, Frozen and Deep freeze, in two ways: a vertex lands on a node that was Frozen as the contact opened and is still Frozen after the contact's riders (ADR 0094 §7, which stands), whether a non-allied entity holds that node or nobody does; or the vertex is itself the copy of a node that was Frozen when the blade was built, and pops on its first contact that lands on an allocated node. A swing's hit scan skips the wielder's own and allied nodes, so ice on those pops nothing. Neither way drains a budget. The pivot never pops.
 3. **`swing_drag` is no stat** (owner, 2026-12-05, #1855, picked *Delete it*). No stat feeds drag to a blade's swing.
 4. **Kept from 0005, and now held here:**
-   - Nodes deal damage, edges give rigidity. An edge carries no stats, derived or its own; its capsule geometry still derives from its endpoints, because geometry is physics.
-   - A contact never severs an edge. A bunker breaks an edge and never pops a vertex. A spike never broke one.
+   - Nodes deal damage, edges give rigidity. An edge carries no stats, derived from its endpoints or its own, and an edge contact deals no damage; its capsule geometry still derives from its endpoints, trimmed to each disc's rim, because geometry is physics, not offence.
+   - A hit contact never severs an edge. A bunker breaks an edge and never pops a vertex: the vertex that meets the plate survives and cannot pass, and an edge fails instead, so the contact point and the failure point need not be the same.
    - *Which* edge a bunker breaks is ADR 0063's pick, which stands: the contact element's own edge, or a jammed vertex's live edge toward the pivot. 0005's "most strained" edge does not come back.
-   - An edge that deals damage is an exception that must argue against this record.
+   - A cut is recorded, never spliced out: `LiveGate._sever_edge`, `BladeState.removed_edges` and `remove_edge()` are the one seam an edge is cut through (a bunker break, or a fuse), and every `edge_idx` stays stable for the whole swing.
+   - An edge that deals damage is an exception that must argue against this record. If one is built, its magnitude is a stat on the `Entity` board and its placement a boolean on `Edge`, with no third stat-bearing type.
 
 ## Consequences
-- A blade loses a vertex to primed Ice, not to a defender's addon. A Bunker costs it an edge and no vertex.
+- A blade loses a vertex to primed Ice, not to a defender's addon. A Bunker costs it an edge and no vertex: what that edge alone held to the pivot coasts on, undriven, so rigidity is both the payoff and the exposure.
 - A pop has no pool to read, refill or balance, and a vertex has no resistance to one.
-- How many vertices one node can pop follows from its ice: it pops while it is Frozen and stops once broken or thawed.
+- A node's ice sets no number on the vertices it pops: every vertex that lands on it while it is Frozen pops, the one whose contact breaks the ice included. It stops when the node leaves the band, by a thaw or by a break that spends its whole excess.
 - A comment or doc that cites 0005 for the edge or bunker half stays right through its superseded-by link.
 
 ## Alternatives considered
@@ -52,3 +53,5 @@ Not picked on 2026-11-19: a struck node's primed state answers the blade. Lost o
 Not picked on 2026-12-05: temperature owns blade speed.
 ### Edge stats derived from the endpoints; a bunker that pops the vertex it touches
 Both rejected by 0005 and not reopened: the first lost on *rigidity and offence stay separate* and is dead, the second would give the bunker both jobs.
+### Edges deal velocity-based damage
+The owner's pitch of 2026-08-09 (#407), from before 0005, which set it aside without rejecting it on its merits. It is the one edge-damage ground that is not dead, and it returns only as the argued exception of §4.
