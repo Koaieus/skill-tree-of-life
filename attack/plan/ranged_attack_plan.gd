@@ -42,12 +42,6 @@ const ERR_NO_SHOTS := &'No firing leaf in range has shots left'
 const ERR_TARGET_VOLLEY_LIMIT := &'This target has taken its volleys this turn'
 const ERR_SCOUT_ONLY := &'Only scout arrows can fire into fog'
 
-## The viewer's fog, set by [RangedMode] from the controller's `vision_system`
-## export (null for an AI plan or a fog-less test: every target is then a plain
-## hostile). Read, never written — the pickability
-## lever is [RangedMode]'s to pull on VisionSystem, not this plan's.
-var viewer_vision: VisionSystem = null
-
 ## [method _reach]'s last answer and the inputs it was built from: the overlay
 ## asks for a role per node per repaint, and one walk serves them all.
 var _reach_cache: ShapeReach = null
@@ -544,11 +538,6 @@ func _is_valid_target(node: SkillNode) -> bool:
 	if _is_sensed_only(node):
 		return true
 	return node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE and _is_seen(node)
-
-
-## Visible through [member viewer_vision]; no vision system means no fog.
-func _is_seen(node: SkillNode) -> bool:
-	return viewer_vision == null or viewer_vision.is_visible(node)
 
 
 ## Sensed but not visible through [member viewer_vision] — the scout shot.

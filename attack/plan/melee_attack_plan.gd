@@ -531,11 +531,6 @@ func _reach_marks(node: SkillNode) -> bool:
 	return false
 
 
-## Visible through [member viewer_vision]; no vision system means no fog.
-func _is_seen(node: SkillNode) -> bool:
-	return viewer_vision == null or viewer_vision.is_visible(node)
-
-
 ## The pivot points at the blade's centroid (the hilt lies across it); every
 ## other node, and a pivot with no blade yet, faces nowhere.
 func get_node_facing(node: SkillNode) -> Vector2:
@@ -1178,9 +1173,6 @@ var _replay_run: SwingResolve = null
 var _replay_world: CombatWorld = null
 
 
-## The viewing seat's fog, set by whoever mints the plan for a seat; null means
-## no fog. The reach's drawing reads it live per repaint and never writes it.
-var viewer_vision: VisionSystem = null
 ## The most Fire rings [method get_range_visual] draws, one per seen contacted
 ## node: past this many it draws none and the node marks stand alone, so a long
 ## blade cannot carpet the board in circles. Tentative, easy to change.

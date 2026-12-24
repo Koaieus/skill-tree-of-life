@@ -52,14 +52,6 @@ var infusion: Infusion = Infusion.new()
 ## [method is_target_muted].
 var _target_muted: bool = false
 
-## The viewing seat's fog, for caller-side vision filtering — set by
-## [BattleSystem], null on the AI's probe plans (they carry their own recon).
-##
-## Vision is applied HERE and not inside [SpellTargetUnion] on purpose: under
-## [SeatPolicy] couch handover the acting entity is not the viewing seat, so a
-## union that baked one viewer's fog in would be wrong for the other caller.
-var viewer_vision: VisionSystem = null
-
 ## Valid-target set for the current (source, spell) pair, membership-only
 ## (#385 perf) — a VIEW onto [member _union] rather than its own walk, so there
 ## is one implementation behind both the pre-source union painting and this
@@ -316,17 +308,6 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 	if source == null and spell != null and union().is_source(node):
 		return HighlightRole.CASTER
 	return HighlightRole.NONE
-
-
-## The viewer's fog, applied caller-side (see [member viewer_vision]). No
-## vision system bound — the AI's probe plans, tests, the spell playground —
-## means no fog, which is the pre-#728 behaviour those callers already had.
-##
-## Highlights need this explicitly because they are painted by an overlay that
-## draws every graph node; click targeting is separately physics-gated by
-## [code]input_pickable[/code], so a fogged node cannot be clicked either way.
-func _is_seen(node: SkillNode) -> bool:
-	return viewer_vision == null or viewer_vision.is_visible(node)
 
 
 ## Push the currently-hovered candidate in from PlayerInputController's hover
