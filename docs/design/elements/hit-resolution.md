@@ -12,7 +12,7 @@ status: settling
 A hit has two kinds of entry, together its **payload**. Reach is neither: it
 comes from the primed node hit ([terrain.md](terrain.md) § The threshold
 model) and from the attack, as a cast's shape ([casting.md](casting.md)) or a
-volley's or a swing's reach ([pool.md](pool.md)):
+swing's reach ([pool.md](pool.md)); a volley has none:
 
 | Entry | Shape | Lands as |
 |---|---|---|
