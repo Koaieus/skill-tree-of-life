@@ -180,16 +180,34 @@ func _on_band_finished(kind: AnnouncementRequest.Kind) -> void:
 
 
 func _on_attack_launched(mode: BattleSystem.AttackMode, spell: SpellDef) -> void:
+	var text := _mode_text(mode, spell)
+	var bill := _launched_bill_text()
+	if not bill.is_empty():
+		text += callout_separator + bill
 	enqueue(AnnouncementRequest.make(
-			_mode_text(mode, spell), "", _mode_style(mode), AnnouncementRequest.Kind.CALLOUT))
+			text, "", _mode_style(mode), AnnouncementRequest.Kind.CALLOUT))
+
+
+## What the launch in flight paid, in words. Read off its plan, whose bill is its
+## own content and outlives the payment, on the authority and a replay alike.
+func _launched_bill_text() -> String:
+	var plan := _battle_system.in_flight_plan if _battle_system != null else null
+	if plan == null or not announce_element_bill:
+		return ""
+	return bill_text(plan.element_bill(), ElementRoster.shared(), callout_separator)
 
 
 ## [param bill] (element id to points, [method AttackPlan.element_bill]) in the
 ## player's words: "FIRE 4 · LIGHTNING 3", in [param roster]'s order. An id the
 ## roster does not know and a line of no points are skipped; "" for nothing.
-static func bill_text(_bill: Dictionary[StringName, int], _roster: ElementRoster,
-		_separator: String) -> String:
-	return ""
+static func bill_text(bill: Dictionary[StringName, int], roster: ElementRoster,
+		separator: String) -> String:
+	var entries: PackedStringArray = []
+	for element in roster.elements:
+		var points: int = bill.get(element.id(), 0) if element != null else 0
+		if points > 0:
+			entries.append("%s %d" % [element.identity.noun.to_upper(), points])
+	return separator.join(entries)
 
 
 func _mode_text(mode: BattleSystem.AttackMode, spell: SpellDef) -> String:

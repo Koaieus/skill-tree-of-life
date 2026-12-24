@@ -55,7 +55,8 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   `BattleSystem._commit` calls `ElementPool.pay` beside the AP spend. `_commit`
   runs on every machine from the plan that machine holds (the authority's own,
   or the one a replay rebuilt from the command), so host and mirror pay alike
-  and the bill is no part of the attack record. Arming, editing and cancelling
+  and the bill is no part of the attack record. The launch callout names what
+  was paid (`AnnouncementLayer.bill_text`). Arming, editing and cancelling
   a plan spend nothing. No count caps a cast's forged points any more:
   `MagicAttackPlan.aspect_overrun()` keeps only its term for a ride on an
   element the spell refuses.
