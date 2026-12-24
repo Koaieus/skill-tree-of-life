@@ -89,8 +89,9 @@ function of one snapshot (#1733 R4); nothing reacts mid-land.
    arrow, per blade contact, per arrival of a wave). A copy, a go-off's or
    one a cast's shape or a swing's reach adds, brings none of its hit's
    element riders: elemental stacks plant by contact only
-   ([go-offs.md](go-offs.md) § The reach rule), so the terrain a reached
-   node takes is the go-off's +1, and a Frozen node absorbs an
+   ([go-offs.md](go-offs.md) § The reach rule), so the only terrain a reached
+   node takes is the +1 of a go-off with a primed party (a shape or a reach
+   alone gives none), and a Frozen node absorbs an
    under-threshold copy whole; dual reaches concatenate (below).
    The result is the hit's whole target set with a share per entry — the
    attack record's blast table, one mark and its copies — before anything

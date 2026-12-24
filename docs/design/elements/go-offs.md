@@ -171,14 +171,19 @@ planting them
 whole or at a share. So it is one rule for an arrow, a blade contact and a
 cast's arrival, and a landing a cast's shape or a swing's reach adds is a copy
 like a go-off's victim ([casting.md](casting.md) § Shape and ride): each takes
-the hit's damage and aspect stacks at the go-off's share, the go-off's own
-damage and its +1 (§ The trigger and what a go-off pays), never the hit's
-Heat, Cold or Charge. A hit carrying Cold onto a Shocked node plants its Cold
+the hit's damage and aspect stacks at the go-off's share, never the hit's
+Heat, Cold or Charge. The +1 is a primed party's (§ The trigger and what a
+go-off pays): a primed node's victims take it, and a shape or a reach on a
+node that is not primed gives none (owner, 2026-11-21, *"No, ride plants"*;
+ADR 0098 §4). A hit carrying Cold onto a Shocked node plants its Cold
 there and lays none along the arcs, an arc's copy replants none of its hit's
 Charge, and a poison arrow on a Burning node still poisons the disc (atomic 1
 above). Pass reading, tentative: the go-off's own +1 is the go-off's stack,
 never the hit's, so "contact only" leaves it standing, as the first of the
-three answers has it. The spend, the k × T cap and decay stay the bounds on
+three answers has it. **Open, with the owner** (put to him 2026-12-24): a
+shape or a reach on a node that is not primed now lays no element at all on
+the nodes it covers, no +1 and none of the ride's stacks, where "ride plants"
+used to cover them; whether it should lay something is not settled. The spend, the k × T cap and decay stay the bounds on
 what does land: **no terrain stack ships without a decay**, and its rate is
 the knob that tunes buildup.
 
