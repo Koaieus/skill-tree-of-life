@@ -776,7 +776,7 @@ concentrate (#1813), not this section's.
   same functions: Lightning's level and the points to the next, Fire's radius
   in node radii (`shape_disc_radius` of the shape alone at R = 1). One
   function, one branch per element.
-- **The reach's drawing**: `ShapeReach.of(element, points, centre)` is the one
+- **The aim-time drawing**: `ShapeReach.of(element, points, centre)` is the one
   helper a cast's shape (each seed, `MagicAttackPlan._record_shape`) and a
   volley's reach (its target, `RangedAttackPlan._reach`) are drawn through, the
   shape alone. `ShapeReach.nodes` is what the shape takes in, the centre
@@ -788,12 +788,13 @@ concentrate (#1813), not this section's.
   and never resolved for the drawing. A contacted node keeps its own role, a
   contact in fog draws nothing, and past `reach_preview_max_rings` (8, tentative)
   seen contacts the rings drop and the marks stay. A cast's ring is drawn only
-  around a seed the viewer sees.
-  It does not end at the launch: `HighlightController` shows
+  around a seed the viewer sees. Despite the name, the drawing does not end at
+  the launch: `HighlightController` shows
   `BattleSystem.in_flight_plan` ahead of the seat's armed plan, any seat's, so the
   overlays keep drawing what that plan answers until its release, and a volley's
   `ReachMark` (`vfx-units.md`) stands on the same circle meanwhile. A plan with no
-  `viewer_vision` (an AI's, or one rebuilt off the wire) gates nothing on fog.
+  `viewer_vision` (an AI's, or any rebuilt off the wire, which on a client includes the seat's own
+  launch) gates nothing on fog.
   `ShapeReach.ring` is Fire's disc, a `RangeVisual.Ring` carrying the element's
   `identity`; `ShapeReach.element` is the element. `EdgeHighlightOverlay` draws
   a ring with an identity in that identity's tint over a faint wash of it, at
