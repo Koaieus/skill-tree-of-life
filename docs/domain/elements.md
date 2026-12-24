@@ -81,7 +81,7 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
     shows and focuses them while a wedge of an element socket is hovered. A
     volley's and a swing's trays have no such line and get the hub line only;
   - the filled socket's tooltip (`InfusionSocket.field_tooltip`): "Shape:
-    Lightning, 6 points (level 3), 10 held. …", the level only for a shape
+    Lightning, 6 points (level 3), 10 banked. …", the level only for a shape
     that climbs. A volley's and a swing's say "Reach" and "Stacks", as their
     trays caption them (`InfusionChoices.Field.title`).
 - **The wish and the trim.** `MagicMemory.last_fields` holds, per spell, the
@@ -98,7 +98,7 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
 - **A trimmed wish is shown.** The forge reads the wish through
   `ArmedStack.wish_of` and hands it to its element sockets
   (`InfusionSocket.show_field`'s second argument; `trim_of` is the one judge).
-  A socket carrying less reads "3 of 6 · 4 held", with a dim run to the wish
+  A socket carrying less reads "3 of 6 · 4 banked", with a dim run to the wish
   (`wish_alpha`) and the missing points in its tooltip
   (`ArmedStack.short_of`: the shape is paid first, so a ride on its element
   waits for it). A field given up whole shows its badge dimmed, and a

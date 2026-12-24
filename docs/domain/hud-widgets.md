@@ -193,8 +193,8 @@ waiting behind an empty one, and a pick writes through the plan's verbs.
   settings come back whole once the pool can pay them.
 - **The waiting setting.** A remembered setting the pool pays nothing of leaves its
   socket empty and shows behind it (`InfusionSocket.show_field` with the wish): the
-  icon dimmed, `0 of 3 · 0 held` under it, and what the pool is short of in the
-  tooltip. One paid in part reads `3 of 6 · 4 held`, as the cast's do; the sockets'
+  icon dimmed, `0 of 3 · 0 banked` under it, and what the pool is short of in the
+  tooltip. One paid in part reads `3 of 6 · 4 banked`, as the cast's do; the sockets'
   columns are as wide as that line. A right-click on a waiting setting
   drops it from the memory, for that socket alone, so no later refresh loads it.
 - **The pools.** Both this body and `MeleeBody` repaint on any move of the

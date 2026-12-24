@@ -520,7 +520,7 @@ func test_a_filled_element_socket_names_itself_in_its_tooltip() -> void:
 	plan.set_shape(&"lightning", 6)
 	s.show_field(InfusionChoices.field_of(plan, SHAPE))
 	assert_eq(s.tooltip_text,
-			"Shape: Lightning, 6 points (level 3), 10 held. Click to step up, right-click to empty",
+			"Shape: Lightning, 6 points (level 3), 10 banked. Click to step up, right-click to empty",
 			"a shape that climbs names its level")
 	assert_eq(s.line_text(), "6/10", "the line under the socket is as it was")
 	plan.set_shape(&"fire", 1)

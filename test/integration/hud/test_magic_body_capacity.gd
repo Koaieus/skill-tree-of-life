@@ -72,6 +72,8 @@ func _arm() -> void:
 	add_child_autofree(bs)
 	_ctl = PlayerInputController.new()
 	_ctl.graph = graph
+	# Without one the controller wires none of the gate the launch moves.
+	_ctl.allocation_system = TestWorld.around(graph).allocator()
 	_ctl.turn_manager = tm
 	_ctl.battle_system = bs
 	_ctl.player = atk

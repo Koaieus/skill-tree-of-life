@@ -91,11 +91,16 @@ signal repainted
 
 ## Why no socket takes an edit just now, "" when they do: every socket but the
 ## locked ghost says it ([member InfusionSocket.held_reason]) and no click on one
-## opens a chooser or empties it.
+## opens a chooser or empties it. Set while the cast flies, when a pool that moves
+## is this cast's own payment: the sockets keep the line they showed at the launch
+## and read the pool again once it clears.
 var held_reason: String = "":
 	set(v):
+		var let_go := v.is_empty() and not held_reason.is_empty()
 		held_reason = v
 		_sync_held()
+		if let_go:
+			_refresh()
 
 const _SOCKET_SCENE := preload("res://ui/hud/command_tray/bodies/infusion_socket.tscn")
 const _NO_ASPECTS_HINT := "no aspects held"
@@ -143,7 +148,7 @@ func bind(plan: MagicAttackPlan, stack: ArmedStack = null) -> void:
 		if _plan != null:
 			_plan.state_changed.connect(_refresh)
 		_pool_subs.clear()
-		InfusionChoices.watch_pools(_caster(), _pool_subs, _refresh)
+		InfusionChoices.watch_pools(_caster(), _pool_subs, _on_pool_moved)
 	_stack = stack
 	_refresh()
 	_chooser.bind(_plan, _stack)
@@ -182,6 +187,11 @@ func wheel() -> AspectWheel:
 
 func _caster() -> Entity:
 	return _plan.attacker if _plan != null else null
+
+
+func _on_pool_moved() -> void:
+	if held_reason.is_empty():
+		_refresh()
 
 
 func _refresh() -> void:

@@ -176,14 +176,14 @@ class Trim extends RefCounted:
 	## 0 or less when it pays it today and the plan only has to be armed again.
 	var short: int
 
-	## The line under the socket: "3 of 6 · 4 held".
+	## The line under the socket: "3 of 6 · 4 banked".
 	func line() -> String:
-		return "%d of %d · %d held" % [carried, wished, held]
+		return "%d of %d · %d banked" % [carried, wished, held]
 
 	## The tooltip's sentence, a default text.
 	func sentence() -> String:
 		if short > 0:
-			return "Set to %d; the pool pays %d now, %d more for the rest." % [wished, carried, short]
+			return "Set to %d; the pool pays %d now and is %d short of the rest." % [wished, carried, short]
 		return "Set to %d; the pool pays it now, arm again to take it." % wished
 
 
@@ -241,17 +241,17 @@ func show_field(field: InfusionChoices.Field, wish: ElementFields = null) -> voi
 
 
 ## What a filled element socket says of itself, a default text: "Shape:
-## Lightning, 6 points (level 3), 10 held. Click to step up, right-click to
+## Lightning, 6 points (level 3), 10 banked. Click to step up, right-click to
 ## empty". The field's name is its tray's word ([method InfusionChoices.Field.title]),
 ## the level a shape's that climbs by level ([method InfusionChoices.Field.climbs]),
-## and "held" what the payer's pool holds ([method ElementPool.held]) — the
+## and "banked" what the payer's pool holds ([method ElementPool.held]) — the
 ## pool, not what the socket's line reads its points over. [param trim] adds
 ## its sentence.
 static func field_tooltip(field: InfusionChoices.Field, element: Element, points: int,
 		trim: Trim = null) -> String:
 	var id := element.id()
 	var level := " (level %d)" % EdgeGoOff.level_for_points(points) if field.climbs(id) else ""
-	return "%s: %s, %d %s%s, %d held. %sClick to step up, right-click to empty" % [
+	return "%s: %s, %d %s%s, %d banked. %sClick to step up, right-click to empty" % [
 			field.title(), element.identity.noun, points, "point" if points == 1 else "points", level,
 			ElementPool.held(field.payer(), id), trim.sentence() + " " if trim != null else ""]
 
@@ -279,11 +279,11 @@ func is_remembered() -> bool:
 	return not _waiting_reason.is_empty()
 
 
-## [param points] of [param held] socketed, reading [param line]. A non-empty
+## [param points] of [param over] socketed, reading [param line]. A non-empty
 ## [param tooltip] is what the socket says of itself in place of its line.
-func show_filled(identity: Identity, points: int, held: int, line: String,
+func show_filled(identity: Identity, points: int, over: int, line: String,
 		tooltip: String = "") -> void:
-	_paint(State.FILLED, identity, clampf(float(points) / maxf(held, 1.0), 0.0, 1.0), line, "", tooltip)
+	_paint(State.FILLED, identity, clampf(float(points) / maxf(over, 1.0), 0.0, 1.0), line, "", tooltip)
 
 
 ## A ghost labelled [param label] (e.g. "INT 1000").
