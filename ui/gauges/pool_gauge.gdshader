@@ -71,7 +71,11 @@ vec3 shine_tint() {
 // A held-back fragment `_inset` px inside its cell (or, on a smooth bar, its
 // band): the dimmed fill, under an outline about a pixel wide.
 vec4 held_color(float _inset) {
-	vec4 _dimmed = mix(fill_color, empty_color, reserve_dim);
+	// Mixed premultiplied: the near-clear white of empty_color thins the fill
+	// and does not grey its hue.
+	vec4 _dimmed = mix(vec4(fill_color.rgb * fill_color.a, fill_color.a),
+			vec4(empty_color.rgb * empty_color.a, empty_color.a), reserve_dim);
+	_dimmed.rgb /= max(_dimmed.a, 0.001);
 	float _line = (1.0 - smoothstep(1.0, 1.75, _inset)) * reserve_edge;
 	return mix(_dimmed, vec4(fill_color.rgb, 1.0), _line);
 }
