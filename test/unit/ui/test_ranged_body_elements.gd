@@ -438,7 +438,7 @@ func test_a_flying_volleys_sockets_say_why_they_take_no_click() -> void:
 	TestPools.hold(self, _attacker, _FIRE, 4)
 	_pick(_reach(), _FIRE)
 	var wish := _wish().duplicate(true)
-	assert_string_contains(_reach().tooltip_text, "click to change", "fixture: an idle filled socket offers a click")
+	assert_string_contains(_reach().tooltip_text, "Click to step up", "fixture: an idle filled socket offers a click")
 	assert_string_contains(_stacks().tooltip_text, "Click", "fixture: and so does an empty one")
 	await _fly_volley(func() -> void:
 		for s: InfusionSocket in [_reach(), _stacks()]:
@@ -449,7 +449,7 @@ func test_a_flying_volleys_sockets_say_why_they_take_no_click() -> void:
 			_press(s, MOUSE_BUTTON_RIGHT)
 		assert_eq(_carried(), [_FIRE, 1, &"", 0], "nor does a right-click empty it"))
 	assert_eq(_wish(), wish, "the memory is as it was")
-	assert_string_contains(_reach().tooltip_text, "click to change", "control back: the offer is too")
+	assert_string_contains(_reach().tooltip_text, "Click to step up", "control back: the offer is too")
 
 
 ## Off turn with the plan still held (a resync took the turn away) the offer is
