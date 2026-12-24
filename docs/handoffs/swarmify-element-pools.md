@@ -6,7 +6,7 @@ be stale or wrong: check each line against the issues and the code first.
 
 ## State
 
-- Written against `68e8a0a56` on branch `claude/swarmify-element-pools`
+- Written against `659539cbd` on branch `claude/swarmify-element-pools`
   (pushed, docs only, no pull request). The branch sits on master
   `df993b928`, which is the merge of PR 1933 (the visual pass). **PR 1933
   is merged**; an earlier note that called it open is out of date.
@@ -28,6 +28,11 @@ be stale or wrong: check each line against the issues and the code first.
 - An advisor review ran over the pass as a read-only subagent. Its fixes
   are already in #1935, #1939, #1940, the #1909 comment and ADR 0105
   decision 4.
+- **Nothing on #1909's design is open.** The last question, what a shape
+  or a reach lays on ground that is not primed, was answered by the owner
+  on 2026-12-24: contact only stands (ADR 0105 decision 5, #1939's
+  Decisions). His reasoning for limiting terrain and not aspect stacks is
+  a decision driver in the same ADR.
 - The session had no board. No lane, priority or parent was set. For a
   session that has one:
   - move #1935 to Ready, P1
@@ -47,34 +52,26 @@ be stale or wrong: check each line against the issues and the code first.
 
 In the order to take them.
 
-1. **One consequence of ADR 0105 is with the owner, unanswered** (put to
-   him 2026-12-24). A cast's shape or a swing's reach on a node that is
-   not primed now lays no element at all on the nodes it covers. It is
-   written as open in ADR 0105's last Consequence, in go-offs.md § The
-   reach rule and in #1939's Decisions. Coupling: #1939 is meant for Ready
-   and its header tells a drone to read the comments for this answer. If
-   he wants a shape to lay something, #1939's acceptance 2 and ADR 0105
-   decision 4 change, and #1936 fork 1 has more to cover.
-2. **#1915, scout shots.** A design beat is open and not converged. Get
+1. **#1915, scout shots.** A design beat is open and not converged. Get
    the owner's reaction to the five pictures
    (`docs/design/info_gating.md` § Open: the scout shot; the comment of
    2026-12-24 on #1915). Only then the cold pass on the issue's seven
    forks, with #1906 folded in or as the first child. Read the other
    session's comment on #1915 (2026-12-24, review input) first.
-3. **Five forks from a visual audit of the HUD, the tray and the world
+2. **Five forks from a visual audit of the HUD, the tray and the world
    surfaces**, each written as a menu, none touched: #1920, #1927, #1929
    (it has a new comment from the other session), #1930, #1931.
-4. **#1940, the resolve kernel.** Ten forks, none put to the owner beyond
+3. **#1940, the resolve kernel.** Ten forks, none put to the owner beyond
    his agreement to the shape, quoted there. Coupling: #1941 is #1940's
    fork 5(a) taken early; if that fork goes the other way, #1941's index
    is replaced with the rest of the queue.
-5. **Four forks about a drawn reach, filed by another session the same
+4. **Four forks about a drawn reach, filed by another session the same
    day:** #1934, #1936, #1937, #1938. Check each against ADR 0105 before
    it goes to the owner. #1935 removes the volley half of #1934 and #1936
    (a pointer comment is on each). #1934 fork 1 decides whether
    `ReachMark` survives, which #1935 deletes as a tentative pass pick.
    #1937 and #1938 were not read by this pass.
-6. **Floats with no issue.** pool.md § Open, "What a point yields on a
+5. **Floats with no issue.** pool.md § Open, "What a point yields on a
    volley and on a swing": the stacks a point plants, and whether an
    element's price follows the arrow count. Parked on #1940: a resolve
    off the main thread or sliced over frames, and a C++ extension.
@@ -86,7 +83,7 @@ Meant for it, in this order:
 
 - #1935 first. It renames the test file that #1939 edits
   (`test/unit/attack/test_volley_stacks.gd`).
-- #1939 after #1935, and after the owner's answer to fork 1 above.
+- #1939 after #1935.
 - #1909 after both. It asserts on Charge cases.
 - #1941 at any time. It touches none of the files of the other three.
 
@@ -116,8 +113,7 @@ session is a cloud one: issues through `gh api` REST only, no board, docs
 and issue writes only, the same branch. Before acting, read the open
 issues named here with their comments, and the code they cite, since
 this file may be stale. Read first the comments another session left on
-2026-12-24 on #1915, #1929 and #1909, and check whether the owner has
-answered fork 1.
+2026-12-24 on #1915, #1929 and #1909.
 
 How the owner works in these sessions: he is on his phone and sees only
 the question dialog. Each question stands alone, is short, can be
@@ -134,5 +130,5 @@ They are harmless and cannot be removed.
 
 Delete this file once #1915's design beat has converged and its forks
 are specced or filed, the five audit forks (#1920, #1927, #1929, #1930,
-#1931) have each been put to the owner, fork 1 is answered, and the lane
-moves and relations under State are made.
+#1931) have each been put to the owner, and the lane moves and relations
+under State are made.
