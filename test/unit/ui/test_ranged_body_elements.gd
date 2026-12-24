@@ -397,6 +397,25 @@ func _fly_volley(check: Callable) -> void:
 	assert_not_null(_plan, "fixture: the arm is back with a fresh plan")
 
 
+## A resync restores the action points and the quiver ahead of the pools, so the
+## trim made meanwhile is stale: the pool's own restore puts it right.
+func test_a_restored_pool_alone_brings_the_sockets_back() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 3)
+	for _i in 2:
+		_pick(_reach(), _FIRE)
+	_pick(_stacks(), _FIRE)
+	var pool_id := ElementRoster.shared().by_id(_FIRE).pool.id
+	var saved: Dictionary = _attacker.stat_board.get_stat(pool_id).to_dict()
+	ElementPool.pay(_attacker, {&"fire": 2} as Dictionary[StringName, int])
+	assert_eq(_carried(), [_FIRE, 1, &"", 0], "fixture: trimmed to the short pool")
+	assert_true(_stacks().is_remembered(), "fixture: the stacks wait")
+	_attacker.stat_board.read_dict({String(pool_id): saved})
+	assert_eq(_carried(), [_FIRE, 2, _FIRE, 1], "both settings whole")
+	assert_eq(_reach().line_text(), "2/2")
+	assert_eq(_stacks().line_text(), "1/1")
+	assert_false(_stacks().is_remembered(), "and nothing waits")
+
+
 ## A volley in flight has paid its bill: the pool it left is no reason to cut
 ## the settings the arrows are flying with.
 func test_a_flying_volley_keeps_its_settings() -> void:
