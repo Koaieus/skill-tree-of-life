@@ -17,9 +17,8 @@ extends Control
 ## turn start adds. The two do not bound each other: 1 beside "+3" is 4 next
 ## turn. The gauge's preview band is the part of "+N" the cap lets in; a "+N"
 ## that will bank nothing draws inert. The points an armed attack will take draw
-## held back until its launch, the number saying what that leaves, or how many
-## are short.
-## Each has a row of its own because ten cells side by side fall under
+## held back until its launch, the number saying what that leaves or lacks. Each
+## has a row of its own because ten cells side by side fall under
 ## [GaugeDensity]'s floor and would draw as smooth bars.
 ##
 ## Root stays a plain Control; [method _get_minimum_size] forwards from
@@ -248,9 +247,8 @@ func _paint_element_row(row: Control, element: Element, pool: PoolStat, count: S
 
 
 ## What the armed attack holds back of [param element_id]'s pool, or null: none
-## armed, not this hero's, nothing billed, or already paid. A launch pays while
-## its plan is still armed; asked by attacker and mode, not by plan, since a
-## client's own launch flies as a rebuilt copy.
+## armed, not this hero's, nothing billed, or already paid: a launch pays while
+## its plan is still armed ([method BattleSystem.launch_in_flight_of]).
 func _bill_line(element_id: StringName) -> ReadoutLines.ReadoutLine:
 	if _input_ctl == null or _input_ctl.armed_stack == null:
 		return null
@@ -258,8 +256,7 @@ func _bill_line(element_id: StringName) -> ReadoutLines.ReadoutLine:
 	if plan == null or plan.attacker == null or plan.attacker.stat_board != _board:
 		return null
 	var battle := _input_ctl.battle_system
-	var flying := battle.in_flight_plan if battle != null else null
-	if flying != null and flying.mode == plan.mode and flying.attacker == plan.attacker:
+	if battle != null and battle.launch_in_flight_of(plan.attacker, plan.mode) != null:
 		return null
 	for line in ReadoutLines.pool_lines(plan):
 		if line.aspect_id == element_id:

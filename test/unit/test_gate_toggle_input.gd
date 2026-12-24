@@ -199,6 +199,20 @@ func test_the_highlight_provider_reads_the_stranded_set() -> void:
 	assert_eq(provider.get_node_role(_n("B")), HighlightProvider.HighlightRole.NONE)
 
 
+## A swing's prediction lands after the press, so the plan beneath has to be
+## heard through the overlay.
+func test_the_highlight_provider_forwards_its_bases_late_answers() -> void:
+	var provider := GateCutHighlightProvider.new()
+	var plan := HighlightProvider.new()
+	provider.base = plan
+	watch_signals(provider)
+	plan.answers_changed.emit()
+	assert_signal_emit_count(provider, "answers_changed", 1)
+	provider.base = null
+	plan.answers_changed.emit()
+	assert_signal_emit_count(provider, "answers_changed", 1, "a base let go is heard no more")
+
+
 # ── Acceptance 2: span click ────────────────────────────────────────────────
 
 func test_span_click_toggles_that_one_gate_only() -> void:

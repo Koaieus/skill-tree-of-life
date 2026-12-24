@@ -170,8 +170,8 @@ func test_read_only_hovers_but_never_picks_or_dismisses() -> void:
 
 ## The longest lines the wheel's hosts bind.
 const _HUB_LINES: Array[String] = [
-	"Lightning: 10",
-	"3 more for level 3 · Lightning: 5 · replaces Fire",
+	"Lightning 6 → 10 · 0 left",
+	"Lightning 10 · all 10 in",
 	"At Chain Lightning's infusion capacity (12 points)",
 	"Lightning attunement is not infusable",
 	"clear (back to Lightning)",

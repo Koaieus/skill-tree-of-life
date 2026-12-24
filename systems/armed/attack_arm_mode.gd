@@ -72,7 +72,7 @@ func on_popped() -> void:
 	var flying := bs.in_flight_plan if bs != null else null
 	var spent := _plan
 	if spent != null and spent != flying:
-		if flying != null and flying.mode == mode and flying.attacker == spent.attacker:
+		if bs != null and bs.launch_in_flight_of(spent.attacker, mode) != null:
 			bs.in_flight_plan_changed.connect(
 					func(_p: AttackPlan) -> void: spent.reset(), CONNECT_ONE_SHOT)
 		else:
@@ -137,10 +137,9 @@ func _on_plan_set() -> void:
 
 
 func _on_attack_launched(_mode: BattleSystem.AttackMode, _spell: SpellDef) -> void:
-	var flying := ctl.battle_system.in_flight_plan
-	if _plan != null and flying != null and flying.mode == mode \
-			and flying.attacker == ctl.player:
-		_flying = flying
+	var own := ctl.battle_system.launch_in_flight_of(ctl.player, mode)
+	if _plan != null and own != null:
+		_flying = own
 
 
 ## Deferred: re-minting inside the release's own emission would hand listeners

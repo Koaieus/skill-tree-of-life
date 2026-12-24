@@ -27,7 +27,6 @@ func _sync_pick_sensed() -> void:
 	var want := false
 	var ranged := plan() as RangedAttackPlan
 	if ranged != null:
-		ranged.viewer_vision = vision
 		if ranged.attacker != null and ranged.attacker.stat_board != null:
 			var quiver: Quiver = ranged.attacker.stat_board.arrows
 			if quiver != null:

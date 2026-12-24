@@ -29,7 +29,8 @@ const GROUP := &"highlight_controller"
 signal provider_changed(provider: HighlightProvider)
 ## Fires when the active provider mutates internally (target picked, drag moved)
 ## or a result it was working out comes in
-## ([signal HighlightProvider.answers_changed]), without a swap. Overlays repaint on both.
+## ([signal HighlightProvider.answers_changed]), without a swap. Overlays repaint
+## on both.
 signal provider_state_changed
 
 # Scene-wired deps (NodePath @exports — see game_root.tscn).
@@ -70,7 +71,8 @@ var player: Entity:
 		_resolve()
 
 ## The active provider. Setter rebinds its [signal HighlightProvider.state_changed]
-## and [signal HighlightProvider.answers_changed] so internal mutations re-emit as [signal provider_state_changed].
+## and [signal HighlightProvider.answers_changed] so internal mutations re-emit as
+## [signal provider_state_changed].
 var provider: HighlightProvider = null:
 	set = _set_provider
 

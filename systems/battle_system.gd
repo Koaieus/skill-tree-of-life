@@ -192,6 +192,16 @@ var in_flight_plan: AttackPlan:
 	get: return _in_flight_plan
 var _in_flight_plan: AttackPlan = null
 
+
+## [param attacker]'s own launch in [param mode] while it flies, or null. Its bill
+## is paid, so an armed plan of the same two says nothing of the pools any more.
+## Asked by attacker and mode, not by plan: a client's own launch flies as a
+## rebuilt copy.
+func launch_in_flight_of(attacker: Entity, mode: AttackMode) -> AttackPlan:
+	var plan := _in_flight_plan
+	return plan if plan != null and plan.mode == mode and plan.attacker == attacker else null
+
+
 ## [member in_flight_plan] was set ([method _commit] entry) or cleared (release,
 ## with null — after [member is_launching] drops, before the plan is reset). A
 ## reader of "the plan on screen" resolves `in_flight_plan ?? armed plan` and

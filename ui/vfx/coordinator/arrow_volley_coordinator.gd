@@ -189,19 +189,16 @@ func begin_windup(plan: AttackPlan, tempo: PresentationTempo) -> float:
 	return draw
 
 
-## Marks where [param plan]'s reach will land; nothing for a plan without one.
-## The one read of the plan's target: [method play] has no plan, and the plan
-## drops its target while the volley flies.
+## Marks where [param plan]'s reach will land, the one the aim showed
+## ([method RangedAttackPlan.shape_reach]); nothing for a plan without one. Read
+## here because [method play] has no plan; the plan keeps its target until the
+## release ([method BattleSystem._reset]).
 func _mount_reach_mark(plan: AttackPlan) -> void:
 	_clear_reach_mark()
 	var ranged := plan as RangedAttackPlan
 	if ranged == null:
 		return
-	var carried := ranged.effective_elements()
-	if carried.shape_points <= 0:
-		return
-	var reach := ShapeReach.of(ElementRoster.shared().by_id(carried.shape_element),
-			carried.shape_points, ranged.target)
+	var reach := ranged.shape_reach()
 	if reach.element == null:
 		return
 	_reach_mark = _REACH_MARK.instantiate() as ReachMark

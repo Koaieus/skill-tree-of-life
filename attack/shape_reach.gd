@@ -1,8 +1,8 @@
 class_name ShapeReach
 extends RefCounted
 
-## What a shape of some element and points reaches around one node, for an
-## aim-time drawing: a cast's shape at each seed ([MagicAttackPlan]), a volley's
+## What a shape of some element and points reaches around one node, for a
+## drawing at the aim or in flight: a cast's shape at each seed ([MagicAttackPlan]), a volley's
 ## reach at its target ([RangedAttackPlan]), a swing's at each node its
 ## prediction lands a contact on ([MeleeAttackPlan]). Sized by the pure functions the
 ## gather reads, so the drawing and the landing cannot drift: Fire's

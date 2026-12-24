@@ -22,9 +22,12 @@ var base: HighlightProvider = null:
 			return
 		if base != null and base.state_changed.is_connected(state_changed.emit):
 			base.state_changed.disconnect(state_changed.emit)
+		if base != null and base.answers_changed.is_connected(answers_changed.emit):
+			base.answers_changed.disconnect(answers_changed.emit)
 		base = v
 		if base != null:
 			base.state_changed.connect(state_changed.emit)
+			base.answers_changed.connect(answers_changed.emit)
 		state_changed.emit()
 
 
