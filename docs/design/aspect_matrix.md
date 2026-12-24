@@ -122,7 +122,7 @@ default:
 **Defensive faces are rare (owner, 2026-10-03).** *"if every thing has a
 defensive option (against just melee) swinging a blade is always just
 swinging it across a mine field"*. An addon's default job is offensive or
-utility; an anti-blade face (pop, deflect, drag) is a deliberate exception.
+utility; an anti-blade face (deflect) is a deliberate exception.
 (Addons the shop sells carry four roles instead: `docs/domain/temp-addon-shop.md`
 § Canonical order and roles.)
 
@@ -139,8 +139,9 @@ blade nodes. Spike nodes currently POP blade nodes, bunkers deflect them and
 fortress slows them. Each of these is intrusive and should be balanced and
 intuitive and not every aspect should grow one most likely. But other defensive
 modifiers on addons like boosting some health or other defensive stat is mostly
-fine"*. Pop (Spike Ring) and deflect (Bunker) are taken; swing drag is deleted
-(owner, 2026-12-05, #1855: temperature owns blade speed). A new blade interaction
+fine"*. Deflect (Bunker) is taken; pop belongs to an element's primed state, not
+to an addon (ADR 0106); swing drag is deleted (owner, 2026-12-05, #1855:
+temperature owns blade speed). A new blade interaction
 needs a reason neither covers.
 
 **Addon column note:** "addon" and "temp addon" are one thing — a

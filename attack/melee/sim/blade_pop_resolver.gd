@@ -76,8 +76,8 @@ class Severance extends RefCounted:
 class Result extends RefCounted:
 	var dead_at: Dictionary = {}
 	## edge_idx -> time it was severed. The edge counterpart of `dead_at`; the
-	## vertices it orphaned land in `dead_at` as usual. Written only by
-	## [method LiveGate._sever_edge], i.e. by the bunker break once it exists.
+	## vertices it orphaned coast on and are recorded in `severances`. Written
+	## only by [method LiveGate._sever_edge] (a bunker break, or a fuse).
 	var severed_at: Dictionary = {}
 	var pops: Array[Pop] = []
 	## Severance events in the order they happened. Each entry is one

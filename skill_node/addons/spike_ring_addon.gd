@@ -12,7 +12,8 @@ extends SkillNodeAddon
 ## SkillNode.get_local_value(&"blade_damage"), which merges this node-local
 ## modifier with the owner's board — so a swept spiked node deals
 ## base + spike, and preview matches commit. The same `blade_damage` sizes the
-## pop burst ([method SkillNode.get_spike_power]). See
+## burst drawn when a vertex pops on this node ([method SkillNode.get_spike_power]);
+## the ring itself pops nothing. See
 ## docs/design/skill_node_addons.md.
 
 

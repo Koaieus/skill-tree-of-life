@@ -235,11 +235,10 @@ func test_a_dead_or_coasting_vertex_keeps_no_driver() -> void:
 
 # ---------------------------------------------------------------- acceptance 5
 
-## #781's bunker break is not built, so this pins the STRUCTURAL claim that
-## satisfies acceptance 5: the continuation is a pure function of the RESULTING
+## Pins the STRUCTURAL claim behind every trigger, a pop or a bunker break: the continuation is a pure function of the RESULTING
 ## topology and knows nothing about what produced it. Reaching the same
 ## constraint set / inverse masses by `remove_vertex` and by hand (the shape a
-## `remove_edge` break will leave) continues bit-identically.
+## `remove_edge` break leaves) continues bit-identically.
 func test_the_continuation_is_a_function_of_topology_not_of_trigger() -> void:
 	var by_vertex := _spine_state()
 	var by_hand := _spine_state()
