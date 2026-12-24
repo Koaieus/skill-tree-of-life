@@ -24,6 +24,18 @@ const _STURDY := 1000.0
 ## whose half and quarter are whole is what shows a share of 0.5.
 const _DAMAGE := 4.0
 
+## A fog stub: a node in [member hidden] is unseen, and sensed when its value
+## is true.
+class _Fog extends VisionSystem:
+	var hidden: Dictionary[SkillNode, bool] = {}
+
+	func is_visible(node: SkillNode) -> bool:
+		return not hidden.has(node)
+
+	func is_sensed(node: SkillNode) -> bool:
+		return hidden.get(node, true)
+
+
 var _f: VolleyBoardFixture
 var _near: SkillNode
 var _fire: Element
@@ -247,6 +259,21 @@ func test_a_ranged_plan_never_answers_the_propagation_role() -> void:
 			assert_ne(plan.get_node_role(n), HighlightProvider.HighlightRole.PROPAGATION,
 					"%s: %s is no node a reach would cover" % [label, n.name])
 		assert_null(plan.get_range_visual(), "%s: and no reach ring is drawn" % label)
+
+
+## The fog gate on a hostile's role, which the reach's drawing shared: a
+## hostile node the viewer cannot see reads no role, sensed or not.
+func test_a_fogged_hostile_reads_no_role() -> void:
+	var plan := _plan(3)
+	var fog := _Fog.new()
+	autofree(fog)
+	fog.hidden = {_near: false, _f.cluster[1]: true}
+	plan.viewer_vision = fog
+	assert_eq(plan.get_node_role(_f.cluster[0]), HighlightProvider.HighlightRole.IN_RANGE,
+			"a seen hostile is in range")
+	assert_eq(plan.get_node_role(_near), HighlightProvider.HighlightRole.NONE, "a fogged one reads nothing")
+	assert_eq(plan.get_node_role(_f.cluster[1]), HighlightProvider.HighlightRole.NONE,
+			"nor does one that is only sensed")
 
 
 # ── The riders spread with their arrow, through a node's own go-off ─────────
