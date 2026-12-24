@@ -38,6 +38,10 @@ const _STATUS_ROW_SCENE: PackedScene = preload("res://ui/tooltip_fan/status_row.
 ## A copy plants no element stacks.
 const GO_OFF_LINE := "Goes off: %d%% of the hit, no element stacks"
 
+## A clean node's one terrain row, tentative text: the slot is T, the count an
+## element has to pass here before it primes.
+const THRESHOLD_ROW := "Primes past %d stacks"
+
 const _ROW_STAGGER_STEP := 0.12
 const _ROW_STAGGER_CAP := 0.85
 

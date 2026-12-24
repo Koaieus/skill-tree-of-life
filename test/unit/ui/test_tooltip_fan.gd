@@ -365,11 +365,14 @@ func _status_def(display: String) -> StatusDef:
 	return def
 
 
+## The mounted Effects rows besides the threshold row a node holding no element
+## ends on.
 func _effect_row_texts() -> Array[String]:
 	var panel := _unit("EffectReadout")._panel as EffectReadoutPanel
 	var out: Array[String] = []
 	for row in panel._rows.get_children():
 		out.append((row as SlabRow)._label.text)
+	out.erase(EffectReadoutPanel.THRESHOLD_ROW % _node.get_combat().terrain_threshold())
 	return out
 
 
@@ -546,7 +549,7 @@ func test_members_are_fired_with_an_increasing_per_index_delay() -> void:
 	# would flake this assertion for reasons unrelated to the stagger logic.
 	_fan.stagger_delay = 5.0
 	# An OWNED node, so several units participate. A bare unowned node leaves
-	# only the ID chip eligible, which makes a stagger assertion vacuous — and
+	# little more than the ID chip eligible, a weak stagger assertion — and
 	# the stagger indexes over the UP-EVER members only (#415), so those are
 	# the only members whose delay slot is defined. Gate open, or the sweep
 	# would have just the Roots.

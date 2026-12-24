@@ -17,17 +17,14 @@ const _FAN := preload("res://ui/tooltip_fan/fan.tscn")
 
 ## The units a HAND-AUTHORED, UNOWNED node's fan gates out: Owner needs an
 ## owning entity, Core needs to be one, ProcgenDebug (#292) needs a
-## `procgen_footprint` meta that only `GraphProcgen` stamps, and EffectReadout
-## (#621) needs a live aura/effect actually reaching the node — this bare
-## fixture carries none. Kept as names rather than derived from
-## `has_content()` so these tests state the expectation instead of restating
-## the implementation.
+## `procgen_footprint` meta that only `GraphProcgen` stamps. EffectReadout is
+## listed to pin the three-unit layout, not because it would be empty: bound to a
+## clean node it shows that node's threshold row. Kept as names rather than
+## derived from `has_content()` so these tests state the expectation instead of
+## restating the implementation.
 ##
 ## A *procgen* unowned node would additionally show ProcgenDebug; the fixture
-## here is the dev-sandbox / test-graph case. An unowned node CAN legitimately
-## show EffectReadout in real play (a hostile aura reaching unclaimed
-## territory) — it's suppressed here only because this fixture has no graph
-## content to source one from, not because the panel is owned-node-only.
+## here is the dev-sandbox / test-graph case.
 const _UNOWNED_SUPPRESSED := ["Owner", "Core", "ProcgenDebug", "EffectReadout"]
 
 

@@ -62,6 +62,24 @@ func _row_texts(panel: EffectReadoutPanel) -> Array[String]:
 	return out
 
 
+## The row a node holding no element always shows (last), T read off its accessor.
+func _threshold_text() -> String:
+	return EffectReadoutPanel.THRESHOLD_ROW % _node.get_combat().terrain_threshold()
+
+
+## The mounted rows besides the threshold row: the effect, rollup and status
+## rows this script is about.
+func _effect_texts(panel: EffectReadoutPanel) -> Array[String]:
+	var out := _row_texts(panel)
+	out.erase(_threshold_text())
+	return out
+
+
+## Every effect and status row hid: the threshold row stands alone.
+func _assert_only_the_threshold_row(panel: EffectReadoutPanel, why: String) -> void:
+	assert_eq(_row_texts(panel), [_threshold_text()] as Array[String], why)
+
+
 # --- acceptance 1: a row per affecting effect, name + scaled value ----------
 
 func test_row_shows_effect_name_and_value() -> void:
@@ -70,7 +88,7 @@ func test_row_shows_effect_name_and_value() -> void:
 	var panel := _panel()
 	panel.bind(_node, _graph)
 	assert_true(panel.has_content())
-	var texts := _row_texts(panel)
+	var texts := _effect_texts(panel)
 	assert_eq(texts.size(), 1)
 	assert_string_contains(texts[0], "Coil (hops)")
 	assert_string_contains(texts[0], "+3 Armor")
@@ -83,7 +101,7 @@ func test_add_base_neutral_element_hides() -> void:
 	_grant(ent, "Coil (hops)", _mod(&"armor", StatModifier.Operation.ADD_BASE, 0.0))
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_false(panel.has_content(), "+0 ADD_BASE must hide")
+	_assert_only_the_threshold_row(panel, "+0 ADD_BASE must hide")
 
 
 func test_multiply_neutral_element_hides() -> void:
@@ -91,7 +109,7 @@ func test_multiply_neutral_element_hides() -> void:
 	_grant(ent, "Coil (hops)", _mod(&"armor", StatModifier.Operation.MULTIPLY, 1.0))
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_false(panel.has_content(), "×1 MULTIPLY must hide")
+	_assert_only_the_threshold_row(panel, "×1 MULTIPLY must hide")
 
 
 # --- acceptance 3 (explicit): ×0 MULTIPLY is annihilation, never hides -----
@@ -101,7 +119,7 @@ func test_multiply_by_zero_is_shown_not_hidden() -> void:
 	_grant(ent, "Coil (space)", _mod(&"armor", StatModifier.Operation.MULTIPLY, 0.0))
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_true(panel.has_content(), "×0 must never hide — it's annihilation, not neutral")
+	assert_eq(_effect_texts(panel).size(), 1, "×0 must never hide — it's annihilation, not neutral")
 	assert_string_contains(_row_texts(panel)[0], "×0")
 
 
@@ -112,7 +130,7 @@ func test_set_is_always_shown() -> void:
 	_grant(ent, "Coil (space)", _mod(&"armor", StatModifier.Operation.SET, 0.0))
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_true(panel.has_content(), "SET has no neutral element — it never hides")
+	assert_eq(_effect_texts(panel).size(), 1, "SET has no neutral element — it never hides")
 
 
 # --- acceptance 5: two sources, shown separately with opposite signs -------
@@ -123,29 +141,29 @@ func test_two_sources_shown_as_separate_rows_with_opposite_signs() -> void:
 	_grant(ent, "Coil (space)", _mod(&"armor", StatModifier.Operation.ADD_BASE, -6.0))
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	var texts := _row_texts(panel)
+	var texts := _effect_texts(panel)
 	assert_eq(texts.size(), 2, "aggregation is per-source, never summed into one row")
 	var joined := "\n".join(texts)
 	assert_string_contains(joined, "+4 Armor")
 	assert_string_contains(joined, "-6 Armor")
 
 
-# --- acceptance 6: hiding every row leaves no panel -------------------------
+# --- acceptance 6: hiding every row leaves the threshold ---------------------
 
-func test_hiding_every_row_suppresses_the_whole_panel() -> void:
+func test_hiding_every_row_leaves_only_the_threshold_row() -> void:
 	var ent := _spawn_entity()
 	_grant(ent, "Coil (hops)", _mod(&"armor", StatModifier.Operation.ADD_BASE, 0.0))
 	_grant(ent, "Coil (space)", _mod(&"armor", StatModifier.Operation.MULTIPLY, 1.0))
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_false(panel.has_content())
-	assert_eq(_row_texts(panel).size(), 0)
+	_assert_only_the_threshold_row(panel, "both rows are neutral")
 
 
-func test_no_effects_at_all_has_no_content() -> void:
+func test_no_effects_at_all_shows_the_threshold_row_alone() -> void:
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_false(panel.has_content())
+	assert_true(panel.has_content())
+	_assert_only_the_threshold_row(panel, "nothing affects the node")
 
 
 # --- acceptance 7: ten neutral rows whose aggregate is non-zero roll up ----
@@ -159,7 +177,7 @@ func test_many_individually_neutral_rows_roll_up_when_the_aggregate_is_real() ->
 	var panel := _panel()
 	panel.bind(_node, _graph)
 	assert_true(panel.has_content(), "a real +4 aggregate must not vanish silently")
-	var texts := _row_texts(panel)
+	var texts := _effect_texts(panel)
 	assert_eq(texts.size(), 1, "the ten hidden rows collapse into one rolled-up row")
 	assert_string_contains(texts[0], "10")
 	assert_string_contains(texts[0], "+4 Armor")
@@ -173,7 +191,7 @@ func test_neutral_in_aggregate_too_truly_hides() -> void:
 	_grant(ent, "B", _mod(&"armor", StatModifier.Operation.ADD_BASE, -0.3))
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_false(panel.has_content(), "an aggregate that is itself neutral stays hidden")
+	_assert_only_the_threshold_row(panel, "an aggregate that is itself neutral stays hidden")
 
 
 # --- "does this affect me" (ownership_bit, mechanism only) ------------------
@@ -190,7 +208,7 @@ func test_hostile_source_tints_the_row_toward_red() -> void:
 	var panel := _panel()
 	panel.bind(_node, _graph)
 	var rows: Array = panel._rows.get_children()
-	assert_eq(rows.size(), 2)
+	assert_eq(_effect_texts(panel).size(), 2)
 	# HOSTILE relative to the node's owner shifts the tint toward red — assert
 	# the two rows' tints actually differ, without pinning an exact value.
 	var t0: Color = (rows[0] as SlabRow)._slab.tint_color
@@ -219,7 +237,7 @@ func test_formula_bearing_row_shows_effective_not_raw_value() -> void:
 	_grant(ent, "Coil (hops)", mod)
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	var texts := _row_texts(panel)
+	var texts := _effect_texts(panel)
 	assert_eq(texts.size(), 1)
 	assert_string_contains(texts[0], "+6 Armor", "2.0 coefficient × formula 3.0 — the effective value")
 	assert_false(texts[0].contains("+2 Armor"), "the raw coefficient must never be what the row prints")
@@ -235,7 +253,7 @@ func test_formula_bearing_row_hides_on_its_effective_neutral() -> void:
 	_grant(ent, "Coil (hops)", mod)
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_false(panel.has_content(), "a formula that computes to 0 makes the row neutral, raw .value notwithstanding")
+	_assert_only_the_threshold_row(panel, "a formula that computes to 0 makes the row neutral, raw .value notwithstanding")
 
 
 class ZeroFormula extends StatFormula:
@@ -301,7 +319,7 @@ func test_under_the_cap_there_is_no_carousel_and_no_page_indicator() -> void:
 	var panel := _panel()
 	panel.bind(_node, _graph)
 	assert_false(panel.is_paging(), "three rows under a cap of four must not page")
-	assert_eq(_row_texts(panel).size(), 3, "every row is up at once")
+	assert_eq(_effect_texts(panel).size(), 3, "every row is up at once")
 	assert_eq(panel._header.subheader, panel._authored_subheader,
 		"the authored subheader survives — no page indicator when there is one page")
 
@@ -322,7 +340,7 @@ func test_over_the_cap_the_panel_pages_and_holds_at_the_cap() -> void:
 	var panel := _panel()
 	panel.bind(_node, _graph)
 	assert_true(panel.is_paging())
-	assert_eq(panel._pages.size(), 3, "10 rows at a cap of 4 is three pages")
+	assert_eq(panel._pages.size(), 3, "10 effects and the threshold row at a cap of 4 is three pages")
 	assert_eq(_row_texts(panel).size(), 4, "only one page's worth is mounted at a time")
 	assert_string_contains(panel._header.subheader, "1 / 3")
 
@@ -334,9 +352,9 @@ func test_the_carousel_cycles_every_page_and_wraps() -> void:
 	panel.bind(_node, _graph)
 	var seen: Array[String] = []
 	for i in panel._pages.size():
-		seen.append_array(_row_texts(panel))
+		seen.append_array(_effect_texts(panel))
 		panel.advance_page()
-	assert_eq(seen.size(), 10, "one full cycle shows all ten rows")
+	assert_eq(seen.size(), 10, "one full cycle shows all ten effects")
 	assert_eq(panel._page_index, 0, "the cycle wraps back to the first page")
 	assert_string_contains(panel._header.subheader, "1 / 3")
 
@@ -354,17 +372,17 @@ func test_the_panel_never_grows_past_its_authored_envelope() -> void:
 	# measures 817px against the authored 180 — the cap is what holds it.
 
 
-# acceptance 11: an all-hidden panel is suppressed outright, never cycled.
+# acceptance 11: an all-hidden panel has one page, never cycled.
 
-func test_an_all_hidden_panel_has_no_pages_to_cycle() -> void:
+func test_an_all_hidden_panel_has_nothing_to_cycle() -> void:
 	var ent := _spawn_entity()
 	for i in 6:
 		_grant(ent, "Falloff %d" % i, _mod(&"armor", StatModifier.Operation.MULTIPLY, 1.0))
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_false(panel.has_content())
-	assert_false(panel.is_paging(), "there is no empty framed page to cycle")
-	assert_eq(panel._pages.size(), 0)
+	_assert_only_the_threshold_row(panel, "every effect row is neutral")
+	assert_false(panel.is_paging(), "one page is nothing to cycle")
+	assert_eq(panel._pages.size(), 1)
 
 
 # --- #876: status readout row (sibling gather off NodeCombat.get_statuses) --
@@ -392,7 +410,7 @@ func test_status_row_shows_display_name_and_the_floored_power() -> void:
 	var panel := _panel()
 	panel.bind(_node, _graph)
 	assert_true(panel.has_content())
-	var texts := _row_texts(panel)
+	var texts := _effect_texts(panel)
 	assert_eq(texts.size(), 1)
 	assert_string_contains(texts[0], "Blinded")
 	assert_string_contains(texts[0], NumFmt.num(2.0))
@@ -406,7 +424,7 @@ func test_two_statuses_show_two_rows_with_the_floored_power() -> void:
 	_node.get_combat().apply_status(_status_def("Poisoned", 4.0), 4.0)
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	var texts := _row_texts(panel)
+	var texts := _effect_texts(panel)
 	assert_eq(texts.size(), 2)
 	var joined := "\n".join(texts)
 	assert_string_contains(joined, "Blinded")
@@ -421,8 +439,7 @@ func test_no_statuses_has_no_status_section() -> void:
 	_node.owned_by = ent
 	var panel := _panel()
 	panel.bind(_node, _graph)
-	assert_false(panel.has_content())
-	assert_eq(_row_texts(panel).size(), 0)
+	_assert_only_the_threshold_row(panel, "no status row without a status")
 
 
 func test_unbinding_removes_the_status_row() -> void:

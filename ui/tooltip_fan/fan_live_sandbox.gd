@@ -306,10 +306,8 @@ func _set_addon_count(count: int) -> void:
 
 
 ## Aura/effect rows landing on the fixture node — the knob [EffectReadoutPanel]
-## needs, and the only fixture axis the bench had no way to reach. Without it
-## that panel answers `has_content() == false` for every preset and is suppressed
-## before it ever draws, so the one thing about it that cannot be judged headless
-## (a cursor-adjacent panel at a real zoom) could not be judged here either.
+## needs to show more than its threshold row, so a full one can be judged here
+## at a real zoom.
 ##
 ## Push it past [member EffectReadoutPanel.max_rows_per_page] to watch the cap
 ## hold and the page carousel cycle (#621 acceptance 9/10).
