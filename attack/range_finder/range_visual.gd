@@ -6,6 +6,8 @@ extends RefCounted
 ## RangeFinder fill whichever fields fit their reach model:
 ##
 ## - Euclidean reach → one [member rings] entry at source with the radius.
+## - An element's shape (a Fire disc) → one [member rings] entry at its centre
+##   carrying the element's [member Ring.identity].
 ## - Aimed reach → one [member shapes] entry: the [AimShape] pointed from its
 ##   cast-from node at the aim angle, out to the reach length.
 ## - Hop-based reach → [member edges] entries for each edge the BFS traversed,
@@ -20,10 +22,15 @@ extends RefCounted
 class Ring:
 	var position: Vector2
 	var radius: float
+	## Whose shape this ring is: the element's [Identity], whose tint the
+	## overlay draws it in. Null for a range circle, drawn in the stock look.
+	var identity: Identity = null
 
-	func _init(p_position: Vector2 = Vector2.ZERO, p_radius: float = 0.0) -> void:
+	func _init(p_position: Vector2 = Vector2.ZERO, p_radius: float = 0.0,
+			p_identity: Identity = null) -> void:
 		position = p_position
 		radius = p_radius
+		identity = p_identity
 
 
 class EdgeEntry:

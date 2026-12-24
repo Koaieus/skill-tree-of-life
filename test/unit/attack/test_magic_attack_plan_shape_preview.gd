@@ -4,7 +4,9 @@ extends GutTest
 ## shaped seed off the gather's own pure functions, never the shadow walk's
 ## timeline (which carries no shape landing). A Fire shape adds one
 ## [RangeVisual.Ring] at the seed, radius [method DiscGoOff.shape_disc_radius]
-## of the shape alone off the seed's radius; a Lightning shape paints every
+## of the shape alone off the seed's radius and carrying Fire's identity, and
+## paints every seen node the disc's own gather ([method DiscGoOff.within])
+## takes in PROPAGATION; a Lightning shape paints every
 ## seen node within [method EdgeGoOff.level_for_points] hops of the seed
 ## PROPAGATION. The shape's own reach only: a primed seed draws the same.
 ##
@@ -119,6 +121,44 @@ func test_a_burning_seed_draws_the_shape_alone() -> void:
 		assert_almost_eq((rings[0] as RangeVisual.Ring).radius,
 				_disc().shape_disc_radius(_fire.shape_power(3), 0.0, tn.radius), 0.001,
 				"no add-up with T's own excess")
+
+
+## The expected set is the gather the strike runs, never a typed list. Whose
+## node it is goes unasserted: the cast's preview gates on seen alone.
+func test_a_fire_shape_paints_the_nodes_its_disc_takes_in() -> void:
+	var f := _fixture()
+	var plan: MagicAttackPlan = f[1]
+	var nodes: Array = f[2]
+	var tn: SkillNode = nodes[2]
+	plan.set_shape(&"fire", 3)
+	var gather := _disc().within(tn, _disc().shape_disc_radius(_fire.shape_power(3), 0.0, tn.radius))
+	var inside: Array[SkillNode] = []
+	var outside := 0
+	for n: SkillNode in nodes:
+		if n == tn or n == plan.source:
+			continue
+		if gather.has(n):
+			inside.append(n)
+			assert_eq(plan.get_node_role(n), _PROPAGATION, "%s: inside the disc" % n.name)
+		else:
+			outside += 1
+			assert_ne(plan.get_node_role(n), _PROPAGATION, "%s: outside it" % n.name)
+	assert_gt(inside.size(), 0, "fixture: the disc takes a node in")
+	assert_gt(outside, 0, "fixture: and leaves one out")
+	assert_eq(plan.get_node_role(tn), HighlightProvider.HighlightRole.HOSTILE_TARGET,
+			"T stays the target")
+	var rings := _rings(plan)
+	assert_eq(rings.size(), 1, "exactly one ring")
+	if rings.size() == 1:
+		assert_not_null(_fire.identity, "fixture: Fire has an identity")
+		assert_eq((rings[0] as RangeVisual.Ring).identity, _fire.identity, "the ring carries Fire's identity")
+	if inside.is_empty():
+		return
+	var fog := _Fog.new()
+	fog.hidden[inside[0]] = true
+	autofree(fog)
+	plan.viewer_vision = fog
+	assert_ne(plan.get_node_role(inside[0]), _PROPAGATION, "a fogged one does not paint")
 
 
 # ── Lightning ───────────────────────────────────────────────────────────

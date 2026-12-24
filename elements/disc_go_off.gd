@@ -44,7 +44,7 @@ enum SpentHeatGoesTo { REACHED_NODE, VOID }
 ## [member EdgeGoOff.spent_charge_goes_to]. Tentative knob.
 @export_enum("Reached node", "Void") var spent_heat_goes_to: int = SpentHeatGoesTo.REACHED_NODE
 
-## Answers geometry only, at whatever reach it is asked ([method _within]).
+## Answers geometry only, at whatever reach it is asked ([method within]).
 var _finder: EuclideanRangeFinder = null
 
 
@@ -69,7 +69,7 @@ func fire_in(world: CombatWorld, node: SkillNode, read: TerrainRead) -> GoOffRes
 	out.power = power
 	out.reach = radius_at(node, power)
 	out.own_damage = damage_per_power * power
-	for n in _within(node, out.reach):
+	for n in within(node, out.reach):
 		out.reached.append(GoOffResult.Reach.new(n))
 		_pay_for(out, n)
 	out.nodeless_cost = floor_for(not out.reached.is_empty())
@@ -143,9 +143,9 @@ func fire_shaped_in(world: CombatWorld, node: SkillNode, read: TerrainRead, sour
 	out.power = maxi(excess, 0)
 	out.reach = party_disc_radius(powers, node.radius)
 	out.own_damage = damage_per_power * maxi(excess, 0)
-	var own := _set_of(_within(node, radius_at(node, excess))) if excess > 0 else {}
-	var theirs := _set_of(_within(node, radius_at(node, int(payer_power)))) if copy_pays else {}
-	for n in _within(node, out.reach):
+	var own := _set_of(within(node, radius_at(node, excess))) if excess > 0 else {}
+	var theirs := _set_of(within(node, radius_at(node, int(payer_power)))) if copy_pays else {}
+	for n in within(node, out.reach):
 		out.reached.append(GoOffResult.Reach.new(n))
 		if own.has(n):
 			out.cost[n] = 1
@@ -217,7 +217,7 @@ func shape_disc_radius(shape_power: float, excess: float, node_radius: float) ->
 ## Every node whose hitbox touches the disc of [param reach] around
 ## [param node], the centre excluded: shape alone, over the whole board (the
 ## graph's global [Navigator], as today's blast gathers).
-func _within(node: SkillNode, reach: float) -> Array[SkillNode]:
+func within(node: SkillNode, reach: float) -> Array[SkillNode]:
 	var out: Array[SkillNode] = []
 	var graph := node.get_graph()
 	if reach <= 0.0 or graph == null or graph.navigator == null:

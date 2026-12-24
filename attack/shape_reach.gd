@@ -13,6 +13,8 @@ extends RefCounted
 ## land with the hit). And geometry alone: who may be landed on and who is seen
 ## are the caller's to ask, live.
 
+## The element whose shape this is; null for an empty reach.
+var element: Element = null
 ## A Fire shape's disc, or null.
 var ring: RangeVisual.Ring = null
 ## A Lightning shape's hop ball, the centre excluded; empty for any other.
