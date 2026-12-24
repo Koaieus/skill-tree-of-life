@@ -117,6 +117,66 @@ shows **actual** values when the core is visible and **best estimate** values
 when it is not, and says which it is showing. One panel, two states, driven off
 the same gate vector.
 
+### Refined 2026-12-24: an element pool's bank is its holder's alone, its gain is readable once revealed
+
+**Settled 2026-12-24 in #1930**, which asked whether another entity's
+element pools can be read (the pool: [elements/pool.md](elements/pool.md)).
+The three rules above stand as written; this adds one exception to rule 3.
+
+The owner, 2026-12-24, verbatim:
+
+> the pool values [==`current`] are secret (how much you stored) but the gain per turn (the "pool cap" == "pool stat's value" itself [opposed to the `current` inside it]) then becomes visible
+
+and, the same day, told that the gain and the bank are two stats in the build:
+
+> i thought it was 1 composite stat (which PoolStats are, a computed/targetable cap + a [often clamped between 0 and cap iff configured as such] `current`). like a regular pool stat like health means the max health is the cap == the poolstat's value computed from base + modifiers, and the current health is the `current` of that pool
+> i see this elemental attunement as a similar composite: the current (secret always) and the "cap" (secret unless revealed) that is not really a cap but just the per turn gain; and there being no true cap to the amount you can bank
+
+So **what an entity has banked in an element pool is read by its holder
+only, always, and what it gains a turn (the element's count) is readable
+once revealed.** His *"no true cap"* and the one-stat picture were taken up
+the same day and settled otherwise: a bank has a cap, and the gain and the
+bank are two stats ([elements/pool.md](elements/pool.md) § One concept, two
+facets, and the pool's name).
+
+The pass's reading, not the owner's words:
+
+- **"Revealed" is rule 3.** With the entity's core in a viewer's vision
+  the gain is exact. Without it the gain is rule 2's best estimate from the
+  nodes the viewer sees, as for any entity stat.
+- **"Secret always" holds toward allies too.** Vision is camp-shared, so
+  an ally's gain is always readable and an opponent's is earned by seeing
+  the core; the banked points are shown to neither. No ally-only rule is
+  added.
+- **It narrows rule 3's "no secrets" by this one exception.** A visible
+  core still opens every other stat exactly. Rule 2 already lists pool
+  `current` as what an estimate cannot see.
+- **The gain is the clock's rate.** A viewer who wants to know what an
+  opponent may hold counts the turns since its last throw.
+
+**Where it surfaces.** Asked where a gain is read, with option C being
+pips standing on every visible core in the world plus rows in the core's
+tooltip, the owner, 2026-12-24, verbatim:
+
+> i think C. the tooltip is not always shown. the core (if visible) is and can avoid needing to `hover + shift` to wait for the tooltip to pop out and then read it
+> also, the hero/avatar in the UI for the main player may also indicate this ?
+
+On his own question, asked whether two places are enough (A) or the hero
+card carries the pips too (B), the owner, 2026-12-24, verbatim:
+
+> your hero card is your own hero! B
+
+So the gain is shown in three places: as pips standing on every visible
+core in the world, as rows in the core's tooltip, and as the same pips on
+the hero card, for the acting hero. The mark in the world is the gain
+itself and never a "loaded" badge, which would tell the bank.
+
+Tentative pass picks, easy to change (2026-12-24, none the owner's): one
+group of pips an element, in the element's tint, one pip a point of gain;
+own and allied cores wear them too; an entity whose core the viewer cannot
+see shows nothing in these three places, its estimate belonging to the
+shift panel above.
+
 ---
 
 ## Mechanics roster (current design pressure)
