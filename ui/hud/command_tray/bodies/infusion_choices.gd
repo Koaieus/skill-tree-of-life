@@ -63,11 +63,7 @@ class Field extends RefCounted:
 	## `[&"", 0]` when empty.
 	func forged() -> Array:
 		var f := fields()
-		if f == null:
-			return [&"", 0]
-		if socket == InfusionChoices.SHAPE_SOCKET:
-			return [f.shape_element, f.shape_points] if f.shape_points > 0 else [&"", 0]
-		return [f.ride_element, f.ride_points] if f.ride_points > 0 else [&"", 0]
+		return InfusionChoices.held_in(f, socket) if f != null else [&"", 0]
 
 	## The element the socket shows: the one in it, else [method default_id].
 	func shown() -> StringName:
@@ -197,6 +193,40 @@ class _SwingField extends Field:
 		return int(_plan.element_bill().get(id, 0)) - own(id)
 
 
+## What [param fields] keeps for element socket [param socket], as
+## `[id, points]`; `[&"", 0]` when nothing.
+static func held_in(fields: ElementFields, socket: int) -> Array:
+	if socket == SHAPE_SOCKET:
+		return [fields.shape_element, fields.shape_points] if fields.shape_points > 0 else [&"", 0]
+	return [fields.ride_element, fields.ride_points] if fields.ride_points > 0 else [&"", 0]
+
+
+## Empty what [param fields] keeps for element socket [param socket].
+static func empty_in(fields: ElementFields, socket: int) -> void:
+	if socket == SHAPE_SOCKET:
+		fields.set_shape(&"", 0)
+	else:
+		fields.set_ride(&"", 0)
+
+
+## Why an element whose pool has nothing left for a socket is not taken.
+static func none_left(element: Element) -> String:
+	return "no %s left" % element.identity.noun
+
+
+## Call [param fn] (no arguments) whenever one of [param payer]'s element pools
+## moves, a snapshot's restore included, until [param subs] is cleared.
+static func watch_pools(payer: Entity, subs: SubBag, fn: Callable) -> void:
+	if payer == null or payer.stat_board == null:
+		return
+	for element in ElementRoster.shared().elements:
+		if element == null or element.pool == null:
+			continue
+		var pool := payer.stat_board.get_stat(element.pool.id)
+		if pool != null:
+			subs.on(pool.value_changed, fn)
+
+
 ## Element socket [param field] ([constant SHAPE_SOCKET] or
 ## [constant RIDE_SOCKET]) of [param plan], or null when the plan has none
 ## there. A cast with a spell and a volley have both; a swing has the shape
@@ -299,7 +329,7 @@ static func field_entries(plan: AttackPlan, field: int) -> Array[AspectWheelEntr
 		if not refusal.is_empty():
 			entry.disabled_reason = refusal
 		elif entry.value <= 0:
-			entry.disabled_reason = "no %s left" % element.identity.noun
+			entry.disabled_reason = none_left(element)
 		out.append(entry)
 	if forged[1] > 0:
 		var none := AspectWheelEntry.new(CLEAR, null, 0)

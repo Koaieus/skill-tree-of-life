@@ -75,6 +75,7 @@ var _was_launching := false
 ## `%Hint`'s authored text: what the line reads while no target is aimed.
 var _prompt := ""
 var _chooser := InfusionSockets.Chooser.new()
+var _pool_subs := SubBag.new()
 
 
 func _ready() -> void:
@@ -114,6 +115,8 @@ func _on_bound() -> void:
 	_quiver = _player.stat_board.arrows as Quiver if _player != null and _player.stat_board != null else null
 	if _quiver != null:
 		_quiver.bin_changed.connect(_on_bin_changed)
+	_pool_subs.clear()
+	InfusionChoices.watch_pools(_player, _pool_subs, _on_pool_changed)
 	_refresh()
 
 
@@ -144,6 +147,7 @@ func teardown() -> void:
 	if _quiver != null and _quiver.bin_changed.is_connected(_on_bin_changed):
 		_quiver.bin_changed.disconnect(_on_bin_changed)
 	_quiver = null
+	_pool_subs.clear()
 	if _reload_button.pressed.is_connected(_on_reload_pressed):
 		_reload_button.pressed.disconnect(_on_reload_pressed)
 	if _volley_bar.step_requested.is_connected(_on_bar_step):
@@ -172,6 +176,12 @@ func _on_can_act_changed(_can: bool) -> void:
 
 func _on_bin_changed(_type_id: StringName) -> void:
 	_refresh()
+
+
+## An element pool moved: the sockets and an open wheel's offers follow it.
+func _on_pool_changed() -> void:
+	_refresh()
+	_chooser.rebind()
 
 
 func _connect_card(card: AmmoCard) -> void:
@@ -448,9 +458,7 @@ func _compose(plan: RangedAttackPlan) -> Array[Dictionary]:
 ## never writes it. A scout shot's plan holds them too and carries none
 ## ([method RangedAttackPlan.effective_elements]).
 func _carry_elements(plan: RangedAttackPlan) -> void:
-	var wish := ElementFields.new()
-	wish.read(_pref().fields)
-	var kept := ArmedStack.clamp_fields(plan.attacker, wish)
+	var kept := ArmedStack.clamp_fields(plan.attacker, _remembered())
 	if kept.shape_points > 0 and plan.can_reach_with(kept.shape_element):
 		plan.set_reach(kept.shape_element, kept.shape_points)
 	else:
@@ -462,14 +470,31 @@ func _carry_elements(plan: RangedAttackPlan) -> void:
 
 
 ## Each socket shows its field of [param plan]; on a scout shot both are
-## disabled and an open chooser closes. Null reads empty.
+## disabled and an open chooser closes. A remembered setting the pool pays
+## nothing of leaves its socket empty and shows behind it, dimmed. Null reads
+## empty.
 func _paint_sockets(plan: RangedAttackPlan) -> void:
 	var scout := plan != null and plan.is_scout_shot()
 	if scout:
 		_chooser.dismiss()
 	for s in _chooser.sockets:
 		s.disabled = scout
-		s.show_field(InfusionChoices.field_of(plan, s.index))
+		var field := InfusionChoices.field_of(plan, s.index)
+		s.show_field(field)
+		if field == null or s.state != InfusionSocket.State.EMPTY:
+			continue
+		var wanted := InfusionChoices.held_in(_remembered(), s.index)
+		var element := ElementRoster.shared().by_id(wanted[0])
+		if element != null:
+			s.show_remembered(element.identity, "%d/%d" % [wanted[1], field.over(wanted[0])],
+					InfusionChoices.none_left(element))
+
+
+## The reach and stacks the seat remembers, as a fresh copy.
+func _remembered() -> ElementFields:
+	var out := ElementFields.new()
+	out.read(_pref().fields)
+	return out
 
 
 ## A player's edit of a socket — [param edit] is the chooser's pick or clear,
@@ -495,8 +520,17 @@ func _on_wheel_picked(id: StringName) -> void:
 	_edit_elements(_chooser.pick.bind(id))
 
 
+## A socket showing only a remembered setting has nothing in the plan to clear:
+## the setting itself is dropped, for that field alone.
 func _on_socket_cleared(index: int) -> void:
-	_edit_elements(_chooser.clear.bind(index))
+	if not _chooser.socket_at(index).is_remembered():
+		_edit_elements(_chooser.clear.bind(index))
+		return
+	var wish := _remembered()
+	var before := wish.to_dict()
+	InfusionChoices.empty_in(wish, index)
+	ArmedStack.write_wish(_pref().fields, before, wish.to_dict())
+	_refresh()
 
 
 func _input(event: InputEvent) -> void:

@@ -5,7 +5,8 @@ extends Control
 ## One infusion socket — an aspect socket on an [InfusionSockets] arc, or an
 ## element socket a tray hosts on its own — housed in the aspect badge's
 ## own frame ([BadgeFrames], so a socket reads as an empty aspect chip), in one
-## of three states: [b]empty[/b] — a grey frame; [b]filled[/b] — the frame
+## of three states: [b]empty[/b] — a grey frame, over a dimmed icon when a
+## setting waits behind it ([method show_remembered]); [b]filled[/b] — the frame
 ## washed in the aspect's tint with its icon inside, the tinted edge tracing
 ## points / held of the perimeter, and the exchange line under it;
 ## [b]locked[/b] — a dim ghost labelled with the INT that unlocks it. Pure
@@ -15,7 +16,8 @@ extends Control
 
 ## Left-click on an owned socket.
 signal toggled(index: int)
-## Right-click on a filled socket.
+## Right-click on a filled socket, or on an empty one with a setting waiting
+## behind it ([method is_remembered]).
 signal cleared(index: int)
 ## The socket moved on screen, by itself or with any ancestor.
 signal moved
@@ -36,12 +38,13 @@ enum State { EMPTY, FILLED, LOCKED }
 		line_px = v
 		update_minimum_size()
 		queue_redraw()
-## Alpha of a locked ghost. Tentative.
+## Alpha of a locked ghost, and of a waiting setting's icon. Tentative.
 @export_range(0.0, 1.0, 0.05) var ghost_alpha: float = 0.35:
 	set(v):
 		ghost_alpha = v
 		queue_redraw()
-## Alpha of a locked ghost's label: the ring stays dim, the threshold stays legible.
+## Alpha of a locked ghost's label, and of a waiting setting's line: the ring
+## stays dim, the text stays legible.
 @export_range(0.0, 1.0, 0.05) var ghost_label_alpha: float = 0.7:
 	set(v):
 		ghost_label_alpha = v
@@ -109,7 +112,8 @@ const _FONT_PX := 10
 ## Its position on the arc; what the signals report.
 var index: int = 0
 var state: State = State.EMPTY
-## The concept shown, `&""` when none.
+## The concept shown, `&""` when none; a waiting setting's while [member state]
+## is EMPTY.
 var shown_id: StringName = &""
 ## Its aspect chooser is open.
 var is_open: bool = false:
@@ -121,6 +125,8 @@ var is_open: bool = false:
 var _identity: Identity = null
 var _fill: float = 0.0
 var _line: String = ""
+## Why the waiting setting is not in the socket; "" when none waits.
+var _waiting_reason: String = ""
 ## Extra alpha of the ghost label above its resting alpha, 1 at the tap, 0 at rest.
 var _flash: float = 0.0:
 	set(v):
@@ -165,6 +171,18 @@ func show_empty() -> void:
 	_paint(State.EMPTY, null, 0.0, "")
 
 
+## Empty, with a setting waiting behind it: [param identity] dimmed over
+## [param line], and [param reason] (never empty) why it is not in the socket.
+## A right-click still reports [signal cleared], so the host can drop it.
+func show_remembered(identity: Identity, line: String, reason: String) -> void:
+	_paint(State.EMPTY, identity, 0.0, line, reason)
+
+
+## Whether an empty socket shows a setting waiting behind it.
+func is_remembered() -> bool:
+	return not _waiting_reason.is_empty()
+
+
 ## [param points] of [param held] socketed, reading [param line].
 func show_filled(identity: Identity, points: int, held: int, line: String) -> void:
 	_paint(State.FILLED, identity, clampf(float(points) / maxf(held, 1.0), 0.0, 1.0), line)
@@ -180,17 +198,20 @@ func line_text() -> String:
 	return _line
 
 
-func _paint(p_state: State, identity: Identity, fill: float, line: String) -> void:
+func _paint(p_state: State, identity: Identity, fill: float, line: String,
+		waiting_reason: String = "") -> void:
 	if disabled:
 		p_state = State.EMPTY
 		identity = null
 		fill = 0.0
 		line = ""
+		waiting_reason = ""
 	state = p_state
 	_identity = identity
 	shown_id = identity.id if identity != null else &""
 	_fill = fill
 	_line = line
+	_waiting_reason = waiting_reason
 	_sync_pointer()
 	queue_redraw()
 
@@ -212,6 +233,8 @@ func _tooltip() -> String:
 			return "Another infusion socket at %s" % _line
 		State.FILLED:
 			return "%s — click to change, right-click to empty" % _line
+	if is_remembered():
+		return "%s: %s still set — click to change, right-click to forget it" % [_waiting_reason, _line]
 	return empty_tooltip
 
 
@@ -219,10 +242,6 @@ func _tooltip() -> String:
 func flash_hint(text: String) -> void:
 	_hint = text
 	flash_label()
-
-
-func is_remembered() -> bool:
-	return false
 
 
 ## The last hint flashed.
@@ -260,7 +279,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event.button_index == MOUSE_BUTTON_LEFT:
 		accept_event()
 		toggled.emit(index)
-	elif event.button_index == MOUSE_BUTTON_RIGHT and state == State.FILLED:
+	elif event.button_index == MOUSE_BUTTON_RIGHT and (state == State.FILLED or is_remembered()):
 		accept_event()
 		cleared.emit(index)
 
@@ -272,6 +291,8 @@ func _draw() -> void:
 	var tint := grey
 	if state == State.FILLED and _identity != null:
 		tint = Emissive.at(_identity.tint, Emissive.stops(emissive_tier))
+	elif is_remembered():
+		tint = Emissive.at(_identity.tint, Emissive.stops(Emissive.Tier.INERT))
 	var track_alpha := ghost_alpha if state == State.LOCKED or disabled else (0.9 if is_open else 0.5)
 	var frame := BadgeFrames.shared().frame_for(Identity.Kind.ASPECT).vertices(center, r)
 	var loop := frame.duplicate()
@@ -288,16 +309,20 @@ func _draw() -> void:
 	if state == State.FILLED:
 		if _fill > 0.0:
 			draw_polyline(perimeter_run(frame, _fill), tint, _RING_WIDTH, true)
+	if state == State.FILLED or is_remembered():
 		var glyph_px := int(socket_px * glyph_scale)
 		var glyph := IdentityBadge.glyph(_identity, glyph_px)
 		if glyph != null:
-			draw_texture_rect(glyph, Rect2(center - Vector2.ONE * glyph_px * 0.5, Vector2.ONE * glyph_px), false, tint)
+			draw_texture_rect(glyph, Rect2(center - Vector2.ONE * glyph_px * 0.5, Vector2.ONE * glyph_px), false,
+					Color(tint, ghost_alpha) if is_remembered() else tint)
 	var hinting := state != State.LOCKED and not _hint.is_empty() and _flash > 0.0
 	var line := _hint if hinting else _line
 	if line.is_empty() or line_px <= 0:
 		return
 	var font := get_theme_default_font()
 	var text_color := Color(grey, label_alpha()) if state == State.LOCKED else Color(tint, 0.9)
+	if is_remembered():
+		text_color = Color(tint, ghost_label_alpha)
 	if hinting:
 		text_color = Color(grey, _flash)
 	var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, _FONT_PX).x

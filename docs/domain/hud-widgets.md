@@ -184,12 +184,20 @@ plan's verbs.
   ammo follows: the body reads the preference and the clamp lives in the plan. The
   stacks give way first, a Lightning reach falls to the level it can pay, and the
   settings come back whole once the pool can pay them.
+- **The waiting setting.** A remembered setting the pool pays nothing of leaves its
+  socket empty and shows behind it (`InfusionSocket.show_remembered`): the icon
+  dimmed, `3/0` under it, and `no Fire left` in the tooltip. A right-click there
+  drops it from the memory, for that socket alone, so no later refresh loads it.
+- **The pools.** Both this body and `MeleeBody` repaint on any move of the
+  player's three element pools (`InfusionChoices.watch_pools`), an open wheel
+  included, so a snapshot's restore needs no other signal to reach the tray.
 - **The held refresh.** A pick steps from the plan and the plan announces it at
   once, so `_edit_elements` holds `_refreshing` across the write. Without that the
   announcement re-carries the preference as it stood and undoes the pick.
 - **A scout shot** disables both sockets (`InfusionSocket.disabled`): they read
-  empty, an open chooser closes, and the plan and the preference keep what they
-  hold.
+  empty, an open chooser closes, and the preference keeps what it holds. The carry
+  still writes the plan's own fields on every refresh; the shot carries none of
+  them (`RangedAttackPlan.effective_elements`).
 - **A volley in flight** has paid its bill. While `BattleSystem.is_launching` the
   body carries nothing, repaints no socket and leaves `%Hint` as it stood, as the
   bar holds its slices.

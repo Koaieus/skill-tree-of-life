@@ -31,6 +31,7 @@ extends CommandTrayBodyBase
 @onready var _wheel: AspectWheel = %ElementWheel
 
 var _chooser := InfusionSockets.Chooser.new()
+var _pool_subs := SubBag.new()
 
 ## Blip tint per addon kind in the battle system's catalog — used for the
 ## upgrade-spend pips, the addon-outline decoration on blade-region pips and the
@@ -90,10 +91,19 @@ func _on_bound() -> void:
 	if not _quickbar.changed.is_connected(_on_quickbar_changed):
 		_quickbar.changed.connect(_on_quickbar_changed)
 	_build_upgrade_buttons()
+	_pool_subs.clear()
+	InfusionChoices.watch_pools(_player, _pool_subs, _on_pool_changed)
 	_refresh()
 
 
+## An element pool moved: the sockets and an open wheel's offers follow it.
+func _on_pool_changed() -> void:
+	_refresh()
+	_chooser.rebind()
+
+
 func teardown() -> void:
+	_pool_subs.clear()
 	if _armed_stack != null and _armed_stack.attack_plan_state_changed.is_connected(_refresh):
 		_armed_stack.attack_plan_state_changed.disconnect(_refresh)
 	if _input_ctl != null and _input_ctl.player_can_act_changed.is_connected(_refresh.unbind(1)):
