@@ -30,3 +30,11 @@ extends Resource
 ## the authority, so there is nothing to redraw. It never scales the contact's
 ## own landing, a go-off's own damage, or a cast's shape.
 @export_range(0.0, 1.0, 0.05) var swing_shape_share := 1.0
+
+## The stacks one point of a volley's stacks plants with every arrow (tentative,
+## easy to change): an arrow plants floor(points × this) of the stack element's
+## terrain where it lands ([method RangedAttackPlan.stacks_per_arrow]). The
+## bill is the points whatever this says. 1.0 is a stack a point; under it the
+## last odd points plant nothing. Read at resolve, on the authority, so there
+## is nothing to redraw.
+@export_range(0.0, 4.0, 0.25) var volley_stacks_per_point := 1.0

@@ -300,6 +300,44 @@ func test_a_poison_arrows_copies_carry_its_poison() -> void:
 		assert_eq(rows[0].power, ceilf(own[0].power * _disc.share), "at the go-off's share")
 
 
+## Only the arrow's own landing plants its stacks (ADR 0105): the node a go-off
+## copies it onto takes the copy's damage, the arrow's poison at the copy's
+## share and the go-off's own effect, and none of the arrow's Heat.
+func test_a_go_offs_copy_carries_the_poison_and_none_of_the_arrows_stacks() -> void:
+	_sturdy([_f.target, _near])
+	var points := 3
+	var slice := _c(_f.target)
+	slice.add_terrain(_fire, slice.terrain_threshold() + 2 - slice.terrain_t())
+	# The target's go-off as it fires in the hit, the arrow's stacks landed first.
+	slice.add_terrain(_fire, points)
+	var none: Array[GoOffSource] = []
+	var effect := int(_disc.fire_with(CombatWorld.live(), _f.target,
+			TerrainRead.of(slice, _f.target), none).effect.get(_near, 0))
+	slice.add_terrain(_fire, -points)
+	assert_gt(effect, 0, "fixture: the go-off has a stack of its own for %s" % _near.name)
+	var plan := _plan(1, _POISON)
+	assert_true(plan.set_stacks(&"fire", points), "fixture: the stacks are set")
+	assert_true(plan.is_valid(), "fixture: the volley is valid: %s" % str(plan.validate()))
+	var world := CombatWorld.shadow()
+	assert_eq(world.combat_for(_near).terrain_t(), 0, "fixture: %s starts with no Heat" % _near.name)
+	var hits := plan.resolve_against(world).hits
+	var heat := world.combat_for(_near).terrain_t()
+	world.free_shadow()
+	var arrows := _arrows(hits)
+	assert_eq(arrows.size(), 1, "the volley's one poison arrow")
+	if arrows.size() != 1:
+		return
+	var arrow := arrows[0]
+	assert_eq(_copies_on(hits, arrow, _near).size(), 1, "the copy lands its damage on %s" % _near.name)
+	var own := _poison_on(hits, arrow, _f.target).filter(
+			func(s: StatusInstance) -> bool: return s.blast_mark == null)
+	var rows := _poison_on(hits, arrow, _near)
+	assert_eq(rows.size(), 1, "and the arrow's poison")
+	if rows.size() == 1 and own.size() == 1:
+		assert_eq(rows[0].power, ceilf(own[0].power * _disc.share), "at the copy's share")
+	assert_eq(heat, effect, "its Heat is the go-off's own effect: none of the arrow's %d stacks" % points)
+
+
 ## The copies are the burning target's own go-off's; the arrow's HOSTILE mask
 ## still decides who takes one.
 func test_a_go_offs_copies_land_on_no_node_of_the_attacker_or_an_ally() -> void:

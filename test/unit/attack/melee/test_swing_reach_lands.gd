@@ -285,16 +285,24 @@ func _a_beside_x() -> void:
 
 # ── Riders and terrain ──────────────────────────────────────────────────────
 
-func test_an_addons_stacks_ride_the_copies_of_its_own_vertex() -> void:
+## Only a contact's own landing plants its addon's stacks (ADR 0105): the nodes
+## its reach covers take the copy and none of the stacks.
+func test_an_addons_stacks_land_on_its_own_contact_and_ride_no_copy() -> void:
 	var plan := _plan(&"lightning", 1)
 	assert_true(plan.apply_temp_upgrade(_v[0], _HEAT), "fixture: Heat is on V1")
 	var world := CombatWorld.shadow()
-	_assert_met(plan, _resolved(plan, world))
+	var hits := _resolved(plan, world)
+	_assert_met(plan, hits)
 	var heat: Array[int] = []
 	for n in _hostiles():
 		heat.append(world.combat_for(n).terrain_t())
 	world.free_shadow()
-	assert_eq(heat, [1, 1, 1, 1, 0, 0] as Array[int], "X and the nodes one hop from it, once each")
+	for n: SkillNode in [_y, _a, _b]:
+		assert_true(_copies(hits).any(func(h: HitInstance) -> bool:
+			return h.target == n and h.blast_mark.centre == _x),
+				"fixture: the reach copies V1's contact onto %s" % n.name)
+	assert_eq(heat, [1, 0, 0, 0, 0, 0] as Array[int],
+			"X alone: the nodes one hop from it hold none of the addon's Heat")
 	plan.reset()
 
 
