@@ -11,13 +11,14 @@ be stale or wrong: check each line against the issues and the code first.
   branch `claude/swarmify-element-pools` was restarted from that commit
   and carries docs only, no pull request.
 - What is authoritative: ADR 0105 (`docs/adr/0105-…md`) for the owner's
-  calls of 2026-12-24 on a volley's reach and on stacks; ADR 0106
-  (`docs/adr/0106-…md`) for his calls of the same day on the scout shot;
+  calls of 2026-12-24 on a volley's reach and on stacks; ADR 0107
+  (`docs/adr/0107-…md`) for his calls of the same day on the scout shot;
   `docs/design/elements/` (go-offs.md § The reach rule, pool.md,
   hit-resolution.md, casting.md) and `docs/design/info_gating.md` § The
-  scout shot; then the issues. ADR 0106 and the scout section are on the
+  scout shot; then the issues. ADR 0107 and the scout section are on the
   branch only. When to merge it is the owner's call. Before merging,
-  check that master has not taken ADR number 0106 (free at `22cb029f1`);
+  check that master has not taken ADR number 0107 (the scout ADR was
+  renumbered from 0106, which master took with PR 1946);
   if it has, renumber the file, its index row, the link in
   `info_gating.md` and the mentions in the issues filed from #1915.
 - Issues the pass filed or rewrote, all under hub #1847: #1935 (a volley
@@ -37,14 +38,14 @@ be stale or wrong: check each line against the issues and the code first.
   Decisions). His reasoning for limiting terrain and not aspect stacks is
   a decision driver in the same ADR.
 - **Nothing on #1915's design is open.** The owner settled every fork of
-  the scout shot on 2026-12-24: ADR 0106, and `docs/design/info_gating.md`
+  the scout shot on 2026-12-24: ADR 0107, and `docs/design/info_gating.md`
   § The scout shot. Comments on #1915 that cite § Open: the scout shot
   mean that section under its new heading. Its units are being filed by
   the session that ran the pass. When this file was written none was on
   GitHub yet, and the last comment on #1915 (14:42 UTC) still called
   reach and price open, so read the issue's latest comments for the list.
   One thing for whoever cuts the units: a Scouted stack on a node nobody
-  owns already fades on the world turn (ADR 0055; ADR 0106 decision 6,
+  owns already fades on the world turn (ADR 0055; ADR 0107 decision 6,
   from reading the code, not from a run), so that rule needs no unit.
 - **#1920's two forks are answered.** The owner picked the issue's
   option 2 on both, 2026-12-24:
@@ -91,7 +92,7 @@ In the order to take them.
    off the main thread or sliced over frames, and a C++ extension. Parked
    by the owner on the scout shot: the relay and the flare
    (`info_gating.md` § Parked: the relay and the flare). How the AI uses
-   the Scout action is a design issue of its own (ADR 0106 decision 7);
+   the Scout action is a design issue of its own (ADR 0107 decision 7);
    check whether it was filed with the scout units.
 
 ## Ready to dispatch

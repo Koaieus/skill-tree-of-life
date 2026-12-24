@@ -1,5 +1,5 @@
 ---
-id: 0106
+id: 0107
 title: A scout shot is its own action whose launch carries its kind, so no machine reads a seat's fog to price or count it — it is paid in scout arrows and leaf shots and costs no action point (the 1 AP call of 2026-09-21 is reversed), its target is any node the seat sees or senses within a firing leaf's range times a scout factor (2.0), it never counts toward a target's volleys, its stacks are pure vision, the scout stock is capped at 12, a Scouted stack fades at the owner's turn end or, on a node nobody owns, on the world turn, and the owner of a scouted node sees a mark only; the kind's shape on the wire, what the host checks and the tray are tentative
 status: accepted
 date: 2026-12-24
@@ -11,7 +11,7 @@ sources: ["#1915 (the design pass of 2026-12-24 and the reviews of 2026-12-23 in
 tags: [ranged, scout, vision, fog, multiplayer, sync, attack, ammo, status, ai, balance]
 ---
 
-# ADR 0106 — A scout shot is its own action whose launch carries its kind; it is paid in scout arrows and leaf shots, never an action point
+# ADR 0107 — A scout shot is its own action whose launch carries its kind; it is paid in scout arrows and leaf shots, never an action point
 
 ## Context
 As built (#1036) a scout shot was no kind of plan: `RangedAttackPlan.is_scout_shot()` answered "the target is sensed and not visible" off the planning seat's fog (`viewer_vision`, written only by that seat's armed ranged level), and five rules hung off that one read: any sensed node is a target whoever owns it, every arrow must be a scout arrow, the launch costs 1 AP, it does not count toward `volleys_per_target`, and it carries no element. The wire carries the target and the ammo list, no fog and no kind, so a host that rebuilds a LAN client's plan could answer none of the five: the shot cost 0 AP, counted as a volley and was refused at a node no enemy owns (#1906). The count's exemption was keyed on the price (`outcome.ap_cost <= 0` in `BattleSystem._commit`). The scout rider followed its arrow's hostile gate, so a shot at a node nobody owns spent its AP, arrows and shots and lit nothing, and the AI loaded scout arrows into its damage volleys ahead of plain arrows (both traced by reading on #1915, not run). Scout arrows banked to the default `max_stock` of 999 (ADR 0041). In force: a plan is seat-local until launch and the host judges it once (ADR 0035); fog is a view each client computes, trusted between friends (ADR 0015, ADR 0002). Owner, 2026-12-23: *"scout shots likely need to have a proper redesign"*.

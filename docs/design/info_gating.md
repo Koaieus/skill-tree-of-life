@@ -155,7 +155,7 @@ vector" rather than each one adding a new render path.
 
 **Settled 2026-12-24.** The record of the decision, with the options that
 lost and why, is
-[ADR 0106](../adr/0106-a-scout-shot-is-its-own-action-whose-launch-carries-its-kind-paid-in-scout-arrows-and-leaf-shots-at-no-action-point.md).
+[ADR 0107](../adr/0107-a-scout-shot-is-its-own-action-whose-launch-carries-its-kind-paid-in-scout-arrows-and-leaf-shots-at-no-action-point.md).
 The build is issue #1915 and the issues filed from it, which also say what
 a scout shot does in the build today. This section is the design, with the
 owner's words as its record.
@@ -299,7 +299,7 @@ damage. Owner, 2026-12-24, verbatim: *"even as filler it can be useful
 better use of it"*. He picked *On top now, action later*. How the AI uses
 the Scout action is not designed: it needs a way to value information.
 
-**The pass's reading, tentative** (2026-12-24, not the owner's; ADR 0106
+**The pass's reading, tentative** (2026-12-24, not the owner's; ADR 0107
 lists it in full). The kind of shot is a fact the launch carries, so
 every machine knows it without reading one seat's fog. An ordinary volley
 can no longer be aimed at an outline; only the Scout action can. The
