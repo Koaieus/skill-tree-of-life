@@ -221,6 +221,10 @@ func flash_hint(text: String) -> void:
 	flash_label()
 
 
+func is_remembered() -> bool:
+	return false
+
+
 ## The last hint flashed.
 func hint_text() -> String:
 	return _hint

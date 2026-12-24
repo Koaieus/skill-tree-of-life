@@ -325,6 +325,56 @@ func test_a_pick_on_a_trimmed_arm_leaves_the_other_sockets_memory() -> void:
 			"the reach pick wrote the reach alone: the stacks' three are still wanted")
 
 
+func test_a_setting_the_pool_cannot_pay_shows_dimmed_with_its_reason() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 3)
+	for _i in 3:
+		_pick(_stacks(), _FIRE)
+	assert_false(_stacks().is_remembered(), "loaded: nothing is waiting")
+	ElementPool.pay(_attacker, {&"fire": 3} as Dictionary[StringName, int])
+	assert_eq(_carried(), [&"", 0, &"", 0], "the volley carries none of it")
+	assert_eq(_stacks().state, InfusionSocket.State.EMPTY, "the socket is empty")
+	assert_true(_stacks().is_remembered(), "and says a setting waits behind it")
+	assert_eq(_stacks().shown_id, _FIRE)
+	assert_eq(_stacks().line_text(), "3/0", "three wanted over none held")
+	assert_string_contains(_stacks().tooltip_text, "no Fire left")
+	assert_string_contains(_stacks().tooltip_text, "right-click")
+	assert_false(_reach().is_remembered(), "the reach was never set: plainly empty")
+	assert_eq(_reach().line_text(), "")
+
+
+func test_a_right_click_forgets_a_setting_the_pool_cannot_pay_for_good() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 3)
+	_pick(_reach(), _FIRE)
+	_pick(_stacks(), _FIRE)
+	ElementPool.pay(_attacker, {&"fire": 3} as Dictionary[StringName, int])
+	assert_eq(_carried(), [&"", 0, &"", 0], "fixture: neither is payable")
+	_press(_stacks(), MOUSE_BUTTON_RIGHT)
+	assert_eq(_wish(), {"shape": {"id": "fire", "points": 1}}, "the stacks are forgotten, the reach is not")
+	assert_false(_stacks().is_remembered(), "the socket is plainly empty")
+	assert_eq(_stacks().line_text(), "")
+	assert_true(_reach().is_remembered(), "the reach still waits")
+	ElementPool.fill(_attacker)
+	assert_eq(_carried(), [_FIRE, 1, &"", 0], "a full pool loads the reach and no stacks")
+	_rearm()
+	assert_eq(_carried(), [_FIRE, 1, &"", 0], "nor does the next arm")
+
+
+## No action point, arrow or plan edit moves here: the pools alone repaint.
+func test_a_pool_change_alone_repaints_the_sockets_and_an_open_wheel() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 3)
+	for _i in 3:
+		_pick(_reach(), _FIRE)
+	_press(_reach())
+	ElementPool.pay(_attacker, {&"fire": 2} as Dictionary[StringName, int])
+	assert_eq(_reach().line_text(), "1/1", "trimmed to what the pool holds now")
+	assert_true(_wheel().visible, "the wheel stays open")
+	_wheel().picked.emit(_FIRE)
+	assert_eq(_carried(), [_FIRE, 1, &"", 0], "and offers no more than that")
+	_body.teardown()
+	ElementPool.fill(_attacker)
+	assert_eq(_carried(), [_FIRE, 1, &"", 0], "a torn-down tray watches nothing")
+
+
 ## A volley in flight has paid its bill: the pool it left is no reason to cut
 ## the settings the arrows are flying with.
 func test_a_flying_volley_keeps_its_settings() -> void:

@@ -135,8 +135,10 @@ func test_a_repick_steps_one_point_up_to_the_offer() -> void:
 func test_right_click_clears_the_ride_only() -> void:
 	var plan := _plan(_caster({&"fire": 2}, 100.0))
 	plan.set_socket(0, &"poison")
-	InfusionChoices.pick_element(plan, RIDE, &"fire")
+	assert_true(InfusionChoices.pick_element(plan, RIDE, &"fire"), "fixture: the ride pick is taken")
+	assert_eq(plan.infusion.ride_points, 1, "fixture: a ride to clear")
 	var points := plan.infusion.points.duplicate()
+	assert_false(points.is_empty(), "fixture: an aspect to leave alone")
 	var sockets: InfusionSockets = _SOCKETS_SCENE.instantiate()
 	add_child_autofree(sockets)
 	sockets.bind(plan)
@@ -175,12 +177,14 @@ func test_one_pool_feeds_both_sockets() -> void:
 	var n := ElementPool.held(caster, &"fire")
 	plan.set_shape(&"fire", n - 1)
 	var k := plan.infusion.shape_points
-	assert_true(_entry(plan, RIDE, &"fire").value <= n - k, "ride offered at most N - k")
+	assert_eq(k, n - 1, "fixture: the shape took N - 1")
+	assert_eq(_entry(plan, RIDE, &"fire").value, n - k, "the ride is offered N - k")
 	assert_eq(_entry(plan, RIDE, &"ice").value, ElementPool.held(caster, &"ice"), "another element: its full pool")
 	plan.set_shape(&"", 0)
 	plan.set_ride(&"fire", n - 1)
 	k = plan.infusion.ride_points
-	assert_true(_entry(plan, SHAPE, &"fire").value <= n - k, "shape offered at most N - k")
+	assert_eq(k, n - 1, "fixture: the ride took N - 1")
+	assert_eq(_entry(plan, SHAPE, &"fire").value, n - k, "the shape is offered N - k")
 	assert_eq(_entry(plan, RIDE, &"fire").value, n, "a socket's own spend is not held against it")
 
 
@@ -329,7 +333,8 @@ func test_only_the_forges_own_edits_move_the_wish() -> void:
 	(ctl.armed_stack.find(MagicMode) as MagicMode).toggle_socket(RIDE)
 	sockets.wheel().picked.emit(&"fire")
 	assert_eq(_wish(ctl), {"ride": {"id": "fire", "points": 2}}, "a pick the pool stops writes nothing")
-	sockets.socket(RIDE).cleared.emit(RIDE)
+	assert_eq(plan.infusion.ride_points, 1, "fixture: a ride to clear")
+	_press(sockets.socket(RIDE), MOUSE_BUTTON_RIGHT)
 	assert_eq(plan.infusion.ride_points, 0, "the right-click clears")
 	assert_eq(_wish(ctl), {}, "and the wish goes with it")
 
