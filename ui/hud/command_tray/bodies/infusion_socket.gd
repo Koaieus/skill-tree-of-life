@@ -159,7 +159,7 @@ func _get_minimum_size() -> Vector2:
 ## [method InfusionChoices.Field.over], an empty socket's default as "innate",
 ## else empty (a null [param field] too). With points in it the tooltip names
 ## it ([method field_tooltip]).
-func show_field(field: InfusionChoices.Field) -> void:
+func show_field(field: InfusionChoices.Field, _wish: ElementFields = null) -> void:
 	var element := ElementRoster.shared().by_id(field.shown()) if field != null else null
 	if element == null:
 		show_empty()
@@ -187,6 +187,11 @@ static func field_tooltip(field: InfusionChoices.Field, element: Element, points
 	return "%s: %s, %d %s%s, %d held. Click to step up, right-click to empty" % [
 			field.title(), element.identity.noun, points, "point" if points == 1 else "points", level,
 			ElementPool.held(field.payer(), id)]
+
+
+## The share of the edge the wished run traces, 0 when none shows.
+func wished_run() -> float:
+	return 0.0
 
 
 func show_empty() -> void:

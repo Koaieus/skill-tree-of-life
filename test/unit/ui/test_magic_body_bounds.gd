@@ -330,3 +330,86 @@ static func _crosses(a: PackedVector2Array, b: PackedVector2Array) -> bool:
 			if Geometry2D.segment_intersects_segment(a[i], a[i + 1], b[j], b[j + 1]) != null:
 				return true
 	return false
+
+
+# --- The pool notice: a wish the element pools do not pay whole --------------
+
+func _notice() -> Label:
+	return _body.get_node("%PoolNotice") as Label
+
+
+## Lightning and Fire pools of the caster at [param lightning] and [param fire],
+## and the wish put back on the standing plan, as an arming does.
+func _refit(lightning: int, fire: int) -> void:
+	TestPools.hold(self, _plan.attacker, &"lightning", lightning)
+	TestPools.hold(self, _plan.attacker, &"fire", fire)
+	_ctl.armed_stack.restore_fields(_plan)
+
+
+func _forge(shape_points: int, ride_points: int) -> void:
+	var before := _plan.infusion.fields_to_dict()
+	_plan.set_shape(&"lightning", shape_points)
+	_plan.set_ride(&"fire", ride_points)
+	_ctl.armed_stack.remember_fields(_plan, before)
+
+
+func test_the_pool_notice_names_what_waits_and_goes_with_it() -> void:
+	await _configure(_VENOM)
+	_refit(6, 3)
+	_forge(6, 0)
+	assert_false(_notice().visible, "nothing trimmed")
+	_refit(4, 3)
+	assert_true(_notice().visible, "the shape is trimmed")
+	assert_eq(_notice().text, "Lightning shape 3 of 6: waiting on the pools")
+	_refit(6, 3)
+	assert_eq(_plan.infusion.shape_points, 6, "fixture: whole again")
+	assert_false(_notice().visible, "gone in the same refresh")
+	_forge(6, 3)
+	_refit(4, 0)
+	assert_eq(_notice().text, "Lightning shape 3 of 6, Fire ride 0 of 3: waiting on the pools")
+	_ctl.armed_stack.pop(_ctl.armed_stack.top())
+	assert_null(_ctl.armed_stack.attack_plan(), "fixture: disarmed")
+	assert_false(_notice().visible, "no plan, nothing waits")
+
+
+func test_an_edit_ends_its_fields_notice_and_rewrites_the_wish() -> void:
+	await _configure(_VENOM)
+	_refit(6, 0)
+	_forge(6, 0)
+	_refit(4, 0)
+	assert_true(_notice().visible, "fixture: trimmed")
+	var sockets := _body.get_node("%InfusionSockets") as InfusionSockets
+	sockets.socket(InfusionChoices.SHAPE_SOCKET).cleared.emit(InfusionChoices.SHAPE_SOCKET)
+	assert_false(_notice().visible, "cleared: nothing is wished")
+	_plan.set_shape(&"lightning", 1)
+	_ctl.armed_stack.remember_fields(_plan, {})
+	assert_eq(_ctl.armed_stack.wish_of(_plan).shape_points, 1)
+	assert_false(_notice().visible)
+
+
+func test_a_wish_the_pools_now_pay_is_not_waiting() -> void:
+	await _configure(_VENOM)
+	_refit(6, 3)
+	_forge(6, 0)
+	_refit(4, 3)
+	assert_true(_notice().visible, "fixture: trimmed")
+	TestPools.hold(self, _plan.attacker, &"lightning", 6)
+	assert_eq(_plan.infusion.shape_points, 3, "fixture: nothing re-fits a standing plan")
+	assert_false(_notice().visible)
+
+
+func test_the_tray_keeps_its_bounds_with_the_notice_shown() -> void:
+	await _configure(_GIRDLE)
+	var sockets := _body.get_node("%InfusionSockets") as InfusionSockets
+	for i in sockets.socket_count():
+		_plan.set_socket(i, AspectRoster.shared().aspects[i].id())
+	_refit(6, 3)
+	_forge(6, 3)
+	_refit(4, 0)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true(_notice().visible, "both fields wait")
+	var min_size := _body.get_combined_minimum_size()
+	gut.p("notice shown: body min size = %s" % min_size)
+	assert_lt(min_size.x, MAX_BODY_MIN_WIDTH + 1.0, "min width must stay inside the tray slot")
+	assert_lt(min_size.y, MAX_BODY_MIN_HEIGHT + 1.0, "min height must stay inside the tray budget")

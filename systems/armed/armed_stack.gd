@@ -128,6 +128,20 @@ func remember_fields(plan: MagicAttackPlan, before: Dictionary) -> void:
 	last[plan.spell.id] = wish
 
 
+## The shape and ride the player last forged for [param plan]'s spell, as a
+## fresh copy; empty when nothing is remembered. Read only: what the plan
+## carries of it is [method restore_fields]'s.
+func wish_of(_plan: MagicAttackPlan) -> ElementFields:
+	return ElementFields.new()
+
+
+## Drop the wished shape of [param plan]'s spell, or its ride when
+## [param ride]; the other field's wish stands. The player's way out of a wish
+## the pools pay nothing of, which leaves the plan no field to clear.
+func forget_field(_plan: MagicAttackPlan, _ride: bool) -> void:
+	pass
+
+
 ## Fold a player's edit into [param wish], a remembered pair of element fields
 ## in [method ElementFields.to_dict]'s form: [param before] and [param after]
 ## are the plan's fields around the edit, in that form. Only a field that moved
@@ -242,6 +256,14 @@ static func clamp_fields(attacker: Entity, wanted: ElementFields,
 			- int(spent_elsewhere.get(wanted.ride_element, 0)) - out.spent_on(wanted.ride_element)
 	out.set_ride(wanted.ride_element, mini(wanted.ride_points, left))
 	return out
+
+
+## The points [param attacker]'s pool must still gain before [method clamp_fields]
+## leaves [param wanted]'s shape whole, or its ride when [param ride]; 0 or less
+## when it is payable today. A shape that climbs by level is priced at its
+## level, and a ride waits for a shape on its own element, which is paid first.
+static func short_of(_attacker: Entity, _wanted: ElementFields, _ride: bool) -> int:
+	return 0
 
 
 ## Whether a shape of [param element_id] climbs the level ladder
