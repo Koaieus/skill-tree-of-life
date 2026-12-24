@@ -47,8 +47,6 @@ var type: AmmoType = null
 var stock: int = 0
 var gain: int = 0
 var count: int = 0
-## The most "all" gives: min(bin, what the volley still holds).
-var cap: int = 0
 var fill: bool = true
 ## The stock the label shows — [member stock], or on its way there.
 var shown_stock: float = 0.0
@@ -105,9 +103,8 @@ func pile_anchor() -> Vector2:
 	return _pile.get_global_rect().get_center()
 
 
-func set_count(p_count: int, p_cap: int) -> void:
+func set_count(p_count: int) -> void:
 	count = p_count
-	cap = p_cap
 	if is_node_ready():
 		_paint()
 

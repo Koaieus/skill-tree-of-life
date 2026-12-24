@@ -627,7 +627,7 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 		for entry in plan.ammo:
 			counts[StringName(entry.type)] = int(entry.count)
 			n_now += int(entry.count)
-	_sync_cards(yield_by_type, counts, cap)
+	_sync_cards(yield_by_type, counts)
 
 	var segments: Array[Dictionary] = []
 	var notches := PackedInt32Array()
@@ -685,7 +685,7 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 ## Cards are diffed by type — a gone type's card is freed, a new type's
 ## instanced — and the row is put in card order without a glide (a restore
 ## glides through [method restore_default_order] first).
-func _sync_cards(yield_by_type: Dictionary, counts: Dictionary, cap: int) -> void:
+func _sync_cards(yield_by_type: Dictionary, counts: Dictionary) -> void:
 	var order_ids: Array[StringName] = []
 	var wanted: Array[AmmoType] = []
 	for t in _type_order():
@@ -722,7 +722,7 @@ func _sync_cards(yield_by_type: Dictionary, counts: Dictionary, cap: int) -> voi
 					Callable(), float(k) * _flight_layer.stagger_secs)
 		card.set_stock(bin, int(yield_by_type.get(id, 0)), _flight_layer.counter_tween_secs if had else 0.0)
 		_stock_seen[id] = bin
-		card.set_count(int(counts.get(id, 0)), mini(_bin(id), _room_for(id, counts, cap)))
+		card.set_count(int(counts.get(id, 0)))
 
 
 ## The row's drop: its order is the firing order. Types not on the row follow

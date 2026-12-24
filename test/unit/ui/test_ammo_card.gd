@@ -68,7 +68,7 @@ func test_count_label_left_click_asks_for_all_right_click_for_none() -> void:
 func test_the_send_bar_asks_for_its_type_count_and_is_fed_the_numbers() -> void:
 	var card := _card(_POISON)
 	card.set_stock(7, 2)
-	card.set_count(3, 7)
+	card.set_count(3)
 	var bar := card.get_node("%SendBar") as SendBar
 	var pile := card.get_node("%SheafPile") as SheafPile
 	assert_eq([bar.stock, bar.value, pile.count], [7, 3, 7], "fed stock / count / pile")
