@@ -155,9 +155,10 @@ cap, never by a quiver bin.
   third arrow and the rest land on primed ground. No shot of a leaf is
   taken up by an element, and there is no arrows-per-point rate to tune.
 - **Only an arrow's own landing plants the stacks**, the rule every attack
-  follows ([go-offs.md](go-offs.md) § The reach rule). The nodes a go-off
-  reaches take the arrow's damage, the go-off's own damage and its +1,
-  never the volley's stacks. Owner, 2026-12-24: *"Main target gets the heat,
+  follows for its elemental stacks ([go-offs.md](go-offs.md) § The reach
+  rule). The nodes a go-off reaches take the arrow's damage and its aspect
+  stacks (its poison, say), the go-off's own damage and its +1, never the
+  volley's stacks. Owner, 2026-12-24: *"Main target gets the heat,
   surroundings only get it from being on the receiving end of explosions
   but do not get the Heat riders of the OG arrow. Sounds reasonable still
   while yet allowing some proliferation besides the primary target just a
@@ -224,7 +225,8 @@ The remaining details, each a pass pick listed to the owner on 2026-12-22:
   takes the reach as if it copied nothing.
 - **An addon keeps its blade-size cost** beside its point. Its stacks land
   on the node its vertex touches and never on the copies its contact's
-  reach makes ([go-offs.md](go-offs.md) § The reach rule).
+  reach makes: elemental stacks plant by contact only (owner, 2026-12-24;
+  [go-offs.md](go-offs.md) § The reach rule).
 - **A swing may mix addon elements**, Heat on one vertex and Charge on
   another, and its reach may be a third; each draws its own pool.
 - **Ice gives a swing no reach**: its points buy Cold addons. The

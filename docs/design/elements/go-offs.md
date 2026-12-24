@@ -66,12 +66,12 @@ sub-reach node charge it hit by hit until the disc first catches a neighbour
 then explodes spreading, then heat up again, more explosion"*) — and a capped
 degree-5 hub pays out as roughly 20 → 10 → 5 → 3 → 1, the volley (*"explode
 for size(F), size(F-1), …, size(1)"*) in topology-sized steps. Only the triggering hit's riders ride the copies. **Copies carry the hit's
-damage, aspect riders and crit**, chained links flat (owner, 2026-11-08:
+damage, aspect stacks and crit**, chained links flat (owner, 2026-11-08:
 *"everything rides yeah, LET IT RIDE! can change that later if it becomes too
-much"*), **and none of its element stacks**: only a hit's own landing plants
-them (owner, 2026-12-24; § The reach rule), so a go-off spreads the hit's
-damage, its own damage and its +1, never the hit's Heat, Cold or Charge. The
-spend, the cap and decay are the brakes. **A chain has no depth limit** (owner, 2026-12-24: *"Yes unbounded"*):
+much"*), **and none of its elemental stacks**: those plant by contact only
+(owner, 2026-12-24; § The reach rule), so a go-off spreads the hit's damage
+and aspect stacks, its own damage and its +1, never the hit's Heat, Cold or
+Charge. The spend, the cap and decay are the brakes. **A chain has no depth limit** (owner, 2026-12-24: *"Yes unbounded"*):
 a go-off's victim that is itself primed goes off in the same hit, each node at
 most once.
 
@@ -154,21 +154,33 @@ a host-minted record (owner, 2026-11-05: *"no crit on unallocated nodes doing
 things. but even if they did, we shouldve found a way to sync the seed
 (perhap during turnmanager ticks) such that it is deterministic anyway"*).
 
-**A copy carries none of its hit's element stacks; only a hit's own landing
-plants them** (owner, 2026-12-24, of a volley: *"Main target gets the heat,
-surroundings only get it from being on the receiving end of explosions but do
-not get the Heat riders of the OG arrow"*; asked the same day whether that
-holds for volleys only or for every attack, picked *Every attack*; ADR 0105).
-It is one rule for an arrow, a blade contact and a cast's arrival: a go-off's
-victim takes the hit's damage and aspect riders at the go-off's share, the
-go-off's own damage and its +1 (§ The trigger and what a go-off pays), never
-the hit's Heat, Cold or Charge. So a hit carrying Cold onto a Shocked node
-plants its Cold there and lays none along the arcs, and an arc's copy replants
-none of its hit's Charge. A landing a cast's shape or a swing's reach adds is
-a copy here (pass reading, tentative: it carries what a go-off copy carries,
-[casting.md](casting.md) § Shape and ride). The spend, the k × T cap and decay
-stay the bounds on what does land: **no terrain stack ships without a
-decay**, and its rate is the knob that tunes buildup.
+**A hit's stacks are of two kinds, elemental and aspect: the elemental ones
+plant by contact only, the aspect ones still ride every copy** (owner,
+2026-12-24: *"stacks is 2 types really, elemental or aspect. Elemental stacks
+should be limited to contact only, aspect stacks can still apply via go
+offs"*; ADR 0105). Elemental stacks are the Heat, Cold and Charge a hit
+plants; aspect stacks are its other riders (poison, curse and the rest). The
+owner reached it in three answers that day. Of a volley: *"Main target gets
+the heat, surroundings only get it from being on the receiving end of
+explosions but do not get the Heat riders of the OG arrow"*. Asked whether
+that holds for volleys only or for every attack, the owner picked *Every
+attack*.
+Asked where a wide Fire spell's stacks go, a spell's shape and a swing's reach
+being go-offs too, the owner picked *Contact node only* over the shape
+planting them
+whole or at a share. So it is one rule for an arrow, a blade contact and a
+cast's arrival, and a landing a cast's shape or a swing's reach adds is a copy
+like a go-off's victim ([casting.md](casting.md) § Shape and ride): each takes
+the hit's damage and aspect stacks at the go-off's share, the go-off's own
+damage and its +1 (§ The trigger and what a go-off pays), never the hit's
+Heat, Cold or Charge. A hit carrying Cold onto a Shocked node plants its Cold
+there and lays none along the arcs, an arc's copy replants none of its hit's
+Charge, and a poison arrow on a Burning node still poisons the disc (atomic 1
+above). Pass reading, tentative: the go-off's own +1 is the go-off's stack,
+never the hit's, so "contact only" leaves it standing, as the first of the
+three answers has it. The spend, the k × T cap and decay stay the bounds on
+what does land: **no terrain stack ships without a decay**, and its rate is
+the knob that tunes buildup.
 
 **A copy lands raw.** `ceil(r × s)` of the hit's payload *as cast* — after a
 cast-time shape (an Ice concentrate) put its mass on the cast, before any
