@@ -24,8 +24,8 @@ reach)"*):
   swing: reach on the swing, stacks as addons).
 - **Shape**: the element's points reshape the cast's own walk, at once, and
   plants nothing (owner, on the idea's first form: *"their responsibility is
-  reach and only reach"*). It acts on the walk, never on a hit, so a hit still
-  carries no reach of its own (ADR 0075) and no neighbour is ever chosen.
+  reach and only reach"*). It widens the seed's own hit; a later hop's
+  hit carries no reach of its own (ADR 0075), and no neighbour is ever chosen.
 
 | Element | Shape on a cast |
 |---|---|
