@@ -409,7 +409,7 @@ func _disc_at(n: SkillNode, heat: int) -> GoOffResult:
 	return result
 
 
-## A blade of V1 alone, its source Burning, so its vertex's copy fires at its
+## A blade of V1 alone, V1's node Burning, so its vertex's copy fires at its
 ## one contact, X. X and A are Burning too, each inside the other's own disc, A
 ## outside V1's track. X must be: only a node's own band counts as gone off,
 ## never the copy firing at it. Resolved on a shadow: its `outcome`, the
