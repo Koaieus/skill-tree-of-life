@@ -448,8 +448,9 @@ func _land_batch(
 		# [member PresentationTempo.swing_duration], which is what lets the
 		# picture be stretched without re-simulating the blade.
 		di.structural_key = ev.t / maxf(0.001, _ctx.swing_duration)
-		# The swing's reach rides the contact as a volley's rides an arrow: the
-		# gather lists it beside the vertex's copy and spreads this one contact.
+		# The swing's reach rides the contact as a cast's shape rides its seed
+		# head: the gather lists it beside the vertex's copy and spreads this one
+		# contact.
 		if _ctx.reach != null:
 			di.cast_shape = _ctx.reach
 			di.cast_shape_points = _ctx.reach_points

@@ -1,9 +1,10 @@
 extends GutTest
 
-## A volley's two element settings on its plan — a reach (the `shape` field)
-## and stacks (the `ride` field): the verbs that write them, their wire form
-## and their bill, paid from the attacker's pools once at the launch. Whether
-## an arrow carries them is the resolve's, never asserted here.
+## A volley's element setting on its plan — its stacks (the `ride` field; a
+## volley has no reach, so the `shape` field stays unset): the verbs that
+## write them, their wire form and their bill, paid from the attacker's pools
+## once at the launch. Whether an arrow carries them is the resolve's, never
+## asserted here.
 ##
 ## Fixture: hub `_mid`(200,0) with three leaves reaching the hostile target
 ## (450,0), 10 shots a leaf, 30 arrows in the quiver.
@@ -130,8 +131,9 @@ func _held() -> Array[int]:
 	return out
 
 
-## The four fields of [param f]: reach element and points, stacks element and
-## points.
+
+## The four fields of [param f]: shape element and points (never set on a
+## volley), stacks element and points.
 func _fields(f: ElementFields) -> Array:
 	return [f.shape_element, f.shape_points, f.ride_element, f.ride_points]
 
@@ -149,25 +151,21 @@ func _ledger() -> Array:
 
 # ── The verbs ───────────────────────────────────────────────────────────────
 
-func test_set_reach_and_set_stacks_write_the_fields_and_emit_once_each() -> void:
+func test_set_stacks_writes_the_ride_and_emits_once() -> void:
 	var p := _plan()
 	watch_signals(p)
-	assert_true(p.set_reach(&"fire", 3), "a new reach changes the plan")
-	assert_signal_emit_count(p, "state_changed", 1, "the reach emits once")
 	assert_true(p.set_stacks(&"ice", 2), "new stacks change the plan")
-	assert_signal_emit_count(p, "state_changed", 2, "the stacks emit once")
-	assert_eq(_fields(p.elements), [&"fire", 3, &"ice", 2])
+	assert_signal_emit_count(p, "state_changed", 1, "the stacks emit once")
+	assert_eq(_fields(p.elements), [&"", 0, &"ice", 2], "the ride alone is written")
 
 
 func test_a_write_that_changes_nothing_returns_false_and_emits_nothing() -> void:
 	var p := _plan()
-	p.set_reach(&"fire", 3)
 	p.set_stacks(&"ice", 2)
 	watch_signals(p)
-	assert_false(p.set_reach(&"fire", 3), "the same reach again")
 	assert_false(p.set_stacks(&"ice", 2), "the same stacks again")
 	assert_signal_emit_count(p, "state_changed", 0)
-	assert_eq(_fields(p.elements), [&"fire", 3, &"ice", 2], "sanity: both were set")
+	assert_eq(_fields(p.elements), [&"", 0, &"ice", 2], "sanity: the stacks were set")
 
 
 func test_set_stacks_with_a_second_element_replaces_the_first() -> void:
@@ -177,88 +175,59 @@ func test_set_stacks_with_a_second_element_replaces_the_first() -> void:
 	assert_eq(_fields(p.elements), [&"", 0, &"fire", 1], "one stack element a volley")
 
 
-func test_ice_gives_a_volley_no_reach() -> void:
-	var p := _plan()
-	assert_true(p.can_reach_with(&"fire"), "Fire's band takes a shape")
-	assert_true(p.can_reach_with(&"lightning"), "Lightning's band takes a shape")
-	assert_false(p.can_reach_with(&"ice"), "no Ice band takes a shape")
-	assert_false(p.can_reach_with(&"nope"), "an id the roster does not know")
-	watch_signals(p)
-	assert_false(p.set_reach(&"ice", 1), "Ice is refused as a reach")
-	assert_signal_emit_count(p, "state_changed", 0)
-	assert_eq(_fields(p.elements), [&"", 0, &"", 0], "and nothing changed")
-
-
-## The order every verb keeps: the id is resolved first, then the element is
-## judged, and only then do 0 points clear.
+## The order the verb keeps: the id is resolved first, and only then do 0
+## points clear.
 func test_an_id_that_is_refused_changes_nothing_whatever_its_points() -> void:
 	var p := _plan()
-	p.set_reach(&"fire", 3)
 	p.set_stacks(&"ice", 2)
 	watch_signals(p)
-	assert_false(p.set_reach(&"", 0), "an empty id is no element, so no clear")
-	assert_false(p.set_reach(&"nope", 2), "an unknown id")
-	assert_false(p.set_reach(&"ice", 0), "an element that takes no shape, even at 0")
 	assert_false(p.set_stacks(&"", 0), "an empty id is no element, so no clear")
 	assert_false(p.set_stacks(&"nope", 2), "an unknown id")
 	assert_signal_emit_count(p, "state_changed", 0)
-	assert_eq(_fields(p.elements), [&"fire", 3, &"ice", 2], "both settings are held")
+	assert_eq(_fields(p.elements), [&"", 0, &"ice", 2], "the stacks are held")
 
 
 func test_zero_points_on_a_known_element_clear_the_setting() -> void:
 	var p := _plan()
-	p.set_reach(&"fire", 3)
 	p.set_stacks(&"ice", 2)
 	watch_signals(p)
-	assert_true(p.set_reach(&"fire", 0), "0 points clear the reach")
-	assert_signal_emit_count(p, "state_changed", 1)
 	assert_true(p.set_stacks(&"ice", 0), "0 points clear the stacks")
-	assert_signal_emit_count(p, "state_changed", 2)
+	assert_signal_emit_count(p, "state_changed", 1)
 	assert_eq(_fields(p.elements), [&"", 0, &"", 0])
 
 
-func test_the_clear_verbs_emit_once_and_only_on_a_change() -> void:
+func test_clear_stacks_emits_once_and_only_on_a_change() -> void:
 	var p := _plan()
 	watch_signals(p)
-	assert_false(p.clear_reach(), "nothing to clear")
 	assert_false(p.clear_stacks(), "nothing to clear")
 	assert_signal_emit_count(p, "state_changed", 0)
-	p.set_reach(&"lightning", 2)
 	p.set_stacks(&"fire", 1)
-	assert_signal_emit_count(p, "state_changed", 2, "sanity: both were set")
-	assert_true(p.clear_reach())
-	assert_eq(_fields(p.elements), [&"", 0, &"fire", 1], "the stacks stay")
+	assert_signal_emit_count(p, "state_changed", 1, "sanity: the stacks were set")
 	assert_true(p.clear_stacks())
 	assert_eq(_fields(p.elements), [&"", 0, &"", 0])
-	assert_signal_emit_count(p, "state_changed", 4)
+	assert_signal_emit_count(p, "state_changed", 2)
 
 
 # ── The wire ────────────────────────────────────────────────────────────────
 
-func test_the_wire_holds_shape_and_ride_beside_ammo_and_reads_them_back() -> void:
+func test_the_wire_holds_the_ride_beside_ammo_and_reads_it_back() -> void:
 	var p := _plan()
-	p.set_reach(&"fire", 3)
 	p.set_stacks(&"ice", 2)
 	var d := p.to_dict(_graph)
-	assert_eq(d.get("shape"), {"id": "fire", "points": 3})
 	assert_eq(d.get("ride"), {"id": "ice", "points": 2})
+	assert_false(d.has("shape"), "a volley has no reach to send")
 	assert_true(d.has("ammo"), "beside the ammo list")
 	var back := RangedAttackPlan.from_dict(d, _graph)
 	autofree(back)
-	assert_eq(_fields(back.elements), [&"fire", 3, &"ice", 2])
+	assert_eq(_fields(back.elements), [&"", 0, &"ice", 2])
 
 
-func test_a_setting_rides_the_wire_only_when_set() -> void:
+func test_the_stacks_ride_the_wire_only_when_set() -> void:
 	var p := _plan()
 	p.set_stacks(&"lightning", 1)
-	var d := p.to_dict(_graph)
-	assert_true(d.has("ride"))
-	assert_false(d.has("shape"))
+	assert_true(p.to_dict(_graph).has("ride"))
 	p.clear_stacks()
-	p.set_reach(&"lightning", 1)
-	d = p.to_dict(_graph)
-	assert_true(d.has("shape"))
-	assert_false(d.has("ride"))
+	assert_false(p.to_dict(_graph).has("ride"))
 
 
 func test_a_volley_with_no_element_writes_the_keys_it_always_wrote() -> void:
@@ -269,39 +238,32 @@ func test_a_volley_with_no_element_writes_the_keys_it_always_wrote() -> void:
 
 # ── The bill ────────────────────────────────────────────────────────────────
 
-func test_a_reach_and_stacks_of_two_elements_bill_each_pool() -> void:
+func test_the_stacks_bill_their_elements_pool() -> void:
 	var p := _plan()
-	p.set_reach(&"fire", 3)
 	p.set_stacks(&"lightning", 2)
-	assert_eq(p.element_bill(), {&"fire": 3, &"lightning": 2} as Dictionary[StringName, int])
-
-
-func test_a_reach_and_stacks_of_one_element_add_into_one_line() -> void:
-	var p := _plan()
-	p.set_reach(&"fire", 3)
-	p.set_stacks(&"fire", 2)
-	assert_eq(p.element_bill(), {&"fire": 5} as Dictionary[StringName, int])
+	assert_eq(p.element_bill(), {&"lightning": 2} as Dictionary[StringName, int])
+	p.set_stacks(&"fire", 3)
+	assert_eq(p.element_bill(), {&"fire": 3} as Dictionary[StringName, int],
+			"one stack element a volley, so one line")
 
 
 func test_the_bill_is_the_volleys_not_the_arrows() -> void:
 	var p := _plan()
-	p.set_reach(&"fire", 3)
 	p.set_stacks(&"lightning", 2)
 	p.ammo = [{"type": _ARROW, "count": 1}]
 	var one := p.element_bill()
 	p.ammo = [{"type": _ARROW, "count": 30}]
 	assert_eq(p.n(), 30, "sanity: the volley is 30 arrows")
 	assert_eq(p.element_bill(), one, "30 arrows bill what 1 does")
-	assert_eq(one, {&"fire": 3, &"lightning": 2} as Dictionary[StringName, int])
+	assert_eq(one, {&"lightning": 2} as Dictionary[StringName, int])
 
 
 func test_a_plan_rebuilt_from_the_wire_bills_the_same() -> void:
 	var p := _plan()
-	p.set_reach(&"fire", 3)
 	p.set_stacks(&"fire", 2)
 	var back := RangedAttackPlan.from_dict(p.to_dict(_graph), _graph)
 	autofree(back)
-	assert_eq(back.element_bill(), {&"fire": 5} as Dictionary[StringName, int])
+	assert_eq(back.element_bill(), {&"fire": 2} as Dictionary[StringName, int])
 
 
 # ── validate ────────────────────────────────────────────────────────────────
@@ -310,24 +272,12 @@ func test_validate_refuses_a_bill_the_pools_cannot_pay_naming_the_element() -> v
 	TestPools.hold_all(self, _attacker, 2, 5, 5)
 	var p := _plan()
 	assert_eq(p.validate(), [] as Array[String], "fixture: the bare volley is valid")
-	p.set_reach(&"fire", 2)
-	assert_eq(p.validate(), [] as Array[String], "2 held pays a 2-point reach")
-	p.set_stacks(&"fire", 1)
+	p.set_stacks(&"fire", 2)
+	assert_eq(p.validate(), [] as Array[String], "2 held pays 2 points of stacks")
+	p.set_stacks(&"fire", 3)
 	var errors := p.validate()
-	assert_eq(errors.size(), 1, "one refusal, for the summed Fire line: %s" % [errors])
+	assert_eq(errors.size(), 1, "one refusal, for the Fire line: %s" % [errors])
 	assert_string_contains(errors[0].to_lower() if errors.size() > 0 else "", "fire",
-			"the refusal names the element")
-
-
-func test_validate_refuses_a_reach_on_an_element_that_takes_no_shape() -> void:
-	TestPools.hold_all(self, _attacker, 5, 5, 5)
-	var p := _plan()
-	assert_eq(p.validate(), [] as Array[String], "fixture: the bare volley is valid")
-	# Past the verbs, as a peer's command could carry it.
-	p.elements.set_shape(&"ice", 1)
-	var errors := p.validate()
-	assert_eq(errors.size(), 1, "one refusal, payable though it is: %s" % [errors])
-	assert_string_contains(errors[0].to_lower() if errors.size() > 0 else "", "ice",
 			"the refusal names the element")
 
 
@@ -338,7 +288,7 @@ func test_a_launch_the_pools_cannot_pay_is_refused_and_spends_nothing() -> void:
 	TestPools.hold_all(self, _attacker, 2, 5, 5)
 	var plan := _armed(bs, 5)
 	assert_true(plan.is_valid(), "fixture: the bare volley is valid: %s" % str(plan.validate()))
-	plan.set_reach(&"fire", 3)
+	plan.set_stacks(&"fire", 3)
 	assert_eq(plan.element_bill(), {&"fire": 3} as Dictionary[StringName, int],
 			"sanity: the plan bills more Fire than is held")
 	var before := _ledger()
@@ -347,14 +297,14 @@ func test_a_launch_the_pools_cannot_pay_is_refused_and_spends_nothing() -> void:
 	assert_eq(_ledger(), before, "no AP, no arrow, no leaf shot, no volley, no pool point")
 
 
-## A 5-arrow volley with a 3-point Fire reach that hides its own refusal.
+## A 5-arrow volley with 3 points of Fire stacks that hides its own refusal.
 func _unjudged() -> _Unjudged:
 	var plan := _Unjudged.new()
 	autofree(plan)
 	plan.attacker = _attacker
 	plan.set_target(_target)
 	plan.ammo = [{"type": _ARROW, "count": 5}]
-	plan.set_reach(&"fire", 3)
+	plan.set_stacks(&"fire", 3)
 	return plan
 
 
@@ -369,7 +319,7 @@ func test_the_launch_refuses_an_unpayable_volley_that_validate_let_through() -> 
 	assert_not_null(cmd, "fixture: the volley builds a command")
 	if cmd == null:
 		return
-	assert_false(bs.prepare_launch_command(cmd), "2 held cannot pay a 3-point reach")
+	assert_false(bs.prepare_launch_command(cmd), "2 held cannot pay 3 points of stacks")
 	assert_true(cmd.record.is_empty(), "and no record is written")
 	var before := _ledger()
 	await bs.launch_attack(plan)
@@ -385,7 +335,7 @@ func test_the_launch_lets_the_same_volley_through_once_the_pool_can_pay() -> voi
 	var cmd := bs.build_launch_command(plan)
 	assert_not_null(cmd, "fixture: the volley builds a command")
 	if cmd != null:
-		assert_true(bs.prepare_launch_command(cmd), "3 held pays a 3-point reach")
+		assert_true(bs.prepare_launch_command(cmd), "3 held pays 3 points of stacks")
 
 
 ## The replay half alone, on a plan rebuilt from the command's dictionary: a
@@ -394,7 +344,6 @@ func test_a_replayed_volley_pays_the_same_bill() -> void:
 	var bs := _battle_system()
 	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var plan := _armed(bs, 5)
-	plan.set_reach(&"fire", 3)
 	plan.set_stacks(&"ice", 2)
 	var cmd := bs.build_launch_command(plan)
 	assert_not_null(cmd, "fixture: the volley builds a command")
@@ -410,14 +359,13 @@ func test_a_replayed_volley_pays_the_same_bill() -> void:
 	await get_tree().process_frame
 	assert_true(applied, "sanity: the replay applies")
 	assert_eq(_attacker.stat_board.arrows.total_stock(), stock - 5, "sanity: the volley's 5 arrows went")
-	assert_eq(_held(), [2, 3, 5], "the replay pays what the authority's launch pays")
+	assert_eq(_held(), [5, 3, 5], "the replay pays what the authority's launch pays")
 
 
-func _launch_fire_reach_and_ice_stacks(arrows: int) -> void:
+func _launch_ice_stacks(arrows: int) -> void:
 	var bs := _battle_system()
 	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var plan := _armed(bs, arrows)
-	plan.set_reach(&"fire", 3)
 	plan.set_stacks(&"ice", 2)
 	assert_true(plan.is_valid(), "fixture: the volley is valid: %s" % str(plan.validate()))
 	var stock := _attacker.stat_board.arrows.total_stock()
@@ -425,25 +373,23 @@ func _launch_fire_reach_and_ice_stacks(arrows: int) -> void:
 	await get_tree().process_frame
 	assert_eq(_attacker.stat_board.arrows.total_stock(), stock - arrows,
 			"sanity: the volley of %d launched" % arrows)
-	assert_eq(_held(), [2, 3, 5], "3 Fire and 2 Ice, once, for %d arrow(s)" % arrows)
+	assert_eq(_held(), [5, 3, 5], "2 Ice, once, for %d arrow(s)" % arrows)
 
 
-func test_a_one_arrow_volley_pays_its_reach_and_stacks_once() -> void:
-	await _launch_fire_reach_and_ice_stacks(1)
+func test_a_one_arrow_volley_pays_its_stacks_once() -> void:
+	await _launch_ice_stacks(1)
 
 
-func test_a_thirty_arrow_volley_pays_its_reach_and_stacks_once() -> void:
-	await _launch_fire_reach_and_ice_stacks(30)
+func test_a_thirty_arrow_volley_pays_its_stacks_once() -> void:
+	await _launch_ice_stacks(30)
 
 
 func test_arming_editing_and_cancelling_spend_nothing() -> void:
 	var bs := _battle_system()
 	TestPools.hold_all(self, _attacker, 5, 5, 5)
 	var plan := _armed(bs, 5)
-	plan.set_reach(&"fire", 2)
 	plan.set_stacks(&"ice", 3)
-	plan.set_reach(&"lightning", 1)
-	plan.clear_stacks()
+	plan.set_stacks(&"lightning", 1)
 	assert_eq(plan.element_bill(), {&"lightning": 1} as Dictionary[StringName, int],
 			"sanity: the plan holds a bill")
 	plan.reset()

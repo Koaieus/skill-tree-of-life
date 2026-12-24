@@ -250,7 +250,6 @@ func test_a_replayed_scout_shot_pays_no_pool_for_the_elements_it_holds() -> void
 		pool.replenish(5.0)
 		assert_eq(ElementPool.held(attacker, element), 5, "fixture: 5 %s held, so a bill would show" % element)
 	var plan := _arm(ctx, ctx.nodes.target, {&"scout": 2})
-	assert_true(plan.set_reach(&"fire", 3), "fixture: the reach is held")
 	assert_true(plan.set_stacks(&"ice", 2), "fixture: the stacks are held")
 	var command := bs.build_launch_command(plan)
 	assert_not_null(command, "the fixture plan must be launchable")
@@ -299,8 +298,8 @@ func test_pick_sensed_stays_off_for_a_melee_plan_with_scout_stock() -> void:
 
 # ── Elements ────────────────────────────────────────────────────────────────
 
-## A scout shot's reach and stacks are held and not in force: nothing carried,
-## nothing billed, nothing on the wire, and in force again at a visible node.
+## A scout shot's stacks are held and not in force: nothing carried, nothing
+## billed, nothing on the wire, and in force again at a visible node.
 func test_a_scout_shot_holds_its_elements_and_carries_none() -> void:
 	var ctx: Dictionary = await _build()
 	var attacker: Entity = ctx.attacker
@@ -315,8 +314,7 @@ func test_a_scout_shot_holds_its_elements_and_carries_none() -> void:
 		pool.deplete(pool.current)
 		assert_eq(ElementPool.held(attacker, element), 0, "fixture: the %s pool is empty" % element)
 	var plan := _arm(ctx, ctx.nodes.target, {&"scout": 2})
-	assert_true(plan.set_reach(&"fire", 3), "the verbs write on a scout shot")
-	assert_true(plan.set_stacks(&"ice", 2), "the verbs write on a scout shot")
+	assert_true(plan.set_stacks(&"ice", 2), "the verb writes on a scout shot")
 	assert_true(plan.is_scout_shot(), "sanity: the target is sensed-only")
 
 	var carried := plan.effective_elements()
@@ -324,11 +322,10 @@ func test_a_scout_shot_holds_its_elements_and_carries_none() -> void:
 	assert_eq(plan.element_bill().size(), 0, "and bills none")
 	assert_eq(plan.validate(), [] as Array[String], "so empty pools refuse nothing")
 	assert_eq(plan.ap_cost(), 1, "the scout shot's price is unchanged")
-	assert_eq([plan.elements.shape_element, plan.elements.shape_points], [&"fire", 3], "the reach is held")
 	assert_eq([plan.elements.ride_element, plan.elements.ride_points], [&"ice", 2], "the stacks are held")
 
 	var d := plan.to_dict(graph)
-	assert_false(d.has("shape"), "a held reach stays off the wire")
+	assert_false(d.has("shape"), "a volley sends no reach")
 	assert_false(d.has("ride"), "held stacks stay off the wire")
 	var back := RangedAttackPlan.from_dict(d, graph)
 	autofree(back)
@@ -336,5 +333,5 @@ func test_a_scout_shot_holds_its_elements_and_carries_none() -> void:
 	assert_eq(back.element_bill().size(), 0, "and bills none")
 
 	assert_true(plan.set_target(ctx.nodes.near), "sanity: retargeted at a visible hostile")
-	assert_eq(plan.element_bill(), {&"fire": 3, &"ice": 2} as Dictionary[StringName, int],
-			"at a visible node the held settings are in force again")
+	assert_eq(plan.element_bill(), {&"ice": 2} as Dictionary[StringName, int],
+			"at a visible node the held stacks are in force again")

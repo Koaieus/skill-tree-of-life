@@ -1,13 +1,9 @@
 extends GutTest
-## What a volley's reach costs to resolve at the shipped level's scale. A reach
-## copies every arrow onto every hostile node of the shape around the target
-## ([member RangedAttackPlan.elements]), so one 30-arrow volley resolves and
-## ships many times the hits of a volley without one. Two limits are pinned:
-## no case above [constant _CEILING_MS], and 30 arrows at most
-## [constant _GROWTH_LIMIT] times what 15 cost under the same reach.
-## Cases A to D also carry one Fire point of stacks, and the go-offs those
-## stacks set off across the shape are timed too: E, the reach with
-## no stacks, is the cost of a reach alone.
+## What a volley with stacks costs to resolve at the shipped level's scale:
+## every arrow plants a stack on the target, and the go-offs those stacks set
+## off across the patch around it are timed with the arrows. Two limits are
+## pinned: no case above [constant _CEILING_MS], and 30 arrows at most
+## [constant _GROWTH_LIMIT] times what 15 cost.
 ##
 ## Run: [code]mise run test:one -- res://test/perf/bench_volley_reach.gd[/code]
 ## Not collected by the suite (see `bench_allocation_cost.gd` for why `test/perf/`
@@ -15,32 +11,20 @@ extends GutTest
 ##
 ## Fixture: `bench_authoritative_resolve_cost.gd`'s two territories on the
 ## 800-node `first_level.tres`, duplicated rather than imported. The target is
-## the defender node with the most defender nodes inside each reach. Every
-## defender node is given health enough to outlive the volley: one killed early
-## gates the hits behind it, and the case would time a shorter volley.
+## the defender node with the most defender nodes around it ([method
+## _densest_target]). Every defender node is given health enough to outlive the
+## volley: one killed early gates the hits behind it, and the case would time a
+## shorter volley.
 ##
 ## The timer wraps [method RangedAttackPlan.resolve_against] alone, on a fresh
 ## shadow world a run, so the shadow's lazy node snapshots are in the number.
 ##
 ## [b]2026-12-23, Intel Xeon @ 2.10GHz, 4 cores shared (load 1.8 to 2.0)[/b],
-## the sixth smallest of 10 runs. Both limits FAIL as recorded; only case A is under the ceiling:
+## the sixth smallest of 10 runs, case A alone (D has no recorded row):
 ## [codeblock]
 ## case                               ms   hits   record bytes   nodes   go-offs
-## A 30 arrows, no reach           237.8    358          46964      27        78
-## B 30 arrows, Lightning 10      3284.1   5201         610136      91      1032
-## C 30 arrows, Fire 9            5172.9  10179        1164192      96      1501
-## D 15 arrows, Lightning 10       653.6   1326         158504      47       256
-## B / D: 5.02
+## A 30 arrows                     237.8    358          46964      27        78
 ## [/codeblock]
-## E came later the same day on the same box (load 1.2 to 2.3), after B was
-## measured again in the same run for scale; it is over the ceiling too:
-## [codeblock]
-## B 30 arrows, Lightning 10      2525.0   5201         610136      91      1032
-## E B's reach with no stacks      463.6    940          94324      30        30
-## [/codeblock]
-## B is the noisy row (2606.6 to 4256.4 ms over the 10 runs of the first table),
-## and B / D with it.
-## Twice the arrows make 3.9 times the hits, so B / D sits above 2.5 on hits alone.
 ##
 ## Numbers move with the machine AND with box load: record the CPU and `uptime`
 ## (both printed) beside any row you cite.
@@ -58,15 +42,14 @@ const _ATTACKER_OWNED := 90
 const _MAX_FRONTIER_SEARCH := 400
 
 const _FIRE := &"fire"
-const _LIGHTNING := &"lightning"
 const _ARROWS := 30
+## The two sizes [method _densest_target] counts a node's patch by: a Lightning
+## arc's hops at these points and a Fire disc's radius at those.
 const _LIGHTNING_POINTS := 10
-## One under the pool's cap of 10: reach and stacks on one element are one bill.
 const _FIRE_POINTS := 9
 const _STACK_POINTS := 1
 const _LEAF_RANGE := 1000000.0
 const _STURDY := 1000000.0
-const _MIN_REACHED := 20
 
 const _RUNS := 10
 const _CEILING_MS := 250.0
@@ -171,7 +154,8 @@ func _arm() -> void:
 
 
 ## The defender node, its core aside, with the most defender nodes inside the
-## smaller of the two reaches; ties go to the lower stable id.
+## smaller of a Lightning arc's hop ball and a Fire disc around it; ties go to
+## the lower stable id.
 func _densest_target() -> SkillNode:
 	var fire := ElementRoster.shared().by_id(_FIRE)
 	var disc := HitGather.shape_band(fire).go_off as DiscGoOff
@@ -192,7 +176,7 @@ func _densest_target() -> SkillNode:
 		if count > best_count or (count == best_count and n.stable_id < best.stable_id):
 			best = n
 			best_count = count
-	gut.p("target: node %d, at least %d defender nodes inside each reach" % [best.stable_id, best_count])
+	gut.p("target: node %d, at least %d defender nodes around it" % [best.stable_id, best_count])
 	return best
 
 
@@ -244,14 +228,12 @@ func _median(times: Array[int]) -> float:
 	return float(times[times.size() / 2])
 
 
-func _plan(arrows: int, reach: StringName, points: int, stacks: int) -> RangedAttackPlan:
+func _plan(arrows: int, stacks: int) -> RangedAttackPlan:
 	var plan := RangedAttackPlan.new()
 	plan.attacker = _attacker
 	plan.resolve_seed = _SEED
 	assert_true(plan.set_target(_target), "the target is a hostile node")
 	plan.ammo = [{"type": AmmoTypeRoster.BASE_ID, "count": arrows}]
-	if points > 0:
-		assert_true(plan.set_reach(reach, points), "the reach is set")
 	if stacks > 0:
 		assert_true(plan.set_stacks(_FIRE, stacks), "the stacks are set")
 	return plan
@@ -259,10 +241,10 @@ func _plan(arrows: int, reach: StringName, points: int, stacks: int) -> RangedAt
 
 ## Prove the case real on one untimed resolve, then time [constant _RUNS] more
 ## and print the row.
-func _measure(label: String, arrows: int, reach: StringName, points: int,
-		bill: Dictionary[StringName, int], stacks: int = _STACK_POINTS) -> Row:
+func _measure(label: String, arrows: int, bill: Dictionary[StringName, int],
+		stacks: int = _STACK_POINTS) -> Row:
 	var row := Row.new()
-	var plan := _plan(arrows, reach, points, stacks)
+	var plan := _plan(arrows, stacks)
 	assert_eq(plan.element_bill(), bill, "%s: the bill is the case's" % label)
 	for element in bill:
 		assert_gte(ElementPool.held(_attacker, element), bill[element], "%s: the %s pool holds the bill" % [label, element])
@@ -324,29 +306,17 @@ func _shell(command: String, args: PackedStringArray) -> String:
 	return str(out[0]).strip_edges() if not out.is_empty() else "n/a"
 
 
-func test_a_volleys_reach_at_full_size() -> void:
+func test_a_volley_with_stacks_at_full_size() -> void:
 	await _ensure_fixture()
 	if _target == null:
 		fail_test("no target: the fixture did not build")
 		return
 	gut.p("--- cpu: %s | load: %s ---" % [OS.get_processor_name(), _shell("uptime", [])])
-	var a := _measure("A: 30 arrows, no reach", _ARROWS, &"", 0, {_FIRE: _STACK_POINTS})
-	var b := _measure("B: 30 arrows, Lightning 10", _ARROWS, _LIGHTNING, _LIGHTNING_POINTS,
-			{_LIGHTNING: _LIGHTNING_POINTS, _FIRE: _STACK_POINTS})
-	var c := _measure("C: 30 arrows, Fire 9", _ARROWS, _FIRE, _FIRE_POINTS,
-			{_FIRE: _FIRE_POINTS + _STACK_POINTS})
+	var a := _measure("A: 30 arrows", _ARROWS, {_FIRE: _STACK_POINTS})
 	@warning_ignore("integer_division")  # intended: half the arrows
-	var d := _measure("D: 15 arrows, Lightning 10", _ARROWS / 2, _LIGHTNING, _LIGHTNING_POINTS,
-			{_LIGHTNING: _LIGHTNING_POINTS, _FIRE: _STACK_POINTS})
-	var e := _measure("E: 30 arrows, Lightning 10, no stacks", _ARROWS, _LIGHTNING, _LIGHTNING_POINTS,
-			{_LIGHTNING: _LIGHTNING_POINTS}, 0)
-	gut.p("B / D: %.2f | load: %s" % [b.median_ms / maxf(d.median_ms, 0.001), _shell("uptime", [])])
+	var d := _measure("D: 15 arrows", _ARROWS / 2, {_FIRE: _STACK_POINTS})
+	gut.p("A / D: %.2f | load: %s" % [a.median_ms / maxf(d.median_ms, 0.001), _shell("uptime", [])])
 
-	assert_lt(e.hits, b.hits, "the stacks add hits of their own")
-	for row: Row in [b, c, d, e]:
-		assert_gte(row.reached, _MIN_REACHED, "the reach lands on a full-size patch")
-	for row: Row in [b, c, d]:
-		assert_gt(row.hits, a.hits, "a reach adds hits")
-	assert_lte(b.median_ms, d.median_ms * _GROWTH_LIMIT, "30 arrows against 15 under one reach")
-	for row: Row in [a, b, c, d, e]:
+	assert_lte(a.median_ms, d.median_ms * _GROWTH_LIMIT, "30 arrows against 15")
+	for row: Row in [a, d]:
 		assert_lte(row.median_ms, _CEILING_MS, "a volley resolves under the ceiling")

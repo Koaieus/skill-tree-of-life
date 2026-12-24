@@ -3,7 +3,7 @@ extends RefCounted
 
 ## One incoming party a head carries into the gather beside its target node
 ## (ADR 0098): a blade vertex's copied terrain ([method HitInstance.go_off_source])
-## or a stamped shape ([method shape]), a cast's or a volley's reach. A head
+## or a stamped shape ([method shape]), a cast's or a swing's reach. A head
 ## lists every party it has, a copy and a shape both when it carries both.
 ## [HitGather] fires each element's [GoOff] once at the head's own node with
 ## the node's read AND every listed party that contributes in that element;
@@ -36,7 +36,7 @@ func _init(at_holder: Object = null, at_index: int = -1, at_read: TerrainRead = 
 	spend = at_spend
 
 
-## A shape of [param e] × [param at_points], a cast's or a volley's reach: no
+## A shape of [param e] × [param at_points], a cast's or a swing's reach: no
 ## read, no payer.
 static func shape(e: Element, at_points: int) -> GoOffSource:
 	var out := GoOffSource.new()

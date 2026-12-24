@@ -19,13 +19,13 @@ var target: SkillNode = null
 ## ([member VolleyPreference.order]); the wire always carries the explicit one
 ## ([method to_dict]), so a mirror never re-derives a default.
 var ammo: Array[Dictionary] = []
-## The volley's two element settings: its shape is the volley's REACH (an
-## element and points on the cast's shape ladder), its ride the volley's
-## STACKS (a point puts 1 stack on every arrow). They may name different
-## elements. The volley pays for them, once, whatever its arrow count
-## ([method element_bill]). Written through [method set_reach] /
-## [method set_stacks] and their clears; a scout shot holds them without
-## carrying them, so read [method effective_elements], never this field.
+## The volley's element setting: its ride is the volley's STACKS (a point puts
+## 1 stack on every arrow). A volley has no reach of its own, so the shape
+## stays unset: no verb writes one and [method from_dict] reads none. The
+## volley pays for its stacks once, whatever its arrow count
+## ([method element_bill]). Written through [method set_stacks] and
+## [method clear_stacks]; a scout shot holds them without carrying them, so
+## read [method effective_elements], never this field.
 var elements: ElementFields = ElementFields.new()
 
 const _ROSTER_PATH := "res://attack/ammo/ammo_type_roster.tres"
@@ -41,11 +41,6 @@ const ERR_NO_AMMO := &'No arrows in the quiver'
 const ERR_NO_SHOTS := &'No firing leaf in range has shots left'
 const ERR_TARGET_VOLLEY_LIMIT := &'This target has taken its volleys this turn'
 const ERR_SCOUT_ONLY := &'Only scout arrows can fire into fog'
-
-## [method shape_reach]'s last answer and the inputs it was built from: the overlay
-## asks for a role per node per repaint, and one walk serves them all.
-var _reach_cache: ShapeReach = null
-var _reach_key: Array = []
 
 
 ## The quiver this plan draws from, or null on a board without one.
@@ -165,8 +160,8 @@ func _init() -> void:
 
 
 ## Wire form: the base fields plus the single target id, the volley's ordered
-## `"ammo"` list and, when set, its reach and stacks under the cast's `"shape"`
-## and `"ride"` keys. Firing positions are DERIVED (every reaching leaf of the
+## `"ammo"` list and, when set, its stacks under the cast's `"ride"` key; never
+## a `"shape"`. Firing positions are DERIVED (every reaching leaf of the
 ## attacker's territory), so they are not wire state — a peer rebuilding this
 ## plan re-derives the same schedule from the same world.
 func to_dict(graph: Graph) -> Dictionary:
@@ -191,9 +186,9 @@ static func from_dict(d: Dictionary, graph: Graph) -> RangedAttackPlan:
 	# Read back verbatim, duplicates included: validate is what refuses them.
 	for entry in d.get("ammo", []):
 		plan.ammo.append({"type": StringName(entry.get("type", "")), "count": int(entry.get("count", 0))})
-	# As sent, points up to ElementFields.MAX_READ_POINTS: validate is what
-	# refuses a reach that takes no shape.
-	plan.elements.read(d)
+	# The stacks alone, points up to ElementFields.MAX_READ_POINTS. A `"shape"`
+	# a peer sends is dropped here: never held, never billed, no refusal.
+	plan.elements.read({"ride": d.get("ride", {})})
 	return plan
 
 
@@ -217,40 +212,12 @@ func reset() -> void:
 	state_changed.emit()
 
 
-## Whether [param element] can be this volley's reach
-## ([method HitGather.takes_shape]).
-func can_reach_with(element: StringName) -> bool:
-	return HitGather.takes_shape(element)
-
-
-## Set the volley's reach to [param points] of [param element], on the cast's
-## shape ladder. In this order: an id [method can_reach_with] refuses (unknown,
-## empty, or an element that takes no shape) changes nothing, whatever the
-## points; 0 points then clear the reach; anything else writes it. Returns
-## whether the plan changed, emitting [signal state_changed] once when it did.
-## Not gated by the pools — their say is [method validate]'s and the launch's.
-func set_reach(element: StringName, points: int) -> bool:
-	if not _write_reach(elements, element, points):
-		return false
-	state_changed.emit()
-	return true
-
-
-## Drop the volley's reach. Returns whether there was one, emitting
-## [signal state_changed] once when there was.
-func clear_reach() -> bool:
-	if not _drop_reach(elements):
-		return false
-	state_changed.emit()
-	return true
-
-
 ## Set the volley's stacks to [param points] of [param element]: one stack
-## element a volley, so another element replaces the one set. In
-## [method set_reach]'s order: an id that names no element changes nothing,
-## whatever the points; 0 points then clear the stacks; anything else writes
-## them. Returns whether the plan changed, emitting [signal state_changed] once
-## when it did. Not gated by the pools.
+## element a volley, so another element replaces the one set. In this order:
+## an id that names no element changes nothing, whatever the points; 0 points
+## then clear the stacks; anything else writes them. Returns whether the plan
+## changed, emitting [signal state_changed] once when it did. Not gated by the
+## pools: their say is [method validate]'s and the launch's.
 func set_stacks(element: StringName, points: int) -> bool:
 	if not ElementFields.is_element(element):
 		return false
@@ -273,10 +240,10 @@ func clear_stacks() -> bool:
 	return true
 
 
-## The reach and stacks the volley carries: none on a scout shot, [member
-## elements] otherwise — the live fields, so read them here and write only
-## through the verbs. What the bill, the wire and every reader of a volley's
-## elements go through, never the raw field. Mirrors [method effective_ammo].
+## The stacks the volley carries: none on a scout shot, [member elements]
+## otherwise — the live fields, so read them here and write only through the
+## verbs. What the bill, the wire and every reader of a volley's elements go
+## through, never the raw field. Mirrors [method effective_ammo].
 func effective_elements() -> ElementFields:
 	return ElementFields.new() if is_scout_shot() else elements
 
@@ -384,10 +351,9 @@ func _ranks_before(a: SkillNode, b: SkillNode) -> bool:
 ## a reload contributor; its marker mutes on [method get_node_range_fill]
 ## 0). [code]ORIGIN[/code] means "will fire": in range of the target with a
 ## shot left, so a spent leaf never reads it.
-## A hostile node reads [code]PROPAGATION[/code] when the reach takes it in
-## ([method shape_reach]: a Fire disc, a Lightning hop ball), else
-## [code]IN_RANGE[/code]; one the viewer cannot see
-## reads neither, sensed or not, since a role would tell whose it is.
+## A hostile node reads [code]IN_RANGE[/code], never
+## [code]PROPAGATION[/code]: a volley has no reach to preview. One the viewer
+## cannot see reads nothing, sensed or not, since a role would tell whose it is.
 func get_node_role(node: SkillNode) -> HighlightRole:
 	if node == null or attacker == null:
 		return HighlightRole.NONE
@@ -398,36 +364,8 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 			return HighlightRole.ORIGIN if _fires(node) else HighlightRole.CASTER
 		return HighlightRole.NONE
 	if node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE and _is_seen(node):
-		return HighlightRole.PROPAGATION if shape_reach().nodes.has(node) else HighlightRole.IN_RANGE
+		return HighlightRole.IN_RANGE
 	return HighlightRole.NONE
-
-
-## A Fire reach's disc on the committed target, as one ring carrying Fire's
-## identity; null otherwise.
-func get_range_visual() -> RangeVisual:
-	var ring := shape_reach().ring
-	if ring == null:
-		return null
-	var visual := RangeVisual.new()
-	visual.rings.append(ring)
-	return visual
-
-
-## What the volley's reach takes in around the committed [member target], the
-## reach alone; empty with no target, no reach, or on a scout shot (which
-## carries none). Geometry only: ownership and fog are read live per node.
-func shape_reach() -> ShapeReach:
-	var carried := effective_elements()
-	var key: Array = []
-	if target != null and carried.shape_points > 0:
-		# By instance id: a freed target would compare equal to none.
-		key = [target.get_instance_id(), target.global_position, target.radius,
-				carried.shape_element, carried.shape_points]
-	if _reach_cache == null or key != _reach_key:
-		_reach_key = key
-		_reach_cache = ShapeReach.new() if key.is_empty() else ShapeReach.of(
-				carried.forged_shape(), carried.shape_points, target)
-	return _reach_cache
 
 
 ## At the target when [param node] is an [code]ORIGIN[/code]; otherwise
@@ -519,11 +457,8 @@ func validate() -> Array[String]:
 		errors.append(&'Volley is empty')
 	elif sum > _shots_available():
 		errors.append(&'Volley exceeds the shots left on reaching leaves (%d > %d)' % [sum, _shots_available()])
-	# The volley's elements, as carried (none on a scout shot): a reach only on
-	# an element that takes a shape, and a bill the pools can pay.
-	var carried := effective_elements()
-	if carried.shape_points > 0 and not can_reach_with(carried.shape_element):
-		errors.append(&'%s gives a volley no reach' % carried.shape_element)
+	# The volley's stacks, as carried (none on a scout shot): a bill the pools
+	# can pay.
 	errors.append_array(_unpaid_lines())
 	return errors
 
@@ -565,7 +500,7 @@ func ap_cost() -> int:
 	return 1 if is_scout_shot() else 0
 
 
-## The volley's reach and stacks points per element, one line an element
+## The volley's stacks points, one line for their element
 ## ([method ElementFields.bill] of [method effective_elements]): the volley's
 ## price, the same for 1 arrow and for 30, and `{}` on a scout shot.
 func element_bill() -> Dictionary[StringName, int]:
@@ -605,16 +540,10 @@ func resolve_against(world: CombatWorld) -> AttackOutcome:
 	# board once ([member HitLanding.gather_cache]). Dies with this compile.
 	var gather_cache: Dictionary = {}
 	var pierce_cache: Dictionary = {}
-	# The volley's reach, as carried (none on a scout shot): stamped on every
-	# arrow's own hit in the fields a cast's shape uses, so the gather spreads
-	# each arrow over the shape around the target, riders included, at the
-	# volley's share. Never shipped: a replay lands the recorded copies.
+	# The volley's stacks, as carried (none on a scout shot): one rider, run on
+	# every arrow's landing. An arrow's head is stamped with no shape, so its
+	# only copies are the ones a node's own go-off makes.
 	var carried := effective_elements()
-	var reach: Element = null
-	if carried.shape_points > 0:
-		reach = ElementRoster.shared().by_id(carried.shape_element)
-	var reach_share := HitGather.tunables.volley_shape_share if HitGather.tunables != null else 1.0
-	# The volley's stacks: one rider, run on every arrow's landing.
 	var stacks := RangedDamageFormula.stacks_rider(
 			ElementRoster.shared().by_id(carried.ride_element), carried.ride_points)
 	for rank_i in shot_count:
@@ -630,10 +559,6 @@ func resolve_against(world: CombatWorld) -> AttackOutcome:
 		var hit := RangedDamageFormula.compute(attacker, shot.firing_node, shot.target, shot.ammo_type, pierce_cache)
 		hit.source = self
 		hit.structural_key = key
-		if reach != null:
-			hit.cast_shape = reach
-			hit.cast_shape_points = carried.shape_points
-			hit.cast_shape_share = reach_share
 		outcome.hits.append(hit)
 		# The arrow's riders, its type's and then the volley's stacks, are
 		# further hits for the same landing: same key, placed just after it, all
