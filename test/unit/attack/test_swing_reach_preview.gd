@@ -16,6 +16,7 @@ const _PLAYER_FACTION := preload("res://entity/factions/player.tres")
 const _NONE := HighlightProvider.HighlightRole.NONE
 const _PROPAGATION := HighlightProvider.HighlightRole.PROPAGATION
 const _THREAT := HighlightProvider.HighlightRole.PREDICTED_THREAT
+const _ArmingCtl := preload("res://test/support/arming_ctl.gd")
 const _FIRE_POINTS := 5
 
 var _world: TestWorld
@@ -282,6 +283,62 @@ func test_a_plan_minted_for_a_seat_draws_through_that_seats_fog() -> void:
 		else:
 			assert_eq(_painted(plan), ["C", "D"] as Array[String], "nor does its shape mark a node")
 		plan.reset()
+
+
+## A predicted threat too: any role would tell whose the node is.
+func test_a_fogged_defender_is_no_predicted_threat() -> void:
+	FrozenGround.freeze(_n["Y"])
+	var plan := _predicted(&"", 0)
+	assert_eq(plan.get_node_role(_n["Y"]), _THREAT, "control: seen")
+	_fog(plan, [_n["Y"]])
+	assert_eq(plan.get_node_role(_n["Y"]), _NONE)
+	plan.reset()
+
+
+# ── The repaint ─────────────────────────────────────────────────────────────
+
+## The seat's real chain: the armed stack, the mounted preview slicing the
+## prediction over frames, and the controller the overlays repaint off.
+func test_a_finished_prediction_repaints_once_and_leaves_the_ghost_alone() -> void:
+	var tm := _bs.turn_manager
+	var ctl := _ArmingCtl.make(self, _world.graph, _bs.allocation_system, _bs, tm, _attacker)
+	var preview := MeleePreview.new()
+	preview.battle_system = _bs
+	add_child_autofree(preview)
+	preview.armed_stack = ctl.armed_stack
+	var hc := HighlightController.new()
+	hc.battle_system = _bs
+	hc.armed_stack = ctl.armed_stack
+	add_child_autofree(hc)
+	assert_true(ctl.arm_attack(BattleSystem.AttackMode.MELEE), "fixture: melee is armed")
+	var plan := ctl.armed_stack.attack_plan() as MeleeAttackPlan
+	assert_eq(hc.provider, plan, "fixture: the controller shows the armed plan")
+	plan.set_pivot(_n["Source"])
+	for id: String in ["V1", "V2", "V3"]:
+		plan.toggle_member(_n[id])
+	plan.set_reach(&"fire", _FIRE_POINTS)
+	assert_true(plan.is_predicting(), "fixture: the click bought one slice")
+	var ghost := preview.current_blade()
+	assert_not_null(ghost, "fixture: a ghost is up")
+	var runs := plan.prediction_runs
+	# What the overlays read, inside the repaint, as they read it.
+	var drawn: Array[int] = []
+	hc.provider_state_changed.connect(func() -> void:
+		_painted(plan)
+		drawn.append(_rings(plan).size()))
+	watch_signals(plan)
+	await wait_until(func() -> bool: return plan.prediction() != null, 5.0)
+	var prediction := plan.prediction()
+	await wait_physics_frames(5)
+	assert_not_null(prediction, "fixture: the preview's pump finished it")
+	assert_eq(drawn, [2] as Array[int], "one repaint, with both rings to draw")
+	assert_signal_emit_count(plan, "state_changed", 0, "the plan's state never moved")
+	assert_same(preview.current_blade(), ghost, "the ghost was not rebuilt")
+	assert_same(plan.prediction(), prediction, "the repaint dropped no prediction")
+	assert_eq(plan.prediction_runs, runs, "nor started one")
+	plan.refresh_prediction()
+	assert_eq(drawn.size(), 1, "a warm cache announces nothing")
+	ctl.arm_attack(BattleSystem.AttackMode.NONE)
 
 
 # ── Nothing to draw ─────────────────────────────────────────────────────────

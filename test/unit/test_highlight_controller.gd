@@ -118,3 +118,16 @@ func test_state_changed_rebinds_across_swap() -> void:
 	plan.state_changed.emit()
 	assert_signal_emit_count(_ctl, "provider_state_changed", 1,
 			"a detached provider's state_changed is ignored after the swap")
+
+
+func test_answers_changed_repaints_and_rebinds_across_swap() -> void:
+	var plan := _make_plan()
+	_ctl.provider = plan
+	watch_signals(_ctl)
+	plan.answers_changed.emit()
+	assert_signal_emit_count(_ctl, "provider_state_changed", 1,
+			"a result that came in repaints like a state change")
+	_ctl.provider = null
+	plan.answers_changed.emit()
+	assert_signal_emit_count(_ctl, "provider_state_changed", 1,
+			"a detached provider's answers are ignored after the swap")

@@ -54,7 +54,8 @@ var resolve_seed: int = 0
 ## included. Read, never written.
 ##
 ## The VIEWER's, not the attacker's: under [SeatPolicy] couch handover the
-## acting entity is not the viewing seat.
+## acting entity is not the viewing seat. So a plan filters what it answers and
+## never bakes one viewer's fog into a target set ([SpellTargetUnion]).
 var viewer_vision: VisionSystem = null
 
 
