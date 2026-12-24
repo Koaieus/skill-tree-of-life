@@ -44,8 +44,6 @@ extends CommandTrayBodyBase
 const _AMMO_CARD_SCENE := preload("res://ui/hud/command_tray/bodies/ammo_card.tscn")
 const _ROSTER: AmmoTypeRoster = preload("res://attack/ammo/ammo_type_roster.tres")
 const _BASE := AmmoTypeRoster.BASE_ID
-## The launch gate's own refusal: [method PlayerInputController.can_afford].
-const _NO_AP := "Not enough AP"
 
 @onready var _hint: Label = %Hint
 @onready var _leaves_label: Label = %LeavesLabel
@@ -665,7 +663,7 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 		if not errors.is_empty():
 			reason = errors[0]
 		elif has_target and not affordable:
-			reason = _NO_AP
+			reason = NOT_ENOUGH_AP
 		_hint.visible = not reason.is_empty() or not has_target
 		_hint.text = _prompt if reason.is_empty() else reason
 		# Informative only (owner: "0 pressure"): no colour, no blocking.

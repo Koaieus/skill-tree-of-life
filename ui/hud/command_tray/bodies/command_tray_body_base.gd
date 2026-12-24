@@ -17,6 +17,10 @@ extends MarginContainer
 ## chrome sees this body's real minimum size, same reasoning as
 ## CombatReadoutCard (see that class's doc comment).
 
+## What a body says when the plan has no objection and the seat lacks its AP
+## ([method PlayerInputController.can_afford]).
+const NOT_ENOUGH_AP := "Not enough AP"
+
 var _player: Entity
 var _battle_system: BattleSystem
 var _input_ctl: PlayerInputController

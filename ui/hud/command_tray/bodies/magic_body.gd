@@ -15,8 +15,6 @@ extends CommandTrayBodyBase
 ## [constant SpellPickerBar.COMPACT_BUTTON_PX] once a second row exists.
 const MAX_VISIBLE_ROWS: int = 2
 
-const _NO_AP := "Not enough AP"
-
 ## Gap between %PickerPanel's bottom edge and the body's top edge.
 @export_range(0, 32, 1, "suffix:px") var picker_gap_px: int = 4:
 	set(v):
@@ -328,7 +326,7 @@ func _refresh_reason(plan: MagicAttackPlan) -> void:
 			and (not is_nan(plan.aim_angle) if plan.is_aimed() else plan.target != null):
 		errors = plan.validate()
 		if errors.is_empty() and _input_ctl != null and not _input_ctl.can_afford(plan):
-			errors.append(_NO_AP)
+			errors.append(NOT_ENOUGH_AP)
 	_reason.text = "\n".join(errors)
 	_reason.visible = not errors.is_empty()
 
