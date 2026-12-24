@@ -422,6 +422,21 @@ func test_a_filled_element_socket_names_itself_in_its_tooltip() -> void:
 	assert_eq(s.tooltip_text, "Ride: Fire, 3 points, 7 held. Click to step up, right-click to empty")
 
 
+## "Held" is the pool, whatever the socket's line reads its points over.
+func test_a_volleys_sockets_name_what_the_pool_holds_not_what_the_other_leaves() -> void:
+	var plan := _volley(_caster({&"fire": 5}))
+	plan.set_reach(&"fire", 2)
+	plan.set_stacks(&"fire", 1)
+	var reach := _bare_socket()
+	var stacks := _bare_socket()
+	reach.show_field(InfusionChoices.field_of(plan, SHAPE))
+	stacks.show_field(InfusionChoices.field_of(plan, RIDE))
+	assert_eq(reach.line_text(), "2/4", "fixture: the line reads over what the stacks leave")
+	assert_eq(stacks.line_text(), "1/3", "fixture: and the stacks over what the reach leaves")
+	assert_string_contains(reach.tooltip_text, "Fire, 2 points, 5 held", "one pool, one figure")
+	assert_string_contains(stacks.tooltip_text, "Fire, 1 point, 5 held", "one pool, one figure")
+
+
 func test_an_empty_element_socket_keeps_its_invitation_and_no_other_paint_keeps_the_name() -> void:
 	var plan := _plan(_caster({&"fire": 7}), _SPARK)
 	var s := _bare_socket()
