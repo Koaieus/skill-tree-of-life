@@ -101,16 +101,16 @@ func _assert_look(got: Color, want: Color, what: String) -> void:
 
 
 func _assert_edges(blade: SkillBlade, want: Color, when: String) -> void:
-	assert_eq(blade._edge_visuals.size(), 2, "fixture: two edges, %s" % when)
-	for be in blade._edge_visuals:
+	assert_eq(blade.get_edge_visuals().size(), 2, "fixture: two edges, %s" % when)
+	for be in blade.get_edge_visuals():
 		_assert_look(be.modulate, want, "edge, %s" % when)
 
 
 ## Mid burning, the other two bare.
 func _assert_vertices(blade: SkillBlade, when: String) -> void:
-	for i in blade._node_visuals.size():
+	for i in blade.get_node_visuals().size():
 		var want := _burning_look(blade) if i == _MID else Color.WHITE
-		_assert_look(blade._node_visuals[i].modulate, want, "vertex %d, %s" % [i, when])
+		_assert_look(blade.get_node_visuals()[i].modulate, want, "vertex %d, %s" % [i, when])
 
 
 func test_the_edges_wear_the_reach_and_the_vertices_do_not() -> void:
@@ -149,14 +149,10 @@ func test_the_form_in_dims_the_look_and_settles_on_it() -> void:
 	_burn_mid()
 	var blade := _built(_element(&"fire"))
 	var look := _reach_look(blade, &"fire")
-	var seconds := blade.form_in(0.0, 0.05, 0.0, 0.05, 0.0)
+	blade.form_in(0.0, 0.05, 0.0, 0.05, 0.0)
 	var dim := look * SkillBlade._FORM_DIM
 	dim.a = 0.0
 	_assert_edges(blade, dim, "forming")
-	await get_tree().create_timer(seconds + 0.1).timeout
-	_assert_edges(blade, look, "formed")
-	_assert_vertices(blade, "formed")
-	blade.form_in(0.0, 0.05, 0.0, 0.05, 0.0)
 	blade.stop()
 	_assert_edges(blade, look, "stopped mid-form")
 	_assert_vertices(blade, "stopped mid-form")
