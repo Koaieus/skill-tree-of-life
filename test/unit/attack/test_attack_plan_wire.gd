@@ -99,6 +99,26 @@ func test_a_ranged_plan_round_trips_its_target() -> void:
 	assert_eq(back.target, _nodes.D, "the target resolves back by stable_id")
 
 
+## A volley has no reach of its own: its plan writes no `"shape"`, and one a
+## peer sends is dropped, never held, wired on or billed.
+func test_a_ranged_plan_writes_no_shape_and_drops_one_it_is_sent() -> void:
+	var plan := RangedAttackPlan.new()
+	plan.attacker = _attacker
+	plan.target = _nodes.D
+	assert_true(plan.set_stacks(&"fire", 2), "fixture: the stacks are set")
+	var d := plan.to_dict(_graph)
+	_assert_no_live_references(d)
+	assert_false(d.has("shape"), "a volley writes no shape entry")
+	assert_eq(d.get("ride"), {"id": "fire", "points": 2})
+	d["shape"] = {"id": "lightning", "points": 3}
+	var back := RangedAttackPlan.from_dict(d, _graph)
+	var carried := back.effective_elements()
+	assert_eq([carried.shape_element, carried.shape_points], [&"", 0], "the shape it was sent is dropped")
+	assert_eq([carried.ride_element, carried.ride_points], [&"fire", 2], "the stacks are read")
+	assert_eq(back.element_bill(), {&"fire": 2} as Dictionary[StringName, int], "and the stacks alone are billed")
+	assert_false(back.to_dict(_graph).has("shape"), "nor does the rebuilt plan send it on")
+
+
 # ── Magic ───────────────────────────────────────────────────────────────────
 
 func test_a_magic_plan_round_trips_source_target_and_spell() -> void:
