@@ -52,12 +52,19 @@ be stale or wrong: check each line against the issues and the code first.
 
 In the order to take them.
 
-1. **#1915, scout shots.** A design beat is open and not converged. Get
-   the owner's reaction to the five pictures
-   (`docs/design/info_gating.md` § Open: the scout shot; the comment of
-   2026-12-24 on #1915). Only then the cold pass on the issue's seven
-   forks, with #1906 folded in or as the first child. Read the other
-   session's comment on #1915 (2026-12-24, review input) first.
+1. **#1915, scout shots.** The shape is settled (owner, 2026-12-24): the
+   lantern picture is the baseline, a scout shot is its own action the
+   player chooses, and Scout stacks are pure vision. His words are in
+   `docs/design/info_gating.md` § Open: the scout shot, and in the second
+   comment of 2026-12-24 on #1915. Four questions were put to him and not
+   answered, so ask them again, each standing alone: reach (sensed and
+   inside a leaf's range times a scout factor, or sensed is enough; he is
+   on the fence), whether it costs an action point, whether a scout arrow
+   spends a leaf's shot, and whether it may be aimed at a visible node.
+   Then the defaults to confirm: fading on a node nobody owns, the AI
+   (fork 7), what the scouted side sees (fork 6). Then the spec, with
+   #1906 folded in or as the first child. Read the review-input comment
+   of 2026-12-24 on #1915 first.
 2. **Five forks from a visual audit of the HUD, the tray and the world
    surfaces**, each written as a menu, none touched: #1920, #1927, #1929
    (it has a new comment from the other session), #1930, #1931.
