@@ -156,12 +156,11 @@ func _refresh() -> void:
 		var melee := plan as MeleeAttackPlan
 		# The PUSH that keeps the prediction off the repaint path. This is
 		# the only surface that wants one, it already knows the selection is
-		# valid and the swing is not live, and it runs synchronously inside the
-		# `attack_plan_state_changed` dispatch — so the overlay's own repaint,
-		# queued in that same dispatch and drawn at frame end, sees the fresh
-		# marks. A machine with no preview mounted never calls this and pays
-		# nothing, which is the shape `BattleSystem`'s draw-only resolve already
-		# wants.
+		# valid and the swing is not live. The overlays repaint inside this same
+		# dispatch, before the prediction is whole; its marks reach them on
+		# the plan's own `answers_changed`, when the last slice lands. A machine
+		# with no preview mounted never calls this and pays nothing, which is the
+		# shape `BattleSystem`'s draw-only resolve already wants.
 		#
 		# One SLICE of it, not the whole resolve. The click gets a
 		# partial arc in this very frame and `_process` extends it; the plan's
@@ -405,6 +404,7 @@ func _rebuild_blade(blade: SkillBlade, plan: MeleeAttackPlan) -> void:
 	var selection: Array[SkillNode] = [plan.source]
 	selection.append_array(plan.blade_nodes)
 	blade.swing_cw = plan.swing_cw
+	blade.reach_element = plan.elements.forged_shape()
 	blade.build_from_skill_nodes(
 			selection, plan.source, plan.get_induced_edges(), plan.attacker,
 			plan.vertex_fill)
@@ -422,6 +422,7 @@ func _spawn_blade(plan: MeleeAttackPlan) -> void:
 	var selection: Array[SkillNode] = [plan.source]
 	selection.append_array(plan.blade_nodes)
 	blade.swing_cw = plan.swing_cw
+	blade.reach_element = plan.elements.forged_shape()
 	if blade_style != null:
 		# Before build: `_spawn_visuals` reads the style as it creates the
 		# vertices, so a later assignment would repaint rather than author.

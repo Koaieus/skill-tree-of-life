@@ -40,6 +40,11 @@ func set_ride(id: StringName, points_in: int) -> void:
 	ride_points = points_in if on else 0
 
 
+## The shape's [Element], or null when none is forged.
+func forged_shape() -> Element:
+	return ElementRoster.shared().by_id(shape_element) if shape_points > 0 else null
+
+
 ## Forged points on [param element]: the shape's if it is that element plus the
 ## ride's if it is.
 func spent_on(element: StringName) -> int:

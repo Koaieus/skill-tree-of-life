@@ -10,6 +10,11 @@ extends CommandTrayBodyBase
 ## (%ElementWheel), driven by one [InfusionSockets.Chooser] through
 ## [method InfusionChoices.field_of]. It is per swing, never remembered.
 
+## The prompt while the armed plan has no pivot; the scene authors the same text.
+const PROMPT_NO_PIVOT := "Left-click one of your nodes to set the pivot."
+## The prompt once a pivot is set; takes [method MeleeAttackPlan.max_blades].
+const PROMPT_PIVOT := "Left-click connected nodes to grow the blade, up to %d. Right-click drops the pivot."
+
 @onready var _hint: Label = %Hint
 ## One [CrucibleReadoutLine] per element pool the swing draws on; hidden at none.
 @onready var _pool_lines: VBoxContainer = %PoolLines
@@ -312,7 +317,8 @@ func _refresh() -> void:
 	var max_blades := plan.max_blades() if plan != null else 1
 	var count := plan.blade_nodes.size() if plan != null else 0
 	var temp_total := plan.temp_upgrade_cost_total() if plan != null else 0
-	_hint.text = "Right-click a pivot, left-click to grow the blade up to %d connected nodes. The shape is copied and swung once." % max_blades
+	_hint.text = PROMPT_PIVOT % max_blades if plan != null and plan.source != null \
+			else PROMPT_NO_PIVOT
 
 	# Blade-region grid: used (red, bound to blade_nodes[i]) then unused
 	# (gray, unbound). Upgrade spend is a SEPARATE row below (#718) — the row
@@ -393,7 +399,8 @@ func _refresh() -> void:
 				and (_input_ctl == null or _input_ctl.can_arm_temp_upgrade())
 
 	_refresh_reach(plan)
-	_rebuild_pool_lines(plan)
+	# None once the launch has paid them.
+	ReadoutLines.fill_pool_lines(_pool_lines, null if _is_swing_in_flight() else plan)
 	_refresh_reason(plan)
 	_rebuild_receipt(plan)
 	_fuse_scrubber.sync(plan)
@@ -459,23 +466,6 @@ func _input(event: InputEvent) -> void:
 
 func _is_swing_in_flight() -> bool:
 	return _is_own_launch_in_flight(BattleSystem.AttackMode.MELEE)
-
-
-const _POOL_LINE := preload("res://ui/hud/command_tray/bodies/crucible_readout_line.tscn")
-
-
-## The points [param plan] holds back per element and what each pool keeps
-## ([method ReadoutLines.pool_lines]). None once the launch has paid them.
-func _rebuild_pool_lines(plan: MeleeAttackPlan) -> void:
-	for child in _pool_lines.get_children():
-		_pool_lines.remove_child(child)
-		child.queue_free()
-	if not _is_swing_in_flight():
-		for line in ReadoutLines.pool_lines(plan):
-			var row := _POOL_LINE.instantiate() as CrucibleReadoutLine
-			_pool_lines.add_child(row)
-			row.bind(line, null, null)
-	_pool_lines.visible = _pool_lines.get_child_count() > 0
 
 
 ## [method MeleeAttackPlan.validate]'s errors, verbatim, once there is a blade to

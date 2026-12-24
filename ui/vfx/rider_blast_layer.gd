@@ -4,9 +4,9 @@ extends Node2D
 
 ## The generic rider layer on a board blast: a thinner ring in the rider's own
 ## [member Identity.tint], trailing the main ring ([BlastVisual]) by
-## [member lag] per layer and landing with it. [BlastVisual] hands it
-## [member rider], [member layer], [member radius] and [member duration] at
-## play; a row with its own look authors [member Aspect.blast_layer] instead.
+## [member lag] per layer and landing with it. Its parent, a [BlastVisual] or an
+## [ArcLayer], hands it [member rider], [member layer], [member radius] and
+## [member duration] at play; a row with its own look authors [member Aspect.blast_layer] instead.
 
 ## Seconds behind the main ring, per layer (layer 0 trails by one lag).
 @export_range(0.0, 0.3, 0.005) var lag: float = 0.06:
@@ -44,9 +44,10 @@ var layer_count: int = 1
 var _elapsed: float = INF
 
 
-## Laid by a [BlastVisual] it sweeps from its parent's play; alone it rests.
+## Laid by a [BlastVisual] or an [ArcLayer] it sweeps from its parent's play,
+## once: a re-pulse of either starts no second sweep. Alone it rests.
 func _ready() -> void:
-	if get_parent() is BlastVisual:
+	if get_parent() is BlastVisual or get_parent() is ArcLayer:
 		_elapsed = 0.0
 	set_process(_elapsed < duration)
 
@@ -74,8 +75,13 @@ func _process(delta: float) -> void:
 		set_process(false)
 
 
+## Whether the sweep is over: a spent layer draws nothing until its parent frees it.
+func is_spent() -> bool:
+	return _elapsed != INF and _elapsed >= duration
+
+
 func _draw() -> void:
-	if radius <= 0.0 or (_elapsed != INF and _elapsed >= duration):
+	if radius <= 0.0 or is_spent():
 		return
 	var delay := delay_seconds()
 	var t := clampf((_elapsed - delay) / maxf(duration - delay, 0.001), 0.0, 1.0)

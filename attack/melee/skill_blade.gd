@@ -68,6 +68,10 @@ const BLADE_SHARD_FIELD := preload("res://attack/melee/blade_shard_field.tscn")
 @export var frozen_vertex_hue := Color(0.78, 0.97, 1.0)
 ## The glow tier of a Frozen vertex (`.claude/rules/hdr-color.md`).
 @export var frozen_vertex_tier: Emissive.Tier = Emissive.Tier.LABEL
+## The glow tier the edges take [member reach_element]'s tint at
+## (`.claude/rules/hdr-color.md`). Tentative knob; editor feedback: the sandbox
+## host's melee tab, on the next blade build.
+@export var reach_edge_tier: Emissive.Tier = Emissive.Tier.LABEL
 
 ## Look profile pushed onto every [BladeNode] / [BladeEdge] this blade spawns.
 ## One resource per blade, so a sandbox can retune the whole swing live.
@@ -92,11 +96,22 @@ var pop_result: BladePopResolver.Result = null
 ## resolve() simulated.
 var swing_cw: bool = false
 
+## The element of the swing's reach, or null for none. The reach is the
+## swing's, so what joins the blade wears it: every edge takes its tint
+## ([member reach_edge_tier]), while a primed copy keeps its own vertex. Set by
+## [MeleePreview] before [method build_from_skill_nodes], which reads it.
+var reach_element: Element = null
+
 var state: BladeState
 var trajectory: BladeTrajectory
 
 var _node_visuals: Array[BladeNode] = []
 var _edge_visuals: Array[BladeEdge] = []
+## The settled `modulate` of each vertex and each edge, index-aligned with the
+## two arrays above. Written at the build only, so a copy spent mid-swing keeps
+## its look; the wind-up dims from these and settles back on them.
+var _node_looks: PackedColorArray = PackedColorArray()
+var _edge_looks: PackedColorArray = PackedColorArray()
 var _nodes_container: Node2D
 var _edges_container: Node2D
 ## the shard field, one per blade — mounted directly under THIS node
@@ -479,9 +494,9 @@ func stop() -> void:
 ## [b]Vertices spawn under-lit, not translucent.[/b] Alpha is the fade channel
 ## and colour VALUE is the dimmer (`.claude/rules/hdr-color.md`), so the
 ## appear-in rides `modulate:a` + `scale` while the glow ramp rides the rgb
-## channels back up to 1.0 — the authored [BladeStyle] tiers are never
-## re-picked, they are only dimmed and restored. The BLING never touches
-## `modulate`: it tweens [member glint_progress], whose band lights each
+## channels back up to the part's settled look — the authored [BladeStyle] tiers
+## are never re-picked, they are only dimmed and restored. The BLING never
+## touches `modulate`: it tweens [member glint_progress], whose band lights each
 ## dome's specular and the strips' bevels at [member BladeStyle.glint_tier].
 ##
 ## [param lead] delays the whole sequence, covering the camera's pivot beat.
@@ -528,7 +543,8 @@ func form_in(lead: float, stagger_span: float, stamp_time: float,
 			at += stagger_span * (float(hops[i]) / float(max_hop))
 		# Set the start state NOW: a Tween delay does not pre-apply it, so
 		# without this the whole blade flashes at full for one frame.
-		bn.modulate = Color(_FORM_DIM, _FORM_DIM, _FORM_DIM, 0.0)
+		var look := _node_looks[i]
+		bn.modulate = Color(look * _FORM_DIM, 0.0)
 		bn.scale = Vector2(_FORM_SCALE, _FORM_SCALE)
 		tween.tween_callback(_mark_placed.bind(i)).set_delay(at)
 		tween.tween_property(bn, "modulate:a", 1.0, pop).set_delay(at)
@@ -545,8 +561,9 @@ func form_in(lead: float, stagger_span: float, stamp_time: float,
 					.set_delay(stamp_at)
 			tween.tween_property(bn, "scale", Vector2.ONE, stamp * 0.6) \
 					.set_delay(stamp_at + stamp * 0.4)
-		for channel in ["modulate:r", "modulate:g", "modulate:b"]:
-			tween.tween_property(bn, channel, 1.0, glow_ramp).set_delay(glow_at)
+		for channel in ["r", "g", "b"]:
+			tween.tween_property(bn, "modulate:" + channel, look[channel], glow_ramp) \
+					.set_delay(glow_at)
 
 	for j in _edge_visuals.size():
 		var be := _edge_visuals[j]
@@ -554,10 +571,12 @@ func form_in(lead: float, stagger_span: float, stamp_time: float,
 		var at_e: float = lead
 		if max_hop > 0:
 			at_e += stagger_span * (float(maxi(hops[e.x], hops[e.y])) / float(max_hop))
-		be.modulate = Color(_FORM_DIM, _FORM_DIM, _FORM_DIM, 0.0)
+		var look := _edge_looks[j]
+		be.modulate = Color(look * _FORM_DIM, 0.0)
 		tween.tween_property(be, "modulate:a", 1.0, pop).set_delay(at_e)
-		for channel in ["modulate:r", "modulate:g", "modulate:b"]:
-			tween.tween_property(be, channel, 1.0, glow_ramp).set_delay(glow_at)
+		for channel in ["r", "g", "b"]:
+			tween.tween_property(be, "modulate:" + channel, look[channel], glow_ramp) \
+					.set_delay(glow_at)
 
 	if bling_time > 0.0:
 		# The setter snapshots the extent on its first write, i.e. as the beat
@@ -637,11 +656,11 @@ func _finish_form() -> void:
 	if _form_tween != null and _form_tween.is_valid():
 		_form_tween.kill()
 	_form_tween = null
-	for bn in _node_visuals:
-		bn.modulate = Color.WHITE
-		bn.scale = Vector2.ONE
-	for be in _edge_visuals:
-		be.modulate = Color.WHITE
+	for i in _node_visuals.size():
+		_node_visuals[i].modulate = _node_looks[i]
+		_node_visuals[i].scale = Vector2.ONE
+	for j in _edge_visuals.size():
+		_edge_visuals[j].modulate = _edge_looks[j]
 	modulate.r = 1.0
 	modulate.g = 1.0
 	modulate.b = 1.0
@@ -753,6 +772,8 @@ func _clear_visuals() -> void:
 		e.queue_free()
 	_node_visuals.clear()
 	_edge_visuals.clear()
+	_node_looks.clear()
+	_edge_looks.clear()
 
 
 func _spawn_visuals() -> void:
@@ -764,23 +785,41 @@ func _spawn_visuals() -> void:
 		bn.is_pivot = (i == state.pivot_index)
 		bn.style = style
 		bn.tint = tint
-		if is_burning_vertex(state, i):
-			bn.modulate = Emissive.at(burning_vertex_hue, Emissive.stops(burning_vertex_tier))
-		elif is_frozen_vertex(state, i):
-			bn.modulate = Emissive.at(frozen_vertex_hue, Emissive.stops(frozen_vertex_tier))
-		elif is_charged_vertex(state, i):
-			bn.modulate = Emissive.at(charged_vertex_hue, Emissive.stops(charged_vertex_tier))
+		var look := _vertex_look(i)
+		bn.modulate = look
 		_nodes_container.add_child(bn)
 		bn.global_position = state.positions[i]
 		_node_visuals.append(bn)
+		_node_looks.append(look)
+	var edge_look := _edge_look()
 	for e in state.edges:
 		var be := BLADE_EDGE.instantiate() as BladeEdge
 		be.style = style
 		be.tint = tint
+		be.modulate = edge_look
 		_edges_container.add_child(be)
 		be.from = _node_visuals[e.x]
 		be.to = _node_visuals[e.y]
 		_edge_visuals.append(be)
+		_edge_looks.append(edge_look)
+
+
+## Vertex [param i]'s `modulate`: its primed copy's hue, else white.
+func _vertex_look(i: int) -> Color:
+	if is_burning_vertex(state, i):
+		return Emissive.at(burning_vertex_hue, Emissive.stops(burning_vertex_tier))
+	if is_frozen_vertex(state, i):
+		return Emissive.at(frozen_vertex_hue, Emissive.stops(frozen_vertex_tier))
+	if is_charged_vertex(state, i):
+		return Emissive.at(charged_vertex_hue, Emissive.stops(charged_vertex_tier))
+	return Color.WHITE
+
+
+## Every edge's `modulate`: [member reach_element]'s tint, else white.
+func _edge_look() -> Color:
+	if reach_element == null or reach_element.identity == null:
+		return Color.WHITE
+	return Emissive.at(reach_element.identity.tint, Emissive.stops(reach_edge_tier))
 
 
 ## Is vertex [param i] Burning? True iff its copied terrain sits in a band

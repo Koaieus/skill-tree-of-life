@@ -37,6 +37,12 @@ enum HighlightRole {
 ## this across provider swaps and re-emits as [signal HighlightController.provider_state_changed]
 ## so the overlays subscribe once to the controller, not to every provider.
 signal state_changed
+## What this provider answers changed while its state did not: a result it works
+## out over several frames came in ([method MeleeAttackPlan.advance_prediction]).
+## A repaint is all it asks for, so only [HighlightController] listens, and
+## re-emits it as [signal HighlightController.provider_state_changed]. Whoever
+## rebuilds off the state listens to [signal state_changed] alone.
+signal answers_changed
 
 
 ## Visualization role for [param node] under this provider's current state.

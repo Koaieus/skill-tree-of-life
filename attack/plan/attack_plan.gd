@@ -49,6 +49,15 @@ var mode: BattleSystem.AttackMode
 ## a fresh seed.
 var resolve_seed: int = 0
 
+## The viewing seat's fog, for caller-side vision filtering: set by whoever
+## mints the plan for a seat, null (no fog) on a plan with none, an AI's probe
+## included. Read, never written.
+##
+## The VIEWER's, not the attacker's: under [SeatPolicy] couch handover the
+## acting entity is not the viewing seat. So a plan filters what it answers and
+## never bakes one viewer's fog into a target set ([SpellTargetUnion]).
+var viewer_vision: VisionSystem = null
+
 
 ## The plan's [member mode], lower-cased: [code]&"melee"[/code] /
 ## [code]&"ranged"[/code] / [code]&"magic"[/code]. Theming branches on mode
@@ -122,6 +131,13 @@ func _unpaid_lines() -> Array[String]:
 			errors.append(&'Not enough %s points (%d < %d)' \
 					% [element, ElementPool.held(attacker, element), bill[element]])
 	return errors
+
+
+## Visible through [member viewer_vision]; no vision system means no fog.
+## Highlights ask it themselves: the overlays paint every graph node, while a
+## click is separately gated by [code]input_pickable[/code].
+func _is_seen(node: SkillNode) -> bool:
+	return viewer_vision == null or viewer_vision.is_visible(node)
 
 
 ## The write behind a plan's `set_reach`: an [param element] that takes no

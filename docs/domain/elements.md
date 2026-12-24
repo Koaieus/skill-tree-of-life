@@ -55,7 +55,8 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   `BattleSystem._commit` calls `ElementPool.pay` beside the AP spend. `_commit`
   runs on every machine from the plan that machine holds (the authority's own,
   or the one a replay rebuilt from the command), so host and mirror pay alike
-  and the bill is no part of the attack record. Arming, editing and cancelling
+  and the bill is no part of the attack record. The launch callout names what
+  was paid (`AnnouncementLayer.bill_text`). Arming, editing and cancelling
   a plan spend nothing. No count caps a cast's forged points any more:
   `MagicAttackPlan.aspect_overrun()` keeps only its term for a ride on an
   element the spell refuses.
@@ -64,12 +65,26 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   (`InfusionChoices.field_entries`), and its text reads `points/held`
   (`InfusionSocket.show_field`).
 - **The forge's step.** A first pick forges 1 point; a re-pick of the same
-  element steps it (`InfusionChoices.pick_element`). A shape that goes off
-  along edges (Lightning) steps level by level, 1, 3, 6, 10
-  (`EdgeGoOff.points_for_level`, the only ladder), and a level the offer cannot
-  pay is not taken: the wedge stays lit and its text leads with the points
-  missing ("3 more for level 3"), unless the pool's cap is below that level. A Fire or Ice shape and every ride step by
-  one.
+  element steps it. A shape that goes off along edges (Lightning) steps level
+  by level, 1, 3, 6, 10 (`EdgeGoOff.points_for_level`, the only ladder), and a
+  level the offer cannot pay is not taken. A Fire or Ice shape and every ride
+  step by one. The rule lives in one place: `InfusionChoices.held_after`
+  answers what a socket would hold after a pick (`step_of` is its points), and
+  `pick_element` writes exactly that.
+- **The step is shown before the click.** Three readers of `held_after`, so
+  none can disagree with the pick:
+  - the wedge's hub line (`InfusionChoices._hub_line`): "Lightning 3 → 6 · 4
+    left" for a step that would be taken, "4 more for level 4" for a level past
+    the offer but within the pool's cap, "Fire 7 · all 7 in" at the top. The
+    adds / replaces mark is the wedge's `mark` alone;
+  - the cast's readout: `ReadoutLines.preview_field` builds the lines the pick
+    would leave on a copy of the infusion, and `CrucibleReadout.preview_wedge`
+    shows and focuses them while a wedge of an element socket is hovered. A
+    volley's and a swing's trays have no such line and get the hub line only;
+  - the filled socket's tooltip (`InfusionSocket.field_tooltip`): "Shape:
+    Lightning, 6 points (level 3), 10 banked. …", the level only for a shape
+    that climbs. A volley's and a swing's say "Reach" and "Stacks", as their
+    trays caption them (`InfusionChoices.Field.title`).
 - **The wish and the trim.** `MagicMemory.last_fields` holds, per spell, the
   shape and ride the player forged. Only an edit in the forge writes it, one
   field at a time (`ArmedStack.remember_fields`); a trim, a launch and a disarm
@@ -81,6 +96,16 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   and Ice are cut point by point. The full load comes back as the pool
   recovers. No armed plan survives its player's turn end, so a turn start
   re-trims nothing.
+- **A trimmed wish is shown.** The forge reads the wish through
+  `ArmedStack.wish_of` and hands it to its element sockets
+  (`InfusionSocket.show_field`'s second argument; `trim_of` is the one judge).
+  A socket carrying less reads "3 of 6 · 4 banked", with a dim run to the wish
+  (`wish_alpha`) and the missing points in its tooltip
+  (`ArmedStack.short_of`: the shape is paid first, so a ride on its element
+  waits for it). A field given up whole shows its badge dimmed, and a
+  right-click forgets it (`ArmedStack.forget_field`). The tray's `%PoolNotice`
+  names every field a pool is still short of. Nothing re-fits a standing cast
+  when a pool gains; the socket then says to arm again.
 - A ranged volley bills its reach and stacks, once at the launch
   (`RangedAttackPlan.element_bill()`); a volley with no element and a
   scout shot bill `{}`.
@@ -344,7 +369,7 @@ has one power source and one radius law; `fire.tres` sets only `damage_per_power
   its floor while `GoOff.floor_when_unreached` holds (default on).
 - **Own damage.** `damage_per_power × power` on each copy and on the centre
   landing; 2 on Fire's instance (tentative knob, #1800).
-- **Reach.** Shape alone (`_within`, `EuclideanRangeFinder`), the centre
+- **Reach.** Shape alone (`within`, `EuclideanRangeFinder`), the centre
   excluded; the hit's own `target_mask` decides which reached nodes take a
   copy. Its `BlastMark` names the band's identity (`Burning`).
 
@@ -365,7 +390,11 @@ planted (§ Terrain's landing divert).
 **The look.** A disc's `BlastMark` names its go-off, and `BlastVFX.look_for`
 (`ui/vfx/blast_vfx.gd`) finds the element whose band identity that is, so
 `apply_look` gives the `BlastVisual` (`ui/vfx/blast_visual.gd`) that element's
-colour and a filled disc.
+colour and a filled disc. `BlastVFX` keeps one live visual per centre node,
+go-off and attacker (`coalesce`, tentative): a repeat, such as the next arrow
+of a volley with a reach, calls the visual's `repulse`, which starts the fade
+over, flashes, and lets the ring grow on from where it is; it lays no more
+rider layers. An edge go-off's `ArcLayer` does the same, without the flash.
 
 Fire's overflow band authors its go-off: `elements/defs/fire.tres`'s `band_overflow` carries the `burning_disc` `go_off`.
 
@@ -434,8 +463,16 @@ same `DiscGoOff` as Burning's disc (`elements/disc_go_off.gd`):
     so it takes no cost and no +1 Heat even when the disc reaches it. A later contact goes off only while
     the copy stays > T, at its current power. A Burning copy on a Shocked
     node is two go-offs, each its own cost and effect.
+- **The look on the blade.** What belongs to one vertex shows on that vertex,
+  what belongs to the swing shows on the edges. A primed copy tints its vertex
+  (`SkillBlade.burning_vertex_hue` and its Frozen and Charged siblings). The
+  swing's reach tints every edge with the reach element's `Identity.tint`, at
+  `SkillBlade.reach_edge_tier`; its points are shown in the tray only. Both are
+  `modulate`, over the wielder's own tint, chosen at the build and held through
+  the aim ghost, the wind-up and the swing.
 - Guards: `test/unit/attack/melee/test_burning_vertex.gd`,
-  `test/unit/attack/melee/test_heat_addon.gd`.
+  `test/unit/attack/melee/test_heat_addon.gd`,
+  `test/unit/attack/melee/test_swing_reach_blade_look.gd`.
 
 ## Lightning: Shocked arcs (#1806)
 
@@ -670,7 +707,8 @@ concentrate (#1813), not this section's.
   landing mask decides who takes a copy, so no node of the attacker or an
   ally does. An arrow vetoed after the kill takes no part, and the launch
   still pays the whole bill. Each arrow mints its own `BlastMark`: a reach on
-  a 30-arrow volley is 30 blasts on one node. Copies use no leaf shot.
+  a 30-arrow volley is 30 marks on one node, drawn as one re-pulsing disc
+  (§ Burning's disc). Copies use no leaf shot.
 - **A volley's stacks.** `resolve_against` mints one rider from the stacks
   (`RangedDamageFormula.stacks_rider`: an `ApplyStatusEffect` of the element's
   `terrain` at power = the points) and `ride` runs it on every arrow's landing,
@@ -739,8 +777,35 @@ concentrate (#1813), not this section's.
   same functions: Lightning's level and the points to the next, Fire's radius
   in node radii (`shape_disc_radius` of the shape alone at R = 1). One
   function, one branch per element.
-- Not built: the aim-time range preview of a shape (`MagicAttackPlan`, #1812's
-  U2); a spell-authored shape default (parked).
+- **The aim-time drawing**: `ShapeReach.of(element, points, centre)` is the one
+  helper a cast's shape (each seed, `MagicAttackPlan._record_shape`) and a
+  volley's reach (its target, `RangedAttackPlan._reach`) are drawn through, the
+  shape alone. `ShapeReach.nodes` is what the shape takes in, the centre
+  excluded: Lightning's hop ball, and for Fire the answer of `DiscGoOff.within`,
+  the query the disc's go-off runs at the strike. The plans turn those into
+  `HighlightRole.PROPAGATION` (a volley and a swing: hostile and seen; a cast:
+  seen). A swing has one shape per distinct node its completed prediction lands
+  a contact on, cached with the prediction (`MeleeAttackPlan._predicted_reaches`)
+  and never resolved for the drawing. A contacted node keeps its own role, a
+  contact in fog draws nothing, and past `reach_preview_max_rings` (8, tentative)
+  seen contacts the rings drop and the marks stay. A cast's ring is drawn only
+  around a seed the viewer sees. Despite the name, the drawing does not end at
+  the launch: `HighlightController` shows
+  `BattleSystem.in_flight_plan` ahead of the seat's armed plan, any seat's, so the
+  overlays keep drawing what that plan answers until its release, and a volley's
+  `ReachMark` (`vfx-units.md`) stands on the same circle meanwhile. A plan with no
+  `viewer_vision` (an AI's, or any rebuilt off the wire, which on a client includes the seat's own
+  launch) gates nothing on fog.
+  `ShapeReach.ring` is Fire's disc, a `RangeVisual.Ring` carrying the element's
+  `identity`; `ShapeReach.element` is the element. `EdgeHighlightOverlay` draws
+  a ring with an identity in that identity's tint over a faint wash of it, at
+  three tentative knobs (`shape_ring_width` 3.0 px, `shape_ring_tier`
+  `Emissive.Tier.LABEL`, `shape_ring_fill_alpha` 0.06), and a ring with none as
+  the provider's range circle. Guards:
+  `test/unit/attack/test_ranged_reach_preview.gd`,
+  `test/unit/attack/test_swing_reach_preview.gd`,
+  `test/unit/attack/test_magic_attack_plan_shape_preview.gd`.
+- Not built: a spell-authored shape default (parked).
 - Guards: `test/unit/elements/test_cast_shape_reach.gd`,
   `test/unit/ui/test_readout_lines.gd`; a volley's reach, stacks and share,
   `test/unit/attack/test_volley_reach_and_stacks.gd`; a swing's reach and

@@ -128,6 +128,104 @@ func test_a_wedge_preview_reads_the_line_as_if_socketed() -> void:
 			BadgeText.strip(ReadoutLines.lines(plan)[0].text()))
 
 
+# ── An element wedge's preview: the step, before the click ──────────────────
+
+const _SPARK: SpellDef = preload("res://attack/spell/defs/spark.tres")
+const _SHAPE := InfusionChoices.SHAPE_SOCKET
+const _RIDE := InfusionChoices.RIDE_SOCKET
+
+
+## A Spark cast whose caster's pools hold 10 Lightning and 7 Fire.
+func _forge_plan() -> MagicAttackPlan:
+	var plan := MagicAttackPlan.new()
+	plan.attacker = _caster()
+	TestPools.hold(self, plan.attacker, &"lightning", 10)
+	TestPools.hold(self, plan.attacker, &"fire", 7)
+	plan.set_spell(_SPARK)
+	return plan
+
+
+func _texts(lines: Array[ReadoutLines.ReadoutLine]) -> Array[String]:
+	var out: Array[String] = []
+	for line in lines:
+		out.append(line.text())
+	return out
+
+
+func _shown(readout: CrucibleReadout, kind: ReadoutLines.Kind) -> CrucibleReadoutLine:
+	for node in readout.line_nodes():
+		if node.line().kind == kind:
+			return node
+	return null
+
+
+func _line_of(lines: Array[ReadoutLines.ReadoutLine], kind: ReadoutLines.Kind) -> ReadoutLines.ReadoutLine:
+	for line in lines:
+		if line.kind == kind:
+			return line
+	return null
+
+
+func test_preview_field_reads_the_lines_the_pick_would_leave_and_writes_nothing() -> void:
+	var plan := _forge_plan()
+	plan.set_shape(&"lightning", 3)
+	plan.set_ride(&"fire", 2)
+	var before := plan.infusion.fields_to_dict()
+	var previewed := _texts(ReadoutLines.preview_field(plan, _SHAPE, &"lightning"))
+	assert_eq(plan.infusion.fields_to_dict(), before, "a preview never writes the plan")
+	assert_ne(previewed, _texts(ReadoutLines.lines(plan)), "the previewed lines are not the standing ones")
+	assert_true(InfusionChoices.pick_element(plan, _SHAPE, &"lightning"), "fixture: the pick is taken")
+	assert_eq(plan.infusion.shape_points, 6, "fixture: level 3")
+	assert_eq(previewed, _texts(ReadoutLines.lines(plan)), "the lines the plan reads after the real pick")
+
+
+func test_preview_field_of_a_wedge_that_takes_no_pick_is_the_standing_lines() -> void:
+	var plan := _forge_plan()
+	plan.set_shape(&"lightning", 1)
+	assert_eq(_texts(ReadoutLines.preview_field(plan, _SHAPE, &"ice")), _texts(ReadoutLines.lines(plan)),
+			"no Ice in the pool: the wedge changes nothing")
+	assert_eq(_line_of(ReadoutLines.preview_field(plan, _SHAPE, InfusionChoices.CLEAR), ReadoutLines.Kind.SHAPE),
+			null, "the clear wedge previews the emptied socket")
+
+
+func test_a_shape_wedge_preview_shows_the_stepped_shape_line_and_focuses_it() -> void:
+	var plan := _forge_plan()
+	plan.set_shape(&"lightning", 3)
+	var readout := _readout(plan)
+	var standing := BadgeText.strip(_line_of(ReadoutLines.lines(plan), ReadoutLines.Kind.SHAPE).text())
+	readout.preview_wedge(_SHAPE, &"lightning")
+	var expected := _line_of(ReadoutLines.preview_field(plan, _SHAPE, &"lightning"), ReadoutLines.Kind.SHAPE)
+	assert_eq(expected.shape_level if expected != null else 0, 3, "the level the click would give")
+	var node := _shown(readout, ReadoutLines.Kind.SHAPE)
+	assert_not_null(node, "the shape line is shown")
+	if node != null and expected != null:
+		assert_eq(node.main_text(), BadgeText.strip(expected.text()), "the previewed shape line")
+		assert_ne(node.main_text(), standing, "not the standing line")
+		assert_true(node.is_highlighted(), "the previewed line is the focused one")
+	assert_eq(plan.infusion.shape_points, 3, "a preview never writes the plan")
+	readout.clear_preview()
+	node = _shown(readout, ReadoutLines.Kind.SHAPE)
+	assert_eq(node.main_text() if node != null else "", standing, "leaving the wedge restores the standing line")
+	assert_false(node != null and node.is_highlighted(), "and drops the focus")
+
+
+func test_a_ride_wedge_preview_shows_the_stepped_ride_line_and_focuses_it() -> void:
+	var plan := _forge_plan()
+	var readout := _readout(plan)
+	assert_null(_shown(readout, ReadoutLines.Kind.RIDE), "fixture: spark plants nothing by itself")
+	readout.preview_wedge(_RIDE, &"fire")
+	var expected := _line_of(ReadoutLines.preview_field(plan, _RIDE, &"fire"), ReadoutLines.Kind.RIDE)
+	assert_not_null(expected, "fixture: a forged Fire ride has a line")
+	var node := _shown(readout, ReadoutLines.Kind.RIDE)
+	assert_not_null(node, "the ride line the click would write is shown")
+	if node != null and expected != null:
+		assert_eq(node.main_text(), BadgeText.strip(expected.text()))
+		assert_true(node.is_highlighted(), "the previewed line is the focused one")
+	assert_eq(plan.infusion.ride_points, 0, "a preview never writes the plan")
+	readout.clear_preview()
+	assert_null(_shown(readout, ReadoutLines.Kind.RIDE), "closing the chooser restores the standing lines")
+
+
 func test_sections_sit_behind_more_info() -> void:
 	var readout := _readout(_plan())
 	assert_false(readout.is_more_info(), "at rest, no sections")

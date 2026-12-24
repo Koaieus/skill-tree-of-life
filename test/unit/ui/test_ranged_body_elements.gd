@@ -145,6 +145,55 @@ func _wish() -> Dictionary:
 	return _ctl.armed_stack.memory_for(_attacker).ranged.fields
 
 
+## What socket [param index] carries short of the seat's memory, or null.
+func _trim(index: int) -> InfusionSocket.Trim:
+	var wish := ElementFields.new()
+	wish.read(_wish())
+	return InfusionSocket.trim_of(InfusionChoices.field_of(_plan, index), wish)
+
+
+## The readout line at [param path] as prose, "" while it does not show.
+func _said(path: String) -> String:
+	var line := _body.get_node(path) as Control
+	if not line.is_visible_in_tree():
+		return ""
+	return (line as BadgeLabel).plain_text() if line is BadgeLabel else (line as Label).text
+
+
+## The pool lines as printed, empty while they do not show.
+func _pool_said() -> Array[String]:
+	var out: Array[String] = []
+	var box := _body.get_node("%PoolLines") as Control
+	if box.is_visible_in_tree():
+		for row in box.get_children():
+			out.append((row as CrucibleReadoutLine).main_text())
+	return out
+
+
+func _bill_said() -> Array[String]:
+	var out: Array[String] = []
+	for line in ReadoutLines.pool_lines(_plan):
+		out.append(BadgeText.strip(line.text()))
+	return out
+
+
+func _noun(element: StringName) -> String:
+	return ElementRoster.shared().by_id(element).identity.noun
+
+
+func _stacks_text(element: StringName, each: int, arrows: int, in_all: int) -> String:
+	var status := ElementRoster.shared().by_id(element).terrain.identity.noun
+	return RangedBody.STACKS_LINE % ["%d %s" % [each, status], ReadoutLines.counted(arrows, "arrow"), in_all]
+
+
+## [param taken] volleys spent at the target, which is aimed again: the restore
+## moves no plan state.
+func _take_volleys(taken: int) -> void:
+	_attacker.restore_volleys_by_target({_target: taken} as Dictionary[SkillNode, int])
+	_plan.reset()
+	_plan.set_target(_target)
+
+
 ## The plan's raw reach and stacks: `[reach id, points, stacks id, points]`.
 func _carried() -> Array:
 	var e := _plan.elements
@@ -335,8 +384,10 @@ func test_a_setting_the_pool_cannot_pay_shows_dimmed_with_its_reason() -> void:
 	assert_eq(_stacks().state, InfusionSocket.State.EMPTY, "the socket is empty")
 	assert_true(_stacks().is_remembered(), "and says a setting waits behind it")
 	assert_eq(_stacks().shown_id, _FIRE)
-	assert_eq(_stacks().line_text(), "3/0", "three wanted over none held")
-	assert_string_contains(_stacks().tooltip_text, "no Fire left")
+	var trim := _trim(RIDE)
+	assert_eq([trim.carried, trim.wished, trim.held], [0, 3, 0], "three wanted, none held")
+	assert_eq(_stacks().line_text(), trim.line(), "in the cast's words")
+	assert_string_contains(_stacks().tooltip_text, trim.sentence())
 	assert_string_contains(_stacks().tooltip_text, "right-click")
 	assert_false(_reach().is_remembered(), "the reach was never set: plainly empty")
 	assert_eq(_reach().line_text(), "")
@@ -372,7 +423,9 @@ func test_a_pool_change_alone_repaints_the_sockets_and_an_open_wheel() -> void:
 	assert_ne(wedge, -1, "fixture: the wheel offers Fire")
 	var drawn := _wheel().fill_radius(wedge)
 	ElementPool.pay(_attacker, {&"fire": 2} as Dictionary[StringName, int])
-	assert_eq(_reach().line_text(), "1/1", "trimmed to what the pool holds now")
+	var trim := _trim(SHAPE)
+	assert_eq([trim.carried, trim.wished, trim.held], [1, 3, 1], "trimmed to what the pool holds now")
+	assert_eq(_reach().line_text(), trim.line(), "and says so")
 	assert_true(_wheel().visible, "the wheel stays open")
 	assert_lt(_wheel().fill_radius(wedge), drawn, "and its Fire wedge shrinks with the pool")
 	_body.teardown()
@@ -438,7 +491,7 @@ func test_a_flying_volleys_sockets_say_why_they_take_no_click() -> void:
 	TestPools.hold(self, _attacker, _FIRE, 4)
 	_pick(_reach(), _FIRE)
 	var wish := _wish().duplicate(true)
-	assert_string_contains(_reach().tooltip_text, "click to change", "fixture: an idle filled socket offers a click")
+	assert_string_contains(_reach().tooltip_text, "Click to step up", "fixture: an idle filled socket offers a click")
 	assert_string_contains(_stacks().tooltip_text, "Click", "fixture: and so does an empty one")
 	await _fly_volley(func() -> void:
 		for s: InfusionSocket in [_reach(), _stacks()]:
@@ -449,7 +502,7 @@ func test_a_flying_volleys_sockets_say_why_they_take_no_click() -> void:
 			_press(s, MOUSE_BUTTON_RIGHT)
 		assert_eq(_carried(), [_FIRE, 1, &"", 0], "nor does a right-click empty it"))
 	assert_eq(_wish(), wish, "the memory is as it was")
-	assert_string_contains(_reach().tooltip_text, "click to change", "control back: the offer is too")
+	assert_string_contains(_reach().tooltip_text, "Click to step up", "control back: the offer is too")
 
 
 ## Off turn with the plan still held (a resync took the turn away) the offer is
@@ -465,6 +518,117 @@ func test_off_turn_a_held_plans_sockets_take_the_click_they_offer() -> void:
 	assert_eq(_wish(), {"shape": {"id": "fire", "points": 1}}, "and remembered")
 
 
+# ── the readout: what the load does ─────────────────────────────────────────
+
+func test_an_unloaded_volley_at_a_fresh_target_says_nothing() -> void:
+	assert_false((_body.get_node("%Readout") as Control).visible)
+
+
+func test_the_stacks_line_counts_the_arrows_as_composed() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 8)
+	_attacker.stat_board.arrows.take(&"arrow", 9)
+	_attacker.stat_board.arrows.add(&"arrow", 5)
+	_set_stat(_near, &"max_shots_per_leaf", 5.0)
+	_body.set_n(5)
+	assert_eq(_plan.n(), 5, "fixture: five arrows")
+	_pick(_stacks(), _FIRE)
+	_pick(_stacks(), _FIRE)
+	assert_eq(_said("%StacksLine"), _stacks_text(_FIRE, 2, 5, 10))
+	_body.set_n(3)
+	assert_eq(_said("%StacksLine"), _stacks_text(_FIRE, 2, 3, 6), "the same repaint")
+	_plan.reset()
+	assert_eq(_said("%StacksLine"), "", "no arrow composed, no stacks to count")
+
+
+func test_the_reach_line_reads_a_level_or_points() -> void:
+	TestPools.hold(self, _attacker, _LIGHTNING, 8)
+	TestPools.hold(self, _attacker, _FIRE, 8)
+	_pick(_reach(), _LIGHTNING)
+	_pick(_reach(), _LIGHTNING)
+	assert_eq(_plan.elements.shape_points, 3, "fixture")
+	var level := EdgeGoOff.level_for_points(3)
+	assert_eq(_said("%ReachLine"), RangedBody.REACH_LEVEL_LINE % [_noun(_LIGHTNING), level,
+			ReadoutLines.counted(level, "hop")])
+	_pick(_reach(), _FIRE)
+	assert_eq(_said("%ReachLine"), RangedBody.REACH_POINTS_LINE % [_noun(_FIRE),
+			ReadoutLines.counted(_plan.elements.shape_points, "point")])
+	_press(_reach(), MOUSE_BUTTON_RIGHT)
+	assert_eq(_said("%ReachLine"), "", "no reach, no line")
+
+
+func test_the_pool_lines_are_the_plans_and_go_while_it_flies() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 8)
+	TestPools.hold(self, _attacker, _LIGHTNING, 8)
+	_pick(_reach(), _LIGHTNING)
+	_pick(_stacks(), _FIRE)
+	assert_eq(_pool_said().size(), 2, "one an element drawn on")
+	assert_eq(_pool_said(), _bill_said())
+	var reach := _said("%ReachLine")
+	assert_ne(reach, "", "fixture: the reach speaks")
+	await _fly_volley(func() -> void:
+		_attacker.stat_board.arrows.take(&"arrow", 1)
+		assert_eq(_pool_said(), [] as Array[String], "paid: nothing is held back")
+		assert_eq(_said("%ReachLine"), reach, "the arrows still fly with their reach"))
+
+
+func test_the_notice_names_a_trimmed_setting_until_the_pool_pays_it() -> void:
+	TestPools.hold(self, _attacker, _LIGHTNING, 6)
+	for _i in 3:
+		_pick(_reach(), _LIGHTNING)
+	var wish := _wish().duplicate(true)
+	assert_eq(_said("%PoolNotice"), "", "whole: nothing waits")
+	TestPools.hold(self, _attacker, _LIGHTNING, 3)
+	var trim := _trim(SHAPE)
+	assert_eq([trim.carried, trim.wished], [3, 6], "fixture: six wanted, three paid")
+	assert_eq(_said("%PoolNotice"), ReadoutLines.pool_notice_text([trim] as Array[InfusionSocket.Trim]))
+	assert_eq(_reach().line_text(), trim.line(), "the socket says it too")
+	assert_eq(_wish(), wish)
+	TestPools.hold(self, _attacker, _LIGHTNING, 6)
+	assert_eq(_said("%PoolNotice"), "", "refilled: gone")
+	assert_eq(_reach().line_text(), "6/6")
+	assert_eq(_wish(), wish, "the memory unchanged throughout")
+
+
+func test_the_volleys_line_counts_against_the_stat() -> void:
+	var limit := int(_attacker.stat_board.volleys_per_target.value)
+	assert_gt(limit, 1, "fixture: a second volley is allowed")
+	assert_eq(_said("%VolleysLine"), "", "a fresh target")
+	_take_volleys(1)
+	assert_eq(_said("%VolleysLine"), RangedBody.VOLLEYS_LINE % [2, limit])
+	var m := StatModifier.new()
+	m.stat_id = &"volleys_per_target"
+	m.operation = StatModifier.Operation.ADD_BASE
+	m.value = 1.0
+	_attacker.stat_board.add_modifier(m)
+	_take_volleys(1)
+	assert_eq(_said("%VolleysLine"), RangedBody.VOLLEYS_LINE % [2, limit + 1])
+	_take_volleys(limit + 1)
+	assert_eq(_said("%VolleysLine"), "", "spent: the refusal speaks instead")
+	assert_true((_body.get_node("%Hint") as Label).visible)
+
+
+## Every line at once, inside the slot the empty tray is held to.
+func test_the_whole_readout_stays_inside_the_tray_budget() -> void:
+	TestPools.hold(self, _attacker, _LIGHTNING, 6)
+	TestPools.hold(self, _attacker, _FIRE, 3)
+	for _i in 3:
+		_pick(_reach(), _LIGHTNING)
+		_pick(_stacks(), _FIRE)
+	TestPools.hold(self, _attacker, _LIGHTNING, 4)
+	TestPools.hold(self, _attacker, _FIRE, 1)
+	_take_volleys(1)
+	_body.size = Vector2(930.0, _body.get_combined_minimum_size().y)
+	for _i in 3:
+		await get_tree().process_frame
+	for path in ["%ReachLine", "%StacksLine", "%PoolNotice", "%VolleysLine"]:
+		assert_ne(_said(path), "", "fixture: %s speaks" % path)
+	assert_eq(_pool_said().size(), 2, "fixture: both pools")
+	var min_size := _body.get_combined_minimum_size()
+	gut.p("full readout: body min %s" % min_size)
+	assert_lt(min_size.x, 891.0)
+	assert_lt(min_size.y, 231.0)
+
+
 # ── 6: a scout shot ─────────────────────────────────────────────────────────
 
 func test_a_scout_shot_disables_both_sockets_and_keeps_the_memory() -> void:
@@ -473,6 +637,8 @@ func test_a_scout_shot_disables_both_sockets_and_keeps_the_memory() -> void:
 	_pick(_reach(), _FIRE)
 	_pick(_stacks(), _ICE)
 	var wish := _wish().duplicate(true)
+	_take_volleys(1)
+	assert_ne(_said("%VolleysLine"), "", "fixture: the readout speaks at a seen target")
 	_attacker.stat_board.arrows.add(&"scout", 2)
 	_graph.add_edge(_near, _target)
 	for n in [_mid, _near]:
@@ -491,6 +657,7 @@ func test_a_scout_shot_disables_both_sockets_and_keeps_the_memory() -> void:
 	_plan.reset()
 	_plan.set_target(_target)
 	assert_true(_plan.is_scout_shot(), "fixture: the plan sees a scout shot")
+	assert_false((_body.get_node("%Readout") as Control).visible, "nothing is said of a load it does not carry")
 	assert_false(_wheel().visible, "the open chooser closed with it")
 	for s in [_reach(), _stacks()]:
 		assert_true(s.disabled, "a scout shot carries no element: disabled")

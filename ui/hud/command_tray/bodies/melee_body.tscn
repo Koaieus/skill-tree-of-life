@@ -45,7 +45,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 11
 modulate = Color(0.784, 0.824, 0.902, 0.75)
 autowrap_mode = 2
-text = "Right-click a pivot, left-click to grow the blade up to N connected nodes. The shape is copied and swung once."
+text = "Left-click one of your nodes to set the pivot."
 
 [node name="PoolLines" type="VBoxContainer" parent="BodyContent/Row/Info/Head/Text"]
 unique_name_in_owner = true
@@ -67,8 +67,8 @@ theme_override_constants/separation = 2
 
 [node name="Caption" type="Label" parent="BodyContent/Row/Info/Head/Reach"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 9
-modulate = Color(0.667, 0.714, 0.824, 0.6)
+theme_override_font_sizes/font_size = 11
+modulate = Color(0.667, 0.714, 0.824, 0.75)
 text = "Reach"
 horizontal_alignment = 1
 

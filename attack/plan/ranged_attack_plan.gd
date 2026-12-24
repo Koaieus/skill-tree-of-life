@@ -42,13 +42,7 @@ const ERR_NO_SHOTS := &'No firing leaf in range has shots left'
 const ERR_TARGET_VOLLEY_LIMIT := &'This target has taken its volleys this turn'
 const ERR_SCOUT_ONLY := &'Only scout arrows can fire into fog'
 
-## The viewer's fog, set by [RangedMode] from the controller's `vision_system`
-## export (null for an AI plan or a fog-less test: every target is then a plain
-## hostile). Read, never written — the pickability
-## lever is [RangedMode]'s to pull on VisionSystem, not this plan's.
-var viewer_vision: VisionSystem = null
-
-## [method _reach]'s last answer and the inputs it was built from: the overlay
+## [method shape_reach]'s last answer and the inputs it was built from: the overlay
 ## asks for a role per node per repaint, and one walk serves them all.
 var _reach_cache: ShapeReach = null
 var _reach_key: Array = []
@@ -390,8 +384,9 @@ func _ranks_before(a: SkillNode, b: SkillNode) -> bool:
 ## a reload contributor; its marker mutes on [method get_node_range_fill]
 ## 0). [code]ORIGIN[/code] means "will fire": in range of the target with a
 ## shot left, so a spent leaf never reads it.
-## A hostile node reads [code]PROPAGATION[/code] when a Lightning reach takes it
-## in ([method _reach]), else [code]IN_RANGE[/code]; one the viewer cannot see
+## A hostile node reads [code]PROPAGATION[/code] when the reach takes it in
+## ([method shape_reach]: a Fire disc, a Lightning hop ball), else
+## [code]IN_RANGE[/code]; one the viewer cannot see
 ## reads neither, sensed or not, since a role would tell whose it is.
 func get_node_role(node: SkillNode) -> HighlightRole:
 	if node == null or attacker == null:
@@ -403,13 +398,14 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 			return HighlightRole.ORIGIN if _fires(node) else HighlightRole.CASTER
 		return HighlightRole.NONE
 	if node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE and _is_seen(node):
-		return HighlightRole.PROPAGATION if _reach().nodes.has(node) else HighlightRole.IN_RANGE
+		return HighlightRole.PROPAGATION if shape_reach().nodes.has(node) else HighlightRole.IN_RANGE
 	return HighlightRole.NONE
 
 
-## A Fire reach's disc on the committed target, as one ring; null otherwise.
+## A Fire reach's disc on the committed target, as one ring carrying Fire's
+## identity; null otherwise.
 func get_range_visual() -> RangeVisual:
-	var ring := _reach().ring
+	var ring := shape_reach().ring
 	if ring == null:
 		return null
 	var visual := RangeVisual.new()
@@ -420,7 +416,7 @@ func get_range_visual() -> RangeVisual:
 ## What the volley's reach takes in around the committed [member target], the
 ## reach alone; empty with no target, no reach, or on a scout shot (which
 ## carries none). Geometry only: ownership and fog are read live per node.
-func _reach() -> ShapeReach:
+func shape_reach() -> ShapeReach:
 	var carried := effective_elements()
 	var key: Array = []
 	if target != null and carried.shape_points > 0:
@@ -430,7 +426,7 @@ func _reach() -> ShapeReach:
 	if _reach_cache == null or key != _reach_key:
 		_reach_key = key
 		_reach_cache = ShapeReach.new() if key.is_empty() else ShapeReach.of(
-				ElementRoster.shared().by_id(carried.shape_element), carried.shape_points, target)
+				carried.forged_shape(), carried.shape_points, target)
 	return _reach_cache
 
 
@@ -542,11 +538,6 @@ func _is_valid_target(node: SkillNode) -> bool:
 	if _is_sensed_only(node):
 		return true
 	return node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE and _is_seen(node)
-
-
-## Visible through [member viewer_vision]; no vision system means no fog.
-func _is_seen(node: SkillNode) -> bool:
-	return viewer_vision == null or viewer_vision.is_visible(node)
 
 
 ## Sensed but not visible through [member viewer_vision] — the scout shot.

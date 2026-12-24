@@ -72,6 +72,8 @@ func _arm() -> void:
 	add_child_autofree(bs)
 	_ctl = PlayerInputController.new()
 	_ctl.graph = graph
+	# Without one the controller wires none of the gate the launch moves.
+	_ctl.allocation_system = TestWorld.around(graph).allocator()
 	_ctl.turn_manager = tm
 	_ctl.battle_system = bs
 	_ctl.player = atk
@@ -255,9 +257,14 @@ func test_a_flying_casts_sockets_say_why_they_take_no_click() -> void:
 	assert_not_null(ghost, "fixture: a locked ghost shows")
 	var ghost_says := ghost.tooltip_text if ghost != null else ""
 	var loaded := [plan.infusion.points.duplicate(), plan.infusion.fields_to_dict()]
+	var ride_line := sockets.socket(InfusionChoices.RIDE_SOCKET).line_text()
+	assert_eq(ride_line, "2/3", "fixture: the ride over the pool")
 	var ran: Array = []
 	bs.attack_committed.connect(func(_outcome: AttackOutcome, _by: Entity) -> void:
 		ran.append(true)
+		assert_eq(ElementPool.held(plan.attacker, &"fire"), 1, "fixture: the ride is paid")
+		assert_eq(sockets.socket(InfusionChoices.RIDE_SOCKET).line_text(), ride_line,
+				"the socket holds what it showed at the launch")
 		for i in owned:
 			var s := sockets.socket(i)
 			assert_false(s.tooltip_text.to_lower().contains("click"),

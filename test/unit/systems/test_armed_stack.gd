@@ -372,6 +372,50 @@ func test_an_edit_of_one_field_keeps_the_others_wish() -> void:
 	assert_eq(_fields(_rearmed(caster)), [&"lightning", 6, &"ice", 2])
 
 
+func _pair(f: ElementFields) -> Array:
+	return [f.shape_element, f.shape_points, f.ride_element, f.ride_points]
+
+
+func test_the_wish_reads_what_was_forged_whatever_the_plan_carries() -> void:
+	var caster := _caster(0, 5, 6)
+	assert_eq(_pair(_stack.wish_of(_magic(caster))), [&"", 0, &"", 0], "a spell never forged has no wish")
+	_forge(caster, [&"lightning", 6], [&"ice", 2])
+	TestPools.hold(self, caster, &"lightning", 4)
+	var plan := _rearmed(caster)
+	assert_eq(plan.infusion.shape_points, 3, "fixture: armed trimmed")
+	assert_eq(_pair(_stack.wish_of(plan)), [&"lightning", 6, &"ice", 2])
+	_stack.wish_of(plan).set_shape(&"", 0)
+	assert_eq(_stack.wish_of(plan).shape_points, 6, "a reader holds a copy")
+
+
+func test_forgetting_one_field_leaves_the_others_larger_wish() -> void:
+	var caster := _caster(3, 0, 6)
+	_forge(caster, [&"lightning", 6], [&"fire", 3])
+	TestPools.hold(self, caster, &"lightning", 4)
+	TestPools.hold(self, caster, &"fire", 0)
+	var plan := _rearmed(caster)
+	_stack.forget_field(plan, true)
+	assert_eq(_pair(_stack.wish_of(plan)), [&"lightning", 6, &"", 0])
+	_stack.forget_field(plan, false)
+	assert_eq(_pair(_stack.wish_of(plan)), [&"", 0, &"", 0])
+
+
+## Paid in clamp_fields' order: a pool holding exactly the shortfall more
+## leaves the field whole, and one point less does not.
+func test_the_shortfall_is_what_makes_the_field_whole() -> void:
+	var caster := _caster(0, 0, 4)
+	var wanted := ElementFields.new()
+	wanted.set_shape(&"lightning", 6)
+	wanted.set_ride(&"lightning", 3)
+	assert_eq(ArmedStack.short_of(caster, wanted, false), 2, "the shape's own price")
+	assert_eq(ArmedStack.short_of(caster, wanted, true), 5, "the ride waits for the shape on its element")
+	TestPools.hold(self, caster, &"lightning", 9)
+	assert_eq(ArmedStack.clamp_fields(caster, wanted).ride_points, 3)
+	assert_lt(ArmedStack.short_of(caster, wanted, true), 1, "nothing is short")
+	TestPools.hold(self, caster, &"lightning", 8)
+	assert_eq(ArmedStack.clamp_fields(caster, wanted).ride_points, 2)
+
+
 func test_a_ride_the_spell_refuses_does_not_come_back() -> void:
 	var caster := _caster(3, 3)
 	_forge(caster, [&"ice", 1], [&"fire", 2])

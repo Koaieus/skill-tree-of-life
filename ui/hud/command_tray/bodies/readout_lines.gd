@@ -11,7 +11,8 @@ extends RefCounted
 ## exchange text — nothing here derives a second number.
 ##
 ## Any plan's pool lines ([method pool_lines]) are one per element its bill
-## draws on: the points held back and what the pool keeps.
+## draws on: the points held back and what the pool keeps. [method
+## fill_pool_lines] shows them in a tray.
 
 
 ## What a line reads: an aspect, the cast's ride (an element's load, named by
@@ -19,6 +20,9 @@ extends RefCounted
 ## they buy: [method shape_reach]), or an element pool the plan draws on
 ## ([method pool_lines]).
 enum Kind { ASPECT, RIDE, SHAPE, POOL }
+
+## Loaded at the call, never preloaded: its script reads this class.
+const _LINE_SCENE := "res://ui/hud/command_tray/bodies/crucible_readout_line.tscn"
 
 
 ## One aspect, the ride, the shape or a drawn pool in play.
@@ -69,13 +73,12 @@ class ReadoutLine extends RefCounted:
 	## concept token).
 	func text() -> String:
 		if kind == Kind.POOL:
-			return "{%s}: %d %s held back, %s" % [aspect_id, points,
-					"point" if points == 1 else "points",
+			return "{%s}: %s held back, %s" % [aspect_id, ReadoutLines.counted(points, "point"),
 					"%d left in the pool" % pool_left if pool_left >= 0 else "%d short" % -pool_left]
 		if kind == Kind.SHAPE:
 			if not shape_refused.is_empty():
-				return "+ {%s} shape refused (%d points): %s" % [aspect_id, points, shape_refused]
-			var head := "+ shapes the cast with {%s} (%d points)" % [aspect_id, points]
+				return "+ {%s} shape refused (%s): %s" % [aspect_id, ReadoutLines.counted(points, "point"), shape_refused]
+			var head := "+ shapes the cast with {%s} (%s)" % [aspect_id, ReadoutLines.counted(points, "point")]
 			return head if shape_effect.is_empty() else "%s: %s" % [head, shape_effect]
 		var parts: PackedStringArray = []
 		if innate > 0:
@@ -136,6 +139,26 @@ static func preview(plan: MagicAttackPlan, socket: int, aspect_id: StringName) -
 			plan.attacker)
 
 
+## [param plan]'s lines were element [param id] picked in element socket
+## [param field] ([constant InfusionChoices.SHAPE_SOCKET] or
+## [constant InfusionChoices.RIDE_SOCKET]) — the write
+## [method InfusionChoices.pick_element] would make
+## ([method InfusionChoices.held_after]), on a copy of the infusion and never
+## on the plan. A pick that is a no-op reads the plan as configured.
+static func preview_field(plan: MagicAttackPlan, field: int, id: StringName) -> Array[ReadoutLine]:
+	if plan == null or plan.spell == null:
+		return for_infusion(null, null, null)
+	if InfusionChoices.field_of(plan, field) == null:
+		return lines(plan)
+	var after := InfusionChoices.held_after(plan, field, id)
+	var next := plan.infusion.rebuilt(plan.spell, plan.infusion.points)
+	if field == InfusionChoices.SHAPE_SOCKET:
+		next.set_shape(after[0], after[1])
+	else:
+		next.set_ride(after[0], after[1])
+	return for_infusion(plan.spell, _board_of(plan), next, plan.attacker)
+
+
 ## One line per element [param plan]'s launch would take points from
 ## ([method AttackPlan.element_bill]), in bill order: held back, and
 ## [method ElementPool.held] less that. Read it before the launch pays — after,
@@ -153,6 +176,63 @@ static func pool_lines(plan: AttackPlan) -> Array[ReadoutLine]:
 		line.pool_left = ElementPool.held(plan.attacker, element) - bill[element]
 		out.append(line)
 	return out
+
+
+## Show [param plan]'s [method pool_lines] in [param box], one row a line,
+## replacing what it held; no line, or a null plan, hides it.
+static func fill_pool_lines(box: Container, plan: AttackPlan) -> void:
+	for child in box.get_children():
+		box.remove_child(child)
+		child.queue_free()
+	for line in pool_lines(plan):
+		var row := (load(_LINE_SCENE) as PackedScene).instantiate() as CrucibleReadoutLine
+		box.add_child(row)
+		row.bind(line, null, null)
+	box.visible = box.get_child_count() > 0
+
+
+## The notice over [param trims], a default text: "Lightning shape 3 of 6, Fire
+## ride 0 of 3: waiting on the pools". Only a field a pool is still short of
+## waits; "" when none does.
+static func pool_notice_text(trims: Array[InfusionSocket.Trim]) -> String:
+	var waiting := PackedStringArray()
+	for t in trims:
+		if t.short > 0:
+			waiting.append("%s %s %d of %d" % [t.element.identity.noun, t.title.to_lower(),
+					t.carried, t.wished])
+	return "%s: waiting on the pools" % ", ".join(waiting) if not waiting.is_empty() else ""
+
+
+## What a volley's stacks plant.
+class VolleyStacks extends RefCounted:
+	var status: StatusDef = null
+	var per_arrow: int = 0
+	var arrows: int = 0
+
+	func total() -> int:
+		return per_arrow * arrows
+
+
+## What [param plan]'s stacks plant as composed: a point is one stack on every
+## arrow. Null with no stacks carried (a scout shot carries none), no target aimed
+## or no arrow.
+static func volley_stacks(plan: RangedAttackPlan) -> VolleyStacks:
+	if plan == null or plan.target == null or plan.n() <= 0:
+		return null
+	var carried := plan.effective_elements()
+	var status := status_of(null, carried.ride_element) if carried.ride_points > 0 else null
+	if status == null:
+		return null
+	var out := VolleyStacks.new()
+	out.status = status
+	out.per_arrow = carried.ride_points
+	out.arrows = plan.n()
+	return out
+
+
+## "1 point", "3 points".
+static func counted(count: int, noun: String) -> String:
+	return "%d %s" % [count, noun if count == 1 else noun + "s"]
 
 
 ## The lines [param infusion] lands for [param spell] on [param board]'s fold.

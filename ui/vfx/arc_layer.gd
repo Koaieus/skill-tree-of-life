@@ -7,7 +7,8 @@ extends Node2D
 ## [member duration] and then freeing itself. Paint-on-top like [EdgeEnergize]:
 ## it reads the graph and never touches `Edge`, `Graph` or the edge MultiMesh.
 ## Thin jagged lines with no fill — the opposite reading from a disc. The bolts
-## are every edge within the reach, not the gather's admitted set.
+## are every edge within the reach, not the gather's admitted set. The same
+## go-off again while it plays is one [method repulse], never a second arc.
 ##
 ## Rider layers ride it as they ride a [BlastVisual] disc: [member companions]
 ## are laid at [method play] under the same duck-typed contract
@@ -69,6 +70,8 @@ var riders: Array[Identity] = []
 
 ## Seconds since spawn.
 var _elapsed := 0.0
+## [member _elapsed] at the last cue: 0, then each [method repulse]'s.
+var _pulsed_at := 0.0
 ## The bolts per hop depth (index d − 1), built lazily and dropped by a setter.
 var _bolts: Array = []
 var _bolts_valid := false
@@ -113,7 +116,24 @@ func play() -> void:
 			companion.set(&"layer_count", companions.size())
 		add_child(companion)
 	_elapsed = 0.0
+	_pulsed_at = 0.0
 	set_process(true)
+	queue_redraw()
+
+
+## The same go-off again ([param mark]): every lit hop's fade starts over and the
+## hops still to light keep their time, so the arc lives at least one
+## [member duration] past its last cue. A larger level grows [member reach] and
+## the rider layers with it. Lays no companions; nothing on an arc that is not playing.
+func repulse(mark: BlastMark) -> void:
+	if not is_processing():
+		return
+	_pulsed_at = _elapsed
+	if mark.power > reach:
+		reach = mark.power
+		for child in get_children():
+			if &"radius" in child:
+				child.set(&"radius", extent())
 	queue_redraw()
 
 
@@ -171,25 +191,29 @@ func _hops() -> Array:
 
 func _process(delta: float) -> void:
 	_elapsed += delta
-	if _elapsed >= _span():
+	if _elapsed >= _ends_at():
 		queue_free()
 		return
 	queue_redraw()
 
 
-## Seconds the whole arc lives: the last hop lights at (reach − 1) × stagger
-## and fades over [member duration].
-func _span() -> float:
-	return maxf(duration, 0.001) + hop_stagger * float(maxi(reach - 1, 0))
+## When hop index [param d]'s fade starts: as it lights, d × stagger, or at the
+## last cue if that came later.
+func _fades_from(d: int) -> float:
+	return maxf(hop_stagger * float(d), _pulsed_at)
+
+
+## When the whole arc is over: the last hop's fade done.
+func _ends_at() -> float:
+	return _fades_from(maxi(reach - 1, 0)) + maxf(duration, 0.001)
 
 
 func _draw() -> void:
 	var hops := _hops()
 	for d in hops.size():
-		var local := _elapsed - hop_stagger * float(d)
-		if is_processing() and local < 0.0:
+		if is_processing() and _elapsed < hop_stagger * float(d):
 			continue
-		var fade := 1.0 - clampf(local / maxf(duration, 0.001), 0.0, 1.0) if is_processing() else 1.0
+		var fade := 1.0 - clampf((_elapsed - _fades_from(d)) / maxf(duration, 0.001), 0.0, 1.0) if is_processing() else 1.0
 		var stroke := Emissive.at(colour, Emissive.stops(emissive_tier))
 		stroke.a *= fade
 		for bolt: PackedVector2Array in hops[d]:

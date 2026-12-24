@@ -751,6 +751,13 @@ draw-only resim steps the same way (`replay_slice_steps`, `begin_replay`).
   `pop_result.severed_at`.
 - The node that does it is marked `HighlightRole.PREDICTED_THREAT` (read off
   `MeleeAttackPlan.get_node_role`); one role covers spikes and bunkers.
+- The swing's reach is one shape around each node the prediction lands a contact
+  on: `PROPAGATION` marks, and a ring each for Fire. Cached as the prediction
+  completes, dropped with it ([elements.md](elements.md), "The aim-time drawing").
+- Both marks come in with the last slice: completing emits
+  `HighlightProvider.answers_changed`, which `HighlightController` forwards to the
+  overlays as a repaint. Never `state_changed`, which drops the prediction and
+  rebuilds the ghost. Neither marks a node in the viewer's fog.
 - **Swing drag is shown by the arc alone**: a drag zone carries no `Pop`, so
   no node is marked (drag sensing and `BladeHitScan` are separate models, and a
   per-node claim could disagree with the scan).

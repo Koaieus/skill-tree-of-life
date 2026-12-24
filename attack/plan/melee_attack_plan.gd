@@ -490,8 +490,10 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 		return HighlightRole.MEMBER
 	# What the cached prediction says will bite back. A pure dictionary
 	# read — never a rebuild; see [member _prediction].
-	if _predicted_defenders.has(node):
+	if _predicted_defenders.has(node) and _is_seen(node):
 		return HighlightRole.PREDICTED_THREAT
+	if _reach_marks(node):
+		return HighlightRole.PROPAGATION
 	if source != null \
 			and attacker != null \
 			and node.owned_by == attacker \
@@ -499,6 +501,34 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 			and _is_neighbor_of_blade_set(node):
 		return HighlightRole.IN_RANGE
 	return HighlightRole.NONE
+
+
+## A Fire reach's disc around each seen node the predicted swing lands a contact
+## on, carrying Fire's identity. Null without one, and past
+## [member reach_preview_max_rings].
+func get_range_visual() -> RangeVisual:
+	var visual := RangeVisual.new()
+	for contacted in _predicted_reaches:
+		var ring := _predicted_reaches[contacted].ring
+		if ring != null and is_instance_valid(contacted) and _is_seen(contacted):
+			visual.rings.append(ring)
+	if visual.is_empty() or visual.rings.size() > reach_preview_max_rings:
+		return null
+	return visual
+
+
+## Whether the reach marks [param node]: a hostile, seen node some seen
+## contact's shape takes in. A contacted node is never marked.
+func _reach_marks(node: SkillNode) -> bool:
+	if _predicted_reaches.is_empty() or _predicted_reaches.has(node) \
+			or node.ownership_bit(attacker) != SkillNode.Ownership.HOSTILE \
+			or not _is_seen(node):
+		return false
+	for contacted in _predicted_reaches:
+		if _predicted_reaches[contacted].nodes.has(node) \
+				and is_instance_valid(contacted) and _is_seen(contacted):
+			return true
+	return false
 
 
 ## The pivot points at the blade's centroid (the hilt lies across it); every
@@ -1126,6 +1156,10 @@ var _pending_world: CombatWorld = null
 ## Defenders the cached prediction says will pop a vertex or shatter an edge,
 ## as a set — read by [method get_node_role] with no work of its own.
 var _predicted_defenders: Dictionary[SkillNode, bool] = {}
+## The reach's shape around each distinct node a contact of the cached
+## prediction lands on, the reach alone. Filled with the prediction and dropped
+## with it; ownership and fog are asked live per read.
+var _predicted_reaches: Dictionary[SkillNode, ShapeReach] = {}
 
 ## A MIRROR's committed-swing draw-only resim, in flight, or null. Not
 ## the aim-time [member _pending_prediction] — that one runs before a commit
@@ -1138,6 +1172,11 @@ var _replay_run: SwingResolve = null
 ## [member _pending_world].
 var _replay_world: CombatWorld = null
 
+
+## The most Fire rings [method get_range_visual] draws, one per seen contacted
+## node: past this many it draws none and the node marks stand alone, so a long
+## blade cannot carpet the board in circles. Tentative, easy to change.
+var reach_preview_max_rings: int = 8
 
 ## The cached prediction for the current selection, or null if there is none.
 ## A pure read — see [member _prediction] for why this never rebuilds.
@@ -1200,6 +1239,9 @@ func refresh_prediction() -> void:
 ## the resolve routes through [method _invalidate_prediction], which cancels it
 ## and frees that shadow, so a superseded slice can never finish or overwrite a
 ## fresher prediction.
+##
+## Completing emits [signal HighlightProvider.answers_changed], once per run:
+## the marks read off the prediction are new, the selection is not.
 func advance_prediction(max_steps: int) -> bool:
 	if _prediction != null:
 		return true
@@ -1219,7 +1261,22 @@ func advance_prediction(max_steps: int) -> bool:
 	for pop in _prediction.pops.pops:
 		if pop.defender != null:
 			_predicted_defenders[pop.defender] = true
+	_cache_predicted_reaches()
+	answers_changed.emit()
 	return true
+
+
+## Read off the hits, by the gather's own gate: the reach is what each contact
+## carried, and a refused contact spreads nothing. Go-off copies and riders are
+## no [BladeDamageInstance].
+func _cache_predicted_reaches() -> void:
+	for hit in _prediction.hits:
+		var contact := hit as BladeDamageInstance
+		if contact == null or contact.cast_shape == null or contact.cast_shape_points <= 0 \
+				or not contact.landed() or _predicted_reaches.has(contact.target):
+			continue
+		_predicted_reaches[contact.target] = ShapeReach.of(
+				contact.cast_shape, contact.cast_shape_points, contact.target)
 
 
 ## The prediction to DRAW: the completed one when there is one, otherwise the
@@ -1261,6 +1318,7 @@ func prediction_duration() -> float:
 func _invalidate_prediction() -> void:
 	_prediction = null
 	_predicted_defenders.clear()
+	_predicted_reaches.clear()
 	_cancel_pending_prediction()
 
 
@@ -1404,7 +1462,7 @@ func swing_context(world: CombatWorld,
 	ctx.hit_source = self
 	ctx.overlays_for = overlays_for
 	if elements.shape_points > 0:
-		ctx.reach = ElementRoster.shared().by_id(elements.shape_element)
+		ctx.reach = elements.forged_shape()
 		ctx.reach_points = elements.shape_points
 	return ctx
 

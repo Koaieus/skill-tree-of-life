@@ -132,3 +132,135 @@ func test_a_board_vfx_plays_only_its_own_boards_marks() -> void:
 	here.centre = mine
 	assert_true(own.plays_here(here), "a mark on its own board")
 	assert_false(own.plays_here(_mark([] as Array[Identity])), "a mark on another board")
+
+
+## The identity of the first roster band whose go-off is an edge one, or (with
+## [param edge] false) a disc.
+func _go_off(edge: bool) -> Identity:
+	for element in ElementRoster.shared().elements:
+		for band in element.bands:
+			if band != null and band.identity != null and band.go_off != null \
+					and (band.go_off is EdgeGoOff) == edge:
+				return band.identity
+	return null
+
+
+## The live visuals of go-off kind [param edge]: arcs, or discs.
+func _live(edge: bool) -> Array[Node]:
+	return _vfx.get_children().filter(func(c: Node) -> bool:
+		return c is ArcLayer if edge else c is BlastVisual)
+
+
+func _cue(go_off: Identity, centre: SkillNode = _centre, attacker: Entity = null) -> void:
+	var mark := _mark([] as Array[Identity])
+	mark.centre = centre
+	mark.go_off = go_off
+	mark.attacker = attacker
+	mark.power = 1
+	Events.blast_landed.emit(mark)
+
+
+## A volley cues one mark per arrow; same centre, go-off and attacker is one
+## blast to the eye.
+func test_repeat_go_offs_at_one_node_keep_one_live_visual() -> void:
+	var other_node := _NODE_SCENE.instantiate() as SkillNode
+	add_child_autofree(other_node)
+	var other_entity := Entity.new()
+	autofree(other_entity)
+	for edge: bool in [false, true]:
+		var kind := "arc" if edge else "disc"
+		var go_off := _go_off(edge)
+		assert_not_null(go_off, "%s: the roster has one" % kind)
+		for sixth: String in ["centre", "go-off", "attacker"]:
+			for child in _vfx.get_children():
+				child.free()
+			for i in 5:
+				_cue(go_off)
+			assert_eq(_live(edge).size(), 1, "%s: five repeats, one visual" % kind)
+			match sixth:
+				"centre":
+					_cue(go_off, other_node)
+				"go-off":
+					_cue(_go_off(not edge))
+				"attacker":
+					_cue(go_off, _centre, other_entity)
+			assert_eq(_live(false).size() + _live(true).size(), 2, "%s: another %s is another blast" % [kind, sixth])
+
+
+func test_a_repeat_grows_the_live_disc_never_shrinks_it_and_adds_no_layer() -> void:
+	var first := _vfx.spawn(_mark([_POISON] as Array[Identity]))
+	var larger := _mark([_POISON, _CURSE] as Array[Identity])
+	larger.reach = 250.0
+	assert_same(_vfx.spawn(larger), first, "the repeat plays on the live visual")
+	assert_eq(first.radius, 250.0, "grown to the larger reach")
+	assert_same(_vfx.spawn(_mark([_CURSE] as Array[Identity])), first, "a smaller repeat too")
+	assert_eq(first.radius, 250.0, "never lowered")
+	assert_eq(_layers(first).size(), 1, "the first cue's layers only")
+
+
+func test_a_repeat_grows_the_live_arc_to_the_larger_level() -> void:
+	var mark := _mark([_POISON] as Array[Identity])
+	mark.go_off = _go_off(true)
+	mark.power = 1
+	var arc := _vfx.spawn_arc(mark, ElementRoster.shared())
+	mark.power = 3
+	assert_same(_vfx.spawn_arc(mark, ElementRoster.shared()), arc, "the repeat plays on the live arc")
+	assert_eq(arc.reach, 3, "grown to the larger level")
+	mark.power = 2
+	_vfx.spawn_arc(mark, ElementRoster.shared())
+	assert_eq(arc.reach, 3, "never lowered")
+	assert_eq(arc.get_child_count(), 1, "the first cue's layers only")
+
+
+func test_coalesce_off_plays_one_visual_per_mark() -> void:
+	_vfx.coalesce = false
+	for edge: bool in [false, true]:
+		for i in 5:
+			_cue(_go_off(edge))
+		assert_eq(_live(edge).size(), 5, "one per mark")
+
+
+## A finished visual is freed at the frame's end: a cue before that must not
+## land on it.
+func test_a_cue_after_the_visual_is_done_plays_a_new_one() -> void:
+	var first := _vfx.spawn(_mark([] as Array[Identity]))
+	first.finished.emit()
+	var second := _vfx.spawn(_mark([] as Array[Identity]))
+	assert_not_same(second, first, "a done visual takes no repeat")
+	assert_false(second.is_queued_for_deletion(), "the new one is live")
+
+
+## The layer as [param visual] laid it, or null.
+func _first_layer(visual: Node) -> RiderBlastLayer:
+	return visual.get_child(0) as RiderBlastLayer if visual.get_child_count() > 0 else null
+
+
+## A finished sweep draws nothing (a spent layer stops processing), and the
+## arc's next cue is not a new sweep.
+func test_a_rider_sweeps_once_under_an_arc_as_under_a_disc() -> void:
+	var mark := _mark([_POISON] as Array[Identity])
+	var disc := _first_layer(_vfx.spawn(mark))
+	mark.go_off = _go_off(true)
+	mark.power = 1
+	var arc := _first_layer(_vfx.spawn_arc(mark, ElementRoster.shared()))
+	for layer: RiderBlastLayer in [disc, arc]:
+		var kind := "arc" if layer == arc else "disc"
+		assert_not_null(layer, "%s: fixture: one generic layer" % kind)
+		if layer == null:
+			continue
+		assert_true(layer.is_processing(), "%s: sweeping from the parent's play" % kind)
+		assert_false(layer.is_spent(), "%s: not over at the start" % kind)
+		layer._process(layer.duration)
+		assert_true(layer.is_spent(), "%s: over after one duration" % kind)
+		assert_false(layer.is_processing(), "%s: and at rest" % kind)
+	mark.power = 3
+	_vfx.spawn_arc(mark, ElementRoster.shared())
+	assert_true(arc.is_spent(), "a re-pulse starts no second sweep")
+	assert_false(arc.is_processing(), "still at rest")
+
+
+func test_a_rider_layer_alone_rests_on_the_full_ring() -> void:
+	var layer := _GENERIC.instantiate() as RiderBlastLayer
+	add_child_autofree(layer)
+	assert_false(layer.is_processing(), "no sweep")
+	assert_false(layer.is_spent(), "the ring stays drawn")

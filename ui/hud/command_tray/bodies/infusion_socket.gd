@@ -63,6 +63,12 @@ enum State { EMPTY, FILLED, LOCKED }
 	set(v):
 		fill_alpha_filled = v
 		queue_redraw()
+## Alpha of the run tracing the wished points behind the lit one, on a socket
+## carrying less than was wished. Tentative.
+@export_range(0.0, 1.0, 0.01) var wish_alpha: float = 0.35:
+	set(v):
+		wish_alpha = v
+		queue_redraw()
 ## The icon's size as a fraction of the socket.
 @export_range(0.2, 1.0, 0.01) var glyph_scale: float = 0.62:
 	set(v):
@@ -127,6 +133,11 @@ var _fill: float = 0.0
 var _line: String = ""
 ## Why the waiting setting is not in the socket; "" when none waits.
 var _waiting_reason: String = ""
+## The wished run's share of the edge, 0 for none. Every paint clears it.
+var _wish_fill: float = 0.0
+## What a filled or a waiting socket says of itself in place of its line; ""
+## for the line. Every paint sets it, so no other state keeps it.
+var _own_tooltip: String = ""
 ## Extra alpha of the ghost label above its resting alpha, 1 at the tap, 0 at rest.
 var _flash: float = 0.0:
 	set(v):
@@ -152,10 +163,65 @@ func _get_minimum_size() -> Vector2:
 	return Vector2(socket_px, socket_px + line_px)
 
 
+## An element socket carrying less than the player last set there.
+class Trim extends RefCounted:
+	## The socket's name in its tray ([method InfusionChoices.Field.title]).
+	var title: String
+	var element: Element
+	var carried: int
+	var wished: int
+	## What the payer's pool holds of [member element].
+	var held: int
+	## What the pool must still gain to pay it whole ([method ArmedStack.short_of]);
+	## 0 or less when it pays it today and the plan only has to be armed again.
+	var short: int
+
+	## The line under the socket: "3 of 6 · 4 banked".
+	func line() -> String:
+		return "%d of %d · %d banked" % [carried, wished, held]
+
+	## The tooltip's sentence, a default text.
+	func sentence() -> String:
+		if short > 0:
+			return "Set to %d; the pool pays %d now and is %d short of the rest." % [wished, carried, short]
+		return "Set to %d; the pool pays it now, arm again to take it." % wished
+
+
+## What [param field] carries short of [param wish], the pair of fields the
+## player last set, or null when it carries it whole, nothing is wished there,
+## another element sits there, or the wished one is refused. The one judge of a
+## trimmed socket: its line, its tooltip and a tray's notice all read it.
+static func trim_of(field: InfusionChoices.Field, wish: ElementFields) -> Trim:
+	if field == null or wish == null:
+		return null
+	var wanted := InfusionChoices.held_in(wish, field.socket)
+	var mine := field.forged()
+	if wanted[1] <= mine[1] or (mine[1] > 0 and mine[0] != wanted[0]) \
+			or not field.refusal(wanted[0]).is_empty():
+		return null
+	var out := Trim.new()
+	out.title = field.title()
+	out.element = ElementRoster.shared().by_id(wanted[0])
+	out.carried = mine[1]
+	out.wished = wanted[1]
+	out.held = ElementPool.held(field.payer(), wanted[0])
+	out.short = ArmedStack.short_of(field.payer(), wish, field.socket == InfusionChoices.RIDE_SOCKET)
+	return out
+
+
 ## Show element socket [param field]: its element and points over
 ## [method InfusionChoices.Field.over], an empty socket's default as "innate",
-## else empty (a null [param field] too).
-func show_field(field: InfusionChoices.Field) -> void:
+## else empty (a null [param field] too). With points in it the tooltip names
+## it ([method field_tooltip]). Carrying less than [param wish] (null: no wish)
+## it reads [method Trim.line] with a dim run to the wished points, and a wish
+## given up whole waits behind the socket ([method show_remembered]).
+func show_field(field: InfusionChoices.Field, wish: ElementFields = null) -> void:
+	var trim := trim_of(field, wish)
+	if trim != null and trim.carried <= 0:
+		show_remembered(trim.element.identity, trim.line(), trim.sentence(),
+				"%s: %s. %s Click to change, right-click to forget it" % [
+				trim.title, trim.element.identity.noun, trim.sentence()])
+		return
 	var element := ElementRoster.shared().by_id(field.shown()) if field != null else null
 	if element == null:
 		show_empty()
@@ -164,7 +230,35 @@ func show_field(field: InfusionChoices.Field) -> void:
 	var mine := field.forged()
 	var points: int = mine[1] if mine[0] == id else 0
 	var over := field.over(id)
-	show_filled(element.identity, points, over, "%d/%d" % [points, over] if points > 0 else "innate")
+	if points <= 0:
+		show_filled(element.identity, 0, over, "innate")
+		return
+	show_filled(element.identity, points, over,
+			trim.line() if trim != null else "%d/%d" % [points, over],
+			field_tooltip(field, element, points, trim))
+	if trim != null and not disabled:
+		_wish_fill = clampf(float(trim.wished) / maxf(over, 1.0), 0.0, 1.0)
+
+
+## What a filled element socket says of itself, a default text: "Shape:
+## Lightning, 6 points (level 3), 10 banked. Click to step up, right-click to
+## empty". The field's name is its tray's word ([method InfusionChoices.Field.title]),
+## the level a shape's that climbs by level ([method InfusionChoices.Field.climbs]),
+## and "banked" what the payer's pool holds ([method ElementPool.held]) — the
+## pool, not what the socket's line reads its points over. [param trim] adds
+## its sentence.
+static func field_tooltip(field: InfusionChoices.Field, element: Element, points: int,
+		trim: Trim = null) -> String:
+	var id := element.id()
+	var level := " (level %d)" % EdgeGoOff.level_for_points(points) if field.climbs(id) else ""
+	return "%s: %s, %d %s%s, %d banked. %sClick to step up, right-click to empty" % [
+			field.title(), element.identity.noun, points, "point" if points == 1 else "points", level,
+			ElementPool.held(field.payer(), id), trim.sentence() + " " if trim != null else ""]
+
+
+## The share of the edge the wished run traces, 0 when none shows.
+func wished_run() -> float:
+	return _wish_fill
 
 
 func show_empty() -> void:
@@ -173,9 +267,11 @@ func show_empty() -> void:
 
 ## Empty, with a setting waiting behind it: [param identity] dimmed over
 ## [param line], and [param reason] (never empty) why it is not in the socket.
-## A right-click still reports [signal cleared], so the host can drop it.
-func show_remembered(identity: Identity, line: String, reason: String) -> void:
-	_paint(State.EMPTY, identity, 0.0, line, reason)
+## A right-click still reports [signal cleared], so the host can drop it. A
+## non-empty [param tooltip] is said in place of the two.
+func show_remembered(identity: Identity, line: String, reason: String,
+		tooltip: String = "") -> void:
+	_paint(State.EMPTY, identity, 0.0, line, reason, tooltip)
 
 
 ## Whether an empty socket shows a setting waiting behind it.
@@ -183,9 +279,11 @@ func is_remembered() -> bool:
 	return not _waiting_reason.is_empty()
 
 
-## [param points] of [param held] socketed, reading [param line].
-func show_filled(identity: Identity, points: int, held: int, line: String) -> void:
-	_paint(State.FILLED, identity, clampf(float(points) / maxf(held, 1.0), 0.0, 1.0), line)
+## [param points] of [param over] socketed, reading [param line]. A non-empty
+## [param tooltip] is what the socket says of itself in place of its line.
+func show_filled(identity: Identity, points: int, over: int, line: String,
+		tooltip: String = "") -> void:
+	_paint(State.FILLED, identity, clampf(float(points) / maxf(over, 1.0), 0.0, 1.0), line, "", tooltip)
 
 
 ## A ghost labelled [param label] (e.g. "INT 1000").
@@ -199,19 +297,22 @@ func line_text() -> String:
 
 
 func _paint(p_state: State, identity: Identity, fill: float, line: String,
-		waiting_reason: String = "") -> void:
+		waiting_reason: String = "", own_tooltip: String = "") -> void:
 	if disabled:
 		p_state = State.EMPTY
 		identity = null
 		fill = 0.0
 		line = ""
 		waiting_reason = ""
+		own_tooltip = ""
 	state = p_state
 	_identity = identity
 	shown_id = identity.id if identity != null else &""
 	_fill = fill
 	_line = line
 	_waiting_reason = waiting_reason
+	_own_tooltip = own_tooltip
+	_wish_fill = 0.0
 	_sync_pointer()
 	queue_redraw()
 
@@ -232,8 +333,12 @@ func _tooltip() -> String:
 		State.LOCKED:
 			return "Another infusion socket at %s" % _line
 		State.FILLED:
+			if not _own_tooltip.is_empty():
+				return _own_tooltip
 			return "%s — click to change, right-click to empty" % _line
 	if is_remembered():
+		if not _own_tooltip.is_empty():
+			return _own_tooltip
 		return "%s: %s still set — click to change, right-click to forget it" % [_waiting_reason, _line]
 	return empty_tooltip
 
@@ -307,6 +412,8 @@ func _draw() -> void:
 				center + Vector2(0, d), center + Vector2(-d, 0), center + Vector2(0, -d)])
 		draw_polyline(gem, Color(tint if state == State.FILLED else grey, track_alpha), 1.0, true)
 	if state == State.FILLED:
+		if _wish_fill > 0.0:
+			draw_polyline(perimeter_run(frame, _wish_fill), Color(tint, wish_alpha), _RING_WIDTH, true)
 		if _fill > 0.0:
 			draw_polyline(perimeter_run(frame, _fill), tint, _RING_WIDTH, true)
 	if state == State.FILLED or is_remembered():

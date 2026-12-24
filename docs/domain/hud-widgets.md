@@ -130,6 +130,12 @@ the plan's `loadout_trimmed` (a pick too low for the loadout, an aim's lock)
 and hides once the plan's target, source or total moves off what it read then,
 or the plan is swapped. The body follows the armed plan's signal itself:
 `ArmedStack` relays `state_changed`, not `loadout_trimmed`.
+`%PoolNotice` stands under it for the other trim, the element pools': "Lightning
+shape 3 of 6, Fire ride 0 of 3: waiting on the pools". It is
+`ReadoutLines.pool_notice_text` over the element sockets' trims
+(`InfusionSockets.trims`, judged by `InfusionSocket.trim_of` against the wish the
+seat last forged), re-read on every repaint of the sockets, so it latches nothing
+and goes once no pool is short. The ranged tray shows the same line.
 
 **The pip and the muted look** are on the board, not the body:
 `HighlightProvider.get_node_pip` / `is_node_pip_red` / `is_node_muted` (no pip,
@@ -186,8 +192,10 @@ waiting behind an empty one, and a pick writes through the plan's verbs.
   stacks give way first, a Lightning reach falls to the level it can pay, and the
   settings come back whole once the pool can pay them.
 - **The waiting setting.** A remembered setting the pool pays nothing of leaves its
-  socket empty and shows behind it (`InfusionSocket.show_remembered`): the icon
-  dimmed, `3/0` under it, and `no Fire left` in the tooltip. A right-click there
+  socket empty and shows behind it (`InfusionSocket.show_field` with the wish): the
+  icon dimmed, `0 of 3 · 0 banked` under it, and what the pool is short of in the
+  tooltip. One paid in part reads `3 of 6 · 4 banked`, as the cast's do; the sockets'
+  columns are as wide as that line. A right-click on a waiting setting
   drops it from the memory, for that socket alone, so no later refresh loads it.
 - **The pools.** Both this body and `MeleeBody` repaint on any move of the
   player's three element pools (`InfusionChoices.watch_pools`), an open wheel
@@ -211,6 +219,26 @@ AP` when `PlayerInputController.can_afford` refuses. A reason hides the "room fo
 k more" line. `%LeavesLabel` takes the row's free width and clips, with the whole
 line in its tooltip, so the leaf count moves no minimum width
 (`test_many_leaves_stay_inside_the_tray_budget`).
+
+**The readout** (`%Readout`, `_paint_readout`) says what the load does, beside the
+cards and left of the sockets, in this order. Each line is gone when it has nothing
+to say, the column with them, and a scout shot shows none.
+
+- `%ReachLine`: a Lightning reach's level and hops, any other's points.
+- `%StacksLine`: the stacks an arrow, the arrows, the total, from
+  `ReadoutLines.volley_stacks`; it needs a composed volley.
+- `%PoolLines`: the bill, one line an element, from
+  `ReadoutLines.fill_pool_lines`, which `MeleeBody` fills its own with.
+- `%PoolNotice`: a setting the pools cut short, in the cast's words
+  (`ReadoutLines.pool_notice_text`).
+- `%VolleysLine`: which volley the next one is at the target, once one was spent
+  there. At a spent target it is gone and `%Hint` carries the refusal.
+
+A flying volley holds them as it does the sockets, except the pool lines, which go:
+the bill is paid. The column's width is authored and its own lines are one clipped
+row each (the notice two), the whole text in the tooltip, so nothing said moves the body's minimum
+width; only the card row gives way
+(`test_the_whole_readout_stays_inside_the_tray_budget`).
 
 ## HeroSigilCard (`ui/hud/hero_sigil_card/`)
 

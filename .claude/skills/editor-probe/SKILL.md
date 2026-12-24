@@ -61,9 +61,11 @@ func run(p: EditorPlugin) -> void:
 
 ## In this folder
 
-- `ranged_probe.gd` is the worked example. On the Arrow Gallery tab it fires a
-  Fire volley at the target, then turns the terrain-bars readout OFF. It prints
-  state lines and takes before / fired / terrain-off shots (world + editor).
+- `ranged_probe.gd` is the worked example. On the Arrow Gallery tab it fires
+  base arrows with a Fire reach and Fire stacks at the target, then turns the
+  terrain-bars readout OFF. It prints state lines, takes before / landing /
+  fired / terrain-off shots (world + editor), and ends in `PROBE fail` if a
+  choice is missing or no reach went off.
 - `resave_probe.gd` opens each scene in `PROBE_ARGS` as the only open scene and
   saves it. Read `scenes.diff` to see what an editor save bakes:
   `mise run editor:probe -- .claude/skills/editor-probe/resave_probe.gd -- res://skill_node/skill_node.tscn`.

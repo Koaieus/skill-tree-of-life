@@ -91,6 +91,7 @@ const _HELD := "The cast is under way: its infusion is set"
 @onready var _tally: Label = %Tally
 @onready var _base_cap_reset: Button = %BaseCapReset
 @onready var _trim_notice: Label = %TrimNotice
+@onready var _pool_notice: Label = %PoolNotice
 @onready var _reason: Label = %Reason
 
 # The plan whose [signal MagicAttackPlan.loadout_trimmed] the notice listens to.
@@ -120,6 +121,7 @@ func _ready() -> void:
 	_readout_scroll.get_v_scroll_bar().value_changed.connect(_queue_traces.unbind(1))
 	_infusion_sockets.item_rect_changed.connect(_queue_traces)
 	_infusion_sockets.wheel().hovered.connect(_on_wedge_hovered)
+	_infusion_sockets.repainted.connect(_refresh_pool_notice)
 	_apply_vessel()
 	_place_picker()
 
@@ -419,6 +421,13 @@ static func _trim_reading(plan: MagicAttackPlan) -> Array:
 ## aspects from [param before] to [param after] points.
 static func trim_notice_text(before: int, after: int) -> String:
 	return "Trimmed %d → %d: no caster reaching it carries more" % [before, after]
+
+
+## Shown while the pools are short of the wished shape or ride, off the
+## sockets' own reading; nothing latches.
+func _refresh_pool_notice() -> void:
+	_pool_notice.text = ReadoutLines.pool_notice_text(_infusion_sockets.trims())
+	_pool_notice.visible = not _pool_notice.text.is_empty()
 
 
 ## The shown tally.

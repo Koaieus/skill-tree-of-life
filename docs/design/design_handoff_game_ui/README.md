@@ -85,7 +85,7 @@ The `//N` gear-ratio spine decouples chunky modifier loot from single-digit dama
 
 ## Interaction model (per attack mode — SETTLED intent)
 - **No mode (Manage):** left-click = allocate (if SP); click core then destination (or drag) = move core (if Move pts); hover + `D` = deallocate (if Dealloc pts and no self-islanding).
-- **Melee:** right-click = set pivot; left-click = toggle node into blade (grows from pivot, ≤ blade_size, connected); direction toggle CW/CCW; Launch when blade has ≥1 node besides pivot.
+- **Melee:** left-click = set pivot, then left-click = toggle node into blade (grows from pivot, ≤ blade_size, connected); direction toggle CW/CCW; Launch when blade has ≥1 node besides pivot.
 - **Ranged:** click enemy node to target; owned leaves that can reach auto-fire on commit; Launch (⎵). One volley/turn.
 - **Magic:** click own node = source; pick spell (gated by source degree); click enemy node = target (range per-spell: max hops from source, or euclidean px, bonus modifiable by stats); Launch/Cast (⎵).
 - **Always:** hover a *visible* node → tooltip (contents + owner), gated by vision/fog-of-war. `action_points` default 2 (attacks/turn).

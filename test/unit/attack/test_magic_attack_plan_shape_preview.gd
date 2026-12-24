@@ -4,7 +4,9 @@ extends GutTest
 ## shaped seed off the gather's own pure functions, never the shadow walk's
 ## timeline (which carries no shape landing). A Fire shape adds one
 ## [RangeVisual.Ring] at the seed, radius [method DiscGoOff.shape_disc_radius]
-## of the shape alone off the seed's radius; a Lightning shape paints every
+## of the shape alone off the seed's radius and carrying Fire's identity, and
+## paints every seen node the disc's own gather ([method DiscGoOff.within])
+## takes in PROPAGATION; a Lightning shape paints every
 ## seen node within [method EdgeGoOff.level_for_points] hops of the seed
 ## PROPAGATION. The shape's own reach only: a primed seed draws the same.
 ##
@@ -119,6 +121,122 @@ func test_a_burning_seed_draws_the_shape_alone() -> void:
 		assert_almost_eq((rings[0] as RangeVisual.Ring).radius,
 				_disc().shape_disc_radius(_fire.shape_power(3), 0.0, tn.radius), 0.001,
 				"no add-up with T's own excess")
+
+
+## The expected set is the gather the strike runs, never a typed list. Whose
+## node it is goes unasserted: the cast's preview gates on seen alone.
+func test_a_fire_shape_paints_the_nodes_its_disc_takes_in() -> void:
+	var f := _fixture()
+	var plan: MagicAttackPlan = f[1]
+	var nodes: Array = f[2]
+	var tn: SkillNode = nodes[2]
+	# The chain's nodes sit close together: one goes far out, so the disc has
+	# an outside.
+	(nodes[5] as SkillNode).position = tn.position + Vector2(5000, 0)
+	plan.set_shape(&"fire", 3)
+	var gather := _disc().within(tn, _disc().shape_disc_radius(_fire.shape_power(3), 0.0, tn.radius))
+	var inside: Array[SkillNode] = []
+	var outside := 0
+	for n: SkillNode in nodes:
+		if n == tn or n == plan.source:
+			continue
+		if gather.has(n):
+			inside.append(n)
+			assert_eq(plan.get_node_role(n), _PROPAGATION, "%s: inside the disc" % n.name)
+		else:
+			outside += 1
+			assert_ne(plan.get_node_role(n), _PROPAGATION, "%s: outside it" % n.name)
+	assert_gt(inside.size(), 0, "fixture: the disc takes a node in")
+	assert_gt(outside, 0, "fixture: and leaves one out")
+	assert_eq(plan.get_node_role(tn), HighlightProvider.HighlightRole.HOSTILE_TARGET,
+			"T stays the target")
+	var rings := _rings(plan)
+	assert_eq(rings.size(), 1, "exactly one ring")
+	if rings.size() == 1:
+		assert_not_null(_fire.identity, "fixture: Fire has an identity")
+		assert_eq((rings[0] as RangeVisual.Ring).identity, _fire.identity, "the ring carries Fire's identity")
+	if inside.is_empty():
+		return
+	var fog := _Fog.new()
+	fog.hidden[inside[0]] = true
+	autofree(fog)
+	plan.viewer_vision = fog
+	assert_ne(plan.get_node_role(inside[0]), _PROPAGATION, "a fogged one does not paint")
+
+
+## A line cast crossing three hostile nodes, Fire-shaped: [plan, seeds].
+func _aimed_fixture() -> Array:
+	var graph := h.make_graph([[0, 1], [1, 2], [2, 3]], self, {
+		0: Vector2.ZERO, 1: Vector2(100, 0), 2: Vector2(200, 0), 3: Vector2(300, 0),
+	})
+	graph.navigator.wire_to(graph)
+	var attacker := h.make_entity(graph, "ATK", Color.RED)
+	var defender := h.make_entity(graph, "DEF", Color.BLUE)
+	h.give_big_hp(defender)
+	h.assign_owner(graph, attacker, [0])
+	h.assign_owner(graph, defender, [1, 2, 3])
+	var effects: Array[OnHitEffect] = [DamageEffect.new()]
+	var spell := h.make_spell(
+			h.make_config(h.no_spread(), h.owner_enemy(), h.sum_reducer()), effects, 1.0)
+	var t := AimedTargeting.new()
+	t.shape = LineShape.new()
+	t.ownership_filter = SkillNode.Ownership.HOSTILE
+	var finder := EuclideanRangeFinder.new()
+	finder.max_distance = 450.0
+	t.range_finder = finder
+	spell.targeting = t
+	spell.min_degree = 0
+	var plan := MagicAttackPlan.new()
+	plan.attacker = attacker
+	plan.spell = spell
+	var nodes := graph.get_skill_nodes()
+	assert_true(plan.set_aim(nodes[0], 0.0), "fixture: S aims along the chain")
+	plan.set_shape(&"fire", 3)
+	assert_eq(plan.infusion.shape_points, 3, "fixture: 3 points of Fire forged")
+	return [plan, [nodes[1], nodes[2], nodes[3]]]
+
+
+## Centres of the Fire rings alone; the finder's own reach ring has no identity.
+func _shape_centres(plan: MagicAttackPlan) -> Array:
+	var out := []
+	for ring: RangeVisual.Ring in _rings(plan):
+		if ring.identity != null:
+			out.append(ring.position)
+	return out
+
+
+func _hit_nodes(plan: MagicAttackPlan) -> Array:
+	var out := []
+	for event in plan.resolve().timeline:
+		out.append(event.target)
+	return out
+
+
+func test_an_aimed_cast_with_no_viewer_rings_every_seed() -> void:
+	var f := _aimed_fixture()
+	var plan: MagicAttackPlan = f[0]
+	assert_null(plan.viewer_vision, "fixture: no viewer")
+	assert_eq(_shape_centres(plan), f[1].map(func(n: SkillNode) -> Vector2: return n.global_position),
+			"one ring per crossed node")
+
+
+## The fog is read at the draw, so a node that comes into sight under a held aim
+## gets its ring; what the cast hits never depends on it.
+func test_an_aimed_cast_rings_only_the_seeds_the_viewer_sees() -> void:
+	var f := _aimed_fixture()
+	var plan: MagicAttackPlan = f[0]
+	var seeds: Array = f[1]
+	var hits := _hit_nodes(plan)
+	assert_true(hits.has(seeds[1]), "fixture: the cast hits the middle node")
+	var fog := _Fog.new()
+	autofree(fog)
+	fog.hidden[seeds[1]] = true
+	plan.viewer_vision = fog
+	assert_eq(_shape_centres(plan), [seeds[0].global_position, seeds[2].global_position],
+			"none at the fogged seed")
+	assert_eq(_hit_nodes(plan), hits, "the cast still hits it")
+	fog.hidden.clear()
+	assert_eq(_shape_centres(plan).size(), 3, "seen again, ringed again")
 
 
 # ── Lightning ───────────────────────────────────────────────────────────

@@ -24,6 +24,12 @@ uniform float glow_stops : hint_range(0.0, 3.0, 0.05) = 2.0;
 uniform vec4 drain_color : source_color = vec4(0.9, 0.3, 0.3, 0.5);
 uniform float preview_gain = 0.0;
 uniform vec4 preview_color : source_color = vec4(1.0, 1.0, 1.0, 0.25);
+// Held back: the top `reserve` stat units of the fill, dimmed toward
+// empty_color by reserve_dim and outlined in fill_color at reserve_edge alpha.
+// 0 = no band (resting state).
+uniform float reserve = 0.0;
+uniform float reserve_dim : hint_range(0.0, 1.0, 0.01) = 0.45;
+uniform float reserve_edge : hint_range(0.0, 1.0, 0.01) = 0.9;
 // Transient budget bin sitting OUTSIDE the cap (#152 / SurplusPoolStat). Drawn
 // as `surplus` extra battery cells appended past the cap-count cells, in
 // surplus_color. 0 = disabled (resting state), so plain PoolGauges are
@@ -62,11 +68,24 @@ vec3 shine_tint() {
 	return lift_peak(glow_color.rgb, glow_stops);
 }
 
+// A held-back fragment `_inset` px inside its cell (or, on a smooth bar, its
+// band): the dimmed fill, under an outline about a pixel wide.
+vec4 held_color(float _inset) {
+	// Mixed premultiplied: the near-clear white of empty_color thins the fill
+	// and does not grey its hue.
+	vec4 _dimmed = mix(vec4(fill_color.rgb * fill_color.a, fill_color.a),
+			vec4(empty_color.rgb * empty_color.a, empty_color.a), reserve_dim);
+	_dimmed.rgb /= max(_dimmed.a, 0.001);
+	float _line = (1.0 - smoothstep(1.0, 1.75, _inset)) * reserve_edge;
+	return mix(_dimmed, vec4(fill_color.rgb, 1.0), _line);
+}
+
 void fragment() {
 	float value_range = max(0.0001, max_value - min_value);
 	float fill_frac = clamp((current - min_value) / value_range, 0.0, 1.0);
 	float drain_frac = clamp((drain_from - min_value) / value_range, 0.0, 1.0);
 	float preview_frac = clamp((current + preview_gain - min_value) / value_range, 0.0, 1.0);
+	float kept_frac = clamp((current - reserve - min_value) / value_range, 0.0, 1.0);
 	vec2 px = UV * size;
 
 	// Battery mode when we have real cells, a nonzero surplus to append, or a
@@ -83,14 +102,19 @@ void fragment() {
 		bool draining = UV.x > fill_frac && UV.x <= drain_frac;
 		bool previewing = !draining && UV.x > fill_frac && UV.x <= preview_frac;
 
+		bool held = filled && reserve > 0.0 && UV.x > kept_frac;
+
 		vec4 col = filled ? fill_color : empty_color;
-		if (draining) {
+		if (held) {
+			float side = min(px.x - kept_frac * size.x, fill_frac * size.x - px.x);
+			col = held_color(min(side, -d));
+		} else if (draining) {
 			float trail_t = (UV.x - fill_frac) / max(0.001, drain_frac - fill_frac);
 			col = mix(drain_color, empty_color, trail_t);
 		} else if (previewing) {
 			col = preview_color;
 		}
-		if (filled) {
+		if (filled && !held) {
 			float shine = sin((UV.x - TIME * shine_speed) * 18.0) * 0.5 + 0.5;
 			col.rgb = mix(col.rgb, shine_tint(), glow_color.a * pow(shine, 6.0));
 		}
@@ -150,15 +174,23 @@ void fragment() {
 		bool filled = !surplus_slot && pos <= filled_upto;
 		bool previewing = !surplus_slot && !filled && pos <= preview_upto;
 
+		bool held = filled && reserve > 0.0 && pos > kept_frac * base_n;
+
 		vec4 col = filled ? fill_color : empty_color;
-		if (is_surplus) {
+		if (held) {
+			float side = min(local_x, cell_w - local_x) - cell_gap * 0.5;
+			col = held_color(min(side, min(px.y, size.y - px.y)));
+		} else if (is_surplus) {
 			col = surplus_color;  // trailing surplus cell — available, spent first
 		} else if (previewing) {
 			col = preview_color;
 		}
 		if (filled || is_surplus) {
-			float shine = sin((UV.x - TIME * shine_speed) * 10.0) * 0.5 + 0.5;
-			col.rgb = mix(col.rgb, shine_tint(), glow_color.a * pow(shine, 6.0));
+			// Held-back cells stay out of the shine: it would read as available.
+			if (!held) {
+				float shine = sin((UV.x - TIME * shine_speed) * 10.0) * 0.5 + 0.5;
+				col.rgb = mix(col.rgb, shine_tint(), glow_color.a * pow(shine, 6.0));
+			}
 			// The cell the sweeping edge is crossing burns in its OWN colour —
 			// spark_edge 0 is the fill edge, 1 the surplus edge.
 			float edge = spark_edge < 0.5 ? filled_upto : surplus_upto;
