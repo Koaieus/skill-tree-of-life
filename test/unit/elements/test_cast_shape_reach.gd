@@ -571,15 +571,20 @@ func test_a_shaped_cast_walks_exactly_as_the_unshaped_one() -> void:
 
 # --- only a hit's own landing plants its stacks (ADR 0105) ---------------------
 
-## What [param at]'s own disc lands on [param on] as it fires holding
-## [param heat], read off the go-off (the board left as it was).
-func _disc_effect(at: SkillNode, heat: int, on: SkillNode) -> int:
+## [param at]'s own disc as it fires holding [param heat], read off the go-off
+## (the board left as it was).
+func _disc_at(at: SkillNode, heat: int) -> GoOffResult:
 	var was := _heat(at)
 	_set_t(at, heat)
 	var none: Array[GoOffSource] = []
 	var result := _disc.fire_with(CombatWorld.live(), at, TerrainRead.of(_c(at), at), none)
 	_set_t(at, was)
-	return int(result.effect.get(on, 0))
+	return result
+
+
+## What that disc lands on [param on].
+func _disc_effect(at: SkillNode, heat: int, on: SkillNode) -> int:
+	return int(_disc_at(at, heat).effect.get(on, 0))
 
 
 ## The same of [param at]'s own arc holding [param charge].
@@ -626,3 +631,81 @@ func test_a_burning_node_inside_the_shape_goes_off_and_the_unprimed_seed_takes_i
 	assert_true(_marks(all).any(func(m: BlastMark) -> bool: return m.centre == n),
 			"fixture: N goes off")
 	assert_eq(_heat(x), effect, "the seed takes N's stack")
+
+
+# --- a node that went off takes no stack back (ADR 0105) -----------------------
+
+## `SkillNode -> Heat` over [param nodes] as [param world] holds it.
+func _heats(world: CombatWorld, nodes: Array) -> Dictionary:
+	var out := {}
+	for n: SkillNode in nodes:
+		out[n] = world.combat_for(n).terrain_t()
+	return out
+
+
+## Blue's Fire-shaped spell cast at X, landing on X alone, with N inside the
+## shape; both Burning, each inside the other's own disc. Resolved on a shadow:
+## its `outcome`, the `nodes` X, N and the source, the `heat` it `left` on them
+## and the Heat the rule `want`s on X and N.
+func _cast_on_two_burning() -> Dictionary:
+	var x := _at("X", Vector2.ZERO)
+	var n := _at("N", Vector2(x.radius * 2.5, 0.0))
+	var source := _at("S", Vector2(-3000.0, 0.0))
+	await _own([x, n])
+	_w.allocate(_blue, [source])
+	await get_tree().process_frame
+	var helper := H.new()
+	helper.give_big_hp(_red)
+	var x0 := _t(x) + 2
+	var n0 := _t(n) + 2
+	var from_x := _disc_at(x, x0)
+	var onto_n := int(from_x.effect.get(n, 0))
+	assert_gt(onto_n, 0, "fixture: N is inside X's disc")
+	var from_n := _disc_at(n, n0 + onto_n)
+	assert_gt(int(from_n.cost.get(x, 0)), 0, "fixture: X is inside N's disc, at a cost to N")
+	assert_gt(int(from_n.effect.get(x, 0)), 0, "fixture: and N's go-off has a stack for it")
+	var want := {x: x0 - from_x.spend(), n: n0 + onto_n - from_n.spend()}
+	for node: SkillNode in want:
+		assert_gt(int(want[node]), 0, "fixture: %s's spend is not clamped" % node.name)
+	_set_t(x, x0)
+	_set_t(n, n0)
+
+	var config := helper.make_config(helper.fan_all(), helper.owner_enemy(), helper.sum_reducer(),
+			{max_hops = 0})
+	var spell := helper.make_spell(config, [DamageEffect.new()], 10.0)
+	var infusion := Infusion.new()
+	infusion.set_shape(&"fire", 1)
+	var world := CombatWorld.shadow()
+	var outcome := SpellResolver.resolve_seeds(spell, [x] as Array[SkillNode], source, _blue,
+			_w.graph, world, null, infusion)
+	var nodes: Array = [x, n, source]
+	var left := _heats(world, nodes)
+	world.free_shadow()
+	var marks := _marks(outcome.hits)
+	assert_eq(marks.size(), 2, "fixture: two go-offs")
+	for node: SkillNode in [x, n]:
+		assert_true(marks.any(func(m: BlastMark) -> bool: return m.centre == node),
+				"fixture: %s goes off in the hit" % node.name)
+	var seed_mark: Array = marks.filter(func(m: BlastMark) -> bool: return m.centre == x)
+	if seed_mark.size() == 1:
+		assert_almost_eq((seed_mark[0] as BlastMark).reach, _shape_r(1, 2.0, x), 0.001,
+				"fixture: the seed's go-off is the shape's and its own in one")
+	return {"outcome": outcome, "nodes": nodes, "left": left, "want": want, "x": x, "n": n}
+
+
+func test_a_burning_seed_that_went_off_takes_nothing_back_from_the_node_its_shape_set_off() -> void:
+	var cast := await _cast_on_two_burning()
+	assert_eq(cast.left[cast.x], cast.want[cast.x], "the seed: its Heat less its own spend, nothing from N")
+	assert_eq(cast.left[cast.n], cast.want[cast.n], "N: the seed's stack less its whole spend: it still pays for the seed")
+
+
+func test_a_peer_rebuilds_a_shaped_casts_heat_off_the_record() -> void:
+	var cast := await _cast_on_two_burning()
+	assert_ne(cast.left, _heats(CombatWorld.live(), cast.nodes), "fixture: the cast moved some Heat")
+	var wired: Dictionary = bytes_to_var(var_to_bytes(AttackRecord.capture(cast.outcome, _w.graph)))
+	var peer := CombatWorld.shadow()
+	OutcomeApplier.apply(AttackRecord.rebuild(wired, _w.graph), peer)
+	var got := _heats(peer, cast.nodes)
+	peer.free_shadow()
+	for node: SkillNode in cast.nodes:
+		assert_eq(got[node], cast.left[node], "%s: the replay lands the resolve's Heat" % node.name)
