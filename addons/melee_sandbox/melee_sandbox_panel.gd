@@ -5,11 +5,13 @@ extends PanelContainer
 ##
 ## The world is `scenes/dev/melee_sandbox_graph.tscn`: fifteen hand-authored
 ## nodes for the wielder (a hilt, a spine that reads as a blade, two prongs and a
-## lower arm) and a five-node quarry with spikes on two of them, so the pop path
-## fires. **Every position is authored** — this panel only centres and scales the
-## authored layout to the panel, and turns each node's authored `owned_by` into a
-## real `force_allocate` (ownership can't be authored: the per-entity mirror is
-## populated by [AllocationSystem], never scanned off the scene).
+## lower arm) and a six-node quarry, two of them carrying a Spike Ring. A blade
+## hits those like any other node: a vertex pops only through an element's primed
+## state, and the scene authors none. **Every position is authored** — this panel
+## only centres and scales the authored layout to the panel, and turns each
+## node's authored `owned_by` into a real `force_allocate` (ownership can't be
+## authored: the per-entity mirror is populated by [AllocationSystem], never
+## scanned off the scene).
 ##
 ## [b]Live, not played.[/b] The systems are the real ones and every beat is an
 ## explicit click — pick a pivot, grow the blade, Launch — which is the
