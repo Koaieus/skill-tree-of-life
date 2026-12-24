@@ -344,7 +344,7 @@ has one power source and one radius law; `fire.tres` sets only `damage_per_power
   its floor while `GoOff.floor_when_unreached` holds (default on).
 - **Own damage.** `damage_per_power × power` on each copy and on the centre
   landing; 2 on Fire's instance (tentative knob, #1800).
-- **Reach.** Shape alone (`_within`, `EuclideanRangeFinder`), the centre
+- **Reach.** Shape alone (`within`, `EuclideanRangeFinder`), the centre
   excluded; the hit's own `target_mask` decides which reached nodes take a
   copy. Its `BlastMark` names the band's identity (`Burning`).
 

@@ -110,7 +110,8 @@ var _preview_hit_nodes: Dictionary[SkillNode, bool] = {}
 var _preview_outcome: AttackOutcome = null
 var _preview_edges: Array[Edge] = []
 ## The cast shape's own reach at each previewed seed ([method _record_shape]):
-## a Fire shape's disc as rings, a Lightning shape's hop ball as nodes.
+## a Fire shape's disc as rings, and what either shape takes in (the disc's
+## nodes, a Lightning shape's hop ball) as nodes.
 var _preview_shape_rings: Array[RangeVisual.Ring] = []
 var _preview_shape_nodes: Dictionary[SkillNode, bool] = {}
 ## How many times the preview has re-resolved — an aimed drag re-resolves
