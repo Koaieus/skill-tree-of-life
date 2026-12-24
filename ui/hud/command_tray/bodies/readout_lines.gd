@@ -225,7 +225,7 @@ static func volley_stacks(plan: RangedAttackPlan) -> VolleyStacks:
 		return null
 	var out := VolleyStacks.new()
 	out.status = status
-	out.per_arrow = carried.ride_points
+	out.per_arrow = plan.stacks_per_arrow()
 	out.arrows = plan.n()
 	return out
 

@@ -286,9 +286,9 @@ viewer_id)`; nothing reads it with a viewer yet.
   before any payload of its beat. `HitGather` calls this `land_on` (its gate,
   fold, crit and scale) on the rider's slice and marks it `staged`
   (`FLAG_STAGED`). `OutcomeApplier.land_one` then skips the landing but keeps
-  the crit draw's slot in the stream. A gather copy's terrain never comes
-  here: the gather adds ceil(r × s) of the head's landed stacks through
-  `TerrainSettle`. A replay feeds the beat's recorded `terrain_ops` and skips
+  the crit draw's slot in the stream. A gather copy carries no
+  terrain rider: a hit's Heat, Cold or Charge lands on its own node only
+  (ADR 0105). A replay feeds the beat's recorded `terrain_ops` and skips
   the staged rider, so it lands once.
 - **Fall-through.** The status lands on the entity iff `node` is its owner's
   core and that core is cracked (`hp.current == 0`) at this moment; damage
