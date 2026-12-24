@@ -24,6 +24,13 @@ enum Kind { ASPECT, RIDE, SHAPE, POOL }
 ## Loaded at the call, never preloaded: its script reads this class.
 const _LINE_SCENE := "res://ui/hud/command_tray/bodies/crucible_readout_line.tscn"
 
+## The ride line, tentative text: terrain token, stacks a landing plants, where
+## they come from. Only a landing plants them, never a node the shape adds.
+const RIDE_LINE := "+ plants {%s:%s} stacks on each node the cast lands on (%s)"
+## Ends the line of a shape that covers nodes ([method ReadoutLine.covers_nodes]),
+## tentative text: what those nodes take.
+const COVERED_CLAUSE := ". Carries damage and aspect stacks, not the ride's"
+
 
 ## One aspect, the ride, the shape or a drawn pool in play.
 class ReadoutLine extends RefCounted:

@@ -34,6 +34,10 @@ extends FanPanel
 const _SLAB_ROW_SCENE: PackedScene = preload("res://ui/tooltip_fan/slab_row.tscn")
 const _STATUS_ROW_SCENE: PackedScene = preload("res://ui/tooltip_fan/status_row.tscn")
 
+## A band's go-off row, tentative text: the share, in percent, its copies carry.
+## A copy plants no element stacks.
+const GO_OFF_LINE := "Goes off: %d%% of the hit's damage and aspect stacks"
+
 const _ROW_STAGGER_STEP := 0.12
 const _ROW_STAGGER_CAP := 0.85
 

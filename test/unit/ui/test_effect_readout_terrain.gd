@@ -107,7 +107,7 @@ func test_go_off_row_appears_only_when_the_band_has_one() -> void:
 	panel.bind(_leaf, _w.graph)
 	var joined := "\n".join(_row_texts(panel))
 	assert_string_contains(joined, "Goes off")
-	assert_string_contains(joined, "Goes off: %d%% of the hit" % int(band.go_off.share * 100.0))
+	assert_string_contains(joined, EffectReadoutPanel.GO_OFF_LINE % int(band.go_off.share * 100.0))
 
 
 func test_past_the_cap_the_overflow_band_answers_with_its_own_travel_and_go_off() -> void:
@@ -130,7 +130,7 @@ func test_past_the_cap_the_overflow_band_answers_with_its_own_travel_and_go_off(
 	assert_string_contains(joined, _travel_word(overflow.travel))
 	assert_false(joined.contains(_travel_word(primed.travel)),
 		"the overflow band answers with its own travel, never the primed band's")
-	assert_string_contains(joined, "Goes off: %d%% of the hit" % int(overflow.go_off.share * 100.0))
+	assert_string_contains(joined, EffectReadoutPanel.GO_OFF_LINE % int(overflow.go_off.share * 100.0))
 
 
 func test_no_terrain_has_no_terrain_rows_and_no_content() -> void:

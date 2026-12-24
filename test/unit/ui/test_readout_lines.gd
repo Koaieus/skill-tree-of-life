@@ -155,6 +155,9 @@ func test_a_forged_ride_yields_one_ride_line_reading_the_casts_load() -> void:
 	assert_string_contains(BadgeText.strip(ride.text()), _HEAT.identity.noun,
 			"the line names the terrain it plants")
 	assert_string_contains(ride.text(), "(%d forged)" % ride.infused, "the forged load, once")
+	assert_string_contains(ride.text(), ReadoutLines.RIDE_LINE.get_slice("%s", 2),
+			"the stacks stay where the cast lands")
+	assert_false(ride.text().contains("stacks per hit"), "a shape's nodes are hit and take none")
 	assert_null(AspectRoster.shared().by_id(&"fire"), "guard: an element is no aspect, so no badge")
 
 
@@ -308,6 +311,27 @@ func test_an_ice_shape_line_carries_no_fire_or_lightning_reach() -> void:
 		return
 	assert_eq(line.shape_level, 0)
 	assert_eq(line.shape_radius, 0.0)
+
+
+func test_a_shape_that_covers_nodes_says_what_they_take() -> void:
+	for element: StringName in [&"fire", &"lightning"]:
+		var line := _shape_line(element, 3)
+		assert_not_null(line, "%s: one shape line" % element)
+		if line != null:
+			assert_true(line.text().ends_with(ReadoutLines.COVERED_CLAUSE), "%s: '%s'" % [element, line.text()])
+
+
+func test_an_ice_shape_taken_or_refused_says_nothing_of_covered_nodes() -> void:
+	var taken := _ice_line(_gain0_spell(2), 2)
+	var refused := _ice_line(_gain0_spell(0), 2)
+	assert_not_null(taken)
+	assert_not_null(refused)
+	if taken == null or refused == null:
+		return
+	assert_ne(taken.shape_effect, "", "fixture: a walk to describe")
+	assert_ne(refused.shape_refused, "", "fixture: refused")
+	for line: ReadoutLines.ReadoutLine in [taken, refused]:
+		assert_false(line.text().contains(ReadoutLines.COVERED_CLAUSE), line.text())
 
 
 func _ice_line(spell: SpellDef, points: int) -> ReadoutLines.ReadoutLine:
