@@ -187,13 +187,22 @@ func stack_at(i: int) -> Element:
 	return _stacks[i] if i >= 0 and i < _stacks.size() else null
 
 
+func reach_count() -> int:
+	return 0
+
+
+## The element behind reach choice [param i]; null for none (choice 0).
+func reach_at(_i: int) -> Element:
+	return null
+
+
 ## Fire [param n] arrows of roster type [param type_index] at the target, on
 ## the live board — rebuilt first only when it was built under another
 ## [param preset] / [param target_name] ([method _board_matches]) — carrying the
 ## stacks of choice [param stack_index] ([method stack_at]). Returns the
 ## committed outcome, or null if nothing launched. Awaits the whole swing.
 func fire(type_index: int, preset: Preset, n: int, target_name: String = "d_target",
-		stack_index: int = 0) -> AttackOutcome:
+		stack_index: int = 0, reach_index: int = 0) -> AttackOutcome:
 	var ammo := type_at(type_index)
 	if ammo == null or _busy:
 		return null
