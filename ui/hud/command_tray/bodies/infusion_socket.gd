@@ -171,20 +171,23 @@ func show_field(field: InfusionChoices.Field) -> void:
 	if points <= 0:
 		show_filled(element.identity, 0, over, "innate")
 		return
-	_paint(State.FILLED, element.identity, clampf(float(points) / maxf(over, 1.0), 0.0, 1.0),
-			"%d/%d" % [points, over], "", field_tooltip(field, element, points, over))
+	show_filled(element.identity, points, over, "%d/%d" % [points, over],
+			field_tooltip(field, element, points))
 
 
 ## What a filled element socket says of itself, a default text: "Shape:
 ## Lightning, 6 points (level 3), 10 held. Click to step up, right-click to
 ## empty". The field's name is its socket's ([member InfusionChoices.Field.socket]),
-## the level a shape's that climbs by level ([method InfusionChoices.Field.climbs]).
-static func field_tooltip(field: InfusionChoices.Field, element: Element, points: int,
-		held: int) -> String:
-	var level := " (level %d)" % EdgeGoOff.level_for_points(points) if field.climbs(element.id()) else ""
+## the level a shape's that climbs by level ([method InfusionChoices.Field.climbs]),
+## and "held" what the payer's pool holds ([method ElementPool.held]) — the
+## pool, not what the socket's line reads its points over.
+static func field_tooltip(field: InfusionChoices.Field, element: Element, points: int) -> String:
+	var id := element.id()
+	var level := " (level %d)" % EdgeGoOff.level_for_points(points) if field.climbs(id) else ""
 	return "%s: %s, %d %s%s, %d held. Click to step up, right-click to empty" % [
 			"Shape" if field.socket == InfusionChoices.SHAPE_SOCKET else "Ride",
-			element.identity.noun, points, "point" if points == 1 else "points", level, held]
+			element.identity.noun, points, "point" if points == 1 else "points", level,
+			ElementPool.held(field.payer(), id)]
 
 
 func show_empty() -> void:
@@ -203,9 +206,11 @@ func is_remembered() -> bool:
 	return not _waiting_reason.is_empty()
 
 
-## [param points] of [param held] socketed, reading [param line].
-func show_filled(identity: Identity, points: int, held: int, line: String) -> void:
-	_paint(State.FILLED, identity, clampf(float(points) / maxf(held, 1.0), 0.0, 1.0), line)
+## [param points] of [param held] socketed, reading [param line]. A non-empty
+## [param tooltip] is what the socket says of itself in place of its line.
+func show_filled(identity: Identity, points: int, held: int, line: String,
+		tooltip: String = "") -> void:
+	_paint(State.FILLED, identity, clampf(float(points) / maxf(held, 1.0), 0.0, 1.0), line, "", tooltip)
 
 
 ## A ghost labelled [param label] (e.g. "INT 1000").
