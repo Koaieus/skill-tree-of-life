@@ -188,9 +188,10 @@ func test_a_contacted_node_keeps_the_role_it_had() -> void:
 	assert_eq(plan.get_node_role(_n["X"]), _NONE)
 	assert_eq(plan.get_node_role(_n["Y"]), _NONE)
 	plan.reset()
-	FrozenGround.freeze(_n["X"])
+	# Y is met first, so no neighbour's spread has broken its ice by then.
+	FrozenGround.freeze(_n["Y"])
 	plan = _predicted(&"lightning", 1)
-	assert_eq(plan.get_node_role(_n["X"]), _THREAT, "a predicted threat stays one")
+	assert_eq(plan.get_node_role(_n["Y"]), _THREAT, "a predicted threat stays one")
 	assert_eq(plan.get_node_role(_n["V1"]), HighlightProvider.HighlightRole.MEMBER)
 	plan.reset()
 
