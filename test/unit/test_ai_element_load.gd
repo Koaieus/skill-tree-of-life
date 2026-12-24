@@ -81,7 +81,6 @@ func _put(plan: AttackPlan, fields: ElementFields) -> void:
 		(plan as MagicAttackPlan).set_shape(fields.shape_element, fields.shape_points)
 		(plan as MagicAttackPlan).set_ride(fields.ride_element, fields.ride_points)
 	elif plan is RangedAttackPlan:
-		(plan as RangedAttackPlan).set_reach(fields.shape_element, fields.shape_points)
 		(plan as RangedAttackPlan).set_stacks(fields.ride_element, fields.ride_points)
 	elif plan is MeleeAttackPlan:
 		(plan as MeleeAttackPlan).set_reach(fields.shape_element, fields.shape_points)
@@ -111,24 +110,34 @@ func _expect(label: String, plan: AttackPlan, held: Array[int],
 
 # --- a volley ---------------------------------------------------------------
 
-func test_a_volley_takes_the_larger_reach_then_stacks_from_what_is_left() -> void:
-	_expect("4/2/3", _volley(), [4, 2, 3], _FIRE, 4, _LIGHTNING, 3)
-	_expect("5/0/0", _volley(), [5, 0, 0], _FIRE, 5, _NONE, 0)
-	_expect("2/0/3", _volley(), [2, 0, 3], _LIGHTNING, 3, _FIRE, 2)
+func test_a_volley_takes_no_reach_and_stacks_from_its_largest_pool() -> void:
+	_expect("4/2/3", _volley(), [4, 2, 3], _NONE, 0, _FIRE, 4)
+	_expect("5/0/0", _volley(), [5, 0, 0], _NONE, 0, _FIRE, 5)
+	_expect("2/0/3", _volley(), [2, 0, 3], _NONE, 0, _LIGHTNING, 3)
 	_expect("0/0/0", _volley(), [0, 0, 0], _NONE, 0, _NONE, 0)
 
 
-func test_a_lightning_reach_sits_on_its_ladder_and_the_rest_buys_stacks() -> void:
-	_expect("0/0/5", _volley(), [0, 0, 5], _LIGHTNING, 3, _LIGHTNING, 2)
-	_expect("0/0/2", _volley(), [0, 0, 2], _LIGHTNING, 1, _LIGHTNING, 1)
+func test_a_volley_never_takes_a_reach_whatever_the_pools_hold() -> void:
+	for held: Array in [[10, 0, 0], [0, 0, 10], [10, 10, 10], [3, 0, 6], [1, 0, 0], [0, 0, 1]]:
+		TestPools.hold_all(self, _attacker, held[0], held[1], held[2])
+		var got := AiElementLoad.pick(_attacker, _volley())
+		assert_eq("%s:%d" % [got.shape_element, got.shape_points], "%s:0" % _NONE,
+				"%s: no reach" % str(held))
+		assert_gt(got.ride_points, 0, "%s: the stacks still load" % str(held))
 
 
-func test_ice_is_never_a_reach_and_buys_cold_stacks() -> void:
+func test_a_volleys_lightning_stacks_take_the_whole_pool_off_any_ladder() -> void:
+	_expect("0/0/5", _volley(), [0, 0, 5], _NONE, 0, _LIGHTNING, 5)
+	_expect("0/0/2", _volley(), [0, 0, 2], _NONE, 0, _LIGHTNING, 2)
+
+
+func test_ice_buys_a_volley_cold_stacks() -> void:
 	_expect("0/3/0", _volley(), [0, 3, 0], _NONE, 0, _ICE, 3)
 
 
 func test_a_tie_goes_to_the_earlier_element_of_the_roster() -> void:
-	_expect("1/1/1", _volley(), [1, 1, 1], _FIRE, 1, _ICE, 1)
+	_expect("1/1/1", _volley(), [1, 1, 1], _NONE, 0, _FIRE, 1)
+	_expect("0/2/2", _volley(), [0, 2, 2], _NONE, 0, _ICE, 2)
 
 
 # --- a swing ----------------------------------------------------------------

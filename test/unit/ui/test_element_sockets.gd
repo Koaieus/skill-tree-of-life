@@ -497,21 +497,21 @@ func _press(socket: InfusionSocket, button: MouseButton) -> void:
 	socket._gui_input(ev)
 
 
-func test_a_bare_socket_shows_a_volleys_field_over_what_the_other_leaves() -> void:
+func test_a_bare_socket_shows_a_volleys_stacks_and_nothing_for_a_reach() -> void:
 	var plan := _volley(_caster({&"fire": 5}))
-	plan.set_reach(&"fire", 2)
-	plan.set_stacks(&"fire", 1)
-	var reach := _bare_socket()
+	plan.set_stacks(&"fire", 2)
 	var stacks := _bare_socket()
-	reach.show_field(InfusionChoices.field_of(plan, SHAPE))
 	stacks.show_field(InfusionChoices.field_of(plan, RIDE))
-	assert_eq(reach.state, InfusionSocket.State.FILLED, "the reach socket is filled")
-	assert_eq(reach.shown_id, &"fire")
-	assert_eq(reach.line_text(), "2/4", "its points over what the stacks leave of 5")
-	assert_eq(stacks.line_text(), "1/3", "the stacks over what the reach leaves")
-	plan.clear_reach()
+	assert_eq(stacks.state, InfusionSocket.State.FILLED, "the stacks socket is filled")
+	assert_eq(stacks.shown_id, &"fire")
+	assert_eq(stacks.line_text(), "2/5", "its points over the pool: nothing else of a volley draws on it")
+	assert_null(InfusionChoices.field_of(plan, SHAPE), "a volley has no reach field")
+	var reach := _bare_socket()
 	reach.show_field(InfusionChoices.field_of(plan, SHAPE))
-	assert_eq(reach.state, InfusionSocket.State.EMPTY, "no reach and no default: empty")
+	assert_eq(reach.state, InfusionSocket.State.EMPTY, "a socket shown no field reads empty")
+	plan.clear_stacks()
+	stacks.show_field(InfusionChoices.field_of(plan, RIDE))
+	assert_eq(stacks.state, InfusionSocket.State.EMPTY, "no stacks and no default: empty")
 
 
 func test_a_filled_element_socket_names_itself_in_its_tooltip() -> void:
@@ -532,18 +532,13 @@ func test_a_filled_element_socket_names_itself_in_its_tooltip() -> void:
 	assert_eq(s.tooltip_text, "Ride: Fire, 3 points, 7 banked. Click to step up, right-click to empty")
 
 
-## "Banked" is the pool, whatever the socket's line reads its points over.
-func test_a_volleys_sockets_name_what_the_pool_holds_not_what_the_other_leaves() -> void:
+## "Banked" is the pool.
+func test_a_volleys_stacks_socket_names_what_the_pool_holds() -> void:
 	var plan := _volley(_caster({&"fire": 5}))
-	plan.set_reach(&"fire", 2)
 	plan.set_stacks(&"fire", 1)
-	var reach := _bare_socket()
 	var stacks := _bare_socket()
-	reach.show_field(InfusionChoices.field_of(plan, SHAPE))
 	stacks.show_field(InfusionChoices.field_of(plan, RIDE))
-	assert_eq(reach.line_text(), "2/4", "fixture: the line reads over what the stacks leave")
-	assert_eq(stacks.line_text(), "1/3", "fixture: and the stacks over what the reach leaves")
-	assert_string_contains(reach.tooltip_text, "Fire, 2 points, 5 banked", "one pool, one figure")
+	assert_eq(stacks.line_text(), "1/5", "fixture: the line reads over the pool")
 	assert_string_contains(stacks.tooltip_text, "Fire, 1 point, 5 banked", "one pool, one figure")
 
 
@@ -551,11 +546,8 @@ func test_a_volleys_sockets_name_what_the_pool_holds_not_what_the_other_leaves()
 func test_a_volleys_and_a_swings_sockets_are_named_as_their_trays_caption_them() -> void:
 	var caster := _caster({&"fire": 5})
 	var volley := _volley(caster)
-	volley.set_reach(&"fire", 2)
 	volley.set_stacks(&"fire", 1)
 	var s := _bare_socket()
-	s.show_field(InfusionChoices.field_of(volley, SHAPE))
-	assert_true(s.tooltip_text.begins_with("Reach: Fire, 2 points"), s.tooltip_text)
 	s.show_field(InfusionChoices.field_of(volley, RIDE))
 	assert_true(s.tooltip_text.begins_with("Stacks: Fire, 1 point"), s.tooltip_text)
 	var swing := MeleeAttackPlan.new()
@@ -598,12 +590,12 @@ func test_the_casts_sockets_read_over_the_whole_pool() -> void:
 
 func test_a_disabled_socket_reads_empty_and_neither_click_leaves_it() -> void:
 	var plan := _volley(_caster({&"fire": 5}))
-	plan.set_reach(&"fire", 2)
+	plan.set_stacks(&"fire", 2)
 	var s := _bare_socket()
-	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	s.show_field(InfusionChoices.field_of(plan, RIDE))
 	s.disabled = true
 	assert_eq(s.state, InfusionSocket.State.EMPTY, "disabling empties what it showed")
-	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	s.show_field(InfusionChoices.field_of(plan, RIDE))
 	assert_eq(s.state, InfusionSocket.State.EMPTY, "and it reads empty whatever it is shown")
 	assert_eq(s.line_text(), "")
 	watch_signals(s)
@@ -612,7 +604,7 @@ func test_a_disabled_socket_reads_empty_and_neither_click_leaves_it() -> void:
 	assert_signal_not_emitted(s, "toggled")
 	assert_signal_not_emitted(s, "cleared")
 	s.disabled = false
-	s.show_field(InfusionChoices.field_of(plan, SHAPE))
+	s.show_field(InfusionChoices.field_of(plan, RIDE))
 	assert_eq(s.state, InfusionSocket.State.FILLED, "enabled again, it shows its field")
 	_press(s, MOUSE_BUTTON_LEFT)
 	assert_signal_emitted(s, "toggled")

@@ -368,7 +368,7 @@ func _bare_socket(index: int) -> InfusionSocket:
 	return s
 
 
-func test_a_chooser_drives_two_bare_sockets_over_a_volley() -> void:
+func test_a_chooser_drives_a_bare_stacks_socket_over_a_volley() -> void:
 	var caster := _caster(0.0)
 	TestPools.hold(self, caster, &"fire", 5)
 	var plan := RangedAttackPlan.new()
@@ -379,22 +379,23 @@ func test_a_chooser_drives_two_bare_sockets_over_a_volley() -> void:
 	wheel.visible = false
 	wheel.top_level = true
 	add_child_autofree(wheel)
-	var reach := _bare_socket(InfusionChoices.SHAPE_SOCKET)
 	var stacks := _bare_socket(InfusionChoices.RIDE_SOCKET)
 	var chooser := InfusionSockets.Chooser.new(wheel)
-	var both: Array[InfusionSocket] = [reach, stacks]
-	chooser.sockets = both
+	var one: Array[InfusionSocket] = [stacks]
+	chooser.sockets = one
 	chooser.bind(plan, stack)
 	assert_false(wheel.visible, "closed until a socket asks")
-	assert_true(chooser.toggle(InfusionChoices.SHAPE_SOCKET), "the reach socket opens its chooser")
+	assert_true(chooser.toggle(InfusionChoices.RIDE_SOCKET), "the stacks socket opens its chooser")
 	assert_true(wheel.visible, "the wheel shows")
-	assert_true(reach.is_open and not stacks.is_open, "the open socket is marked")
-	assert_eq(wheel.entry_count(), 2, "Fire and Lightning")
+	assert_true(stacks.is_open, "the open socket is marked")
+	assert_eq(wheel.entry_count(), 3, "Fire, Ice and Lightning")
 	assert_true(chooser.pick(&"fire"), "the pick is taken")
-	assert_eq([plan.elements.shape_element, plan.elements.shape_points], [&"fire", 1])
+	assert_eq([plan.elements.ride_element, plan.elements.ride_points], [&"fire", 1])
+	assert_eq(plan.elements.shape_points, 0, "a volley takes no reach")
 	assert_false(wheel.visible, "a pick closes it")
+	assert_false(stacks.is_open, "and unmarks the socket")
 	chooser.toggle(InfusionChoices.RIDE_SOCKET)
-	assert_true(wheel.visible and stacks.is_open, "the stacks socket opens its own")
+	assert_true(wheel.visible and stacks.is_open, "the socket opens it again")
 	var away := InputEventMouseButton.new()
 	away.button_index = MOUSE_BUTTON_LEFT
 	away.pressed = true
@@ -407,14 +408,14 @@ func test_a_chooser_drives_two_bare_sockets_over_a_volley() -> void:
 	assert_eq(plan.elements.ride_points, 0)
 
 
-## A wheel, a bare shape socket and the [InfusionSockets.Chooser] driving them
+## A wheel, a bare ride socket and the [InfusionSockets.Chooser] driving them
 ## for [param plan] on [param stack], as `{chooser, wheel, socket}`.
 func _hosted(plan: AttackPlan, stack: ArmedStack) -> Dictionary:
 	var wheel: AspectWheel = _WHEEL_SCENE.instantiate()
 	wheel.visible = false
 	wheel.top_level = true
 	add_child_autofree(wheel)
-	var socket := _bare_socket(InfusionChoices.SHAPE_SOCKET)
+	var socket := _bare_socket(InfusionChoices.RIDE_SOCKET)
 	var chooser := InfusionSockets.Chooser.new(wheel)
 	var one: Array[InfusionSocket] = [socket]
 	chooser.sockets = one
@@ -434,13 +435,13 @@ func test_two_hosts_on_one_stack_each_see_only_their_own_chooser() -> void:
 	var mine := _hosted(plan, stack)
 	var other := _hosted(elsewhere, stack)
 	var other_chooser: InfusionSockets.Chooser = other.chooser
-	assert_false(other_chooser.toggle(InfusionChoices.SHAPE_SOCKET), "the stack does not hold its plan")
+	assert_false(other_chooser.toggle(InfusionChoices.RIDE_SOCKET), "the stack does not hold its plan")
 	assert_null(stack.find(InfusionPickMode), "so nothing opened")
-	assert_true((mine.chooser as InfusionSockets.Chooser).toggle(InfusionChoices.SHAPE_SOCKET))
+	assert_true((mine.chooser as InfusionSockets.Chooser).toggle(InfusionChoices.RIDE_SOCKET))
 	assert_true((mine.wheel as AspectWheel).visible, "the host of the armed plan shows its wheel")
 	assert_false((other.wheel as AspectWheel).visible, "the other host's stays hidden")
 	assert_false((other.socket as InfusionSocket).is_open, "and its socket unmarked")
 	assert_false(other_chooser.pick(&"fire"), "a pick there is not its to take")
-	assert_eq(elsewhere.elements.shape_points, 0, "its plan is untouched")
-	assert_eq(plan.elements.shape_points, 0, "and so is the armed one")
+	assert_eq(elsewhere.elements.ride_points, 0, "its plan is untouched")
+	assert_eq(plan.elements.ride_points, 0, "and so is the armed one")
 	assert_not_null(stack.find(InfusionPickMode), "the open chooser stays open")
