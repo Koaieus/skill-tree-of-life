@@ -36,6 +36,24 @@ by owner call (see `play`). A shot the land-time gate vetoes (target overkilled
 mid-volley) lands INERT, and a shot that mitigated to zero or flipped to a heal still
 draws its arrow: see `_on_arrow_arrived`.
 
+### The reach's mark (`ReachMark`, `ui/vfx/reach_mark.tscn`)
+
+A reach is the volley's, never an arrow's (ADR 0104 §2), so no arrow shows it: it is
+drawn where it will land. `begin_windup` reads `effective_elements()` off the plan,
+builds the same `ShapeReach` the tray's ring and the gather use, and mounts one
+`ReachMark`, on every machine and at any draw time (0 included). Fire is one ring at the
+target; Lightning is a ring on each node of the hop ball that is hostile to the attacker.
+A scout shot, a volley without a reach and a bare `play` have none.
+
+- It goes on the **last touch-down** (`Projectile.arrived`), not at the end of `play`,
+  which waits seconds longer for the stuck arrows to fade. The end of `play`, its early
+  returns and `_exit_tree` free it too, for a volley whose arrows never arrive.
+- It is a snapshot of the wind-up: the plan drops its target while the volley flies, and
+  a node lost mid-volley keeps the ring it was announced with.
+- It sits on the blast's layer (`ZLayers.SPELL_VFX`, absolute) with no seen filter, so it
+  shows through fog exactly as the blast it announces does.
+- It is the reach alone, never its sum with a primed target, as the tray draws it.
+
 ### The arrival beats (`_on_arrow_arrived`)
 
 `hit` is the SAME `HitInstance` `OutcomeApplier` just landed (or vetoed):
