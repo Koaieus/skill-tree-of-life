@@ -145,8 +145,10 @@ static, tier-blind) owns the pick, in this order:
    element. Ice is never the reach. A cast takes no reach when its spell is
    built with a shape, or when its `targeting.ownership_filter` is 0 or holds
    the `MINE` or `ALLY` bit: a reach copies the hit onto whatever that filter
-   admits. A volley's and a swing's landings are `HOSTILE`-masked, so theirs
-   cannot land on a friend.
+   admits. A volley's and a swing's landings are `HOSTILE`-masked, so no copy
+   of theirs lands on a friend. The mask does not cover terrain: on a primed
+   target the reach widens the go-off, which plants its +1 Heat or Charge on
+   every node it reaches, friends included. The pick does not read that.
 2. **The stacks**, from what the reach leaves: the element with the most
    points left, the earlier roster element on a tie. A swing takes none (its
    stacks are element addons, a placement choice the AI does not make yet). A

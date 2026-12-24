@@ -42,9 +42,9 @@ const ERR_NO_SHOTS := &'No firing leaf in range has shots left'
 const ERR_TARGET_VOLLEY_LIMIT := &'This target has taken its volleys this turn'
 const ERR_SCOUT_ONLY := &'Only scout arrows can fire into fog'
 
-## The viewer's fog, set by [method BattleSystem.mint_plan] from the controller's
-## `vision_system` export (null for an AI plan or a fog-less test: every
-## target is then a plain hostile). Read, never written — the pickability
+## The viewer's fog, set by [RangedMode] from the controller's `vision_system`
+## export (null for an AI plan or a fog-less test: every target is then a plain
+## hostile). Read, never written — the pickability
 ## lever is BattleSystem's to pull on VisionSystem, not this plan's.
 var viewer_vision: VisionSystem = null
 
@@ -197,7 +197,8 @@ static func from_dict(d: Dictionary, graph: Graph) -> RangedAttackPlan:
 	# Read back verbatim, duplicates included: validate is what refuses them.
 	for entry in d.get("ammo", []):
 		plan.ammo.append({"type": StringName(entry.get("type", "")), "count": int(entry.get("count", 0))})
-	# Verbatim as well: validate is what refuses a reach that takes no shape.
+	# As sent, points up to ElementFields.MAX_READ_POINTS: validate is what
+	# refuses a reach that takes no shape.
 	plan.elements.read(d)
 	return plan
 

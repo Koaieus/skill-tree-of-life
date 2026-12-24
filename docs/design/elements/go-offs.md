@@ -109,8 +109,9 @@ each a tiny unit of play the rule must produce, all need the node primed:
    the curse arcs to every neighbour, and further hops as the Charge climbs
    the size ladder.
 
-Reach reads the same for an arrow, a blade vertex and a spell hit, since
-none carries any. **Planting** (a goo arrow laying Catalyst, an ice spell laying
+Reach reads the same for an arrow, a blade vertex and a spell hit: the struck
+node's own, widened by the attack's when it has one (a volley's or a swing's
+reach, [pool.md](pool.md); a cast's shape, [casting.md](casting.md)). **Planting** (a goo arrow laying Catalyst, an ice spell laying
 Cold on a chokepoint — the player control #1716 asks for) is a ride row like
 any rider, and a planting hit is a hit: on a primed node it sets it off like
 any other.

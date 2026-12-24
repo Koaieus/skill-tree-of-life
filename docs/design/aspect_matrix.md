@@ -291,9 +291,9 @@ One row per family status, the columns `Ammo : Addon : Spell : Infusion` (owner,
 
 | Status | Element | Ammo | Addon | Spell | Infusion |
 |---|---|---|---|---|---|
-| Heat | Fire | #1810 | #1804 | open | #1800 |
-| Cold | Ice | #1810 | #1804 | the Cold spell, #1789 | #1800 |
-| Charge | Lightning | #1810 | #1804 | `lightning_bolt`, #1809 | #1800 |
+| Heat | Fire | no type: a volley's stacks setting ([elements/pool.md](elements/pool.md)) | #1804 | open | #1800 |
+| Cold | Ice | as Heat | #1804 | the Cold spell, #1789 | #1800 |
+| Charge | Lightning | as Heat | #1804 | `lightning_bolt`, #1809 | #1800 |
 | Frostbite (mover) | Ice | #1444 | #1444 | #1444 | #1444 |
 
 ## Rows designed in #1318

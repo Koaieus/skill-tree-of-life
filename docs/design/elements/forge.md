@@ -22,9 +22,10 @@ the elements so far:
 | **ride** (the default) | a rider of the named status: Heat, Cold, Charge, Catalyst, or any aspect status | an aspect status (Catalyst included): its aspect count, a cap; an element's status: its element's pool, spent ([pool.md](pool.md)) |
 | **shape** (bespoke, per spell) | spell-specific: Firecracker's blast waves, Ice concentrate ([casting.md](casting.md) § Ice on a cast) | whichever aspect count or element pool it names |
 
-- **No use gives a hit reach.** A shape use may reshape the cast (Ice trades
-  hops for payload before it leaves), but reach at a landing is read off
-  the node alone.
+- **Reach at a landing** comes from the node, once primed, and from the
+  attack: a cast's Fire or Lightning shape ([casting.md](casting.md)), a
+  volley's or a swing's one reach setting ([pool.md](pool.md)). Ice's shape
+  gives none: it trades hops for payload before the cast leaves.
 - **A forge load and the `max_hops` ruling.** The owner, 2026-09-02, on a
   board-wide hop modifier: *"the latter one we should be very careful about,
   and possibly disable entirely until we find a proper way to tune it —

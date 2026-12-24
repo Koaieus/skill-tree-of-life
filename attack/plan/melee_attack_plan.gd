@@ -250,9 +250,10 @@ func to_dict(graph: Graph) -> Dictionary:
 ## the node (the originating seat's own preview) is adopted, never stacked. A
 ## rebuilt plan owns the addons it names: [method reset] frees them.
 ##
-## The reach is read as sent, ungated as the temps are: [method validate] is
-## what refuses one on an element that gives a swing none. A `"ride"` is not
-## read — a swing has no such field.
+## The reach is read as sent, its points up to
+## [constant ElementFields.MAX_READ_POINTS], ungated as the temps are:
+## [method validate] is what refuses one on an element that gives a swing none.
+## A `"ride"` is not read — a swing has no such field.
 static func from_dict(d: Dictionary, graph: Graph,
 		catalog: TempUpgradeCatalog = null) -> MeleeAttackPlan:
 	var plan := MeleeAttackPlan.new()

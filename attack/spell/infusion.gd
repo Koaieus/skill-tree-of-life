@@ -160,7 +160,8 @@ func fields_to_dict() -> Dictionary:
 	return fields.to_dict()
 
 
-## Read [method fields_to_dict]'s form back into this infusion, ungated.
+## Read [method fields_to_dict]'s form back into this infusion, ungated, points
+## up to [constant ElementFields.MAX_READ_POINTS].
 func read_fields(d: Dictionary) -> void:
 	fields.read(d)
 

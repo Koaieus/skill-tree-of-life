@@ -23,9 +23,11 @@ origin set, selecting targets   (pivot locked, picking members/target)
   a blade member — whatever the current level expects.
 - **Right-click** from "origin set" clears the origin **and everything built
   on it** (blade members, target) in one step, back to "mode armed, no
-  origin". A second right-click exits the mode to idle. **Two pops, worst
-  case, from anywhere to idle**; three in Melee with a temp-upgrade card, a node menu
-  or the reach wheel on top, four with the wheel over an armed card. There is no flat "cancel everything" shortcut.
+  origin". A second right-click exits the mode to idle. **Two pops
+  from a set origin or target to idle**, and one more for each level open on
+  top of it (a temp-upgrade card, a node menu, the spell picker, a socket's
+  wheel): three with a wheel over a target, four in Melee with the wheel over
+  an armed card. There is no flat "cancel everything" shortcut.
 - **Re-pivoting is pop-then-push**: right-click clears the pivot, left-click
   sets the new one. Right-click never re-pivots, so one button never means two
   things depending on the node under it.
