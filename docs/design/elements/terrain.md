@@ -29,12 +29,13 @@ without any effects, the third would be 3"*), a knob. The **excess** is
 count − T; the band above the cap k × T is the **overflow**.
 
 **Terrain gives reach by itself.** A hit is damage plus riders, and a primed
-node it lands on spreads it. An attack can add a reach of its own: a cast's
-Fire or Lightning shape ([casting.md](casting.md)), a volley's or a swing's
-reach setting ([pool.md](pool.md)). Owner, 2026-11-08, on Charge: *"Think that charge settles it in favor of the
+node it lands on spreads it. Owner, 2026-11-08, on Charge: *"Think that charge settles it in favor of the
 "there's 1 and its just the terrain stacks": if 1 "charge as direct arc
 reach" is infused it reintroduces "which one neighbor then?" While a system
-where "charge Level = 1" means you got enough to hit *all* nbs."* What an
+where "charge Level = 1" means you got enough to hit *all* nbs."* An attack
+can add a reach of its own: a cast's Fire or Lightning shape
+([casting.md](casting.md)), a volley's or a swing's reach setting
+([pool.md](pool.md)). What an
 element infusion does is an open set of uses (ADR 0070's swappable
 `LoadUse`; owner, 2026-11-08: *"spell infusions may also do bespoke stuff
 instead of simply adding riders, we are free to design what feels useful and

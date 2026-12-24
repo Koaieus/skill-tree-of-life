@@ -45,7 +45,7 @@ const ERR_SCOUT_ONLY := &'Only scout arrows can fire into fog'
 ## The viewer's fog, set by [RangedMode] from the controller's `vision_system`
 ## export (null for an AI plan or a fog-less test: every target is then a plain
 ## hostile). Read, never written — the pickability
-## lever is BattleSystem's to pull on VisionSystem, not this plan's.
+## lever is [RangedMode]'s to pull on VisionSystem, not this plan's.
 var viewer_vision: VisionSystem = null
 
 ## [method _reach]'s last answer and the inputs it was built from: the overlay
