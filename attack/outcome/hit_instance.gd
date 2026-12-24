@@ -273,6 +273,12 @@ var hit_key: int = 0
 ## its whole hit. Never shipped: a rebuilt hit is no head, and its beat lands
 ## the recorded [member terrain_ops] instead of gathering.
 var is_head: bool = false
+## A further landing [HitGather] made of another hit: a go-off's copy or a
+## break's extra landing. It keeps its original's [member origin], ammo type and
+## [member hit_key] (0 under a bare arrow), so this is the one thing that tells
+## it from the hit that was fired. Shipped as [constant AttackRecord.FLAG_COPY],
+## unlike [member paired] and [member is_head].
+var is_copy: bool = false
 ## The hit's target mask, over [enum SkillNode.Ownership]: who its go-offs'
 ## copies may land on (#1799). [method HitLanding.place] stamps the landing's
 ## [member HitLanding.target_mask] on the head; [HitGather] keeps only the

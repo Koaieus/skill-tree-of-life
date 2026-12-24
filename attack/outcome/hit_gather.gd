@@ -1138,6 +1138,7 @@ static func _clone(src: HitInstance, a: Arrival) -> HitInstance:
 	c.ice_cues = []
 	c.target = a.node
 	c.paired = a.head
+	c.is_copy = true
 	c.is_head = false
 	c.gathered = false
 	c.staged = false

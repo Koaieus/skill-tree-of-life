@@ -341,19 +341,22 @@ func _status_tint_for(type: AmmoType) -> Color:
 	return def.tint if def != null else Color(0, 0, 0, 0)
 
 
+## Whether [param hit] is drawn as an arrow: it has both ends, and is neither a
+## status rider (a further hit of the same landing, told apart by class) nor a
+## landing made of an arrow already drawn ([member HitInstance.is_copy]): a
+## go-off's copy, whose blast [BlastVFX] draws, or a break's extra landing, whose
+## break [AllocationVFX] draws. Holds on a hit rebuilt from an [AttackRecord].
+static func is_arrow(hit: HitInstance) -> bool:
+	return hit.origin != null and hit.target != null \
+			and not hit is StatusInstance and not hit.is_copy
+
+
 ## The riders of the hit at [param i]: every other hit sharing its
 ## [member HitInstance.hit_key] ([method RangedDamageFormula.riders_for]
 ## stamps the arrow with its landing's key), in list order. A key of `0` has
 ## no riders — every bare arrow and hand-built hit is keyless. [param same_target]
 ## keeps only riders on the hit's own target (a splash spreads to neighbours).
-## Whether [param hit] is drawn as an arrow: it has both ends, and is neither a
-## status rider (a further hit of the same landing, told apart by class) nor a
-## go-off's copy (it carries a [BlastMark]; [BlastVFX] draws the blast).
-static func is_arrow(hit: HitInstance) -> bool:
-	return hit.origin != null and hit.target != null \
-			and not hit is StatusInstance and hit.blast_mark == null
-
-
+##
 ## [method HitLanding.place] puts a landing's status riders right before its
 ## primary and the rest after it (ADR 0067), so the scan walks back over the
 ## contiguous key-sharing [StatusInstance]s and forward as far as the list goes.
@@ -409,7 +412,8 @@ func play(payload: Variant) -> void:
 	# riders (`RangedDamageFormula.riders_for`, `StatusInstance`s) are further
 	# hits for the SAME landing, sharing the arrow's origin and target — they
 	# never were arrows, so drawing them would land several arrows on one beat.
-	# A go-off's copies are skipped by their mark ([method is_arrow]).
+	# A go-off's copies and a break's extra landings are skipped as copies
+	# ([method is_arrow]).
 	var hits := outcome.hits
 	if hits.is_empty():
 		return

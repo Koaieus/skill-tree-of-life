@@ -301,7 +301,7 @@ func test_a_typed_arrows_status_hit_draws_no_second_arrow() -> void:
 	await coord.play(outcome)
 
 
-## A go-off's copies (each carrying its [BlastMark]) are the blast's landings,
+## A go-off's copies ([member HitInstance.is_copy]) are the blast's landings,
 ## drawn by [BlastVFX]'s ring — never arrows from the bow to each neighbour.
 func test_a_blasts_copies_draw_no_arrows() -> void:
 	var coord := _mount_coord()
@@ -313,12 +313,32 @@ func test_a_blasts_copies_draw_no_arrows() -> void:
 		var copy := _hit(0.02)
 		copy.target = _w.add_node(StringName("N%d" % int(at.y)), at)
 		copy.blast_mark = mark
+		copy.is_copy = true
 		outcome.hits.append(copy)
 	coord.play(outcome)
 	var projectiles := coord.get_children().filter(func(c): return c is Projectile)
 	assert_eq(projectiles.size(), 1, "the arrow flies; its blast's copies are the ring's, not arrows")
 	await coord.play(outcome)
 
+
+
+## A break's extra landing is on the arrow's own target, from its leaf, with no
+## mark and, under a bare arrow, no key: the wind-up parks and the release looses
+## the fired arrow only.
+func test_a_breaks_extra_landings_draw_no_arrows() -> void:
+	var coord := _mount_coord()
+	var outcome := AttackOutcome.new()
+	outcome.hits.append(_hit(0.02))
+	for n in 2:
+		var extra := _hit(0.02)
+		extra.is_copy = true
+		outcome.hits.append(extra)
+	coord.outcome = outcome
+	assert_eq(coord._shots(null).size(), 1, "one arrow is parked")
+	coord.play(outcome)
+	var projectiles := coord.get_children().filter(func(c): return c is Projectile)
+	assert_eq(projectiles.size(), 1, "one arrow flies; the break's extra landings are none")
+	await coord.play(outcome)
 
 
 ## A status rider lands BEFORE its arrow (ADR 0067): the arrow's riders are

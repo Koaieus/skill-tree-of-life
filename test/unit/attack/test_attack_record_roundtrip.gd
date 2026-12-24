@@ -93,6 +93,7 @@ func _build_outcome() -> AttackOutcome:
 	mark.generation = 1
 	status.blast_mark = mark
 	gated.blast_mark = mark
+	gated.is_copy = true
 	o.hits.assign([dmg, heal, status, gated])
 
 	var e0 := PropagationEvent.new()
@@ -160,6 +161,7 @@ func test_every_captured_hit_field_comes_back_on_the_rebuilt_hit() -> void:
 		assert_true(is_same(b.attacker, a.attacker), at + "attacker")
 		assert_eq(b.structural_key, a.structural_key, at + "structural_key")
 		assert_eq(b.gated, a.gated, at + "gated")
+		assert_eq(b.is_copy, a.is_copy, at + "is_copy")
 		assert_eq(b.is_crit, a.is_crit, at + "is_crit")
 		assert_eq(b.crit_tier, a.crit_tier, at + "crit_tier")
 		assert_eq(b.hp_before, a.hp_before, at + "hp_before")
