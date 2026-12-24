@@ -106,11 +106,13 @@ generation's arrivals at the node (below), as Burning and Shocked do. **The admi
 aspect riders only; terrain lands at the tip of every hit** (owner,
 2026-11-10, night: *"How i see it: terrain sits at the tip of each hit, and
 lands no matter what. It can thaw a freeze? Or prime a node as it hits? (Or
-that last one might be a little intense but still kinda valid?)"*). An
-absorbed copy's Heat, Cold and Charge land all the same, once per node per
-hit: Heat on an absorbed copy can thaw the ice, and a tipping rider primes
-the node as it hits (terrain riders first, ADR 0083 §1). An arc's transferred Charge
-lands too: it moves with the spend, before the next node's admit. ADR 0087
+that last one might be a little intense but still kinda valid?)"*). A
+hit's own Heat, Cold and Charge land on the node it hits whatever the ice
+does: its Heat can thaw the ice, and a tipping rider primes the node as it
+hits (terrain riders first, ADR 0083 §1). A copy brings none of its hit's
+element stacks ([go-offs.md](go-offs.md) § The reach rule; ADR 0105), so an
+absorbed copy lands nothing. An arc's transferred Charge lands all the same:
+it moves with the spend, before the next node's admit. ADR 0087
 records this and the walk past a shatter (below), amending ADR 0083 §2.
 So a hit that freezes a node ends its own walk there, a crit or heavy hit that freezes it
 shatters it at once, and a Heat hit that thaws it passes through without a
@@ -136,11 +138,11 @@ shatters once, with one burst, and every path through it walks on; only the
 breaking arrival or arrivals take the break's two extra landings, each of
 its own payload, and each sets off the node's trapped go-off (§ Pair rules). A sibling of that generation that does not break the ice
 keeps what its admit decided on arrival (an under-threshold copy stays
-absorbed) and still walks on, as an absorbed copy whose Heat thaws the ice
-does. **An absorbed copy whose Heat thaws the ice walks on** (owner,
-2026-11-11, picked: *a path ends at Frozen only if the node is still Frozen
-after the arrival's terrain riders*): the rule is the read after the riders,
-as for every path at the node. The answer is decided once per generation,
+absorbed) and still walks on. **A path ends at Frozen only if the node is
+still Frozen after the arrival's terrain riders** (owner, 2026-11-11,
+picked): the rule is the read after the riders, as for every path at the
+node. A copy brings no stacks to thaw with, so the Heat that opens a path is
+a direct hit's own. The answer is decided once per generation,
 not once per beat: the ice can hold against a wave's direct hit and shatter when a crit
 arc copy reaches it a generation later, and the result never depends on
 resolution order. The owner's case: a wave lands on Frozen A and level-2
@@ -215,7 +217,7 @@ Rows are what rests on the node, columns what arrives; a blank cell means
 | **inert** (count ≤ T) | lands; a blade feels `t` (Cold drags, Heat speeds) | nets | sheds Cold first: the toll (#1444) |
 | **Burning** | explodes ([go-offs.md](go-offs.md) § The trigger and what a go-off pays) | nets before the read: a Cold rider cools it for its own hit (terrain riders first), a flow for the next landing | |
 | **Shocked** | arcs to every neighbour | | |
-| **Frozen** | a direct hit lands; a copy under the break threshold (with no holder, any copy that does not crit) is absorbed (its terrain riders still land) and the path ends, only if the node is still Frozen after them (owner, 2026-11-11); a breaking hit or copy lands, takes two more payloads (the break counts as 2 channels) and walks on; a blade vertex's contact lands as a normal hit and the vertex snaps (unless its own riders thaw the node first), and one at least as heavy as the node also breaks it | nets before the read: a Heat rider thaws it for its own hit (terrain riders first), an absorbed copy's included, a flow for the next landing | cold passage: no shed (#1444) |
+| **Frozen** | a direct hit lands; a copy under the break threshold (with no holder, any copy that does not crit) is absorbed (it lands nothing: a copy brings none of its hit's element stacks) and the path ends, only if the node is still Frozen when the generation's arrivals are read (owner, 2026-11-11); a breaking hit or copy lands, takes two more payloads (the break counts as 2 channels) and walks on; a blade vertex's contact lands as a normal hit and the vertex snaps (unless its own riders thaw the node first), and one at least as heavy as the node also breaks it | nets before the read: a Heat rider thaws it for its own hit (terrain riders first), a flow for the next landing | cold passage: no shed (#1444) |
 
 **Frozen mutes the node's own go-offs; the break releases what it trapped**
 (owner, 2026-11-08: *ice wins — frozen solid*, then, after the deeper look it
@@ -279,7 +281,7 @@ crit, on an armor-0 node, under X's flat threshold of 100 (10% of 1000 max
 HP), so only a crit breaks the ice. Two copies reach X in generation 1:
 W1's, part of W1's hit, and W2's, part of W2's hit. Each hit owns its
 once-per-node set, each copy carries its head's crit and is tested alone,
-and a copy that does not crit is absorbed (its terrain riders land). The
+and a copy that does not crit is absorbed. The
 break counts as 2 channels.
 
 | Case | Arcs from X | Y takes | X takes (+ one burst) |

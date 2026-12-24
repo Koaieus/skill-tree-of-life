@@ -16,7 +16,7 @@ no rule of its own:
 |---|---|---|
 | **Burning** | explodes: a disc, power = the excess, a little damage ∝ power, the triggering hit's payload copied over the disc | burns its holder each world turn ∝ the excess, side-blind (owner pick, 2026-11-08) |
 | **Shocked** | arcs to **every** neighbour (owner: *"it will arc to *all its neighbors* each time it is hit"*) | its arc is Lightning's line-maker: a line of Shocked nodes is a wire (§ Derived states) |
-| **Frozen** | denies: a copy under the break threshold (on a node with no holder, any copy that does not crit) is absorbed (no damage, no aspect riders; its terrain riders still land), a path ends (0D) — only if the node is still Frozen after those riders (owner, 2026-11-11); a direct hit lands (owner, 2026-11-09, picked *absorbed* over *lands, then stops*); a hit that breaks it lands and walks on | a blade snaps on it if it is still Frozen after the touch's riders (below) |
+| **Frozen** | denies: a copy under the break threshold (on a node with no holder, any copy that does not crit) is absorbed (no damage, no aspect riders, and it brings none of its hit's element stacks), a path ends (0D) — only if the node is still Frozen when the generation's arrivals are read (owner, 2026-11-11); a direct hit lands (owner, 2026-11-09, picked *absorbed* over *lands, then stops*); a hit that breaks it lands and walks on | a blade snaps on it if it is still Frozen after the touch's riders (below) |
 
 **What a go-off pays (owner, 2026-11-08): 1 per node it reaches.** One law
 across the triad: a trigger pays 1 stack per target its reach touches —
@@ -33,7 +33,12 @@ and **each reached node gets +1** of the element's terrain (*"a blast is hot.
 a discharge is charged."*), so the next decay tick works on 1 + D nodes. Cost
 and effect are separate (owner, 2026-11-20): the node's whole bill is voided,
 stopping at 0, and every reached node takes its +1 whether or not the payer
-covered it. **A blade vertex's primed copy is billed like a node at the hit
+covered it. **A node that already went off in this hit takes no +1, and the
+payer still pays for reaching it** (owner, 2026-12-24: *"B loses 1 Heat for
+catching A in its explosion but A doesn't receive it because it went off (via
+Fire) during that very Hit resolution."*; ADR 0105). Pass readings, tentative:
+a node going off in the same generation takes nothing either, and "went off"
+is read per element. **A blade vertex's primed copy is billed like a node at the hit
 node** (ADR 0098): the copy and the hit node are two parties of ONE go-off
 whose reach sums their sizes, every primed party pays its own solo bill (the
 floor plus 1 per node inside its own reach, measured from the hit node; the
@@ -60,10 +65,15 @@ sub-reach node charge it hit by hit until the disc first catches a neighbour
 — the owner's ramp (*"heat builds up as arrows land, critical at some point,
 then explodes spreading, then heat up again, more explosion"*) — and a capped
 degree-5 hub pays out as roughly 20 → 10 → 5 → 3 → 1, the volley (*"explode
-for size(F), size(F-1), …, size(1)"*) in topology-sized steps. Only the triggering hit's riders ride the copies. **Copies carry everything**, element
-stacks included, chained links flat (owner, 2026-11-08: *"everything rides
-yeah, LET IT RIDE! can change that later if it becomes too much"*); the spend,
-the cap and decay are the brakes.
+for size(F), size(F-1), …, size(1)"*) in topology-sized steps. Only the triggering hit's riders ride the copies. **Copies carry the hit's
+damage, aspect stacks and crit**, chained links flat (owner, 2026-11-08:
+*"everything rides yeah, LET IT RIDE! can change that later if it becomes too
+much"*), **and none of its elemental stacks**: those plant by contact only
+(owner, 2026-12-24; § The reach rule), so a go-off spreads the hit's damage
+and aspect stacks, its own damage and its +1, never the hit's Heat, Cold or
+Charge. The spend, the cap and decay are the brakes. **A chain has no depth limit** (owner, 2026-12-24: *"Yes unbounded"*):
+a go-off's victim that is itself primed goes off in the same hit, each node at
+most once.
 
 **Size.** Burning's disc is Euclidean, radius = A × (√power + B) × node
 radius with A = 2 and B = 1, power = the excess (owner, 2026-11-10, picked
@@ -110,8 +120,9 @@ each a tiny unit of play the rule must produce, all need the node primed:
    the size ladder.
 
 Reach reads the same for an arrow, a blade vertex and a spell hit: the struck
-node's own, widened by the attack's when it has one (a volley's or a swing's
-reach, [pool.md](pool.md); a cast's shape, [casting.md](casting.md)). **Planting** (a goo arrow laying Catalyst, an ice spell laying
+node's own, widened by the attack's when it has one (a swing's reach,
+[pool.md](pool.md); a cast's shape, [casting.md](casting.md); a volley has
+none). **Planting** (a goo arrow laying Catalyst, an ice spell laying
 Cold on a chokepoint — the player control #1716 asks for) is a ride row like
 any rider, and a planting hit is a hit: on a primed node it sets it off like
 any other.
@@ -119,7 +130,7 @@ any other.
 **Chains** need no rule of their own: a copy landing on a primed node is a
 hit there, once per node per *hit* — per arrow, per spell wave, as
 `HitGather`'s per-hit `visited` set holds it. Every link carries the root hit's payload
-flat — `damage × s`, riders `ceil(r × s)`, never `s^k` (owner, 2026-11-05,
+flat — `damage × s`, aspect riders `ceil(r × s)`, never `s^k` (owner, 2026-11-05,
 #1735 fork 1: *"I am tempted to say: LET IT RIDE. The hit, all rider, no
 decay. Maybe raise you: for charge arcs hitting charged nodes also just keep
 arcing (and consuming a stack ofc) and concatenating hits."*). That is how it
@@ -143,18 +154,44 @@ a host-minted record (owner, 2026-11-05: *"no crit on unallocated nodes doing
 things. but even if they did, we shouldve found a way to sync the seed
 (perhap during turnmanager ticks) such that it is deterministic anyway"*).
 
-**A copy carries everything**, terrain riders included (owner, 2026-11-05:
-*"stuff that mutates the terrain (by adding fuel or charge or cold) i think
-should be able to be proliferated just fine, throw 5 Cold on a Fueled up
-volatile target node and watch it apply Cold to its surroundings in an AoE
-blast"*); a hit carrying Cold onto a Shocked node lays Cold along the arcs. A Charge
-rider on an arc copy replants `ceil(r × s) ≥ 1` Charge on every node the arc
-reaches while the go-off spent its own, a wire that re-lays itself; shown
-that loop, the owner kept it (2026-11-05: *"Leaning 2. My reasoning: if
-buildup is too strong we can always tune up decay rates/mechanisms"*). So the
-spend, the k × T cap and decay are the bounds: **no terrain stack ships
-without a decay**, and its rate is the knob that tunes buildup. Rejected: a
-copy carrying every rider except the stack its go-off spent.
+**A hit's stacks are of two kinds, elemental and aspect: the elemental ones
+plant by contact only, the aspect ones still ride every copy** (owner,
+2026-12-24: *"stacks is 2 types really, elemental or aspect. Elemental stacks
+should be limited to contact only, aspect stacks can still apply via go
+offs"*; ADR 0105). Elemental stacks are the Heat, Cold and Charge a hit
+plants; aspect stacks are its other riders (poison, curse and the rest). The
+owner reached it in three answers that day. Of a volley: *"Main target gets
+the heat, surroundings only get it from being on the receiving end of
+explosions but do not get the Heat riders of the OG arrow"*. Asked whether
+that holds for volleys only or for every attack, the owner picked *Every
+attack*.
+Asked where a wide Fire spell's stacks go, a spell's shape and a swing's reach
+being go-offs too, the owner picked *Contact node only* over the shape
+planting them
+whole or at a share. So it is one rule for an arrow, a blade contact and a
+cast's arrival, and a landing a cast's shape or a swing's reach adds is a copy
+like a go-off's victim ([casting.md](casting.md) § Shape and ride): each takes
+the hit's damage and aspect stacks at the go-off's share, never the hit's
+Heat, Cold or Charge. The +1 is a primed party's (§ The trigger and what a
+go-off pays): a primed node's victims take it, and a shape or a reach on a
+node that is not primed gives none (owner, 2026-11-21, *"No, ride plants"*;
+ADR 0098 §4). A hit carrying Cold onto a Shocked node plants its Cold
+there and lays none along the arcs, an arc's copy replants none of its hit's
+Charge, and a poison arrow on a Burning node still poisons the disc (atomic 1
+above). **On ground that is not primed, a shape or a reach lays its element
+on the hit node alone**: the nodes it covers take no +1 and none of the
+ride's stacks, so a Fire cast on unprimed ground heats one node, and the fire
+spreads only once that node burns, goes off and pays (owner, 2026-12-24,
+asked whether a wide Fire spell on cold ground should put Heat on the contact
+node only, picked *Yes, contact only stands* over the shape sharing the
+contact's stacks, 1 per covered node, and over the shape giving each covered
+node 1 free; ADR 0105). Pass reading, tentative: the go-off's own +1 is the
+go-off's stack, never the hit's, so "contact only" leaves it standing, as the
+first of the three answers has it and as the option picked last reads (an
+element is laid where the hit lands, and spreads only when terrain goes off
+and pays for it). The spend, the k × T cap and decay stay the bounds on
+what does land: **no terrain stack ships without a decay**, and its rate is
+the knob that tunes buildup.
 
 **A copy lands raw.** `ceil(r × s)` of the hit's payload *as cast* — after a
 cast-time shape (an Ice concentrate) put its mass on the cast, before any

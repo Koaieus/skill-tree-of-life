@@ -87,8 +87,8 @@ status: settling
   exactly as poison arrows are, and its starter count of 1 ([counts.md](counts.md) § Acquisition)
   answers the Clamp-parity ask from turn one. **An element reaches ranged
   through its pool** (owner, 2026-12-22; [pool.md](pool.md) § Ranged spends
-  at the shot): a reload mints no element arrows. A volley's reach and its
-  stacks are two settings on the volley, and the stacks ride every arrow
+  at the shot): a reload mints no element arrows. A volley's stacks are
+  a setting on the volley, its only one, and ride every arrow
   ([pool.md](pool.md) § Ranged spends at the shot, by the volley), so the matrix's
   Ammo cell for Heat, Cold and Charge is that setting and no ammo type.
 - **Adversarial review, 2026-11-05** (its unresolved items are the entries below),

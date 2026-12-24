@@ -34,8 +34,8 @@ node it lands on spreads it. Owner, 2026-11-08, on Charge: *"Think that charge s
 reach" is infused it reintroduces "which one neighbor then?" While a system
 where "charge Level = 1" means you got enough to hit *all* nbs."* An attack
 can add a reach of its own: a cast's Fire or Lightning shape
-([casting.md](casting.md)), a volley's or a swing's reach setting
-([pool.md](pool.md)). What an
+([casting.md](casting.md)), a swing's reach setting
+([pool.md](pool.md)); a volley has none. What an
 element infusion does is an open set of uses (ADR 0070's swappable
 `LoadUse`; owner, 2026-11-08: *"spell infusions may also do bespoke stuff
 instead of simply adding riders, we are free to design what feels useful and
@@ -44,7 +44,7 @@ AoE spell ramps: its early hits warm the ground, its later hits blow it. A
 bespoke `shape` use is another, as Firecracker's blast waves and Ice
 concentrate are; it may shape the cast (Ice trading hops for payload at cast
 time). ADR 0075 records the threshold model, ADR 0084 a cast's shape and
-ADR 0104 a volley's and a swing's reach.
+ADR 0104 a swing's reach, ADR 0105 that a volley has none.
 
 **Sweep speed acts per contact** (owner, 2026-11-10, picked *option 1*, "seems
 best"): the temperature factor scales the speed the existing speed-to-damage
@@ -72,8 +72,8 @@ converts the element stacks that land with it** (owner, 2026-11-11: *"On
 second thought i think catalyst should not pay attention to primary
 attributes and *only* consider cold heat charge stacks landing as siblings
 … So just those riders or however else such a stack lands."*): when Heat,
-Cold or Charge stacks land on a node holding Catalyst — a hit's or a copy's
-riders, an arc's transferred Charge, however else a stack lands — the node's
+Cold or Charge stacks land on a node holding Catalyst — a hit's riders, an
+arc's transferred Charge, however else a stack lands — the node's
 whole Catalyst store converts 1:1 into them (ratio 1:1 a knob), so 3
 Catalyst plus an incoming 2 Heat is 5 Heat on the node. Stacks of more than
 one element split the store **pro rata** over the landing stacks, largest
@@ -246,9 +246,8 @@ the one spend law (ADR 0081 §1, whose rejected "radiating transfer" was
 weighed for Burning's disc, where it mirrors diffusion; ADR 0084 §7 records
 the reversal for arcs). Consequence to tune against: an interior node
 of a wire gets back what it gives, so decay is what ends a wire. Pass
-readings, tentative: a transferred stack is treated exactly like the Charge rider an arc
-copy lands (same commit, same primed-ness read); Burning and Frozen keep the
-void.
+readings, tentative: a transferred stack is read for primed-ness as a Charge
+rider landing on that node would be; Burning and Frozen keep the void.
 **The arc pays for what it reaches** (owner, 2026-11-11, picked *spend
 follows landings*): a level-2+ arc that stops at a ring node whose path
 ends (a Frozen node that holds, say) spends and transfers Charge only for
@@ -258,16 +257,16 @@ spent and is not lost into the wall; it stays on the source.
 **The transfer's bookkeeping** (pass readings, tentative, not the owner's): the
 spend and the transfer count nodes the walk has already visited this hit, so a
 node reached twice is paid once. A transferred stack is spend, not a terrain
-rider, so the once-per-node cap on terrain riders does not bound it: a Charge
-rider an arc copy lands on the node the transfer also reached lands both. The
+rider, so the once-per-node cap on terrain riders does not bound it. The
 go-off's landing on its own node costs no Charge and transfers none. When the
 reached node is Frozen and absorbs the copy, the stack has already landed with
 the spend (above), so nothing is lost. What an arc released by a blade
 vertex's weight-break carries is not pinned yet ([go-offs.md](go-offs.md) § Open edges).
 
 **Charge stays put** (owner, 2026-11-08: *"charge staying put sounds
-good"*): static charge. Its travel is the arc it fires when hit, and since
-copies carry everything, an arc's Charge rider moves Charge outward. Fire
+good"*): static charge. Its travel is the arc it fires when hit: the arc's
+transfer moves Charge outward (above), while its copies carry none of their
+hit's ([go-offs.md](go-offs.md) § The reach rule). Fire
 spreads, Ice creeps (the shared flow), Lightning is placed.
 
 **The world clock.** Diffusion, decay of terrain and the terrain settle run
@@ -319,8 +318,8 @@ that clones two ints and nothing else. Decay on read is dead. Built (#1795):
 `TerrainSettle` commits them.
 
 Everything else coexists. Catalyst and Cold coexist: Catalyst under a Frozen
-node stays colourless until Heat, Cold or Charge lands there; a Cold hit or copy deepens the
-freeze (an absorbed copy's Cold still lands, converting the store with it), a Heat hit thaws harder. Heat never touches a Frostbite
+node stays colourless until Heat, Cold or Charge lands there; a Cold hit deepens the
+freeze, converting the store with it, and a Heat hit thaws harder. Heat never touches a Frostbite
 pack (owner, 2026-11-04: *"Heat & Cold don't make sense together. frostBITE
 is an ailment"*). Charge has no opposite. Rejected: Catalyst damped by Cold
 (terrain fighting terrain with nobody acting).

@@ -24,7 +24,7 @@ the elements so far:
 
 - **Reach at a landing** comes from the node, once primed, and from the
   attack: a cast's Fire or Lightning shape ([casting.md](casting.md)), a
-  volley's or a swing's one reach setting ([pool.md](pool.md)). Ice's shape
+  swing's one reach setting ([pool.md](pool.md)); a volley has none. Ice's shape
   gives none: it trades hops for payload before the cast leaves.
 - **A forge load and the `max_hops` ruling.** The owner, 2026-09-02, on a
   board-wide hop modifier: *"the latter one we should be very careful about,
@@ -135,8 +135,9 @@ the elements so far:
 - **An arrow's element is the volley's, paid at the shot** (owner,
   2026-12-22; [pool.md](pool.md) § Ranged spends at the shot, by the
   volley): no arrow is an element's and a reload mints none. A volley has a
-  reach and a stack element, one setting each, and the stacks ride every
-  arrow, so an arrow carries its aspect and the volley's element together.
+  stack element, its one setting, and no reach of its own; the stacks ride
+  every arrow, so an arrow carries its aspect and the volley's element
+  together.
   **One stack element a volley**, as a cast's ride holds one. Sequencing
   within a volley still combines Catalyst with the element, the owner's
   suggested use (2026-11-09): *"launch
