@@ -758,7 +758,12 @@ concentrate (#1813), not this section's.
   shape alone. `ShapeReach.nodes` is what the shape takes in, the centre
   excluded: Lightning's hop ball, and for Fire the answer of `DiscGoOff.within`,
   the query the disc's go-off runs at the strike. The plans turn those into
-  `HighlightRole.PROPAGATION` (a volley: hostile and seen; a cast: seen).
+  `HighlightRole.PROPAGATION` (a volley and a swing: hostile and seen; a cast:
+  seen). A swing has one shape per distinct node its completed prediction lands
+  a contact on, cached with the prediction (`MeleeAttackPlan._predicted_reaches`)
+  and never resolved for the drawing. A contacted node keeps its own role, a
+  contact in fog draws nothing, and past `reach_preview_max_rings` (8, tentative)
+  seen contacts the rings drop and the marks stay.
   `ShapeReach.ring` is Fire's disc, a `RangeVisual.Ring` carrying the element's
   `identity`; `ShapeReach.element` is the element. `EdgeHighlightOverlay` draws
   a ring with an identity in that identity's tint over a faint wash of it, at
@@ -766,6 +771,7 @@ concentrate (#1813), not this section's.
   `Emissive.Tier.LABEL`, `shape_ring_fill_alpha` 0.06), and a ring with none as
   the provider's range circle. Guards:
   `test/unit/attack/test_ranged_reach_preview.gd`,
+  `test/unit/attack/test_swing_reach_preview.gd`,
   `test/unit/attack/test_magic_attack_plan_shape_preview.gd`.
 - Not built: a spell-authored shape default (parked).
 - Guards: `test/unit/elements/test_cast_shape_reach.gd`,

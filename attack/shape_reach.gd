@@ -3,7 +3,8 @@ extends RefCounted
 
 ## What a shape of some element and points reaches around one node, for an
 ## aim-time drawing: a cast's shape at each seed ([MagicAttackPlan]), a volley's
-## reach at its target ([RangedAttackPlan]). Sized by the pure functions the
+## reach at its target ([RangedAttackPlan]), a swing's at each node its
+## prediction lands a contact on ([MeleeAttackPlan]). Sized by the pure functions the
 ## gather reads, so the drawing and the landing cannot drift: Fire's
 ## [method DiscGoOff.shape_disc_radius] as [member ring] and what
 ## [method DiscGoOff.within] finds inside it as [member nodes], Lightning's
