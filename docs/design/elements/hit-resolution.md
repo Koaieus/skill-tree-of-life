@@ -17,7 +17,7 @@ swing's reach ([pool.md](pool.md)); a volley has none:
 | Entry | Shape | Lands as |
 |---|---|---|
 | **damage** | one number | HP loss |
-| **riders** | status id → stacks, one summed entry per id per landing entry (#1733 R1; owner, 2026-11-09, picked the summed map) | statuses planted — aspect statuses and element statuses alike |
+| **riders** | status id → stacks, one summed entry per id per landing entry (#1733 R1; owner, 2026-11-09, picked the summed map) | statuses planted — aspect statuses and element statuses alike, though the two kinds part on a copy (owner, 2026-12-24: *"stacks is 2 types really, elemental or aspect"*; [go-offs.md](go-offs.md) § The reach rule) |
 
 A hit crits once, as its own fact, and its riders copy it (#1741, built
 2026-11-04), **and so does every go-off copy** (owner, 2026-11-09, picked *it
@@ -86,10 +86,12 @@ function of one snapshot (#1733 R4); nothing reacts mid-land.
    two extra landings join the target set, its spend rewrites terrain — and
    stage two may not change reach (ADR 0082).
    Each reached node runs the same three steps, once per node per hit (per
-   arrow, per blade contact, per arrival of a wave). A copy brings none of
-   its hit's element riders ([go-offs.md](go-offs.md) § The reach rule), so
-   the terrain a reached node takes is the go-off's +1, and a Frozen node
-   absorbs an under-threshold copy whole; dual reaches concatenate (below).
+   arrow, per blade contact, per arrival of a wave). A copy, a go-off's or
+   one a cast's shape or a swing's reach adds, brings none of its hit's
+   element riders: elemental stacks plant by contact only
+   ([go-offs.md](go-offs.md) § The reach rule), so the terrain a reached
+   node takes is the go-off's +1, and a Frozen node absorbs an
+   under-threshold copy whole; dual reaches concatenate (below).
    The result is the hit's whole target set with a share per entry — the
    attack record's blast table, one mark and its copies — before anything
    else lands.
