@@ -21,7 +21,7 @@ const _POISON := &"poison"
 const _FIRE_POINTS := 2
 const _STURDY := 1000.0
 ## A leaf's shot: damage lands in whole hit points, rounded up, so an amount
-## whose half and quarter are whole is what shows a share of 0.5.
+## whose half and quarter are whole keeps a copy at a go-off's share whole.
 const _DAMAGE := 4.0
 
 ## A fog stub: a node in [member hidden] is unseen, and sensed when its value
@@ -42,7 +42,6 @@ var _fire: Element
 var _disc: DiscGoOff
 var _was_damage_per_power: float
 var _poison_rider: ApplyStatusEffect
-var _was_poison_power: float
 
 
 func before_each() -> void:
@@ -64,12 +63,10 @@ func before_each() -> void:
 	_was_damage_per_power = _disc.damage_per_power
 	_disc.damage_per_power = 0.0
 	_poison_rider = _POISON_AMMO.on_hit_effects[0] as ApplyStatusEffect
-	_was_poison_power = _poison_rider.power
 	assert_eq(_poison_rider.def, _POISON_DEF, "fixture: the poison arrow's first rider plants poison")
 
 
 func after_each() -> void:
-	_poison_rider.power = _was_poison_power
 	_disc.damage_per_power = _was_damage_per_power
 	CombatWorld.reset_live()
 
@@ -301,6 +298,35 @@ func test_a_poison_arrows_copies_carry_its_poison() -> void:
 	assert_eq(rows.size(), 1, "the copy on %s carries the poison rider" % _near.name)
 	if rows.size() == 1 and own.size() == 1:
 		assert_eq(rows[0].power, ceilf(own[0].power * _disc.share), "at the go-off's share")
+
+
+## The copies are the burning target's own go-off's; the arrow's HOSTILE mask
+## still decides who takes one.
+func test_a_go_offs_copies_land_on_no_node_of_the_attacker_or_an_ally() -> void:
+	_sturdy([_f.target])
+	var ally := _f.world.add_entity("Ally", TestBoards.flat_entity_board(), _PLAYER_FACTION)
+	await get_tree().process_frame
+	var allied := _f.add_node(&"allied", _f.target.position + Vector2(0, 60), ally)
+	var mine := _f.leaves[0]
+	assert_eq(mine.ownership_bit(_f.attacker), SkillNode.Ownership.MINE, "fixture: a node of the attacker's")
+	assert_eq(allied.ownership_bit(_f.attacker), SkillNode.Ownership.ALLY, "fixture: a node of an ally's")
+	var reached := _near.position.distance_to(_f.target.position)
+	for n: SkillNode in [mine, allied]:
+		assert_lte(n.position.distance_to(_f.target.position), reached,
+				"fixture: %s is nearer the target than %s" % [n.name, _near.name])
+	var slice := _c(_f.target)
+	slice.add_terrain(_fire, slice.terrain_threshold() + 2 - slice.terrain_t())
+	var hits := _resolved(_plan(1))
+	var arrows := _arrows(hits)
+	assert_eq(arrows.size(), 1, "the volley's one arrow")
+	if arrows.size() != 1:
+		return
+	assert_eq(_copies_on(hits, arrows[0], _near).size(), 1,
+			"fixture: the burning target goes off onto the hostile node beside it")
+	for h in _copies(hits):
+		assert_true(_is_hostile(h.target), "no copy lands on %s" % h.target.name)
+
+
 # ── The stacks ride every arrow ─────────────────────────────────────────────
 
 func test_a_point_of_stacks_plants_one_stack_with_every_arrow() -> void:

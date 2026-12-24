@@ -58,12 +58,13 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
   Also carries the reform primitives below.
   - **Reach.** `elements`, an `ElementFields` whose shape is the swing's
     **reach**; its ride stays unset, because a swing's stacks are its addons.
-    `set_reach(element, points)`, `clear_reach()` and `can_reach_with(element)`
-    each take an element id and return whether the plan changed, emitting
-    `state_changed` once when it did. The order is the contract: the id is
-    judged first (an id the roster does not know, or an element with no
-    shape-taking band, Ice, changes nothing, whatever the points), then 0
-    points clear, then the write. The verbs are not gated by the pools. The
+    `set_reach(element, points)` and `clear_reach()` return whether the plan
+    changed, emitting `state_changed` once when it did;
+    `can_reach_with(element)` says whether an element takes a shape.
+    `set_reach`'s order is the contract: the id is judged first (one
+    `can_reach_with` refuses, an id the roster does not know or an element
+    with no shape-taking band, Ice, changes nothing, whatever the points),
+    then 0 points clear, then the write. The verbs are not gated by the pools. The
     reach clears wherever the pivot clears (a re-pivot and a reform included)
     and is not remembered. One set before the first pivot survives arming it;
     `reset()` drops it either way.

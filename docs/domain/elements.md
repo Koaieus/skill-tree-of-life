@@ -393,9 +393,9 @@ planted (§ Terrain's landing divert).
 `apply_look` gives the `BlastVisual` (`ui/vfx/blast_visual.gd`) that element's
 colour and a filled disc. `BlastVFX` keeps one live visual per centre node,
 go-off and attacker (`coalesce`, tentative): a repeat, such as the next arrow
-of a volley landing on a node that is still primed, calls the visual's `repulse`, which starts the fade
-over, flashes, and lets the ring grow on from where it is; it lays no more
-rider layers. An edge go-off's `ArcLayer` does the same, without the flash.
+of a volley landing on a node that is still primed, calls the visual's
+`repulse`, which starts the fade over, flashes, and lets the ring grow on from
+where it is; it lays no more rider layers. An edge go-off's `ArcLayer` does the same, without the flash.
 
 Fire's overflow band authors its go-off: `elements/defs/fire.tres`'s `band_overflow` carries the `burning_disc` `go_off`.
 
@@ -780,8 +780,8 @@ concentrate (#1813), not this section's.
   excluded: Lightning's hop ball, and for Fire the answer of `DiscGoOff.within`,
   the query the disc's go-off runs at the strike. The plans turn those into
   `HighlightRole.PROPAGATION` (a swing: hostile and seen; a cast: seen; a
-  volley never answers it and draws no ring). A swing has one shape per distinct node its completed prediction lands
-  a contact on, cached with the prediction (`MeleeAttackPlan._predicted_reaches`)
+  volley never answers it and draws no ring). A swing has one shape per
+  distinct node its completed prediction lands a contact on, cached with the prediction (`MeleeAttackPlan._predicted_reaches`)
   and never resolved for the drawing. A contacted node keeps its own role, a
   contact in fog draws nothing, and past `reach_preview_max_rings` (8, tentative)
   seen contacts the rings drop and the marks stay. A cast's ring is drawn only
