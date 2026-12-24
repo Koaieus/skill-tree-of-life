@@ -218,8 +218,7 @@ static func mint_plan(mode: AttackMode, attacker: Entity, vision: VisionSystem) 
 		AttackMode.MAGIC: p = MagicAttackPlan.new()
 		_: return null
 	p.attacker = attacker
-	if p is MagicAttackPlan:
-		(p as MagicAttackPlan).viewer_vision = vision
+	p.viewer_vision = vision
 	return p
 
 ## Mints the per-attack [member AttackPlan.resolve_seed] stamped by
