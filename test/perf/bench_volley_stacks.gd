@@ -21,14 +21,42 @@ extends GutTest
 ## The columns, each on fresh shadow worlds a run, so a shadow's lazy node
 ## snapshots are in the number:
 ## [br]- landings: the rows of [member AttackOutcome.hits], not arrows;
-## [br]- go-offs: the record's blast rows, one per go-off that sent a copy;
+## [br]- go-offs: the record's blast rows, one per go-off that reached a node: every
+## Charge go-off here, while a Fire disc too small to reach a neighbour spends
+## its Heat and is not in the count;
 ## [br]- resolve: [method RangedAttackPlan.resolve_against] alone;
 ## [br]- capture: [method AttackRecord.capture] and `var_to_bytes`;
 ## [br]- rebuild: `bytes_to_var` and [method AttackRecord.rebuild];
 ## [br]- replay: the rebuild and [method OutcomeApplier.apply] on the instant
 ## clock, all a peer pays.
 ##
-## ROWS
+## [b]2026-12-24, Intel Xeon @ 2.10GHz, 4 cores shared (load 1.1 to 1.9)[/b],
+## the sixth smallest of 10 runs, Charge being `lightning`. Over the ceiling:
+## the resolve of 100 x 1, 100 x 2 and 30 x 10. The box's own speed swings by
+## half at the same load, and 100 x 1 has read 168 ms on it in a fast spell.
+## [codeblock]
+## element   arrows points landings go-offs resolve ms capture ms rebuild ms replay ms record bytes
+## lightning     30      1      106       9       98.8        3.0        7.3      59.4        16664
+## lightning     30      2      164      23      129.5        3.9       10.5      70.0        23824
+## lightning     30      5      328      53      245.9        7.2       20.1     123.7        43644
+## lightning     30     10      689     101      488.8       13.9       44.2     217.5        85948
+## lightning    100      1      386      43      261.4        8.1       23.8     118.5        56928
+## lightning    100      2      606      95      415.2       12.5       37.6     182.5        83948
+## lightning    100      5     1392     246      949.6       29.1       89.9     388.5       178472
+## lightning    100     10     2865     462     1948.3       60.0      193.8     770.1       351536
+## lightning    200      1      822      99      566.9       17.8       57.6     236.6       118724
+## lightning    200      5     3014     543     1928.3       58.7      191.4     753.4       383152
+## lightning    200     10     6318    1052     4029.3      130.1      399.2    1552.4       772264
+## fire          30      1      105       9       98.6        3.1        7.3      59.1        16440
+## fire          30      5      350      65      271.0        7.5       22.8     125.4        46136
+## fire          30     10      709     118      545.4       15.2       48.5     231.3        88532
+## fire         100      1      386      47      280.0        8.4       23.8     119.2        56676
+## fire         100      5     1399     299     1013.3       30.4       96.0     403.6       179772
+## fire         100     10     2749     526     1842.4       55.5      180.0     696.0       339156
+## fire         200      1      836     117      516.0       16.0       51.1     208.9       120088
+## fire         200      5     2938     650     1976.3       57.1      195.3     744.9       375576
+## fire         200     10     5697    1119     3740.9      118.7      385.4    1430.5       701096
+## [/codeblock]
 ##
 ## Numbers move with the machine AND with box load: record the CPU and `uptime`
 ## (both printed) beside any row you cite.
