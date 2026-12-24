@@ -218,23 +218,28 @@ static func clamp_infusion(spell: SpellDef, attacker: Entity,
 
 
 ## [param wanted] cut to what [param attacker]'s element pools hold today
-## ([method ElementPool.held]); its [method ElementFields.bill] is payable.
-## Each field is only cut, never refilled: the shape first, then the ride to
-## what the shape leaves, so on one element the ride gives way first. A shape
+## ([method ElementPool.held]) less [param spent_elsewhere], the points per
+## element something other than the two fields spends (a swing's addons); its
+## [method ElementFields.bill] is payable beside those. Each field is only cut,
+## never refilled: the shape first, then the ride to what the shape leaves, so
+## on one element the ride gives way first. A shape
 ## that goes off along edges ([method climbs_by_level]) is cut to the highest
 ## level the pool pays in full ([method EdgeGoOff.points_for_level]), any other
 ## point by point. No spell's: a cast's wish and a volley's remembered reach
 ## and stacks are trimmed here alike.
-static func clamp_fields(attacker: Entity, wanted: ElementFields) -> ElementFields:
+static func clamp_fields(attacker: Entity, wanted: ElementFields,
+		spent_elsewhere: Dictionary[StringName, int] = {}) -> ElementFields:
 	var out := ElementFields.new()
 	var shape_points := wanted.shape_points
-	var shape_held := ElementPool.held(attacker, wanted.shape_element)
+	var shape_held := maxi(0, ElementPool.held(attacker, wanted.shape_element)
+			- int(spent_elsewhere.get(wanted.shape_element, 0)))
 	if shape_points > shape_held:
 		shape_points = shape_held
 		if climbs_by_level(wanted.shape_element):
 			shape_points = EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(shape_held))
 	out.set_shape(wanted.shape_element, shape_points)
-	var left := ElementPool.held(attacker, wanted.ride_element) - out.spent_on(wanted.ride_element)
+	var left := ElementPool.held(attacker, wanted.ride_element) \
+			- int(spent_elsewhere.get(wanted.ride_element, 0)) - out.spent_on(wanted.ride_element)
 	out.set_ride(wanted.ride_element, mini(wanted.ride_points, left))
 	return out
 

@@ -3,9 +3,10 @@ extends RefCounted
 
 ## The AI's element call: the load an attacker's pools afford on one plan, as
 ## the [ElementFields] its caller writes through the plan's own doors. Greedy
-## and unscored: it reads what the pools hold now and, for a cast, the spell;
-## it reads no geometry and plays no part in choosing the attack. Tier-blind:
-## whether a tier spends at all is [AIController]'s call.
+## and unscored: it reads what the pools hold now, what a swing's addons take of
+## them and, for a cast, the spell; it reads no geometry and plays no part in
+## choosing the attack. Tier-blind: whether a tier spends at all is
+## [AIController]'s call.
 ##
 ## Reach first, stacks from what is left ([method ArmedStack.clamp_fields]'s
 ## order):[br]
@@ -26,9 +27,11 @@ const _WHOLE_POOL := 1 << 20
 
 
 ## The load [param attacker]'s pools afford on [param plan]: its
-## [method ElementFields.bill] is payable as the pools stand. Empty for a plan
-## that forges no elements, a cast with no spell, or empty pools. Spends
-## nothing and writes nothing.
+## [method ElementFields.bill] is payable as the pools stand, beside the addons
+## a swing already carries. The pick replaces the fields the plan carries, so
+## those never count against it. Empty for a plan that forges no elements, a
+## cast with no spell, or pools with nothing left. Spends nothing and writes
+## nothing.
 static func pick(attacker: Entity, plan: AttackPlan) -> ElementFields:
 	var wish := ElementFields.new()
 	if attacker == null or plan == null:
@@ -44,12 +47,13 @@ static func pick(attacker: Entity, plan: AttackPlan) -> ElementFields:
 	for element in ElementRoster.shared().elements:
 		if element != null:
 			ids.append(element.id())
+	var elsewhere := _spent_elsewhere(plan)
 	for id in ids:
 		if not _takes_reach(plan, spell, id):
 			continue
 		var whole := ElementFields.new()
 		whole.set_shape(id, _WHOLE_POOL)
-		var points := ArmedStack.clamp_fields(attacker, whole).shape_points
+		var points := ArmedStack.clamp_fields(attacker, whole, elsewhere).shape_points
 		if points > wish.shape_points:
 			wish.set_shape(id, points)
 	if not plan is MeleeAttackPlan:
@@ -60,7 +64,23 @@ static func pick(attacker: Entity, plan: AttackPlan) -> ElementFields:
 				continue
 			most = left
 			wish.set_ride(id, _fewest_for_the_same_load(spell, id, left))
-	return ArmedStack.clamp_fields(attacker, wish)
+	return ArmedStack.clamp_fields(attacker, wish, elsewhere)
+
+
+## What [param plan] bills per element outside the fields a pick replaces: on a
+## swing its whole [method MeleeAttackPlan.element_bill] less its reach, as the
+## tray's reach socket counts it. Nothing on a volley or a cast, whose bill is
+## those fields alone.
+static func _spent_elsewhere(plan: AttackPlan) -> Dictionary[StringName, int]:
+	var out: Dictionary[StringName, int] = {}
+	var swing := plan as MeleeAttackPlan
+	if swing == null:
+		return out
+	out = swing.element_bill()
+	var reach := swing.elements
+	if reach.shape_points > 0:
+		out[reach.shape_element] -= reach.shape_points
+	return out
 
 
 ## Whether [param id] may be [param plan]'s reach. A volley and a swing answer
