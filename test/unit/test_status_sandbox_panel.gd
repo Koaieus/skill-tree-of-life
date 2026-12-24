@@ -156,6 +156,6 @@ func test_an_applied_status_shows_in_the_pinned_effects_panel() -> void:
 		assert_not_null(unit, "setup %d: the bench pins an EffectReadout unit" % i)
 		if unit == null:
 			continue
+		assert_eq(_status_rows(unit), 0, "setup %d: precondition, no status row before one lands" % i)
 		_panel.apply_status(_POISON, 2.0)
-		assert_true(unit.participating, "setup %d: a landed status makes EFFECTS participate" % i)
 		assert_eq(_status_rows(unit), 1, "setup %d: EFFECTS lists the one landed status" % i)

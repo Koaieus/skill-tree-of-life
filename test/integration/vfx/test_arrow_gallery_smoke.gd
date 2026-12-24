@@ -230,5 +230,7 @@ func test_the_ranged_tab_shows_what_a_volley_landed_on() -> void:
 	if mount.fan._current_fan != null:
 		effects = mount.fan._current_fan.find_child("EffectReadout", true, false)
 	assert_true(effects != null and mount.fan._should_up(effects), "the effects unit is up")
+	var rows: Array = effects.get_node("%Panel")._rows.get_children().map(func(r: Node) -> String: return r._label.text)
+	assert_string_contains("\n".join(rows), TerrainBars.label_for(target, panel.stack_at(heat)), "it lists the Heat that landed")
 	await panel.fire(poison, panel.Preset.NORMAL, 1, "d_left", heat)
 	assert_eq(mount.fan._hovered_node, panel._nodes["d_left"], "the next volley's target takes the subject")
