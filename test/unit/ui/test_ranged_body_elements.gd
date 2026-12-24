@@ -367,7 +367,9 @@ func test_a_pool_change_alone_repaints_the_sockets_and_an_open_wheel() -> void:
 		_pick(_reach(), _FIRE)
 	TestPools.hold(self, _attacker, _LIGHTNING, 3)
 	_press(_reach())
-	var wedge := _offered(SHAPE).find("fire")
+	var wedge := InfusionChoices.entries(_plan, SHAPE).map(
+			func(e: AspectWheelEntry) -> StringName: return e.id).find(_FIRE)
+	assert_ne(wedge, -1, "fixture: the wheel offers Fire")
 	var drawn := _wheel().fill_radius(wedge)
 	ElementPool.pay(_attacker, {&"fire": 2} as Dictionary[StringName, int])
 	assert_eq(_reach().line_text(), "1/1", "trimmed to what the pool holds now")
