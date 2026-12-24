@@ -5,7 +5,8 @@ extends Node2D
 ## One board blast's ring: centred on the blast's node, sweeping out to the
 ## sim's own reach ([member radius] — [member BlastMark.reach], never a visual
 ## guess) and fading, in the [member identity]'s heat. Drawn in [method _draw],
-## no particles. Riders are layered by [member companions] — scenes
+## no particles. The same blast going off again while it plays is one
+## [method repulse], never a second ring. Riders are layered by [member companions] — scenes
 ## instantiated at [method play] and each handed [member riders]; empty = the
 ## plain ring. Knobs are tentative defaults, easy to change.
 
@@ -54,6 +55,25 @@ signal finished
 	set(value):
 		disc_fill = value
 		queue_redraw()
+## The least share of [member radius] a re-pulse leaves the ring drawn at, so a
+## repeat on the ring's first frames still shows one of readable size.
+## Tentative, easy to change.
+@export_range(0.0, 1.0, 0.05) var repulse_floor: float = 0.5:
+	set(value):
+		repulse_floor = value
+		queue_redraw()
+## How much a re-pulse lifts the disc's opacity and the ring's stroke for a
+## moment, as a share of each, so every arrival of a fast volley shows; repeats
+## never add up. 0 = the fade starting over is all. Tentative, easy to change.
+@export_range(0.0, 1.0, 0.05) var repulse_flash: float = 0.6:
+	set(value):
+		repulse_flash = value
+		queue_redraw()
+## Seconds that lift takes to die away. Tentative, easy to change.
+@export_range(0.01, 0.5, 0.01, "suffix:s") var repulse_flash_time: float = 0.1:
+	set(value):
+		repulse_flash_time = value
+		queue_redraw()
 ## Rider layers, instantiated as children at [method play]; each gets
 ## [member riders], [member radius] and [member duration] if it declares them,
 ## and companion i also `rider` = riders[i] and `layer` = i ([BlastVFX] lays
@@ -64,8 +84,13 @@ signal finished
 ## ([member BlastMark.riders]).
 var riders: Array[Identity] = []
 
-## 0 → 1 across [member duration]; 1 at rest so the editor shows the full ring.
+## The fade: 0 → 1 across [member duration] from the last cue.
 var _t: float = 1.0
+## The ring's growth: 0 → 1 across [member duration] from the first cue; 1 at
+## rest so the editor shows the full ring.
+var _sweep_t: float = 1.0
+## A re-pulse's flash: 1 at the cue → 0 across [member repulse_flash_time].
+var _flash: float = 0.0
 var _playing := false
 ## Set once a sweep ends: a spent ring draws nothing until the next play.
 var _spent := false
@@ -103,16 +128,44 @@ func play() -> void:
 			companion.set(&"layer_count", companions.size())
 		add_child(companion)
 	_t = 0.0
+	_sweep_t = 0.0
+	_flash = 0.0
 	_playing = true
 	_spent = false
 	set_process(true)
 	queue_redraw()
 
 
+## The same blast went off again ([param mark]): the fade starts over, so the
+## visual lives one [member duration] more, and the ring flashes. The ring keeps
+## the size it has reached (at least [member repulse_floor]) and grows on, to
+## [param mark]'s reach if that is larger. Lays no companions; nothing on a
+## visual that is not playing.
+func repulse(mark: BlastMark) -> void:
+	if not _playing:
+		return
+	var drawn := radius * _sweep()
+	radius = maxf(radius, mark.reach)
+	power = maxi(power, mark.power)
+	var share := maxf(drawn / radius if radius > 0.0 else 0.0, repulse_floor)
+	_sweep_t = 1.0 - pow(1.0 - minf(share, 1.0), 1.0 / 3.0)
+	_t = 0.0
+	_flash = 1.0
+	queue_redraw()
+
+
+## The share of [member radius] the ring is drawn at: an ease-out of its growth.
+func _sweep() -> float:
+	return 1.0 - pow(1.0 - _sweep_t, 3.0)
+
+
 func _process(delta: float) -> void:
 	if not _playing:
 		return
-	_t = minf(_t + delta / maxf(duration, 0.001), 1.0)
+	var step := delta / maxf(duration, 0.001)
+	_t = minf(_t + step, 1.0)
+	_sweep_t = minf(_sweep_t + step, 1.0)
+	_flash = maxf(_flash - delta / maxf(repulse_flash_time, 0.001), 0.0)
 	queue_redraw()
 	if _t >= 1.0:
 		_playing = false
@@ -125,14 +178,15 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if radius <= 0.0 or _spent:
 		return
-	var sweep := 1.0 - pow(1.0 - _t, 3.0)
+	var ring := radius * maxf(_sweep(), 0.02)
+	var lift := 1.0 + repulse_flash * _flash
 	var fade := 1.0 if _t < 0.5 else 1.0 - (_t - 0.5) * 2.0
 	var base := identity.tint if identity != null else Color.WHITE
 	var color := Emissive.tint(base, Emissive.stops(emissive_tier))
 	color.a *= clampf(fade, 0.0, 1.0) if _playing else 1.0
 	if disc_fill > 0.0:
 		var fill := color
-		fill.a *= disc_fill
-		draw_circle(Vector2.ZERO, radius * maxf(sweep, 0.02), fill)
-	var width := thickness + power_width * float(power)
-	draw_arc(Vector2.ZERO, radius * maxf(sweep, 0.02), 0.0, TAU, 96, color, width, true)
+		fill.a *= minf(disc_fill * lift, 1.0)
+		draw_circle(Vector2.ZERO, ring, fill)
+	var width := (thickness + power_width * float(power)) * lift
+	draw_arc(Vector2.ZERO, ring, 0.0, TAU, 96, color, width, true)

@@ -5,7 +5,8 @@ extends Node2D
 ## The board blast look, level-wide: on [signal Events.blast_landed] it plays
 ## one [member visual_scene] sized to the mark — or, when the mark's band holds
 ## an [EdgeGoOff], one [member arc_scene] — at the mark's centre node, and frees
-## it when done. Bus-driven like the pop burst — the cue arrives on the mutation
+## it when done. A repeat of a blast still on screen ([method key_for]) re-pulses
+## its live visual instead ([member coalesce]). Bus-driven like the pop burst — the cue arrives on the mutation
 ## clock from [OutcomeApplier], on the authority and peers alike.
 
 ## The disc fill default, shared with the sandbox blast tab.
@@ -25,6 +26,10 @@ const DEFAULT_DISC_FILL := 0.22
 ## How opaque the filled disc under an element's blast ring is (Burning's disc
 ## reads as a disc). Tentative, easy to change.
 @export_range(0.0, 1.0, 0.01) var element_disc_fill: float = DEFAULT_DISC_FILL
+## One live visual per centre node, go-off and attacker: a repeat cue (each
+## arrow of a volley sends one) re-pulses it. Off = one visual per mark.
+## Tentative, easy to change.
+@export var coalesce: bool = true
 ## Silences the ring (a headless harness, a cinematic).
 @export var muted: bool = false
 ## Seconds between a cascade's generations (tentative, #1799): a disc whose
@@ -32,6 +37,10 @@ const DEFAULT_DISC_FILL := 0.22
 ## plays g × this after its cue, so a chained node's disc fires visibly after
 ## its parent's. Read off the mark, so an observer replay staggers the same.
 @export_range(0.0, 1.0, 0.01, "or_greater", "suffix:s") var generation_stagger: float = 0.12
+
+## The visual on screen per blast ([method key_for]), by instance id; an entry
+## goes when its visual leaves the tree.
+var _live: Dictionary[String, int] = {}
 
 
 func _ready() -> void:
@@ -72,8 +81,43 @@ func delay_for(mark: BlastMark) -> float:
 	return maxf(0.0, (mark.generation if mark != null else 0) * generation_stagger)
 
 
+## What makes two marks one blast to the eye: the same centre node, go-off
+## identity and attacker.
+static func key_for(mark: BlastMark) -> String:
+	return "%d|%s|%d" % [mark.centre.get_instance_id(),
+			mark.go_off.id if mark.go_off != null else &"",
+			mark.attacker.get_instance_id() if is_instance_valid(mark.attacker) else 0]
+
+
+## The visual still playing [param mark]'s blast, or null: none, one already on
+## its way out, or [member coalesce] off.
+func _live_for(mark: BlastMark) -> Node2D:
+	var id: int = _live.get(key_for(mark), 0) if coalesce else 0
+	if not is_instance_id_valid(id):
+		return null
+	var visual := instance_from_id(id) as Node2D
+	return visual if visual != null and not visual.is_queued_for_deletion() else null
+
+
+## Seat [param visual] as [param mark]'s live one, until it leaves the tree.
+func _latch(mark: BlastMark, visual: Node2D) -> void:
+	if not coalesce:
+		return
+	var key := key_for(mark)
+	var id := visual.get_instance_id()
+	_live[key] = id
+	visual.tree_exiting.connect(_unlatch.bind(key, id))
+
+
+## Drop [param key]'s entry, unless a newer visual holds it.
+func _unlatch(key: String, id: int) -> void:
+	if _live.get(key, 0) == id:
+		_live.erase(key)
+
+
 ## Play [param mark] with its rider layers: one arc layer when its band holds an
-## [EdgeGoOff], else one ring. Null for a mark with nothing to centre it on, or
+## [EdgeGoOff], else one ring. A repeat of a live blast re-pulses that ring and
+## returns it, laying no more layers. Null for a mark with nothing to centre it on, or
 ## when an arc played (an [ArcLayer] is not a [BlastVisual]: [method spawn_arc]).
 func spawn(mark: BlastMark) -> BlastVisual:
 	if mark == null or not is_instance_valid(mark.centre):
@@ -82,6 +126,10 @@ func spawn(mark: BlastMark) -> BlastVisual:
 	if is_edge(mark.go_off, elements):
 		spawn_arc(mark, elements)
 		return null
+	var live := _live_for(mark) as BlastVisual
+	if live != null:
+		live.repulse(mark)
+		return live
 	if visual_scene == null:
 		return null
 	var visual := visual_scene.instantiate() as BlastVisual
@@ -94,16 +142,22 @@ func spawn(mark: BlastMark) -> BlastVisual:
 	visual.companions = layers_for(mark.riders,
 			roster if roster != null else AspectRoster.shared(), rider_layer_scene)
 	visual.finished.connect(visual.queue_free)
+	_latch(mark, visual)
 	visual.play()
 	return visual
 
 
 ## Play one arc layer for [param mark] instead of the disc: the element's colour,
 ## the mark's level as its hops (at least 1), one [member generation_stagger]
-## per hop, and the rider layers, sized to the arc's extent. Null when no arc scene is set.
+## per hop, and the rider layers, sized to the arc's extent. A repeat of a live arc re-pulses and returns it.
+## Null when no arc scene is set.
 func spawn_arc(mark: BlastMark, elements: ElementRoster) -> ArcLayer:
 	if mark == null or not is_instance_valid(mark.centre) or arc_scene == null:
 		return null
+	var live := _live_for(mark) as ArcLayer
+	if live != null:
+		live.repulse(mark)
+		return live
 	var arc := arc_scene.instantiate() as ArcLayer
 	if arc == null:
 		return null
@@ -115,6 +169,7 @@ func spawn_arc(mark: BlastMark, elements: ElementRoster) -> ArcLayer:
 	arc.hop_stagger = generation_stagger
 	arc.companions = layers_for(mark.riders,
 			roster if roster != null else AspectRoster.shared(), rider_layer_scene)
+	_latch(mark, arc)
 	arc.play()
 	return arc
 

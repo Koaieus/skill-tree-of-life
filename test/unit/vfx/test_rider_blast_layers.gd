@@ -212,6 +212,14 @@ func test_a_repeat_grows_the_live_arc_to_the_larger_level() -> void:
 	assert_eq(arc.get_child_count(), 1, "the first cue's layers only")
 
 
+func test_coalesce_off_plays_one_visual_per_mark() -> void:
+	_vfx.coalesce = false
+	for edge: bool in [false, true]:
+		for i in 5:
+			_cue(_go_off(edge))
+		assert_eq(_live(edge).size(), 5, "one per mark")
+
+
 ## A finished visual is freed at the frame's end: a cue before that must not
 ## land on it.
 func test_a_cue_after_the_visual_is_done_plays_a_new_one() -> void:

@@ -389,7 +389,11 @@ planted (§ Terrain's landing divert).
 **The look.** A disc's `BlastMark` names its go-off, and `BlastVFX.look_for`
 (`ui/vfx/blast_vfx.gd`) finds the element whose band identity that is, so
 `apply_look` gives the `BlastVisual` (`ui/vfx/blast_visual.gd`) that element's
-colour and a filled disc.
+colour and a filled disc. `BlastVFX` keeps one live visual per centre node,
+go-off and attacker (`coalesce`, tentative): a repeat, such as the next arrow
+of a volley with a reach, calls the visual's `repulse`, which starts the fade
+over, flashes, and lets the ring grow on from where it is; it lays no more
+rider layers. An edge go-off's `ArcLayer` does the same, without the flash.
 
 Fire's overflow band authors its go-off: `elements/defs/fire.tres`'s `band_overflow` carries the `burning_disc` `go_off`.
 
@@ -694,7 +698,8 @@ concentrate (#1813), not this section's.
   landing mask decides who takes a copy, so no node of the attacker or an
   ally does. An arrow vetoed after the kill takes no part, and the launch
   still pays the whole bill. Each arrow mints its own `BlastMark`: a reach on
-  a 30-arrow volley is 30 blasts on one node. Copies use no leaf shot.
+  a 30-arrow volley is 30 marks on one node, drawn as one re-pulsing disc
+  (§ Burning's disc). Copies use no leaf shot.
 - **A volley's stacks.** `resolve_against` mints one rider from the stacks
   (`RangedDamageFormula.stacks_rider`: an `ApplyStatusEffect` of the element's
   `terrain` at power = the points) and `ride` runs it on every arrow's landing,
