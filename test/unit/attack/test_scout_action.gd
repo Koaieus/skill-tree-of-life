@@ -389,6 +389,7 @@ func test_on_a_hostile_node_it_lands_scouted_stacks_and_nothing_else() -> void:
 	var plan := _seat_plan(ctx, near, {&"scout": 2})
 	assert_false(plan.set_stacks(&"fire", 2) and not plan.element_bill().is_empty(), "held stacks are never billed")
 	assert_true(plan.effective_elements().bill().is_empty(), "a Scout action carries no element")
+	watch_signals(Events)
 	var command: LaunchAttackCommand = await _launch(ctx, plan, true)
 	if command == null or command.record.is_empty():
 		return
@@ -404,6 +405,7 @@ func test_on_a_hostile_node_it_lands_scouted_stacks_and_nothing_else() -> void:
 			assert_eq(hit.amount, 0.0, "no damage amount: %s" % hit)
 			assert_eq(hit.effective_amount, 0.0, "none landed: %s" % hit)
 	assert_eq(near.get_combat().get_current_hp(), life, "the target's life is unchanged")
+	assert_signal_not_emitted(Events, "skill_node_damaged", "no defender on-hit hook fires")
 	assert_eq(near.get_combat().terrain_t(), heat, "the primed node kept its Heat: nothing went off")
 	assert_eq(_scouted(near, attacker), 2.0, "and the stacks landed")
 

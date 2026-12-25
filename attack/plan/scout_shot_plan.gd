@@ -68,8 +68,12 @@ func counts_as_volley() -> bool:
 ## on a roster with no scout type, where nothing can fire anyway.
 static func reach_factor() -> float:
 	for type in _roster().types:
-		if type != null and type.is_scout():
-			return (type.first_status_def() as ScoutStatus).shot_range_factor
+		if type == null:
+			continue
+		for effect in type.on_hit_effects:
+			var def := effect.status_def() as ScoutStatus if effect != null else null
+			if def != null:
+				return def.shot_range_factor
 	return 1.0
 
 
@@ -130,12 +134,13 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 		return HighlightRole.NONE
 	if target != null and node == target:
 		return HighlightRole.HOSTILE_TARGET
-	var leaves := get_firing_positions()
-	if leaves.has(node):
+	# The leaf list is rebuilt per call, so only an own node or a candidate
+	# pays for it: an unseen node costs two fog reads and no walk.
+	if node.owned_by == attacker and get_firing_positions().has(node):
 		return HighlightRole.ORIGIN if _fires(node) else HighlightRole.CASTER
 	if not _is_valid_target(node):
 		return HighlightRole.NONE
-	for leaf in leaves:
+	for leaf in get_firing_positions():
 		if leaf.global_position.distance_to(node.global_position) <= _leaf_range(leaf):
 			return HighlightRole.IN_RANGE
 	return HighlightRole.NONE
