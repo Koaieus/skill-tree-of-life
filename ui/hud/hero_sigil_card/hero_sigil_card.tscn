@@ -209,6 +209,8 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 6)
 layout_mode = 2
 groups_per_line = 3
+max_pips_per_element = 7
+number_past_max = true
 
 [node name="HealthRow" type="HBoxContainer" parent="Padded/Content/Vitals" unique_id=17544486]
 layout_mode = 2

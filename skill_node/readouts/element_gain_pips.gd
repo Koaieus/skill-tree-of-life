@@ -41,10 +41,21 @@ const _CORE_Z := 10
 	set(value):
 		groups_per_line = maxi(value, 1)
 		_relayout()
-## A gain above this draws this many pips and a small "+".
+## The most pips one group draws; [member number_past_max] picks what a gain
+## above it looks like.
 @export_range(1, 30, 1, "or_greater") var max_pips_per_element: int = 10:
 	set(value):
 		max_pips_per_element = maxi(value, 1)
+		_relayout()
+## A gain above the most draws one pip and its number, so no group is ever wider
+## than a full one; off, it draws the most pips and a small "+".
+@export var number_past_max: bool = false:
+	set(value):
+		number_past_max = value
+		_relayout()
+@export_range(6, 24, 1, "or_greater") var number_px: int = 10:
+	set(value):
+		number_px = maxi(value, 1)
 		_relayout()
 ## [constant Emissive.Tier.INERT] gives a mark that does not glow.
 @export var tier: Emissive.Tier = Emissive.Tier.LABEL:
@@ -83,6 +94,11 @@ var _subs := SubBag.new()
 var _gains: Dictionary[StringName, int] = {}
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED:
+		_relayout()
+
+
 ## Stand this block beside [param node] and show it under that node's gate. Call
 ## once, after `add_child`: the gate asks which tree it is in.
 func attach_node(node: SkillNode) -> void:
@@ -112,12 +128,12 @@ func bind_board(board: StatBoard) -> void:
 	_refresh()
 
 
-## Element id to pips drawn, only the elements above 0, in roster order. Filled
+## Element id to the count the mark tells (its pips, or its number), only the elements above 0, in roster order. Filled
 ## whether or not the fog lets the mark show; [method is_shown] answers that.
 func shown_counts() -> Dictionary[StringName, int]:
 	var out: Dictionary[StringName, int] = {}
 	for id: StringName in _gains:
-		out[id] = mini(_gains[id], max_pips_per_element)
+		out[id] = _gains[id] if number_past_max else mini(_gains[id], max_pips_per_element)
 	return out
 
 
@@ -166,8 +182,16 @@ func _drawn_gains() -> Dictionary[StringName, int]:
 	return _gains
 
 
-## A group's width: its pips, and one more cell for the "+" of a capped gain.
+func _is_numbered(gain: int) -> bool:
+	return number_past_max and gain > max_pips_per_element
+
+
+## A group's width: its pips, and one more cell for the "+" of a capped gain; or
+## one pip and the number.
 func _group_width(gain: int) -> float:
+	if _is_numbered(gain):
+		return pip_radius * 2.0 + pip_gap + get_theme_default_font().get_string_size(
+				str(gain), HORIZONTAL_ALIGNMENT_LEFT, -1, number_px).x
 	var cells := mini(gain, max_pips_per_element) + (1 if gain > max_pips_per_element else 0)
 	return cells * pip_radius * 2.0 + (cells - 1) * pip_gap
 
@@ -218,6 +242,13 @@ func _draw() -> void:
 func _draw_group(at: Vector2, gain: int, tint: Color) -> void:
 	var color := Emissive.at(tint, Emissive.stops(tier))
 	var step := Vector2(pip_radius * 2.0 + pip_gap, 0.0)
+	if _is_numbered(gain):
+		draw_circle(at, pip_radius, color, true, -1.0, true)
+		var font := get_theme_default_font()
+		var baseline := (font.get_ascent(number_px) - font.get_descent(number_px)) * 0.5
+		draw_string(font, at + Vector2(pip_radius + pip_gap, baseline), str(gain),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, number_px, color)
+		return
 	var pips := mini(gain, max_pips_per_element)
 	for i in pips:
 		draw_circle(at + step * i, pip_radius, color, true, -1.0, true)
