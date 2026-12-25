@@ -287,8 +287,8 @@ func test_another_heros_armed_plan_marks_nothing_here() -> void:
 	_assert_bill(&"lightning", "7")
 
 
-## No number a row can say, up to a full bank's, moves the card.
-func test_the_card_is_as_wide_at_the_widest_numbers_as_at_zero() -> void:
+## No number a row can say, up to a full bank's, moves the row or the card.
+func test_a_row_and_the_card_are_as_wide_at_the_widest_numbers_as_at_zero() -> void:
 	await _arena()
 	for element in _elements():
 		_arrange(_caster, element.id(), 0, 0)
@@ -296,17 +296,21 @@ func test_the_card_is_as_wide_at_the_widest_numbers_as_at_zero() -> void:
 	_panel.bind(_caster.stat_board)
 	await get_tree().process_frame
 	var empty := _panel.get_combined_minimum_size().x
+	var row := _pools().get_child(_index_of(&"lightning")) as Control
+	var row_empty := row.get_combined_minimum_size().x
 	var cap := _cap(_caster, &"lightning")
 	var plan := _arm(BattleSystem.AttackMode.MAGIC) as MagicAttackPlan
 	plan.set_shape(&"lightning", cap)
 	_assert_bill(&"lightning", "%d short" % cap)
 	await get_tree().process_frame
 	assert_eq(_panel.get_combined_minimum_size().x, empty, "beside a bill nothing pays")
+	assert_eq(row.get_combined_minimum_size().x, row_empty, "the row, beside a bill nothing pays")
 	ElementPool.fill(_caster)
 	plan.set_shape(&"lightning", 1)
 	_assert_bill(&"lightning", "%d → %d" % [cap, cap - 1])
 	await get_tree().process_frame
 	assert_eq(_panel.get_combined_minimum_size().x, empty, "beside a full bank's bill")
+	assert_eq(row.get_combined_minimum_size().x, row_empty, "the row, beside a full bank's bill")
 	# A bill of nothing is no bill, so no plan writes the cap on both sides.
 	var number := _label(_index_of(&"lightning"), "Banked")
 	var widest := number.get_theme_font(&"font").get_string_size("%d → %d" % [cap, cap],
