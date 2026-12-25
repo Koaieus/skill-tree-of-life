@@ -164,6 +164,13 @@ static func _drop_reach(fields: ElementFields) -> bool:
 	return true
 
 
+## Whether this plan's launch is one of its attacker's volleys at its target:
+## what [method BattleSystem._commit] counts toward `volleys_per_target`. Base:
+## no. A ranged volley says yes; a Scout action says no.
+func counts_as_volley() -> bool:
+	return false
+
+
 ## Read the base fields back. Subclasses call this from their own
 ## `static from_dict` before filling in their mode-specific slots — see
 ## [AttackPlanCodec] for why the dispatch is not a static on this class.

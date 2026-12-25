@@ -231,6 +231,17 @@ static func mint_plan(mode: AttackMode, attacker: Entity, vision: VisionSystem) 
 	p.viewer_vision = vision
 	return p
 
+
+## A fresh Scout action for [param attacker], under the seat's fog
+## [param vision] (null = no fog, as on the host). The Scout action has no
+## [enum AttackMode] of its own: it is a ranged launch of another kind
+## ([ScoutShotPlan]), so [method mint_plan] cannot be asked for it.
+static func mint_scout_plan(attacker: Entity, vision: VisionSystem) -> ScoutShotPlan:
+	var p := ScoutShotPlan.new()
+	p.attacker = attacker
+	p.viewer_vision = vision
+	return p
+
 ## Mints the per-attack [member AttackPlan.resolve_seed] stamped by
 ## [method launch_attack]. The AUTHORITY owns this — under
 ## `docs/domain/multiplayer-sync-model.md` the host stamps every attack's

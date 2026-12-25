@@ -18,6 +18,10 @@ extends StatusDef
 ## a blade) lights `radius_for(origin, stacks) × lantern_radius_scale`, where
 ## origin is the node the carrier leaves from. Owner knob, tentative.
 @export_range(0.0, 4.0, 0.05) var lantern_radius_scale: float = 1.0
+## How far a Scout action reaches, as a multiple of its firing leaf's `range`
+## ([ScoutShotPlan]): its range circles and its firing schedule both follow.
+## Owner knob, tentative.
+@export_range(0.0, 8.0, 0.05, "or_greater") var shot_range_factor: float = 2.0
 
 
 ## The reveal radius [param stacks] scout stacks give on [param node]. V is,
