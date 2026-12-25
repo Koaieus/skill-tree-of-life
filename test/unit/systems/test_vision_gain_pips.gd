@@ -47,11 +47,13 @@ func before_each() -> void:
 	await get_tree().process_frame
 
 
-func _set_sight(node: SkillNode, sight: float) -> void:
+## [param priority]: a later sight outranks the fixture's own SET.
+func _set_sight(node: SkillNode, sight: float, priority: int = 0) -> void:
 	var m := StatModifier.new()
 	m.stat_id = &"vision_range"
 	m.operation = StatModifier.Operation.SET
 	m.value = sight
+	m.priority = priority
 	node.add_local_modifier(m)
 
 
@@ -86,7 +88,7 @@ func test_a_camp_reads_its_own_and_a_rival_only_once_seen() -> void:
 	assert_false(_shown(_c_core), "C's core is in the fog")
 	assert_eq(_counts(_c_core), c_gains, "though the mark holds C's gains already")
 
-	_set_sight(_b_core, 1500.0)
+	_set_sight(_b_core, 1500.0, 1)
 	_vision._recompute()
 	assert_true(_c_core.revealed, "fixture: the camp's vision reaches C's core")
 	assert_true(_shown(_c_core))

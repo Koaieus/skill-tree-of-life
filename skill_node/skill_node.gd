@@ -771,6 +771,7 @@ func _refresh_core_presence() -> void:
 		_node_visuals.set_core_look(look)
 		_node_visuals.set_core_revealed(revealed)
 	_refresh_core_health_bar(_is_core)
+	_refresh_element_gain(_is_core)
 
 
 func _on_owner_leveled_up(_new_level: int) -> void:
@@ -787,8 +788,21 @@ func _refresh_core_health_bar(_is_core: bool) -> void:
 ## The mark of the owner's element gains on its core:
 ## `skill_node/readouts/element_gain_pips.tscn`, instanced lazily the first time
 ## this node is a core, so a node that never is one carries nothing (null).
-const ELEMENT_GAIN_PIPS := preload("res://skill_node/readouts/element_gain_pips.tscn")
+## A path, never a `preload`: that closes a load cycle through the elements'
+## own references back to `graph/edge.tscn`, and the edge scene fails to load.
+const ELEMENT_GAIN_PIPS_PATH := "res://skill_node/readouts/element_gain_pips.tscn"
 var element_gain_pips: ElementGainPips = null
+
+
+func _refresh_element_gain(_is_core: bool) -> void:
+	var board: StatBoard = owned_by.stat_board if _is_core else null
+	if board != null and element_gain_pips == null:
+		element_gain_pips = (load(ELEMENT_GAIN_PIPS_PATH) as PackedScene).instantiate() as ElementGainPips
+		add_child(element_gain_pips)
+		element_gain_pips.attach_node(self)
+		element_gain_pips.node_radius = radius
+	if element_gain_pips != null:
+		element_gain_pips.bind_board(board)
 
 
 ## Whether this node wears its revealed look: [member revealed], or lit by a
@@ -1907,6 +1921,8 @@ func _refresh_radius() -> void:
 	_sync_collision()
 	if _scout_marker != null:
 		_scout_marker.ring_radius = radius
+	if element_gain_pips != null:
+		element_gain_pips.node_radius = radius
 	_sync_visuals()
 
 
