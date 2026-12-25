@@ -6,8 +6,8 @@ extends GutTest
 ## arrow in it is a scout arrow, and that volley costs 1 AP; a volley at a
 ## visible hostile keeps 0 AP whatever it holds. The target may be any sensed
 ## node, allocated or not — ownership of a sensed node never leaks through
-## validation. No seat input reaches this path any more: the `pick_sensed`
-## lever that opens a sensed node to a click is the Scout level's
+## validation. No seat input reaches this path: the `pick_sensed` lever that
+## opens a sensed node to a click is the Scout level's
 ## (test/unit/systems/test_scout_mode.gd), so these plans are aimed by hand.
 
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")

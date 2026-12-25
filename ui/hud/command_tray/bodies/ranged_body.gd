@@ -844,8 +844,8 @@ func _on_reload_pressed() -> void:
 		_input_ctl.request_reload()
 
 
-## Arm the Scout action: the tray swaps this body for the Scout one. A refused
-## arm leaves this body up, its button unpressed again.
+## Arm the Scout action: on success the tray swaps this body for the Scout one.
+## The button never stays pressed here: pressed is the Scout body's look.
 func _on_scout_pressed() -> void:
 	if _input_ctl != null:
 		_input_ctl.arm_scout()

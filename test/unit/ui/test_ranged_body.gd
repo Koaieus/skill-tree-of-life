@@ -271,8 +271,8 @@ func _set_local(node: SkillNode, id: StringName, value: float, priority := 0) ->
 
 
 ## A viewer fog in which `_target` is sensed and not seen. No seat input aims a
-## volley there any more (the Scout action has its own body); a plan handed
-## this fog is priced by core's old fog path, the one volley that costs AP.
+## volley there (the Scout action has its own body); a plan handed this fog is
+## priced by core's fog-read path, the one volley that costs AP.
 func _sensed_vision() -> VisionSystem:
 	_graph.add_edge(_near, _target)
 	for n in [_mid, _near, _mid_leaf, _far]:
@@ -523,7 +523,7 @@ func test_an_empty_quiver_says_why() -> void:
 func test_a_volley_the_seat_cannot_afford_says_why() -> void:
 	_attacker.stat_board.arrows.add(&"scout", 2)
 	var vision: VisionSystem = await _sensed_vision()
-	# Scouts alone, composed by hand: the tray no longer swaps to them.
+	# Scouts alone, composed by hand: the tray composes every bin alike.
 	_body.set_base(0)
 	_body.set_special(_POISON, 0)
 	_body.set_special(&"scout", 2)
