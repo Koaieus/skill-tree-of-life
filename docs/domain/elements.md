@@ -113,7 +113,8 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   when a pool gains; the socket then says to arm again.
 - A ranged volley bills its stacks, once at the launch
   (`RangedAttackPlan.element_bill()`); a volley with no element bills
-  `{}`, and so does the Scout action, which is a plan of its own. A volley has no reach of its own (ADR 0105), so its
+  `{}`, and so does the Scout action, which is a plan of its own.
+  A volley has no reach of its own (ADR 0105), so its
   bill never holds a shape's points.
 - **The volley's socket.** The element sockets are not the cast's alone: the
   ranged tray holds one instance of the same socket scene and one wheel

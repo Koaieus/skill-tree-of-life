@@ -117,7 +117,8 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     refuses a bill the pools cannot pay, naming the element;
     `BattleSystem._can_afford` backs it, `_commit` pays.
   - **Wire.** `"target"`, `"ammo"` (the effective list), and the effective
-    stacks under `"ride"` (`{id, points}`), only when set. `to_dict` writes no `"shape"` and `from_dict`
+    stacks under `"ride"` (`{id, points}`), only when set. `to_dict`
+    writes no `"shape"` and `from_dict`
     reads none: one a peer sends is dropped, never held and never billed.
   - **Landing.** `resolve_against` hands `RangedDamageFormula.ride` the stacks
     as one more rider for every arrow and stamps no shape on an arrow's head,

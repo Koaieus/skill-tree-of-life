@@ -123,7 +123,8 @@ A scout disc is a **node status**: the scout arrow (`attack/ammo/types/scout.tre
 land it: an ordinary volley with scout arrows in it, on the common `compute` +
 `riders_for` path and gated like any arrow (a dud on a node no longer hostile), and
 the Scout action, on any seen or sensed node whoever owns it
-(`docs/domain/attack_plan_system.md`). The affected node grants vision to the camp of the firer, one stack per
+(`docs/domain/attack_plan_system.md`).
+The affected node grants vision to the camp of the firer, one stack per
 arrow. Rows are grouped by `camp_id`, so each camp holds its own count; a row decays
 one stack on the host owner's turn end like any node status, and rides the
 `AttackRecord` as a plain `STATUS` hit, so a peer lands the same row.
