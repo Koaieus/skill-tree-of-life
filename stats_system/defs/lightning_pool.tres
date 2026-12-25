@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_std_pool_def")
 per_turn_mode = 2
-per_turn_stat_id = &"lightning_element"
+per_turn_role = 1
 fills_on_first_turn = true
 identity = ExtResource("identity_lightning")
 role = 4

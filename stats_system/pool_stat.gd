@@ -198,7 +198,7 @@ func run_turn_upkeep(board: StatBoard) -> void:
 			var companion_id := pool_definition.resolved_per_turn_stat_id()
 			var companion := board.get_stat(companion_id)
 			if companion == null:
-				push_warning("PoolStat '%s' is ADD per-turn but has no '%s' companion stat" % [definition.id, companion_id])
+				push_warning(_missing_gain_warning("ADD", companion_id))
 				return
 			var amount := float(companion.get_value())
 			if amount > 0.0:
@@ -222,9 +222,17 @@ func host_upkeep_amount(board: StatBoard) -> float:
 	var companion_id := pool_definition.resolved_per_turn_stat_id()
 	var companion := board.get_stat(companion_id)
 	if companion == null:
-		push_warning("PoolStat '%s' is HOST_ADD per-turn but has no '%s' companion stat" % [definition.id, companion_id])
+		push_warning(_missing_gain_warning("HOST_ADD", companion_id))
 		return 0.0
 	return float(companion.get_value())
+
+
+## Why an adding pool gained nothing: its def resolves no gain at all, or the
+## board lacks the stat it resolves (a sparse board).
+func _missing_gain_warning(mode: String, companion_id: StringName) -> String:
+	if companion_id == &"":
+		return "PoolStat '%s' is %s per-turn but its def resolves no gain stat (no per_turn_stat_id, and no per_turn_role facet of its concept)" % [definition.id, mode]
+	return "PoolStat '%s' is %s per-turn but the board has no '%s' companion stat" % [definition.id, mode, companion_id]
 
 
 ## CUSTOM-mode hook. Base no-op; stat subclasses with bespoke turn-start
