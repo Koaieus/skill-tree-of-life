@@ -131,8 +131,8 @@ three ways — pick the one that matches:
 | Shape | How it's read | Examples |
 |---|---|---|
 | **Formula input** | in an `ExpressionFormula`'s `inputs`, recomputes reactively | `core_health_scaling`, `node_health_scaling` |
-| **Imperative** | plain GDScript read at the point of use | `ap_transfer_rate`, `dealloc_damage`, `crit_multiplier`, `initiative_speed` |
-| **Pool rate pointer** | resolved by a `PoolStatDef` (a written `per_turn_stat_id`, else its concept's `per_turn_role` facet) and added at turn start; or read by a CUSTOM pool's own upkeep | `core_healing` (written id), `xp_per_turn` and the element counts (role), `wound_heal_per_turn` (CUSTOM) |
+| **Imperative** | plain GDScript read at the point of use | `ap_transfer_rate`, `dealloc_damage`, `crit_multiplier`, `initiative_speed`, `wound_heal_per_turn` (a CUSTOM pool's own upkeep) |
+| **Pool rate pointer** | resolved by a `PoolStatDef` (a written `per_turn_stat_id`, else its concept's `per_turn_role` facet) and added at turn start | `core_healing` (written id), `xp_per_turn` and the element counts (role) |
 
 All three are board stats because something targets them (a class, a relic, a
 readout), so all three stay class-tunable. Only reach for a formula input when
