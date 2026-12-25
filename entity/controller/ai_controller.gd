@@ -242,8 +242,9 @@ func take_turn() -> void:
 			var best := _best_attack_candidate(visible_enemies, not has_ap)
 			# A kill on the table fires first; otherwise a due reload (1 AP)
 			# tops the quiver up BEFORE the chip volley, so the chip is as
-			# large as the leaves can carry. Bounded: each reload spends AP,
-			# and one that added no arrow a volley could use stops the reloading for good.
+			# large as the leaves can carry. Bounded: each reload spends AP, and
+			# one refused (or with no applier to take it) spends none and would
+			# be due again, so it stops the reloading for the turn.
 			var no_kill_volley := best == null \
 					or (best.mode == BattleSystem.AttackMode.RANGED and not best.is_kill)
 			if no_kill_volley and not reload_stalled and _reload_is_due():
@@ -451,10 +452,8 @@ func _best_attack_candidate(visible_enemies: Array[SkillNode], ranged_only: bool
 ## Owner (2026-09-18): the AI *"reloads when stock < Σ shots_left and no kill
 ## is on the table"* — the kill half is the caller's; this is the stock half,
 ## plus what makes the AP worth it: the entity can pay ([method Entity
-## .can_reload]) and some bin has room — plain arrows below capacity, or a
-## special the reload mints below its own [member AmmoType.max_stock] (ADR 0041:
-## specials bank outside capacity, so a full plain quiver is not a full quiver). Stock is
-## [method _covering_stock]. Σ shots_left is over every firing
+## .can_reload]) and the mint would grow the stock ([method _reload_has_room]).
+## Stock is [method _covering_stock]. Σ shots_left is over every firing
 ## position the entity holds, not one target's reaching subset — the question
 ## is "could my leaves fire more than I carry", whoever the target is.
 func _reload_is_due() -> bool:
@@ -486,25 +485,27 @@ func _stocks_a_non_scout(quiver: Quiver) -> bool:
 	return false
 
 
-## Plain arrows below capacity, or a special with a positive reload mint below
-## its type's cap.
+## Whether a reload would grow [method _covering_stock], read off [method
+## Entity.reload_yield] before the AP is paid: some minted type has room in its
+## bin — plain arrows below capacity, a special below its own [member
+## AmmoType.max_stock] (ADR 0041: specials bank outside capacity, so a full plain
+## quiver is not a full quiver). A minted scout counts only beside a non-scout
+## already in stock.
 func _reload_has_room(quiver: Quiver) -> bool:
-	if quiver.room_for(AmmoTypeRoster.BASE_ID) > 0:
-		return true
+	var scouts_count := _stocks_a_non_scout(quiver)
 	var mint := entity.reload_yield()
 	for id in mint:
-		if id == AmmoTypeRoster.BASE_ID:
-			continue
 		var t := _AMMO_TYPES.by_id(id)
-		if t != null and quiver.room_for(id, t.max_stock) > 0:
+		if t == null or (t.is_scout() and not scouts_count):
+			continue
+		if quiver.room_for(id, t.max_stock) > 0:
 			return true
 	return false
 
 
 ## Submit a [ReloadCommand] and report whether it grew [method _covering_stock] —
-## the loop's progress signal, since a reload with nothing to mint (no
-## turn-start leaves, a core that is not a producer), or scouts alone, still
-## pays its AP and would otherwise be re-decided every pass until the AP ran dry.
+## the loop's progress signal. [method _reload_has_room] already promised the
+## growth, so false means the command was not applied.
 func _reload() -> bool:
 	var quiver := entity.stat_board.arrows as Quiver
 	var before: int = quiver.total_stock()
