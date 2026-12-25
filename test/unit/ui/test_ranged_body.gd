@@ -270,8 +270,9 @@ func _set_local(node: SkillNode, id: StringName, value: float, priority := 0) ->
 	node.add_local_modifier(m)
 
 
-## A viewer fog in which `_target` is sensed and not seen: the plan that reads
-## it aims a scout shot.
+## A viewer fog in which `_target` is sensed and not seen. No seat input aims a
+## volley there any more (the Scout action has its own body); a plan handed
+## this fog is priced by core's old fog path, the one volley that costs AP.
 func _sensed_vision() -> VisionSystem:
 	_graph.add_edge(_near, _target)
 	for n in [_mid, _near, _mid_leaf, _far]:
@@ -286,25 +287,6 @@ func _sensed_vision() -> VisionSystem:
 	vision._recompute()
 	assert_true(vision.is_sensed(_target) and not vision.is_visible(_target), "fixture: target is sensed-only")
 	return vision
-
-
-## #1036: at a sensed-only target only scouts fly, so the composer reads every
-## other bin as empty — the default composition is all the scouts in stock and
-## validates, rather than opening on the mix error.
-func test_a_sensed_target_composes_scouts_only() -> void:
-	_attacker.stat_board.arrows.add(&"scout", 2)
-	var vision: VisionSystem = await _sensed_vision()
-	_body.set_special(_POISON, 1)
-	assert_false(_body.fill(), "fixture: lowering poison past the base bin turns fill off")
-	assert_true(_counts().has(_POISON) and _counts().has(_ARROW), "control: without the viewer fog poison and base fire")
-	_plan.viewer_vision = vision
-	_plan.reset()
-	_plan.set_target(_target)
-	assert_true(_plan.is_scout_shot(), "fixture: the plan sees a scout shot")
-	assert_eq(_counts(), {&"scout": 2}, "scouts only, poison and base forced to 0")
-	assert_eq(_plan.validate(), [] as Array[String], "the default composition validates")
-	_card(_POISON).set_requested.emit(_POISON, 1)
-	assert_eq(_counts(), {&"scout": 2}, "a poison step is clamped back to 0 into fog")
 
 
 ## The counts are the entity's [VolleyPreference], not the body's: a tray tab
@@ -541,6 +523,10 @@ func test_an_empty_quiver_says_why() -> void:
 func test_a_volley_the_seat_cannot_afford_says_why() -> void:
 	_attacker.stat_board.arrows.add(&"scout", 2)
 	var vision: VisionSystem = await _sensed_vision()
+	# Scouts alone, composed by hand: the tray no longer swaps to them.
+	_body.set_base(0)
+	_body.set_special(_POISON, 0)
+	_body.set_special(&"scout", 2)
 	_plan.viewer_vision = vision
 	_plan.reset()
 	_plan.set_target(_target)

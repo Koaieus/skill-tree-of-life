@@ -45,15 +45,6 @@ func _set_stat(node: SkillNode, id: StringName, value: float) -> void:
 	node.add_local_modifier(m)
 
 
-func _set_local(node: SkillNode, id: StringName, value: float, priority := 0) -> void:
-	var m := StatModifier.new()
-	m.stat_id = id
-	m.operation = StatModifier.Operation.SET
-	m.value = value
-	m.priority = priority
-	node.add_local_modifier(m)
-
-
 func before_each() -> void:
 	_was_tunables = HitGather.tunables
 	_world = TestWorld.create(self)
@@ -652,48 +643,3 @@ func test_points_too_few_to_plant_a_stack_say_so() -> void:
 	assert_false(_pool_said().is_empty())
 	_scroll(1)
 	assert_eq(_said("%StacksLine"), _stacks_text(_ICE, 1, _plan.n(), _plan.n()), "two points plant one")
-
-
-# ── 6: a scout shot ─────────────────────────────────────────────────────────
-
-func test_a_scout_shot_disables_the_stacks_socket_and_keeps_the_memory() -> void:
-	TestPools.hold(self, _attacker, _ICE, 3)
-	_pick(_stacks(), _ICE)
-	var wish := _wish().duplicate(true)
-	_take_volleys(1)
-	assert_ne(_said("%VolleysLine"), "", "fixture: the readout speaks at a seen target")
-	_attacker.stat_board.arrows.add(&"scout", 2)
-	_graph.add_edge(_near, _target)
-	for n in [_mid, _near]:
-		_set_local(n, &"vision_range", 10.0)
-		_set_local(n, &"sensor_range", 0.0)
-	_set_local(_near, &"sensor_range", 1.0, 1)
-	var vision := VisionSystem.new()
-	vision.graph = _graph
-	vision.viewers = [_attacker]
-	add_child_autofree(vision)
-	await get_tree().process_frame
-	vision._recompute()
-	_press(_stacks())
-	assert_true(_wheel().visible, "fixture: a chooser is open as the target turns")
-	_plan.viewer_vision = vision
-	_plan.reset()
-	_plan.set_target(_target)
-	assert_true(_plan.is_scout_shot(), "fixture: the plan sees a scout shot")
-	assert_false((_body.get_node("%Readout") as Control).visible, "nothing is said of a load it does not carry")
-	assert_false(_wheel().visible, "the open chooser closed with it")
-	assert_true(_stacks().disabled, "a scout shot carries no element: disabled")
-	assert_eq(_stacks().state, InfusionSocket.State.EMPTY, "and reads empty")
-	_press(_stacks())
-	assert_false(_wheel().visible, "its click opens nothing")
-	assert_eq(_plan.effective_elements().bill(), {} as Dictionary[StringName, int], "the shot carries none")
-	_knob(0.5)
-	assert_null(ReadoutLines.volley_too_few(_plan), "nor is it said to carry too few points")
-	HitGather.tunables = _was_tunables
-	assert_eq(_wish(), wish, "the preference is unchanged")
-	_plan.viewer_vision = null
-	_plan.reset()
-	_plan.set_target(_target)
-	assert_false(_stacks().disabled, "a seen target: live again")
-	assert_eq(_carried(), [_ICE, 1], "with the setting it had")
-	assert_eq(_stacks().line_text(), "1/3")

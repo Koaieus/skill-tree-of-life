@@ -487,12 +487,6 @@ const _SHAPE := InfusionChoices.SHAPE_SOCKET
 const _RIDE := InfusionChoices.RIDE_SOCKET
 
 
-## A volley that is always a scout shot.
-class ScoutVolley extends RangedAttackPlan:
-	func is_scout_shot() -> bool:
-		return true
-
-
 func _volley(caster: Entity) -> RangedAttackPlan:
 	var plan := RangedAttackPlan.new()
 	plan.attacker = caster
@@ -632,17 +626,6 @@ func test_a_volley_has_a_stacks_field_and_no_reach_field() -> void:
 	var shape := InfusionChoices.field_of(cast, _SHAPE)
 	assert_eq(shape.over(&"fire"), 5, "a cast's socket reads over the pool")
 	assert_eq(shape.budget(&"fire"), 4, "and offers what the ride leaves")
-
-
-func test_a_scout_shot_offers_nothing_and_takes_no_pick() -> void:
-	var plan := ScoutVolley.new()
-	plan.attacker = _caster({&"fire": 5})
-	plan.elements.set_ride(&"fire", 2)
-	assert_true(InfusionChoices.entries(plan, _RIDE).is_empty(), "no stacks on a scout shot")
-	assert_true(InfusionChoices.entries(plan, _SHAPE).is_empty(), "and no reach, as on any volley")
-	assert_false(InfusionChoices.pick_element(plan, _RIDE, &"fire"))
-	assert_false(InfusionChoices.pick_element(plan, _RIDE, InfusionChoices.CLEAR))
-	assert_eq(plan.elements.ride_points, 2, "what the volley was set to is kept")
 
 
 func test_no_plan_has_no_field() -> void:

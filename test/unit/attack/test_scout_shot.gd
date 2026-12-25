@@ -6,9 +6,9 @@ extends GutTest
 ## arrow in it is a scout arrow, and that volley costs 1 AP; a volley at a
 ## visible hostile keeps 0 AP whatever it holds. The target may be any sensed
 ## node, allocated or not — ownership of a sensed node never leaks through
-## validation. While a ranged plan is armed with scout stock, BattleSystem
-## turns VisionSystem's `pick_sensed` lever on so the sensed node takes the
-## click; off again on cancel and after the commit.
+## validation. No seat input reaches this path any more: the `pick_sensed`
+## lever that opens a sensed node to a click is the Scout level's
+## (test/unit/systems/test_scout_mode.gd), so these plans are aimed by hand.
 
 const _SKILL_NODE_SCENE := preload("res://skill_node/skill_node.tscn")
 const _BOARD := preload("res://entity/default_entity_board.tres")
@@ -260,40 +260,6 @@ func test_a_replayed_scout_shot_pays_no_pool_for_the_elements_it_holds() -> void
 	assert_true(applied, "sanity: the replay applies")
 	for element in elements:
 		assert_eq(ElementPool.held(attacker, element), 5, "a peer pays no %s for a scout shot" % element)
-
-
-# ── pick_sensed ─────────────────────────────────────────────────────────────
-
-func test_pick_sensed_follows_the_armed_ranged_plan_with_scout_stock() -> void:
-	var ctx: Dictionary = await _build()
-	var bs: BattleSystem = ctx.bs
-	var vision: VisionSystem = ctx.vision
-	assert_false(vision.pick_sensed, "off before any plan")
-	(ctx.ctl as PlayerInputController).arm_attack(BattleSystem.AttackMode.RANGED)
-	assert_true(vision.pick_sensed, "on while a ranged plan is armed with scout stock")
-	(ctx.ctl as PlayerInputController).arm_attack(BattleSystem.AttackMode.NONE)
-	assert_false(vision.pick_sensed, "off after cancel")
-	_arm(ctx, ctx.nodes.target, {&"scout": 2})
-	assert_true(vision.pick_sensed, "on again for the re-armed plan")
-	var command := bs.build_launch_command((ctx.ctl as PlayerInputController).armed_stack.attack_plan())
-	assert_true(bs.prepare_launch_command(command))
-	@warning_ignore("redundant_await")
-	await bs.apply_launch_command(command)
-	assert_false(vision.pick_sensed, "off after the commit")
-
-
-func test_pick_sensed_stays_off_without_scout_stock() -> void:
-	var ctx: Dictionary = await _build(0)
-	assert_true((ctx.ctl as PlayerInputController).arm_attack(BattleSystem.AttackMode.RANGED),
-			"fixture: ranged armed")
-	assert_false((ctx.vision as VisionSystem).pick_sensed, "no scouts, no sensed picking")
-
-
-func test_pick_sensed_stays_off_for_a_melee_plan_with_scout_stock() -> void:
-	var ctx: Dictionary = await _build()
-	assert_true((ctx.ctl as PlayerInputController).arm_attack(BattleSystem.AttackMode.MELEE),
-			"fixture: melee armed")
-	assert_false((ctx.vision as VisionSystem).pick_sensed, "a melee plan never picks sensed")
 
 
 # ── Elements ────────────────────────────────────────────────────────────────

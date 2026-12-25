@@ -14,6 +14,7 @@ extends GutTest
 
 const _COMMAND_TRAY_SCENE := preload("res://ui/hud/command_tray/command_tray.tscn")
 
+var _world: TestWorld
 var _graph: Graph
 var _alloc: AllocationSystem
 var _battle: BattleSystem
@@ -26,6 +27,7 @@ var _bar: AttackModeBar
 
 func before_each() -> void:
 	var world := TestWorld.create(self)
+	_world = world
 	_graph = world.graph
 	var nodes := world.build([[0, 1], [1, 2]])
 	_alloc = world.allocator()
@@ -167,3 +169,96 @@ func test_click_during_is_launching_does_not_desync_the_bar() -> void:
 func _attack_mode() -> BattleSystem.AttackMode:
 	var level := _ctl.armed_stack.find(AttackArmMode) as AttackArmMode
 	return level.mode if level != null else BattleSystem.AttackMode.NONE
+
+
+# ── Scout: a level and a body of its own, and no tab ────────────────────────
+
+const _MANAGE_BODY := "res://ui/hud/command_tray/bodies/manage_body.tscn"
+const _RANGED_BODY := "res://ui/hud/command_tray/bodies/ranged_body.tscn"
+const _SCOUT_BODY := "res://ui/hud/command_tray/bodies/scout_body.tscn"
+
+
+func _hold_a_scout() -> void:
+	assert_eq(_player.stat_board.arrows.add(&"scout", 1), 1, "fixture: one scout arrow in the quiver")
+
+
+func _attack_level() -> AttackArmMode:
+	return _ctl.armed_stack.find(AttackArmMode) as AttackArmMode
+
+
+## The scene the tray's live body was built from.
+func _body_scene() -> String:
+	return _tray.body().scene_file_path if _tray.body() != null else ""
+
+
+func _scout_button() -> Button:
+	return _tray.body().get_node("%ScoutButton") as Button
+
+
+## A click on a toggle button: the native flip, then the raw `pressed`.
+func _press(btn: Button) -> void:
+	btn.button_pressed = not btn.button_pressed
+	btn.pressed.emit()
+
+
+func test_scout_swaps_the_level_and_the_body_and_lights_no_tab() -> void:
+	_hold_a_scout()
+	_click(_by_mode(BattleSystem.AttackMode.RANGED))
+	assert_true(_attack_level() is RangedMode, "Ranged arms the ranged level")
+	assert_eq(_body_scene(), _RANGED_BODY)
+	assert_eq(_lit_mode(), BattleSystem.AttackMode.RANGED)
+	assert_false(_scout_button().disabled, "fixture: Scout can be armed")
+	assert_false(_scout_button().button_pressed, "unpressed in the ranged body")
+
+	_press(_scout_button())
+	assert_true(_attack_level() is ScoutMode, "the Scout button arms the Scout level")
+	assert_eq(_body_scene(), _SCOUT_BODY)
+	assert_eq(_pressed_count(), 0, "no tab is lit")
+	assert_true(_scout_button().button_pressed, "the pressed Scout button says what is armed")
+
+	_click(_by_mode(BattleSystem.AttackMode.RANGED))
+	assert_true(_attack_level() is RangedMode, "a press on the Ranged tab asks for Ranged")
+	assert_eq(_body_scene(), _RANGED_BODY)
+	assert_eq(_pressed_count(), 1)
+	assert_eq(_lit_mode(), BattleSystem.AttackMode.RANGED)
+
+
+func test_arm_scout_while_scout_is_armed_keeps_the_plan() -> void:
+	_hold_a_scout()
+	assert_true(_ctl.arm_scout(), "fixture: Scout arms")
+	var plan := _ctl.armed_stack.attack_plan()
+	var body := _tray.body()
+	assert_true(plan is ScoutShotPlan)
+	assert_true(_ctl.arm_scout(), "a repeat request stays armed")
+	assert_same(_ctl.armed_stack.attack_plan(), plan, "on the same plan object")
+	assert_same(_tray.body(), body, "and the same body")
+
+
+func test_a_second_press_on_the_scout_button_goes_back_to_manage() -> void:
+	_hold_a_scout()
+	_click(_by_mode(BattleSystem.AttackMode.RANGED))
+	_press(_scout_button())
+	assert_true(_attack_level() is ScoutMode, "fixture: Scout is armed")
+	_press(_scout_button())
+	assert_null(_attack_level(), "no attack level is left")
+	assert_eq(_body_scene(), _MANAGE_BODY)
+	assert_eq(_pressed_count(), 1, "Manage alone is lit")
+	assert_eq(_lit_mode(), BattleSystem.AttackMode.NONE)
+
+
+func test_the_manage_tab_puts_scout_away() -> void:
+	_hold_a_scout()
+	assert_true(_ctl.arm_scout(), "fixture: Scout arms")
+	_click(_by_mode(BattleSystem.AttackMode.NONE))
+	assert_null(_attack_level(), "no attack level is left")
+	assert_eq(_body_scene(), _MANAGE_BODY)
+
+
+func test_set_player_while_scout_is_armed_rebuilds_the_scout_body() -> void:
+	_hold_a_scout()
+	assert_true(_ctl.arm_scout(), "fixture: Scout arms")
+	var before := _tray.body()
+	assert_eq(_body_scene(), _SCOUT_BODY)
+	_tray.set_player(_world.add_entity("Other"))
+	assert_ne(_tray.body(), before, "the body is rebuilt for the new player")
+	assert_eq(_body_scene(), _SCOUT_BODY, "from the Scout body's scene, not the ranged one")
