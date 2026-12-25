@@ -15,6 +15,7 @@ const _PLAYER_FACTION := preload("res://entity/factions/player.tres")
 const _NPC_FACTION := preload("res://entity/factions/npc.tres")
 const _ELEMENTS: Array[StringName] = [&"fire", &"ice", &"lightning"]
 const _ARROW := &"arrow"
+const _SCOUT := &"scout"
 
 var _graph: Graph
 var _bs: BattleSystem
@@ -118,6 +119,15 @@ func _cast() -> MagicAttackPlan:
 	return plan
 
 
+## One scout arrow at the hostile target.
+func _scout() -> ScoutShotPlan:
+	_attacker.stat_board.arrows.add(_SCOUT, 2)
+	var plan := BattleSystem.mint_scout_plan(_attacker, null) as ScoutShotPlan
+	plan.set_target(_target)
+	plan.ammo = [{"type": _SCOUT, "count": 1}]
+	return plan
+
+
 func _callouts() -> Array[String]:
 	var out: Array[String] = []
 	for req: AnnouncementRequest in _layer._queue_by_kind[AnnouncementRequest.Kind.CALLOUT]:
@@ -200,6 +210,15 @@ func test_a_cast_names_its_shape_and_its_ride_after_the_spell() -> void:
 
 func test_a_launch_with_no_element_reads_the_bare_word() -> void:
 	await _assert_launch_reads(_volley(), "RANGED")
+
+
+## A Scout launch shares the volley's mode and is not a volley.
+func test_a_scout_launch_reads_scout() -> void:
+	await _assert_launch_reads(_scout(), "SCOUT")
+
+
+func test_a_replayed_scout_launch_reads_the_same() -> void:
+	await _assert_replay_reads(_scout(), "SCOUT", {})
 
 
 func test_the_knob_off_restores_the_bare_word() -> void:

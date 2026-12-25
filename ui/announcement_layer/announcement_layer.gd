@@ -180,12 +180,17 @@ func _on_band_finished(kind: AnnouncementRequest.Kind) -> void:
 
 
 func _on_attack_launched(mode: BattleSystem.AttackMode, spell: SpellDef) -> void:
-	var text := _mode_text(mode, spell)
+	var text := "SCOUT" if _is_scout_launch() else _mode_text(mode, spell)
 	var bill := _launched_bill_text()
 	if not bill.is_empty():
 		text += callout_separator + bill
 	enqueue(AnnouncementRequest.make(
 			text, "", _mode_style(mode), AnnouncementRequest.Kind.CALLOUT))
+
+
+## A Scout launch shares the volley's mode, so its plan's class tells them apart.
+func _is_scout_launch() -> bool:
+	return _battle_system != null and _battle_system.in_flight_plan is ScoutShotPlan
 
 
 ## What the launch in flight paid, in words. Read off its plan, whose bill is its
