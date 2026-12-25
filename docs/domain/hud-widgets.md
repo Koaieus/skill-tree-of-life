@@ -291,7 +291,8 @@ width; only the card row gives way
 ## HeroSigilCard (`ui/hud/hero_sigil_card/`)
 
 Left column, top card: class emblem (spinning ring + glyph), level badge, entity
-name + class subtitle, Health as a `PoolGauge` with a dimmed "+N/t" regen caption.
+name + class subtitle, the hero's element gains as pips, Health as a `PoolGauge`
+with a dimmed "+N/t" regen caption.
 Also the floater-anchor origin for entity/core stat-change toasts
 (`float_anchor`; `GameRoot` wires `FloaterDirector.player_anchor`).
 
@@ -299,6 +300,14 @@ The whole card is the door to the inner ring (a left click emits
 `ring_requested`), so hovering anywhere on it swells `%HoverHalo` (`EmblemHalo`,
 chrome gold like the badge and level tab) round the portrait. The exit handler
 rect-checks the pointer, because a mouse-stopping child reports as an exit.
+
+**The element gains.** `%GainPips` is the scene a core wears on the board
+(`ElementGainPips`, `docs/domain/node-readouts.md`), here with every element on one
+line and no gate: it shows while a hero is bound, follows his gains live, and never
+shows a bank (that is the turn panel's). `bind` hands it the hero's board; it drops
+the last board's subscriptions itself, so it stays out of `_binds`. The row keeps
+one pip's height (`custom_minimum_size`, twice the default `pip_radius`) so a first
+gain does not move the card; change the two together.
 
 **XP is not this card's business.** The gauge, its "+N XP" chip and the
 level-replay state machine live in `XpTrack`. `XPRow` survives only as hidden,
