@@ -1139,6 +1139,27 @@ func test_a_quiver_of_scouts_alone_reloads() -> void:
 	assert_gt(_launches.count(BattleSystem.AttackMode.RANGED), 0, "and fires what it minted")
 
 
+## A reload that adds nothing but scouts to a quiver of nothing but scouts has
+## covered no shot, so it is no progress: the turn never buys it twice.
+func test_a_reload_that_mints_scouts_alone_is_bought_once() -> void:
+	_stock_and_shots({}, 5)
+	_enemy.stat_board.get_stat(_AMMO_ROSTER.base_type().per_reload_stat_id()).base_value = 0.0
+	for t in _AMMO_ROSTER.types:
+		var mint := _enemy.stat_board.get_stat(t.per_reload_stat_id()) if not t.per_reload_stat_id().is_empty() else null
+		if mint != null and t != _AMMO_ROSTER.base_type():
+			mint.base_value = 1.0 if t.is_scout() else 0.0
+	_enemy.stat_board.action_points.base_value = 4.0
+	_enemy.stat_board.action_points.set_current(4)
+	assert_eq(_enemy.reload_yield(), {&"scout": 1}, "fixture: a reload mints one scout and nothing else")
+	var reloads: Array[Command] = []
+	_applier.command_applied.connect(func(cmd: Command, ok: bool) -> void:
+		if cmd is ReloadCommand and ok:
+			reloads.append(cmd))
+	_tm.start_turn(_enemy)
+	await _await_enemy_turn_end()
+	assert_eq(reloads.size(), 1, "one reload finds out, and no more AP goes on it: %s" % [_decisions])
+
+
 func test_a_kill_sized_volley_carries_the_kill_and_no_scout() -> void:
 	await _grow_two_more_leaves()
 	var h1: SkillNode = await _add_hostile_leaf()

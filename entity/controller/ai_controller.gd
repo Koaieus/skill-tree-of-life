@@ -243,7 +243,7 @@ func take_turn() -> void:
 			# A kill on the table fires first; otherwise a due reload (1 AP)
 			# tops the quiver up BEFORE the chip volley, so the chip is as
 			# large as the leaves can carry. Bounded: each reload spends AP,
-			# and a reload that minted nothing stops the reloading for good.
+			# and one that added no arrow a volley could use stops the reloading for good.
 			var no_kill_volley := best == null \
 					or (best.mode == BattleSystem.AttackMode.RANGED and not best.is_kill)
 			if no_kill_volley and not reload_stalled and _reload_is_due():
@@ -454,9 +454,7 @@ func _best_attack_candidate(visible_enemies: Array[SkillNode], ranged_only: bool
 ## .can_reload]) and some bin has room — plain arrows below capacity, or a
 ## special the reload mints below its own [member AmmoType.max_stock] (ADR 0041:
 ## specials bank outside capacity, so a full plain quiver is not a full quiver). Stock is
-## every arrow held, plain and special — but 0 when scouts are all there is:
-## [method _gather_ranged_candidates] offers no volley of scouts alone, so they
-## cover no shot. Σ shots_left is over every firing
+## [method _covering_stock]. Σ shots_left is over every firing
 ## position the entity holds, not one target's reaching subset — the question
 ## is "could my leaves fire more than I carry", whoever the target is.
 func _reload_is_due() -> bool:
@@ -465,13 +463,20 @@ func _reload_is_due() -> bool:
 	var quiver := entity.stat_board.arrows as Quiver
 	if quiver == null or not _reload_has_room(quiver):
 		return false
-	var stock: int = quiver.total_stock() if _stocks_a_non_scout(quiver) else 0
+	var stock := _covering_stock(quiver)
 	var probe := RangedAttackPlan.new()
 	probe.attacker = entity
 	var shots := 0
 	for leaf in probe.get_firing_positions():
 		shots += leaf.shots_left()
 	return stock < shots
+
+
+## The arrows [param quiver] can put in a volley: every arrow held, plain and
+## special — but 0 when scouts are all there is, since [method
+## _gather_ranged_candidates] offers no volley of scouts alone.
+func _covering_stock(quiver: Quiver) -> int:
+	return quiver.total_stock() if _stocks_a_non_scout(quiver) else 0
 
 
 func _stocks_a_non_scout(quiver: Quiver) -> bool:
@@ -496,17 +501,18 @@ func _reload_has_room(quiver: Quiver) -> bool:
 	return false
 
 
-## Submit a [ReloadCommand] and report whether it actually grew the stock —
+## Submit a [ReloadCommand] and report whether it grew [method _covering_stock] —
 ## the loop's progress signal, since a reload with nothing to mint (no
-## turn-start leaves, a core that is not a producer) still pays its AP and
-## would otherwise be re-decided every pass until the AP ran dry.
+## turn-start leaves, a core that is not a producer), or scouts alone, still
+## pays its AP and would otherwise be re-decided every pass until the AP ran dry.
 func _reload() -> bool:
 	var quiver := entity.stat_board.arrows as Quiver
 	var before: int = quiver.total_stock()
+	var covering := _covering_stock(quiver)
 	var ok := await _submit_and_wait(ReloadCommand.new(entity.entity_id))
 	var after: int = quiver.total_stock()
 	_decide("reload: %d → %d arrows" % [before, after])
-	return ok and after > before
+	return ok and _covering_stock(quiver) > covering
 
 
 ## The typed composition of an [param n]-arrow volley from the live quiver.
