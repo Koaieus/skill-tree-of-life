@@ -50,8 +50,8 @@ var mode: BattleSystem.AttackMode
 var resolve_seed: int = 0
 
 ## The viewing seat's fog, for caller-side vision filtering: set by whoever
-## mints the plan for a seat, null (no fog) on a plan with none, an AI's probe
-## included. Read, never written.
+## mints the plan for a seat; null (no fog) on an AI's or a decoded plan until it
+## flies, when [HighlightController] gives it the seat's. The plan only reads it.
 ##
 ## The VIEWER's, not the attacker's: under [SeatPolicy] couch handover the
 ## acting entity is not the viewing seat. So a plan filters what it answers and
@@ -162,6 +162,13 @@ static func _drop_reach(fields: ElementFields) -> bool:
 		return false
 	fields.set_shape(&"", 0)
 	return true
+
+
+## Whether this plan's launch is one of its attacker's volleys at its target:
+## what [method BattleSystem._commit] counts toward `volleys_per_target`. Base:
+## no. A ranged volley says yes; a Scout action says no.
+func counts_as_volley() -> bool:
+	return false
 
 
 ## Read the base fields back. Subclasses call this from their own

@@ -19,3 +19,12 @@ var next_swing_cw: bool = false
 ## The Z–B favourites ([TempQuickbar]) — kept for the run, seat-local like the
 ## rest of this memory.
 var quickbar := TempQuickbar.new()
+
+## The wanted reach, in [method ElementFields.to_dict]'s form (as
+## [member VolleyPreference.fields] keeps a volley's stacks): what the player
+## last set in the tray's reach socket, so the shape entry alone; a swing's
+## stacks are its addons. Only a pick, a scroll step or a clear there writes it
+## ([method ArmedStack.write_wish]); a trim, a cleared pivot, a reset and a
+## launch leave it alone. Every blade carries what the pools can pay of it
+## beside its addons ([method ArmedStack.clamp_fields]).
+var fields: Dictionary = {}

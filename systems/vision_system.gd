@@ -60,8 +60,8 @@ signal vision_render_tick
 ## a test or a level can swap the def.
 @export var scouted_def: ScoutStatus = preload("res://effects/status/scouted.tres")
 ## Whether a sensed-only node is open to input (hover, click, spell target).
-## Built for the scout shot (#1036 toggles it while a scout-armed ranged plan
-## is live); off, `input_pickable` tracks visibility alone.
+## Raised while the Scout armed level ([ScoutMode], its one writer) has a scout
+## arrow to fire; off, `input_pickable` tracks visibility alone.
 @export var pick_sensed: bool = false:
 	set(value):
 		if pick_sensed == value:
@@ -275,7 +275,9 @@ func _watch_statuses(node: SkillNode) -> void:
 
 
 func _on_node_statuses_changed(node: SkillNode) -> void:
-	if _scout_nodes.has(node) or _scout_power(node, _camps_of(_effective_viewers())) > 0:
+	var camps := _camps_of(_effective_viewers())
+	if _scout_nodes.has(node) or _scout_power(node, camps) > 0 \
+			or node.scouted_by_other != _is_scouted_by_other(node, camps):
 		_request_recompute()
 
 
@@ -335,6 +337,21 @@ func _scout_power(node: SkillNode, camps: Array[StringName]) -> int:
 		if row.def == scouted_def and row.key in camps:
 			best = maxi(best, row.power)
 	return best
+
+
+## Whether [param node] belongs to the local viewer's camp and hosts a
+## [member scouted_def] row of a camp outside [param camps] (the viewers' own,
+## [method _camps_of]) — the scouted side's mark,
+## [member SkillNode.scouted_by_other]. Presence only: no camp, no count. The
+## rows are asked first: they are rare, and [method is_viewer_camp] gathers
+## the viewers.
+func _is_scouted_by_other(node: SkillNode, camps: Array[StringName]) -> bool:
+	if not enabled or scouted_def == null or node == null or node.owned_by == null:
+		return false
+	for row in node.get_combat().get_statuses():
+		if row.def == scouted_def and row.key not in camps:
+			return is_viewer_camp(node.owned_by)
+	return false
 
 
 ## Every disc of sight [param viewers] hold, gathered fresh: no cached or
@@ -487,14 +504,18 @@ func _recompute() -> void:
 	# Single lever for input gating. Non-visible nodes can't be hovered,
 	# clicked, or hit by spell targeting — tooltip suppression falls out
 	# of mouse_entered never firing.
-	# `pick_sensed` widens the lever to sensed-only nodes (the scout shot's
-	# target set); `scouted` is this machine's own group's marks only — no
-	# leak of a hostile scout to the scouted side.
+	# `pick_sensed` widens the lever to sensed-only nodes (what an armed Scout
+	# action may aim at). `scouted` is this machine's own camp's marks only; a
+	# node of this camp that another camp scouts gets `scouted_by_other`
+	# instead, which says that it is watched, never by whom, how strongly or
+	# how far.
+	var camps := _camps_of(effective)
 	for n in nodes:
 		n.input_pickable = _visible.has(n) or (pick_sensed and _sensed.has(n))
 		n.sensed = _sensed.has(n)
 		n.revealed = _visible.has(n)
 		n.scouted = enabled and _scout_nodes.has(n)
+		n.scouted_by_other = _is_scouted_by_other(n, camps)
 		n.status_viewers = effective
 
 	# Edges follow the same logic as nodes but with stricter reveal: an

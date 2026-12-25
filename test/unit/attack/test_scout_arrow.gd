@@ -214,3 +214,39 @@ func test_reload_yield_mints_scout_arrows_flat_off_the_board_stat() -> void:
 	attacker.stat_board.facet(&"scout", StatDef.Role.COUNT).base_value = 2.0
 	var y: Dictionary = attacker.reload_yield()
 	assert_eq(int(y.get(&"scout", 0)), 2, "entity-flat: 2, not 2 × leaves")
+
+
+func test_the_scout_bin_banks_the_types_own_cap() -> void:
+	assert_lt(_SCOUT.max_stock, Quiver.DEFAULT_MAX_STOCK, "scouts have a cap of their own")
+	var quiver := Quiver.new()
+	quiver.add(&"scout", 100, _SCOUT.max_stock)
+	assert_eq(quiver.stock_of(&"scout"), _SCOUT.max_stock, "100 offered, the cap banked")
+
+
+## A reload onto a scout bin holding [param held] arrows, with room for every
+## other type: `{scouts, plain_added}` after it.
+func _reload_holding(held: int) -> Dictionary:
+	var ctx: Dictionary = await _build()
+	var attacker: Entity = ctx.attacker
+	var quiver: Quiver = attacker.stat_board.arrows
+	quiver.take(&"scout", quiver.stock_of(&"scout"))
+	quiver.take(AmmoTypeRoster.BASE_ID, quiver.stock_of(AmmoTypeRoster.BASE_ID))
+	quiver.add(&"scout", held, held)
+	attacker.stat_board.facet(&"scout", StatDef.Role.COUNT).base_value = 2.0
+	assert_eq(int(attacker.reload_yield().get(&"scout", 0)), 2, "fixture: the reload mints scouts")
+	assert_gt(int(attacker.reload_yield().get(AmmoTypeRoster.BASE_ID, 0)), 0, "fixture: and plain arrows")
+	assert_gt(attacker.reload(), 0, "the reload adds the arrows that have room")
+	return {"scouts": quiver.stock_of(&"scout"), "plain": quiver.stock_of(AmmoTypeRoster.BASE_ID)}
+
+
+func test_a_reload_onto_a_full_scout_bin_adds_only_the_other_arrows() -> void:
+	var after: Dictionary = await _reload_holding(_SCOUT.max_stock)
+	assert_eq(after.scouts, _SCOUT.max_stock, "the full bin takes none")
+	assert_gt(after.plain, 0, "the plain mint still lands")
+
+
+func test_a_scout_stock_above_the_cap_is_kept_and_not_added_to() -> void:
+	var held := _SCOUT.max_stock + 5
+	var after: Dictionary = await _reload_holding(held)
+	assert_eq(after.scouts, held, "neither trimmed nor grown")
+	assert_gt(after.plain, 0, "the plain mint still lands")

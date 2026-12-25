@@ -220,17 +220,6 @@ layout_mode = 2
 size_flags_vertical = 4
 size_px = 16
 
-[node name="Gauge" parent="Margin/Content/ElementPoolsGap/ElementPools/Fire" instance=ExtResource("3_gauge")]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-max_value = 10.0
-preview_gain = 3.0
-cell_count = 10.0
-force_cells = true
-skew_degrees = -15.0
-
 [node name="Banked" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Fire"]
 layout_mode = 2
 text = "0"
@@ -250,17 +239,6 @@ layout_mode = 2
 size_flags_vertical = 4
 size_px = 16
 
-[node name="Gauge" parent="Margin/Content/ElementPoolsGap/ElementPools/Ice" instance=ExtResource("3_gauge")]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-max_value = 10.0
-preview_gain = 3.0
-cell_count = 10.0
-force_cells = true
-skew_degrees = -15.0
-
 [node name="Banked" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Ice"]
 layout_mode = 2
 text = "0"
@@ -279,17 +257,6 @@ theme_override_constants/separation = 6
 layout_mode = 2
 size_flags_vertical = 4
 size_px = 16
-
-[node name="Gauge" parent="Margin/Content/ElementPoolsGap/ElementPools/Lightning" instance=ExtResource("3_gauge")]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-max_value = 10.0
-preview_gain = 3.0
-cell_count = 10.0
-force_cells = true
-skew_degrees = -15.0
 
 [node name="Banked" type="Label" parent="Margin/Content/ElementPoolsGap/ElementPools/Lightning"]
 layout_mode = 2

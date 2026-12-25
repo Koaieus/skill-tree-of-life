@@ -8,6 +8,7 @@ script = ExtResource("1_growable_pool_def")
 growth_flat = 10.0
 post_grow_mode = 2
 per_turn_mode = 2
+per_turn_role = 5
 identity = ExtResource("identity_xp")
 id = &"xp"
 display_name = "XP"

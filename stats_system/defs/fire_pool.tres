@@ -6,13 +6,13 @@
 [resource]
 script = ExtResource("1_std_pool_def")
 per_turn_mode = 2
-per_turn_stat_id = &"fire_element"
+per_turn_role = 1
 fills_on_first_turn = true
 identity = ExtResource("identity_fire")
 role = 4
 id = &"fire_pool"
 display_name = "Fire pool"
-description = "The fire points this entity has banked. Its fire count (`fire_element`) pays into it at every turn start, the first turn included, and a strike spends from it. The stat's value is the cap (default 10, tentative); what is held is `current`, which is never clamped to the count. Entity-scope only and in no procgen pool: nothing grants the cap."
+description = "The fire points this entity has banked. Its fire count (`fire_element`) pays into it at every turn start, the first turn included, and a strike spends from it. The stat's value is the cap (default 30); what is held is `current`, which is never clamped to the count. Entity-scope only and in no procgen pool: nothing grants the cap."
 value_type = 0
-default_value = 10.0
+default_value = 30.0
 modifier_name = "Fire pool cap"

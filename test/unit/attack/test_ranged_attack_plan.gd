@@ -646,3 +646,147 @@ func _worked_board() -> EntityStatBoard:
 	b.node_health.base_value = 10.0
 	b.min_damage_taken.base_value = 3.0
 	return b
+
+
+# ── A target's volleys on the board ──────────────────────────────────────
+
+func _cap() -> int:
+	return int(_attacker.stat_board.volleys_per_target.value)
+
+
+## This turn's record: [param count] volleys by the attacker at [param node].
+func _take(node: SkillNode, count: int) -> void:
+	_attacker.restore_volleys_by_target({node: count} as Dictionary[SkillNode, int])
+
+
+func _raise_cap(by: int) -> void:
+	var before := _cap()
+	var more := StatModifier.new()
+	more.stat_id = &"volleys_per_target"
+	more.operation = StatModifier.Operation.ADD_BASE
+	more.value = by
+	_attacker.stat_board.add_modifier(more)
+	assert_eq(_cap(), before + by, "fixture: the modifier raises the cap")
+
+
+## The attacker's fog, in which `_target` is seen until [method _lose_sight].
+func _fog_seeing_target() -> VisionSystem:
+	_graph.add_edge(_leaf_near, _target)
+	for n in [_leaf_far, _mid, _leaf_near]:
+		_set_sight(n, 60.0 if n == _leaf_near else 10.0, 1.0 if n == _leaf_near else 0.0)
+	var vision := VisionSystem.new()
+	vision.graph = _graph
+	vision.viewers = [_attacker]
+	add_child_autofree(vision)
+	await get_tree().process_frame
+	vision._recompute()
+	assert_true(vision.is_visible(_target), "fixture: the target is seen")
+	return vision
+
+
+func _lose_sight(vision: VisionSystem) -> void:
+	_set_sight(_leaf_near, 10.0, 1.0)
+	vision._recompute()
+	assert_true(vision.is_sensed(_target) and not vision.is_visible(_target), "fixture: the target is only sensed")
+
+
+func _set_sight(node: SkillNode, sight: float, hops: float) -> void:
+	for id_value in [[&"vision_range", sight], [&"sensor_range", hops]]:
+		var key := StringName("_fixture_set_" + str(id_value[0]))
+		if node.has_meta(key):
+			node.remove_local_modifier(node.get_meta(key))
+		var m := StatModifier.new()
+		m.stat_id = id_value[0]
+		m.operation = StatModifier.Operation.SET
+		m.value = id_value[1]
+		node.add_local_modifier(m)
+		node.set_meta(key, m)
+
+
+func test_a_hostile_node_at_the_cap_reads_invalid_and_one_below_reads_in_range() -> void:
+	var p := _plan()
+	_take(_target, _cap())
+	assert_eq(p.get_node_role(_target), HighlightProvider.HighlightRole.INVALID, "spent")
+	_take(_target, _cap() - 1)
+	assert_eq(p.get_node_role(_target), HighlightProvider.HighlightRole.IN_RANGE, "one volley left")
+
+
+func test_an_aimed_spent_target_keeps_the_target_role_and_its_refusal() -> void:
+	var p := _plan()
+	_take(_target, _cap())
+	assert_true(p.set_target(_target), "a spent target can still be aimed at")
+	assert_eq(p.get_node_role(_target), HighlightProvider.HighlightRole.HOSTILE_TARGET)
+	assert_eq(p.get_node_marks(_target), Vector2i(_cap(), _cap()), "with every mark lit")
+	assert_has(p.validate(), RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT)
+
+
+func test_marks_count_the_volleys_taken_of_the_volleys_allowed() -> void:
+	var p := _plan()
+	assert_eq(_cap(), 2, "fixture: the default cap")
+	assert_eq(p.get_node_marks(_target), Vector2i.ZERO, "none taken, no marks")
+	_take(_target, 1)
+	assert_eq(p.get_node_marks(_target), Vector2i(1, 2))
+	_take(_target, 2)
+	assert_eq(p.get_node_marks(_target), Vector2i(2, 2))
+	_take(_target, 3)
+	assert_eq(p.get_node_marks(_target), Vector2i(2, 2), "never more lit than the total")
+
+
+func test_only_a_hostile_node_carries_marks() -> void:
+	var friend := Entity.new()
+	friend.faction = _PLAYER_FACTION
+	friend.stat_board = TestBoards.flat_entity_board()
+	_graph.add_child(friend)
+	autofree(friend)
+	var ally := _SKILL_NODE_SCENE.instantiate() as SkillNode
+	ally.position = Vector2(450, 60)
+	_graph.add_skill_node(ally)
+	_alloc.force_allocate(friend, ally)
+	assert_eq(ally.ownership_bit(_attacker), SkillNode.Ownership.ALLY, "fixture: ally is allied")
+	_attacker.restore_volleys_by_target({_target: 1, ally: 1, _mid: 1} as Dictionary[SkillNode, int])
+	var p := _plan()
+	assert_eq(p.get_node_marks(_target), Vector2i(1, 2), "control: the hostile node does")
+	assert_eq(p.get_node_marks(ally), Vector2i.ZERO, "an allied node")
+	assert_eq(p.get_node_marks(_mid), Vector2i.ZERO, "an own node")
+	assert_eq(p.get_node_marks(null), Vector2i.ZERO, "no node")
+
+
+func test_a_raised_cap_opens_a_spent_target_again() -> void:
+	var p := _plan()
+	_take(_target, 2)
+	assert_eq(p.get_node_role(_target), HighlightProvider.HighlightRole.INVALID, "control: spent at two")
+	_raise_cap(1)
+	assert_eq(p.get_node_role(_target), HighlightProvider.HighlightRole.IN_RANGE)
+	assert_eq(p.get_node_marks(_target), Vector2i(2, 3))
+
+
+func test_a_target_that_leaves_sight_loses_its_grey_and_its_marks() -> void:
+	var vision: VisionSystem = await _fog_seeing_target()
+	var p := _plan()
+	p.viewer_vision = vision
+	var aimed := _plan()
+	aimed.viewer_vision = vision
+	assert_true(aimed.set_target(_target), "fixture: aimed at while seen")
+	_take(_target, 1)
+	assert_eq(p.get_node_marks(_target), Vector2i(1, 2), "control: seen, it carries its count")
+	assert_eq(aimed.get_node_marks(_target), Vector2i(1, 2), "control: aimed or not")
+	_take(_target, 2)
+	assert_eq(p.get_node_role(_target), HighlightProvider.HighlightRole.INVALID, "control: seen, it reads spent")
+
+	_lose_sight(vision)
+	for taken in [1, 2]:
+		_take(_target, taken)
+		assert_eq(p.get_node_marks(_target), Vector2i.ZERO, "sensed only, %d taken: no marks" % taken)
+		assert_eq(p.get_node_role(_target), HighlightProvider.HighlightRole.NONE, "sensed only, %d taken: no role" % taken)
+		assert_eq(aimed.get_node_marks(_target), Vector2i.ZERO, "aimed and sensed only, %d taken: no marks" % taken)
+		assert_eq(aimed.get_node_role(_target), HighlightProvider.HighlightRole.HOSTILE_TARGET, "what is aimed stays aimed")
+
+
+func test_a_scout_plan_shows_neither_the_grey_nor_the_marks() -> void:
+	_take(_target, _cap())
+	var volley := _plan()
+	assert_eq(volley.get_node_role(_target), HighlightProvider.HighlightRole.INVALID, "control: a volley's plan greys it")
+	assert_eq(volley.get_node_marks(_target), Vector2i(_cap(), _cap()), "control: and marks it")
+	var scout := BattleSystem.mint_scout_plan(_attacker, null)
+	assert_eq(scout.get_node_role(_target), HighlightProvider.HighlightRole.IN_RANGE, "an ordinary candidate")
+	assert_eq(scout.get_node_marks(_target), Vector2i.ZERO)

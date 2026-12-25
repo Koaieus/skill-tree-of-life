@@ -286,6 +286,93 @@ func test_highlights_follow_the_in_flight_plan_then_the_slot() -> void:
 	assert_eq(hc.provider, human, "the human's armed plan paints again after release")
 
 
+## Two more nodes of the hostile's, one volley taken by each: `seen` in the
+## sight of a node the seated human now holds, `dark` far outside it. Both are
+## in reach of a Scout shot from N1. Returns them with the seat's fog, and with
+## a highlight controller reading that seat.
+func _fogged_seat() -> Dictionary:
+	var seen := _world.add_node(&"Seen", Vector2(300.0, 60.0))
+	var dark := _world.add_node(&"Dark", Vector2(100.0, -600.0))
+	var post := _world.add_node(&"Post", Vector2(300.0, 120.0))
+	_alloc.force_allocate(_hostile, seen)
+	_alloc.force_allocate(_hostile, dark)
+	_alloc.force_allocate(_player, post)
+	_player.core_location = post
+	_player.stat_board.vision_range.base_value = 200.0
+	var taken: Dictionary[SkillNode, int] = {seen: 1, dark: 1}
+	_enemy.restore_volleys_by_target(taken)
+	var vision := VisionSystem.new()
+	vision.graph = _graph
+	vision.allocation_system = _alloc
+	vision.viewers = [_player]
+	add_child_autofree(vision)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	vision._recompute()
+	assert_true(vision.is_visible(seen), "fixture: the seat sees `seen`")
+	assert_false(vision.is_visible(dark) or vision.is_sensed(dark), "fixture: `dark` is dark")
+	_ctl.vision_system = vision
+	var hc := HighlightController.new()
+	hc.battle_system = _bs
+	hc.armed_stack = _ctl.armed_stack
+	hc.input_ctl = _ctl
+	add_child_autofree(hc)
+	return {"seen": seen, "dark": dark, "vision": vision, "hc": hc}
+
+
+## Launch [param plan] and read what the highlights say of the two nodes while
+## it flies: `[role of seen, marks on seen, role of dark, marks on dark, the plan's fog]`.
+func _read_in_flight(seat: Dictionary, plan: AttackPlan) -> Array:
+	var read: Array = []
+	_bs.attack_committed.connect(func(_o: AttackOutcome, _e: Entity) -> void:
+		var shown: HighlightProvider = seat.hc.provider
+		assert_eq(shown, plan, "sanity: the launch in flight paints")
+		read.append_array([shown.get_node_role(seat.seen), shown.get_node_marks(seat.seen),
+				shown.get_node_role(seat.dark), shown.get_node_marks(seat.dark),
+				(shown as AttackPlan).viewer_vision]), CONNECT_ONE_SHOT)
+	await _launch_plan(plan)
+	assert_eq(read.size(), 5, "sanity: the plan launched: %s" % str(plan.validate()))
+	return read
+
+
+func _volley_at_the_hostile(plan: RangedAttackPlan, type: StringName) -> RangedAttackPlan:
+	plan.set_target(_nodes[2])
+	plan.ammo.append({"type": type, "count": 1})
+	return plan
+
+
+## An AI's volley and one decoded off the wire carry no fog of their own.
+func test_a_volley_in_flight_marks_nothing_the_seat_cannot_see() -> void:
+	var seat: Dictionary = await _fogged_seat()
+	var plan := _volley_at_the_hostile(
+			_bs.new_plan(BattleSystem.AttackMode.RANGED, _enemy) as RangedAttackPlan, AmmoTypeRoster.BASE_ID)
+	assert_null(plan.viewer_vision, "fixture: the AI's plan is minted without fog")
+	var read: Array = await _read_in_flight(seat, plan)
+	assert_ne(read[0], HighlightProvider.HighlightRole.NONE, "a seen hostile keeps its role")
+	assert_ne(read[1], Vector2i.ZERO, "and its volley marks")
+	assert_eq(read[2], HighlightProvider.HighlightRole.NONE, "a dark one has no role")
+	assert_eq(read[3], Vector2i.ZERO, "and no marks")
+
+
+func test_a_scout_action_in_flight_marks_nothing_the_seat_cannot_see() -> void:
+	var seat: Dictionary = await _fogged_seat()
+	_enemy.stat_board.arrows.add(&"scout", 2)
+	var plan := _volley_at_the_hostile(BattleSystem.mint_scout_plan(_enemy, null), &"scout")
+	var read: Array = await _read_in_flight(seat, plan)
+	assert_eq(read[0], HighlightProvider.HighlightRole.IN_RANGE, "a seen node in reach keeps its role")
+	assert_eq(read[2], HighlightProvider.HighlightRole.NONE, "a dark one in reach has none")
+
+
+func test_a_plan_minted_under_a_fog_keeps_it_in_flight() -> void:
+	var seat: Dictionary = await _fogged_seat()
+	var own: VisionSystem = autofree(VisionSystem.new())
+	var plan := _volley_at_the_hostile(
+			_bs.new_plan(BattleSystem.AttackMode.RANGED, _enemy) as RangedAttackPlan, AmmoTypeRoster.BASE_ID)
+	plan.viewer_vision = own
+	var read: Array = await _read_in_flight(seat, plan)
+	assert_eq(read[4], own)
+
+
 # The element bill ------------------------------------------------------------
 
 const _ELEMENTS: Array[StringName] = [&"fire", &"ice", &"lightning"]

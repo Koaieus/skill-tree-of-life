@@ -2,10 +2,12 @@
 class_name CommandTray
 extends VBoxContainer
 ## Bottom-center command tray shell (#113/#114): the Cinzel mode-tab bar sits
-## above a fixed-height content chrome that swaps in one of four bespoke
-## per-mode body scenes (Manage/Melee/Ranged/Magic), keyed off
-## the seat's active attack mode via [signal ArmedStack.attack_plan_changed]
-## — the same source [AttackModeBar]/[PlayerInputController] already drive.
+## above a fixed-height content chrome that swaps in one of five bespoke
+## body scenes (Manage/Melee/Ranged/Magic/Scout), keyed off the seat's armed
+## plan via [signal ArmedStack.attack_plan_changed] — the same source
+## [AttackModeBar]/[PlayerInputController] already drive. The key is the body
+## SCENE ([method _scene_for]), not the plan's mode: the Scout plan is a ranged
+## launch of its own kind and has its own body.
 ##
 ## Deliberately NOT [ContextPanel]: that swapper's contexts (attack-plan
 ## active / core-move targeting / pinned node / idle) are a different axis
@@ -14,12 +16,13 @@ extends VBoxContainer
 ## bar. Wiring ContextPanel in here verbatim (an earlier pass) meant the
 ## tray showed IDLE/PINNED content instead of the mode-specific builder UI
 ## the design calls for. See [CommandTrayBodyBase]'s doc comment for the
-## full reasoning; the four body scenes live in `ui/hud/command_tray/bodies/`.
+## full reasoning; the body scenes live in `ui/hud/command_tray/bodies/`.
 
 const _MANAGE_BODY := preload("res://ui/hud/command_tray/bodies/manage_body.tscn")
 const _MELEE_BODY := preload("res://ui/hud/command_tray/bodies/melee_body.tscn")
 const _RANGED_BODY := preload("res://ui/hud/command_tray/bodies/ranged_body.tscn")
 const _MAGIC_BODY := preload("res://ui/hud/command_tray/bodies/magic_body.tscn")
+const _SCOUT_BODY := preload("res://ui/hud/command_tray/bodies/scout_body.tscn")
 
 @onready var attack_mode_bar: AttackModeBar = %AttackModeBar
 @onready var _body_slot: Control = %BodySlot
@@ -27,7 +30,8 @@ const _MAGIC_BODY := preload("res://ui/hud/command_tray/bodies/magic_body.tscn")
 var _input_ctl: PlayerInputController
 var _battle_system: BattleSystem
 var _player: Entity
-var _current_mode: int = -1
+## The scene the live body was built from; null while no body is built.
+var _current_scene: PackedScene = null
 var _current_body: CommandTrayBodyBase = null
 
 
@@ -72,35 +76,38 @@ func set_player(player: Entity) -> void:
 	if _player == player:
 		return
 	_player = player
-	if _current_mode < 0:
+	if _current_scene == null:
 		return  # no body built yet — the first `_swap_body` will read `_player`
 	if not is_inside_tree():
 		# Teardown (HudRoot._exit_tree unbinds to null): a body added to a tree
 		# that is going away never gets its `_ready`, so its `@onready` refs are
 		# null when `bind` reaches them. Nothing to re-point to anyway.
 		return
-	var mode := _current_mode
-	_current_mode = -1
-	_swap_body(mode as BattleSystem.AttackMode)
+	var scene := _current_scene
+	_current_scene = null
+	_swap_body(scene)
 
 
 func _on_attack_plan_changed(plan: AttackPlan) -> void:
-	var mode := plan.mode if plan != null else BattleSystem.AttackMode.NONE
-	attack_mode_bar.set_active_mode(mode)
-	_swap_body(mode)
+	# The Scout action has no tab: none is lit, and the pressed Scout button
+	# in its body says what is armed.
+	if plan is ScoutShotPlan:
+		attack_mode_bar.clear_active()
+	else:
+		attack_mode_bar.set_active_mode(plan.mode if plan != null else BattleSystem.AttackMode.NONE)
+	_swap_body(_scene_for(plan))
 
 
-func _swap_body(mode: BattleSystem.AttackMode) -> void:
-	if mode == _current_mode:
+func _swap_body(scene: PackedScene) -> void:
+	if scene == _current_scene:
 		return
-	_current_mode = mode
+	_current_scene = scene
 	if _current_body != null:
 		_current_body.teardown()
 		_current_body.queue_free()
 		_current_body = null
 	for child in _body_slot.get_children():
 		child.queue_free()
-	var scene := _scene_for(mode)
 	if scene == null or _body_slot == null:
 		return
 	var body: CommandTrayBodyBase = scene.instantiate()
@@ -109,14 +116,26 @@ func _swap_body(mode: BattleSystem.AttackMode) -> void:
 	_current_body = body
 
 
+## The live body, null before the first swap. Rebuilt on every swap, so
+## resolve it per use — never cache it.
+func body() -> CommandTrayBodyBase:
+	return _current_body
+
+
 ## The live body when it is the melee one, else null. Rebuilt on every mode
 ## switch, so resolve it per use — never cache it.
 func melee_body() -> MeleeBody:
 	return _current_body as MeleeBody
 
 
-func _scene_for(mode: BattleSystem.AttackMode) -> PackedScene:
-	match mode:
+## The body scene for [param plan]: the manage body with none, the Scout body
+## for a Scout plan, else the body of the plan's mode.
+func _scene_for(plan: AttackPlan) -> PackedScene:
+	if plan == null:
+		return _MANAGE_BODY
+	if plan is ScoutShotPlan:
+		return _SCOUT_BODY
+	match plan.mode:
 		BattleSystem.AttackMode.MELEE: return _MELEE_BODY
 		BattleSystem.AttackMode.RANGED: return _RANGED_BODY
 		BattleSystem.AttackMode.MAGIC: return _MAGIC_BODY

@@ -146,6 +146,7 @@ func _resolve() -> void:
 		next = _build_gate_cut_provider(ctl.pending_gate_strand(), null)
 	elif battle_system != null and _shown_plan() != null:
 		var shown := _shown_plan()
+		_fog_in_flight(shown)
 		# The fuse warning is PLAN-time: it overlays the armed plan only, never
 		# a launch in flight (whose flips are landing for real).
 		if not fuse_stranded.is_empty() and shown == _armed_plan():
@@ -164,6 +165,16 @@ func _resolve() -> void:
 func _shown_plan() -> AttackPlan:
 	var in_flight := battle_system.in_flight_plan
 	return in_flight if in_flight != null else _armed_plan()
+
+
+## A launch in flight that carries no fog (an AI's, or one decoded off the wire)
+## is painted under the seat's, whatever its mode. One minted under a fog keeps
+## its own, and an armed plan is never written. Safe on a live launch: it was
+## validated and resolved before it flew, and only highlights read the fog after.
+func _fog_in_flight(plan: AttackPlan) -> void:
+	var ctl := _live_input_ctl()
+	if ctl != null and plan == battle_system.in_flight_plan and plan.viewer_vision == null:
+		plan.viewer_vision = ctl.vision_system
 
 
 ## [member input_ctl], or null when touching it would throw.

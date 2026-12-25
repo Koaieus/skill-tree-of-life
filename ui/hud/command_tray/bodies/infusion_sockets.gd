@@ -130,6 +130,7 @@ func _ready() -> void:
 	for s in [_shape_socket, _ride_socket]:
 		s.toggled.connect(_on_socket_toggled)
 		s.cleared.connect(_on_socket_cleared)
+		s.stepped.connect(_on_socket_stepped)
 	_sync_chooser()
 	_refresh()
 	_chooser.repaint()
@@ -358,6 +359,15 @@ func _on_socket_cleared(index: int) -> void:
 	_remember_edit(_plan, before)
 
 
+## A socket showing only a waiting wish has nothing in the plan to step.
+func _on_socket_stepped(index: int, direction: int) -> void:
+	if _plan == null or not held_reason.is_empty() or socket(index).is_remembered():
+		return
+	var before := _plan.infusion.fields_to_dict()
+	_chooser.step(index, direction)
+	_remember_edit(_plan, before)
+
+
 func _on_wheel_picked(id: StringName) -> void:
 	var plan := _plan
 	var before := plan.infusion.fields_to_dict() if plan != null else {}
@@ -497,8 +507,16 @@ class Chooser extends RefCounted:
 		rebind()
 		return cleared
 
+	## Step the element in element socket [param index] up or down by one, as a
+	## scroll on it does ([method InfusionChoices.step_element]). True iff the
+	## plan changed.
+	func step(index: int, direction: int) -> bool:
+		var stepped := InfusionChoices.step_element(_plan, index, direction)
+		rebind()
+		return stepped
+
 	## Rebind an open element chooser's wedges to what a write left of the
-	## pools (a clear from the socket's right-click while its chooser is open).
+	## pools (a clear or a step on a socket while a chooser is open).
 	func rebind() -> void:
 		var mode := open()
 		if mode != null and mode.socket < 0 and wheel != null and wheel.visible:

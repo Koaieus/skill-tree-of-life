@@ -11,7 +11,7 @@ extends VBoxContainer
 ## Owns its hover state: [method set_hovered_socket] lights and expands that
 ## socket's line; [method preview_wedge] reads every line as if a wheel wedge
 ## were picked — an aspect socketed (the plan's own
-## [method MagicAttackPlan.socket_order_with]), or an element socket stepped
+## [method MagicAttackPlan.socket_order_with]), or an element put in its socket
 ## ([method ReadoutLines.preview_field]).
 ## [method line_anchor] is where a body routes a socket's trace; re-read it on
 ## [signal anchors_changed].
@@ -108,9 +108,9 @@ func hovered_socket() -> int:
 
 
 ## Read every line as if the hovered wheel wedge were picked — [param aspect_id]
-## in aspect socket [param socket], or the step an element socket's index
-## ([constant InfusionChoices.SHAPE_SOCKET], [constant InfusionChoices.RIDE_SOCKET])
-## would take of element [param aspect_id] — and light that socket's line. The
+## in aspect socket [param socket], or element [param aspect_id] in the element
+## socket of that index ([constant InfusionChoices.SHAPE_SOCKET],
+## [constant InfusionChoices.RIDE_SOCKET]) — and light that socket's line. The
 ## plan is untouched.
 func preview_wedge(socket: int, aspect_id: StringName) -> void:
 	if socket == _preview_socket and aspect_id == _preview_id:

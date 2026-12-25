@@ -188,8 +188,9 @@ all work with no extra bookkeeping and no duration arithmetic in `FanUnit`.
 
 Crown, FAR rung (entity-scoped), CORE nodes only, enforced by the panel's own
 `has_content` (every unit is mounted for every hover, so the condition is stated,
-not assumed). Envelope sized to the worst case: 8 modifier leaves
-(`pacifist_core.tres`) + 1 core-HP row = 9, with headroom to 12 rows.
+not assumed). Worst case 12 rows: 1 core-HP row, 3 element gain rows and 8 modifier
+leaves (`pacifist_core.tres`). The authored 190 by 260 is a minimum: the panel grows
+past it, up and down alike, to about 377 px at 12 rows (no neighbour touched in a 1440 by 960 window).
 
 **Gold skin exception — intended, not rendered.** The core panel is meant to
 read gold, because the core is the entity's identity and must not read as just
@@ -198,9 +199,13 @@ another readout. Nothing renders that today: `core_panel.tscn` sets no
 reads the tint — both light monochrome — so the core panel shows the default skin.
 
 `bind` renders: `PanelHeader` as the core class's `display_name`, core HP as a
-numeric `StatValueRow` (never a bar), then one row per flattened leaf of
-`entity.core_class.modifiers` in authored order (composites such as
+numeric `StatValueRow` (never a bar), one `StatValueRow` an element the entity gains
+points of a turn (`gain_rows()`, roster order, none for a gain of 0), then one row per
+flattened leaf of `entity.core_class.modifiers` in authored order (composites such as
 `ninja_core.tres`'s budget pack flatten to one row per leaf, never one opaque row).
+The gain rows are read at bind, like the HP row, and never show the bank, on the
+viewer's own core either: the panel does not know who is looking. The fan's
+`revealed` gate is the only one in front of them.
 
 A formula-driven leaf (per-level class bonuses; `value` is just the coefficient)
 does NOT render through `StatModifier.format`: reading `core_class.modifiers`

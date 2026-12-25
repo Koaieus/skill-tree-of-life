@@ -19,6 +19,10 @@ signal toggled(index: int)
 ## Right-click on a filled socket, or on an empty one with a setting waiting
 ## behind it ([method is_remembered]).
 signal cleared(index: int)
+## A wheel tick on an element socket ([constant InfusionChoices.SHAPE_SOCKET] /
+## [constant InfusionChoices.RIDE_SOCKET]): [param direction] is +1 up, −1 down.
+## Whether a step is taken is the host's and the rule's.
+signal stepped(index: int, direction: int)
 ## The socket moved on screen, by itself or with any ancestor.
 signal moved
 ## Left-click on a locked ghost; it has already flashed its threshold label.
@@ -90,7 +94,7 @@ enum State { EMPTY, FILLED, LOCKED }
 ## What an empty socket's tooltip invites.
 @export var empty_tooltip: String = "Click to socket an aspect"
 ## Inert while true: it reads empty whatever it is told to show and neither
-## click leaves it. Its host sets it; showing again after it is the host's too.
+## click nor scroll leaves it. Its host sets it; showing again after it is the host's too.
 @export var disabled: bool = false:
 	set(v):
 		if v != disabled:
@@ -205,7 +209,8 @@ static func trim_of(field: InfusionChoices.Field, wish: ElementFields) -> Trim:
 	out.carried = mine[1]
 	out.wished = wanted[1]
 	out.held = ElementPool.held(field.payer(), wanted[0])
-	out.short = ArmedStack.short_of(field.payer(), wish, field.socket == InfusionChoices.RIDE_SOCKET)
+	out.short = ArmedStack.short_of(field.payer(), wish,
+			field.socket == InfusionChoices.RIDE_SOCKET, field.spent_beside_fields())
 	return out
 
 
@@ -241,8 +246,8 @@ func show_field(field: InfusionChoices.Field, wish: ElementFields = null) -> voi
 
 
 ## What a filled element socket says of itself, a default text: "Shape:
-## Lightning, 6 points (level 3), 10 banked. Click to step up, right-click to
-## empty". The field's name is its tray's word ([method InfusionChoices.Field.title]),
+## Lightning, 6 points (level 3), 10 banked. Scroll to step, click to change,
+## right-click to empty". The field's name is its tray's word ([method InfusionChoices.Field.title]),
 ## the level a shape's that climbs by level ([method InfusionChoices.Field.climbs]),
 ## and "banked" what the payer's pool holds ([method ElementPool.held]) — the
 ## pool, not what the socket's line reads its points over. [param trim] adds
@@ -251,7 +256,7 @@ static func field_tooltip(field: InfusionChoices.Field, element: Element, points
 		trim: Trim = null) -> String:
 	var id := element.id()
 	var level := " (level %d)" % EdgeGoOff.level_for_points(points) if field.climbs(id) else ""
-	return "%s: %s, %d %s%s, %d banked. %sClick to step up, right-click to empty" % [
+	return "%s: %s, %d %s%s, %d banked. %sScroll to step, click to change, right-click to empty" % [
 			field.title(), element.identity.noun, points, "point" if points == 1 else "points", level,
 			ElementPool.held(field.payer(), id), trim.sentence() + " " if trim != null else ""]
 
@@ -371,6 +376,14 @@ func label_alpha() -> float:
 func _gui_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed):
 		return
+	# An element socket owns the scroll whatever its state: a tick nobody
+	# accepts zooms the board.
+	if (index == InfusionChoices.SHAPE_SOCKET or index == InfusionChoices.RIDE_SOCKET) \
+			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		accept_event()
+		if not disabled:
+			stepped.emit(index, 1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+		return
 	if disabled:
 		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
 			accept_event()
@@ -387,6 +400,18 @@ func _gui_input(event: InputEvent) -> void:
 	elif event.button_index == MOUSE_BUTTON_RIGHT and (state == State.FILLED or is_remembered()):
 		accept_event()
 		cleared.emit(index)
+
+
+## What [method _draw] writes under the ring: nothing while this socket's wheel
+## is open over it, else the hint while it flashes, else the line.
+func drawn_line() -> String:
+	if is_open:
+		return ""
+	return _hint if _is_hinting() else _line
+
+
+func _is_hinting() -> bool:
+	return state != State.LOCKED and not _hint.is_empty() and _flash > 0.0
 
 
 func _draw() -> void:
@@ -422,8 +447,8 @@ func _draw() -> void:
 		if glyph != null:
 			draw_texture_rect(glyph, Rect2(center - Vector2.ONE * glyph_px * 0.5, Vector2.ONE * glyph_px), false,
 					Color(tint, ghost_alpha) if is_remembered() else tint)
-	var hinting := state != State.LOCKED and not _hint.is_empty() and _flash > 0.0
-	var line := _hint if hinting else _line
+	var hinting := _is_hinting()
+	var line := drawn_line()
 	if line.is_empty() or line_px <= 0:
 		return
 	var font := get_theme_default_font()

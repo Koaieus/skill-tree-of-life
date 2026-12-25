@@ -30,9 +30,9 @@ extends StatBoard
 ## `10 + core_health_scaling × CON` (D-21/D-26); the flat 10 is the pool's
 ## `base_value`, the CON term is a board intrinsic.
 @export var health: PoolStat
-## Entity HP restored at turn start (D-25) — `health`'s ADD-mode companion,
-## named for the mechanic rather than the `<pool>_per_turn` convention (see
-## PoolStatDef.per_turn_stat_id). Ungated and unramped by design: taking damage
+## Entity HP restored at turn start (D-25) — `health`'s HOST_ADD companion,
+## named for the mechanic and no facet of health, so the pool def writes its
+## id (see PoolStatDef.per_turn_stat_id). Ungated and unramped by design: taking damage
 ## never suppresses it. Placeholder 1; the real rate is a #268 measurement.
 @export var core_healing: ScalarStat
 ## HP one point of CON buys (D-26). The class-facing half of the D-21 pair —

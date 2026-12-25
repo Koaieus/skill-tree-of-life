@@ -26,8 +26,10 @@ the target node and fades. A typed shot flies its own `AmmoType.visual_scene`, p
 PER SHOT off `HitInstance.ammo_type_id` through `ammo_roster` — so a rebuilt record
 draws what the host drew — and is stamped the type's status colour as `status_tint`
 beside the attacker `tint`. A volley that carries an element's stacks
-(`RangedAttackPlan.effective_elements()`) overrides both on every arrow: the look is
-`Element.arrow_look`, the `status_tint` its `terrain` tint. Arrows are tinted by the attacker's `Entity.color`, read
+(`RangedAttackPlan.effective_elements()`) adds one part, `Element.arrow_part`, to an
+arrow with its own look, which keeps that look and its tint; an arrow with none flies
+`Element.arrow_look`, its `status_tint` the `terrain` tint. Every look is then stamped
+`element_points` and `element_tint` too, which its element parts read. Arrows are tinted by the attacker's `Entity.color`, read
 off `HitInstance.attacker` (the record round-trip drops `HitInstance.source`, so tint
 must never read it).
 
@@ -58,7 +60,9 @@ the model re-checks it live, per `docs/domain/attack-timeline.md`).
 - The same read picks the **absorb** beat, `_on_absorbed(gained)`, for a landing that
   went through mitigation and changed nothing hostile: `gained = true` when it flipped
   to `HitInstance.Kind.HEAL` (the shot fed the defender), `false` when it mitigated to
-  exactly zero (the armour held). The gate is checked first: a gated hit never reached
+  exactly zero (the armour held). An arrow whose type deals no damage
+  (`damage_scale` 0: scout, blindness) is never held: its zero is no verdict, so its
+  impact plays. The gate is checked first: a gated hit never reached
   mitigation and its `effective_amount` is 0.0 by construction, so it must never read
   as "held". Only the impact beat differs — the flight never anticipates the outcome.
 - Every landing that was not a dud then gets `_on_impact(ctx)` with its

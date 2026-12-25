@@ -30,10 +30,10 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   `stats_system/defs/<element>_pool.tres`: a `StandardPoolStatDef` with the
   element identity and `role = POOL`, named by `Element.pool` and minted
   beside the count. At every turn start the pool gains the count
-  (`per_turn_mode = ADD`, `per_turn_stat_id` the count), the entity's first
+  (`per_turn_mode = ADD`, `per_turn_role = COUNT`), the entity's first
   turn included (`fills_on_first_turn`), so a fresh entity opens holding one
   turn's income. Unspent points are held over. The pool is clamped to its own
-  cap (the def's `default_value`, 10, tentative) and never to the count: 1
+  cap (the def's `default_value`, 30) and never to the count: 1
   held with count 3 is 4 after the next turn start.
 - `ElementPool` (`elements/element_pool.gd`, static) is the one reader and
   writer of a pool: `held(entity, element)`, `can_pay(entity, bill)` and
@@ -64,21 +64,26 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   the pool holds less what the plan's other field spends on that element
   (`InfusionChoices.field_entries`), and its text reads `points/held`
   (`InfusionSocket.show_field`).
-- **The forge's step.** A first pick forges 1 point; a re-pick of the same
-  element steps it. A shape that goes off along edges (Lightning) steps level
-  by level, 1, 3, 6, 10 (`EdgeGoOff.points_for_level`, the only ladder), and a
-  level the offer cannot pay is not taken. A Fire or Ice shape and every ride
-  step by one. The rule lives in one place: `InfusionChoices.held_after`
-  answers what a socket would hold after a pick (`step_of` is its points), and
-  `pick_element` writes exactly that.
-- **The step is shown before the click.** Three readers of `held_after`, so
-  none can disagree with the pick:
-  - the wedge's hub line (`InfusionChoices._hub_line`): "Lightning 3 → 6 · 4
-    left" for a step that would be taken, "4 more for level 4" for a level past
-    the offer but within the pool's cap, "Fire 7 · all 7 in" at the top. The
-    adds / replaces mark is the wedge's `mark` alone;
+- **The forge's step.** A pick forges 1 point; a scroll on the socket steps the
+  element in it, up or down. A shape that goes off along edges (Lightning)
+  steps level by level, 1, 3, 6, 10 (`EdgeGoOff.points_for_level`, the only
+  ladder), and a level the offer cannot pay is not taken. A Fire or Ice shape
+  and every ride step by one. The last step down empties the socket, and no
+  pool refuses a step down. The rule lives in one place:
+  `InfusionChoices.stepped_after` answers what a socket would hold after a step
+  and `step_element` writes exactly that, as `held_after` (`step_of` is its
+  points) and `pick_element` do for a pick. A pick of the element already in the
+  socket changes nothing.
+- **The pick is shown before the click.** Three readers, so none can disagree
+  with the pick:
+  - the wedge's hub line (`InfusionChoices._hub_line`): "Fire 0 → 1 · 6 left"
+    for a pick that would be taken. The wedge of the element in the socket shows
+    no before and after: "Lightning 3 · 7 left", "4 more for level 4" for a
+    level past the offer but within the pool's cap, "Fire 7 · all 7 in" at the
+    top. The adds / replaces mark is the wedge's `mark` alone;
   - the cast's readout: `ReadoutLines.preview_field` builds the lines the pick
-    would leave on a copy of the infusion, and `CrucibleReadout.preview_wedge`
+    would leave on a copy of the infusion (the standing lines for the element
+    in the socket), and `CrucibleReadout.preview_wedge`
     shows and focuses them while a wedge of an element socket is hovered. A
     volley's and a swing's trays have no such line and get the hub line only;
   - the filled socket's tooltip (`InfusionSocket.field_tooltip`): "Shape:
@@ -107,8 +112,9 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   names every field a pool is still short of. Nothing re-fits a standing cast
   when a pool gains; the socket then says to arm again.
 - A ranged volley bills its stacks, once at the launch
-  (`RangedAttackPlan.element_bill()`); a volley with no element and a
-  scout shot bill `{}`. A volley has no reach of its own (ADR 0105), so its
+  (`RangedAttackPlan.element_bill()`); a volley with no element bills
+  `{}`, and so does the Scout action, which is a plan of its own.
+  A volley has no reach of its own (ADR 0105), so its
   bill never holds a shape's points.
 - **The volley's socket.** The element sockets are not the cast's alone: the
   ranged tray holds one instance of the same socket scene and one wheel
@@ -116,7 +122,7 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   `InfusionSockets.Chooser` through `InfusionChoices.field_of`, which answers
   a volley a field for the ride socket and none for the shape socket. The
   offer, the step and the refusal above are the picker's: the stacks offer
-  all three elements, a point a pick, and read their points over what the
+  all three elements, step a point a scroll, and read their points over what the
   pool holds. The volley's wish is `VolleyPreference.fields`, the ride alone,
   one a seat and not one a spell, kept by the cast's rule
   (`ArmedStack.write_wish`: only the field an edit moved) and trimmed by the
@@ -145,7 +151,8 @@ One `elements/defs/<element>.tres` per element. The fields it shares with
 | `terrain` | the one terrain stack (`StatusDef`) |
 | `movers` | the sided movers; empty in v1 (Frostbite joins Ice with #1444) |
 | `school` | the attribute `Identity` whose pool rolls the count |
-| `arrow_look` | the arrow scene (`ui/vfx/projectile/visual/arrows/<element>_arrow.tscn`) every arrow of a volley flies in while the volley carries this element's stacks, tinted by `terrain`; read by `ArrowVolleyCoordinator` |
+| `arrow_look` | the arrow scene (`ui/vfx/projectile/visual/arrows/<element>_arrow.tscn`) an arrow with no look of its own (the base arrow) flies in while its volley carries this element's stacks, tinted by `terrain`; read by `ArrowVolleyCoordinator` |
+| `arrow_part` | the one part (`ui/vfx/projectile/visual/arrows/<element>_part.tscn`) added to an arrow that keeps its type's own look under this element's stacks, tinted by `terrain`; it grows with the load's points up to its `full_at_points`. `arrow_look` holds an instance of the same scene |
 | `addon_scene`, `spells` | empty until #1804 and the spell cells |
 | `decay_per_world_turn` | terrain decay per world turn below the first band; 1 on all three (owner, 2026-11-11). Read by #1795 |
 | `bands` | `Array[ElementBand]`, ascending |

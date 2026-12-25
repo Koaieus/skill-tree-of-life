@@ -195,3 +195,33 @@ func test_the_hub_text_stays_between_the_wedge_badges() -> void:
 		var half := _wheel.hub_paragraph(line).get_size() * 0.5
 		assert_lte(half.x, badge_edge, "'%s' ends short of a side wedge's badge" % line)
 		assert_lte(half.y, badge_edge, "'%s' ends short of a top wedge's badge" % line)
+
+
+# ── The backing and the clear glyph ──────────────────────────────────────────
+
+const _INSPECTOR_CARD := preload("res://ui/hud/node_inspector_card/node_inspector_card.tscn")
+
+
+func test_a_glyph_wedge_and_a_read_only_wheel_print_no_number() -> void:
+	var plain := AspectWheelEntry.new(&"fire", null, 3)
+	var clear := AspectWheelEntry.new(&"clear", null, 0)
+	clear.glyph = AspectWheelEntry.GLYPH_CLEAR
+	assert_eq(_wheel.value_text(plain), "3", "a plain wedge prints its value")
+	assert_eq(_wheel.value_text(clear), "", "the clear wedge prints none")
+	_wheel.read_only = true
+	assert_eq(_wheel.value_text(plain), "", "nor does any wedge of a display wheel")
+	assert_eq(_wheel.value_text(clear), "")
+
+
+func test_the_backing_is_opaque_and_never_glows() -> void:
+	var backing := _wheel.backing_color
+	assert_eq(backing.a, 1.0, "nothing shows through")
+	for channel in [backing.r, backing.g, backing.b]:
+		assert_lt(channel, 1.0, "under the bloom threshold")
+
+
+func test_the_node_inspectors_ring_has_no_backing() -> void:
+	assert_eq(_wheel.backing_color.a, 1.0, "control: a wheel has one by default")
+	var card := _INSPECTOR_CARD.instantiate()
+	add_child_autofree(card)
+	assert_eq((card.get_node(^"%RingWheel") as AspectWheel).backing_color.a, 0.0)

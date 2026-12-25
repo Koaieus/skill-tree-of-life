@@ -229,8 +229,7 @@ class VolleyStacks extends RefCounted:
 
 
 ## What [param plan]'s stacks plant as composed: a point is one stack on every
-## arrow. Null with no stacks carried (a scout shot carries none), no target aimed
-## or no arrow, and with too few points for one stack ([method volley_too_few]).
+## arrow. Null with no stacks carried, no target aimed or no arrow, and with too few points for one stack ([method volley_too_few]).
 static func volley_stacks(plan: RangedAttackPlan) -> VolleyStacks:
 	var status := _volley_status(plan)
 	if status == null or plan.stacks_per_arrow() <= 0:

@@ -154,6 +154,51 @@ static func passes_gate(attacker: Entity, node: NodeCombat, origin_slice: NodeCo
 	return node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE
 
 
+## A Scout action's arrow ([ScoutShotPlan]): a carrier that deals nothing
+## whatever its type's [member AmmoType.damage_scale], never crits and lands on
+## any node. Its riders go on with [method ride_scout].
+static func scout_arrow(attacker: Entity, firing_node: SkillNode, target: SkillNode,
+		ammo_type: AmmoType) -> DamageInstance:
+	var hit := ScoutCarrier.new()
+	hit.attacker = attacker
+	hit.ammo_type = ammo_type
+	hit.ammo_type_id = ammo_type.id if ammo_type != null else &""
+	hit.type = DamageInstance.Type.PHYSICAL
+	hit.target = target
+	hit.origin = firing_node
+	hit.read_node = firing_node
+	hit.amount = 0.0
+	return hit
+
+
+## The riders pass of a Scout action's arrow, the sibling of [method ride]:
+## the arrow type's own [member AmmoType.on_hit_effects] and nothing else, each
+## paired to [param hit] (a dud iff the carrier is) and stamped with its ammo
+## id, listed after it on its beat. [param hit] is already stamped and in
+## [param hits]. Unlike [method ride] the landing has no ownership mask and is
+## never placed, so the carrier heads no gather: a primed node it lands on does
+## not go off.
+static func ride_scout(hit: DamageInstance, hits: Array[HitInstance]) -> void:
+	var arrow := hit as ScoutCarrier
+	if arrow == null or arrow.ammo_type == null:
+		return
+	var landing := HitLanding.riding(arrow, hits)
+	var first := hits.size()
+	OnHitEffect.run_all(arrow.ammo_type.on_hit_effects, landing)
+	for i in range(first, hits.size()):
+		hits[i].ammo_type_id = arrow.ammo_type_id
+	if hits.size() == first:
+		arrow.hit_key = 0
+
+
+## The Scout action's GATE: only the firing node's slice
+## ([param origin_slice], looked up in the landing world) must still be
+## allocated when its arrow leaves. The target is never asked: owned or not,
+## hostile or not, the arrow lands.
+static func passes_scout_gate(origin_slice: NodeCombat) -> bool:
+	return origin_slice != null and origin_slice.is_allocated()
+
+
 ## The firing node's slice in the world this hit is landing in — the gate's
 ## allocation check must come from THAT world, or a shadow would ask the real
 ## board whether a node this volley already cost the firer is still theirs.
@@ -240,3 +285,21 @@ class RangedHitInstance extends DamageInstance:
 				RangedDamageFormula._origin_slice_of(self, world))
 
 	var _gate_resolved: bool = false
+
+
+## A Scout action's arrow: gated on its firing node alone
+## ([method RangedDamageFormula.passes_scout_gate]) and never rolling a crit,
+## so its paired riders copy "no crit" from it. Zero amount, so its landing
+## moves nothing; rebuilt from a record it is a plain zero-amount hit.
+class ScoutCarrier extends RangedHitInstance:
+	func resolve_gate(world: CombatWorld) -> void:
+		if _gate_resolved:
+			return
+		_gate_resolved = true
+		if gated:
+			return
+		gated = not RangedDamageFormula.passes_scout_gate(
+				RangedDamageFormula._origin_slice_of(self, world))
+
+	func draws_own_crit() -> bool:
+		return false

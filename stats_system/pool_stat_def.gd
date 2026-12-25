@@ -23,9 +23,9 @@ extends StatDef
 ## docs/domain/stat-upkeep-and-combat.md "Turn-start upkeep" for the verb model.
 ##   NONE   — no automatic upkeep (default).
 ##   REFILL — current restored to the cap. For reset-each-turn budgets (AP, DP, movement).
-##   ADD    — current += the value of the companion stat `&"<id>_per_turn"` (xp),
-##            or of [member per_turn_stat_id] when the rate stat is named
-##            independently (health ← `core_healing`).
+##   ADD    — current += the value of the stat
+##            [method resolved_per_turn_stat_id] answers: the concept's gain
+##            facet (xp ← `xp_per_turn`, `fire_pool` ← `fire_element`).
 ##   CUSTOM — dispatches to PoolStat._custom_turn_upkeep(board), a virtual the
 ##            *stat* subclass overrides. For upkeep that touches the stat's own
 ##            extra state (skill_points' wound-heal moves the `wounded` bin).
@@ -44,12 +44,16 @@ extends StatDef
 enum PerTurnMode { NONE, REFILL, ADD, CUSTOM, HOST_ADD }
 @export var per_turn_mode: PerTurnMode = PerTurnMode.NONE
 
-## ADD / HOST_ADD override: the id of the scalar carrying the per-turn amount. Empty
-## (the default) means the `<id>_per_turn` convention — xp reads
-## `xp_per_turn`. Set this only when the rate stat
-## has a name of its own: `health` replenishes by `core_healing` (D-25), which
-## is named for the mechanic rather than for the pool it fills.
+## ADD / HOST_ADD override: the id of the scalar carrying the per-turn amount.
+## Wins over [member per_turn_role]. Set this only when the rate stat is no
+## facet of the pool's concept: `health` replenishes by `core_healing` (D-25),
+## which is named for the mechanic rather than for the pool it fills.
 @export var per_turn_stat_id: StringName = &""
+
+## ADD / HOST_ADD: the role of the facet, of this pool's own concept
+## ([member StatDef.identity]), that carries its per-turn amount. An element's
+## pool names [code]COUNT[/code], `xp` names [code]GAIN[/code].
+@export var per_turn_role: StatDef.Role = StatDef.Role.NONE
 
 ## Whether this pool's upkeep also runs on its owner's FIRST turn, which every
 ## other pool skips (an entity opens in the state it spawned in). True for a
@@ -58,12 +62,17 @@ enum PerTurnMode { NONE, REFILL, ADD, CUSTOM, HOST_ADD }
 @export var fills_on_first_turn: bool = false
 
 
-## The stat id this pool's ADD / HOST_ADD upkeep reads, resolving the `<id>_per_turn`
-## convention when no explicit [member per_turn_stat_id] is set.
+## The stat id this pool's ADD / HOST_ADD upkeep reads: a written
+## [member per_turn_stat_id], else the [member per_turn_role] facet of this
+## pool's own concept, else empty. Nothing ties a pool to its gain by how the
+## two ids are spelt.
 func resolved_per_turn_stat_id() -> StringName:
 	if per_turn_stat_id != &"":
 		return per_turn_stat_id
-	return StringName("%s_per_turn" % id)
+	if identity == null or per_turn_role == StatDef.Role.NONE:
+		return &""
+	var gain := StatRegistry.facet_def(identity.id, per_turn_role)
+	return gain.id if gain != null else &""
 
 
 ## Called by PoolStat when `current` crosses *up* to the cap (replenish event).

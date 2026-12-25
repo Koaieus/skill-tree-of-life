@@ -11,6 +11,7 @@
 [ext_resource type="Resource" path="res://identity/defs/deep_freeze.tres" id="8_overflow"]
 [ext_resource type="Script" path="res://elements/frozen_admits.gd" id="9_admits"]
 [ext_resource type="PackedScene" path="res://ui/vfx/projectile/visual/arrows/ice_arrow.tscn" id="arrow_look"]
+[ext_resource type="PackedScene" path="res://ui/vfx/projectile/visual/arrows/ice_part.tscn" id="arrow_part"]
 
 [sub_resource type="Resource" id="frozen_admits"]
 script = ExtResource("9_admits")
@@ -38,5 +39,6 @@ pool = ExtResource("4b_pool")
 terrain = ExtResource("5_terrain")
 school = ExtResource("6_school")
 arrow_look = ExtResource("arrow_look")
+arrow_part = ExtResource("arrow_part")
 decay_per_world_turn = 1
 bands = Array[ExtResource("2_band")]([SubResource("band_primed"), SubResource("band_overflow")])

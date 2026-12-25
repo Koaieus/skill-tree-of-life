@@ -150,8 +150,8 @@ func test_a_blasting_arrow_draws_one_arrow_and_the_board_has_a_ring() -> void:
 
 
 ## The stacks picker offers none and every roster element, and a choice plays
-## the volley, whatever its arrow type, in that element's look.
-func test_a_stacks_choice_plays_the_volley_in_the_elements_look() -> void:
+## the volley: base arrows in that element's look, an aspect arrow in its own.
+func test_a_stacks_choice_dresses_only_an_arrow_with_no_look_of_its_own() -> void:
 	if _panel == null:
 		return
 	var elements := ElementRoster.shared().elements
@@ -167,11 +167,24 @@ func test_a_stacks_choice_plays_the_volley_in_the_elements_look() -> void:
 			var outcome: AttackOutcome = await _panel.fire(
 					_type_index(type_id), _panel.Preset.NORMAL, 3, "d_target", i + 1)
 			assert_not_null(outcome, "%s: the pools pay and it fires" % label)
-			assert_eq(_looks_in_flight(), _times(element.arrow_look, 3), "%s: every arrow in its look" % label)
+			var own: PackedScene = _panel.type_at(_type_index(type_id)).visual_scene
+			assert_eq(_looks_in_flight(), _times(own if own != null else element.arrow_look, 3),
+					"%s: every arrow in its look" % label)
 	_panel.reset(_panel.Preset.NORMAL)
 	await _panel.fire(_type_index(&"poison"), _panel.Preset.NORMAL, 3)
 	assert_eq(_looks_in_flight(), _times(_panel.type_at(_type_index(&"poison")).visual_scene, 3),
 			"none: the arrow type's own look")
+
+
+## The gallery can play every load a bank can pay.
+func test_the_stack_points_range_reaches_the_banks_cap() -> void:
+	if _panel == null:
+		return
+	var hints := _panel.get_property_list().filter(
+			func(p: Dictionary) -> bool: return p.name == "stack_points")
+	assert_eq(hints.size(), 1, "the knob is there")
+	if hints.size() == 1:
+		assert_eq(str(hints[0].hint_string).split_floats(",")[1], 30.0, "the top of the range")
 
 
 ## The scene path of every arrow the live board is drawing.

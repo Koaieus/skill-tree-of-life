@@ -343,6 +343,17 @@ func test_a_forged_element_point_is_payable_cast_after_cast() -> void:
 				"cast %d paid its point out of a full pool" % [i + 1])
 
 
+## No top on one load but the bank: a level-7 Lightning shape is paid whole.
+func test_a_level_seven_lightning_shape_launches_off_a_full_bank() -> void:
+	_panel.load_spell(_SPARK)
+	_panel._on_target_clicked(_node("d_hub"))
+	var plan: MagicAttackPlan = _panel._arm_plan()
+	plan.set_shape(&"lightning", 28)
+	await _panel._cast()
+	assert_false(_panel.status_label.text.contains("refused"), _panel.status_label.text)
+	assert_eq(ElementPool.held(_caster, &"lightning"), 2, "28 of 30 spent")
+
+
 ## The wish outlives each launch's payment: every re-arm restores it over the
 ## refilled pools instead of casting the load the last one was trimmed to.
 func test_a_wish_above_half_the_pool_casts_whole_every_time() -> void:
@@ -350,11 +361,12 @@ func test_a_wish_above_half_the_pool_casts_whole_every_time() -> void:
 	_panel._on_target_clicked(_node("d_hub"))
 	var plan: MagicAttackPlan = _panel._arm_plan()
 	var before := plan.infusion.fields_to_dict()
-	plan.set_shape(&"lightning", 6)
+	plan.set_shape(&"lightning", 21)
 	_panel._systems.armed_stack.remember_fields(plan, before)
+	var left := ElementPool.cap(_caster, &"lightning") - 21
 	for i in 3:
 		await _panel._cast()
 		assert_false(_panel.status_label.text.contains("refused"), _panel.status_label.text)
-		assert_eq(ElementPool.held(_caster, &"lightning"), 4, "cast %d paid 6 of 10" % [i + 1])
+		assert_eq(ElementPool.held(_caster, &"lightning"), left, "cast %d paid 21 of a full pool" % [i + 1])
 	_panel._reset_state()
-	assert_eq(_panel._arm_plan().infusion.shape_points, 6, "a Reset puts the wish back")
+	assert_eq(_panel._arm_plan().infusion.shape_points, 21, "a Reset puts the wish back")

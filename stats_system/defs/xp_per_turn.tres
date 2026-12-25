@@ -7,6 +7,7 @@
 [resource]
 script = ExtResource("1_stat_def")
 identity = ExtResource("identity_xp")
+role = 5
 id = &"xp_per_turn"
 display_name = "XP / Turn"
 description = "Passive XP income per tick. Primarily from Gold (WIS) nodes — the economic lifeblood."

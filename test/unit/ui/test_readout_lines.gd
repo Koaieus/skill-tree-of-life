@@ -254,17 +254,36 @@ func _shape_line(element: StringName, points: int) -> ReadoutLines.ReadoutLine:
 func test_a_lightning_shape_line_names_no_level_past_the_pools_cap() -> void:
 	var caster := _caster(0.0)
 	var cap := ElementPool.cap(caster, &"lightning")
-	assert_eq(cap, EdgeGoOff.points_for_level(4), "fixture: level 4 costs the whole pool")
+	var top := EdgeGoOff.level_for_points(cap)
+	var most := EdgeGoOff.points_for_level(top)
 	TestPools.hold(self, caster, &"lightning", cap)
 	var plan := _plan(caster)
-	for points: int in [EdgeGoOff.points_for_level(3), cap]:
+	for points: int in [EdgeGoOff.points_for_level(top - 1), most]:
 		plan.set_shape(&"lightning", points)
 		var shapes := _of_kind(ReadoutLines.lines(plan), ReadoutLines.Kind.SHAPE)
 		assert_eq(shapes.size(), 1, "one shape line at %d points" % points)
 		if shapes.size() != 1:
 			continue
-		assert_eq(BadgeText.strip(shapes[0].text()).contains("more for level"), points < cap,
+		assert_eq(BadgeText.strip(shapes[0].text()).contains("more for level"), points < most,
 				"%d of %d points: '%s'" % [points, cap, BadgeText.strip(shapes[0].text())])
+
+
+func test_a_lightning_shape_line_reads_the_levels_a_bank_of_thirty_pays() -> void:
+	var caster := _caster(0.0)
+	TestPools.hold(self, caster, &"lightning", 28)
+	var plan := _plan(caster)
+	var texts: Array[String] = []
+	for points: int in [10, 28]:
+		plan.set_shape(&"lightning", points)
+		for line in _of_kind(ReadoutLines.lines(plan), ReadoutLines.Kind.SHAPE):
+			texts.append(BadgeText.strip(line.text()))
+	assert_eq(texts.size(), 2, "one shape line each")
+	if texts.size() != 2:
+		return
+	assert_string_contains(texts[0], "level 4")
+	assert_string_contains(texts[0], "(5 more for level 5)")
+	assert_string_contains(texts[1], "level 7")
+	assert_false(texts[1].contains("more for level"), "level 8 is past the cap: '%s'" % texts[1])
 
 
 func test_a_lightning_shape_line_reads_its_level_and_the_points_to_the_next() -> void:

@@ -122,13 +122,13 @@ func test_element_sockets_take_a_pick_with_aspect_sockets_full() -> void:
 	assert_eq(none.infusion.slots_used(), 0, "slots_used unchanged")
 
 
-func test_a_repick_steps_one_point_up_to_the_offer() -> void:
+func test_a_step_adds_one_point_up_to_the_offer() -> void:
 	var plan := _plan(_caster({&"fire": 2}))
 	InfusionChoices.pick_element(plan, SHAPE, &"fire")
 	assert_eq(plan.infusion.shape_points, 1, "a first pick forges one point")
-	InfusionChoices.pick_element(plan, SHAPE, &"fire")
-	assert_eq(plan.infusion.shape_points, 2, "a re-pick adds one")
-	InfusionChoices.pick_element(plan, SHAPE, &"fire")
+	InfusionChoices.step_element(plan, SHAPE, 1)
+	assert_eq(plan.infusion.shape_points, 2, "a step adds one")
+	InfusionChoices.step_element(plan, SHAPE, 1)
 	assert_eq(plan.infusion.shape_points, 2, "never past what the pool holds")
 
 
@@ -256,7 +256,7 @@ func _open_ride(ctl: PlayerInputController) -> InfusionSockets:
 	return sockets
 
 
-func test_a_ride_socket_click_opens_its_chooser_and_each_pick_closes_it_and_steps() -> void:
+func test_a_ride_socket_click_opens_its_chooser_and_each_pick_closes_it() -> void:
 	var ctl := _armed()
 	var plan := ctl.armed_stack.attack_plan() as MagicAttackPlan
 	assert_not_null(plan, "precondition: magic armed")
@@ -275,7 +275,8 @@ func test_a_ride_socket_click_opens_its_chooser_and_each_pick_closes_it_and_step
 	again.toggle_socket(RIDE)
 	sockets.wheel().picked.emit(&"fire")
 	assert_eq(plan.infusion.ride_element, &"fire", "the ride forged")
-	assert_eq(plan.infusion.ride_points, 2, "a re-pick after reopening steps the points")
+	assert_eq(plan.infusion.ride_points, 1, "a pick of the element in the socket moves no point")
+	assert_false(sockets.wheel().visible, "and closes the wheel all the same")
 	assert_eq(plan.infusion.points, points, "the aspects untouched")
 
 
@@ -295,6 +296,39 @@ func test_the_chooser_offers_a_clear_wedge_only_when_forged_and_it_clears_and_cl
 	assert_eq(plan.infusion.ride_points, 0, "the ride is cleared")
 	assert_eq(plan.infusion.ride_element, &"", "no forged ride element")
 	assert_null(ctl.armed_stack.find(InfusionPickMode), "and the chooser closes")
+
+
+func test_an_open_socket_draws_no_line_and_its_neighbour_keeps_its_own() -> void:
+	var ctl := _armed()
+	var plan := ctl.armed_stack.attack_plan() as MagicAttackPlan
+	plan.set_shape(&"fire", 1)
+	plan.set_ride(&"fire", 1)
+	var sockets: InfusionSockets = _SOCKETS_SCENE.instantiate()
+	add_child_autofree(sockets)
+	sockets.bind(plan, ctl.armed_stack)
+	var ride := sockets.socket(RIDE)
+	var shape := sockets.socket(SHAPE)
+	var ride_line := ride.line_text()
+	var shape_line := shape.line_text()
+	assert_ne(ride_line, "", "precondition: the ride holds a line")
+	assert_ne(shape_line, "", "precondition: so does the shape")
+	assert_eq(ride.drawn_line(), ride_line, "closed: the ride draws its line")
+	assert_eq(shape.drawn_line(), shape_line, "closed: the shape draws its line")
+	ride.flash_hint("hint")
+	assert_eq(ride.drawn_line(), "hint", "closed: a flashing hint takes the line's place")
+	_press(ride, MOUSE_BUTTON_LEFT)
+	assert_true(sockets.wheel().visible, "precondition: the ride's wheel is open")
+	assert_eq(ride.drawn_line(), "", "open: the ride draws none")
+	ride.flash_hint("another")
+	assert_eq(ride.drawn_line(), "", "a flashing hint included")
+	assert_eq(shape.drawn_line(), shape_line, "the shape is not the open one")
+	assert_eq([ride.line_text(), shape.line_text()], [ride_line, shape_line], "the texts stand")
+	ride.flash_hint("")
+	_press(ride, MOUSE_BUTTON_LEFT)
+	assert_false(sockets.wheel().visible, "precondition: the wheel is closed")
+	assert_eq(ride.drawn_line(), ride_line, "closed again: the line is back")
+	assert_eq(shape.drawn_line(), shape_line)
+	assert_eq([ride.line_text(), shape.line_text()], [ride_line, shape_line], "the texts stand")
 
 
 func test_a_click_outside_the_wheel_closes_it_but_a_socket_or_the_wheel_does_not() -> void:
@@ -321,22 +355,40 @@ func test_only_the_forges_own_edits_move_the_wish() -> void:
 	var ctl := _armed()
 	var sockets := _open_ride(ctl)
 	sockets.wheel().picked.emit(&"fire")
-	(ctl.armed_stack.find(MagicMode) as MagicMode).toggle_socket(RIDE)
-	sockets.wheel().picked.emit(&"fire")
-	assert_eq(_wish(ctl), {"ride": {"id": "fire", "points": 2}}, "each pick writes the wish")
+	assert_eq(_wish(ctl), {"ride": {"id": "fire", "points": 1}}, "a pick writes the wish")
+	_press(sockets.socket(RIDE), MOUSE_BUTTON_WHEEL_UP)
+	assert_eq(_wish(ctl), {"ride": {"id": "fire", "points": 2}}, "and so does a step")
 	TestPools.hold(self, ctl.player, &"fire", 1)
 	ctl.armed_stack.cancel_attack()
 	ctl.arm_attack(BattleSystem.AttackMode.MAGIC)
 	var plan := ctl.armed_stack.attack_plan() as MagicAttackPlan
 	assert_eq(plan.infusion.ride_points, 1, "the arming is trimmed")
 	sockets.bind(plan, ctl.armed_stack)
-	(ctl.armed_stack.find(MagicMode) as MagicMode).toggle_socket(RIDE)
-	sockets.wheel().picked.emit(&"fire")
-	assert_eq(_wish(ctl), {"ride": {"id": "fire", "points": 2}}, "a pick the pool stops writes nothing")
+	_press(sockets.socket(RIDE), MOUSE_BUTTON_WHEEL_UP)
+	assert_eq(_wish(ctl), {"ride": {"id": "fire", "points": 2}}, "a step the pool stops writes nothing")
 	assert_eq(plan.infusion.ride_points, 1, "fixture: a ride to clear")
 	_press(sockets.socket(RIDE), MOUSE_BUTTON_RIGHT)
 	assert_eq(plan.infusion.ride_points, 0, "the right-click clears")
 	assert_eq(_wish(ctl), {}, "and the wish goes with it")
+
+
+func test_a_scroll_over_the_forge_steps_that_socket_alone_until_it_is_held() -> void:
+	var ctl := _armed()
+	var plan := ctl.armed_stack.attack_plan() as MagicAttackPlan
+	plan.set_shape(&"fire", 1)
+	var sockets := _open_ride(ctl)
+	sockets.wheel().picked.emit(&"fire")
+	_press(sockets.socket(RIDE), MOUSE_BUTTON_WHEEL_UP)
+	assert_eq(plan.infusion.ride_points, 2, "the ride steps")
+	assert_eq(plan.infusion.shape_points, 1, "the shape is untouched")
+	assert_eq(_wish(ctl).get("ride"), {"id": "fire", "points": 2}, "the wish follows")
+	sockets.held_reason = "in flight"
+	_press(sockets.socket(RIDE), MOUSE_BUTTON_WHEEL_DOWN)
+	assert_eq(plan.infusion.ride_points, 2, "held: nothing moves")
+	assert_eq(_wish(ctl).get("ride"), {"id": "fire", "points": 2}, "nor does the wish")
+	sockets.held_reason = ""
+	_press(sockets.socket(RIDE), MOUSE_BUTTON_WHEEL_DOWN)
+	assert_eq(plan.infusion.ride_points, 1, "let go, the same scroll steps it")
 
 
 # ── A wish the pools do not pay whole is shown ──────────────────────────────
@@ -410,6 +462,18 @@ func test_a_given_up_ride_shows_the_wished_element_and_a_right_click_forgets_it(
 	_press(ride, MOUSE_BUTTON_RIGHT)
 	assert_eq(ride.line_text(), "innate", "forgotten: the spell's default again")
 	assert_eq(sockets.socket(SHAPE).line_text(), "3 of 6 · 4 banked", "the shape's wish stands")
+
+
+func test_a_scroll_leaves_a_waiting_wish_alone() -> void:
+	var sockets := _rearmed([&"lightning", 6], [&"fire", 3], {&"lightning": 4, &"fire": 0})
+	var plan: MagicAttackPlan = sockets.get_meta(&"plan")
+	assert_true(sockets.socket(RIDE).is_remembered(), "fixture: the ride only waits")
+	_press(sockets.socket(SHAPE), MOUSE_BUTTON_WHEEL_DOWN)
+	assert_eq(plan.infusion.shape_points, 1, "the forged shape steps down a level")
+	for button: MouseButton in [MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_UP]:
+		_press(sockets.socket(RIDE), button)
+		assert_eq(plan.infusion.ride_points, 0, "nothing forged, nothing stepped")
+		assert_eq(sockets.socket(RIDE).line_text(), "0 of 3 · 0 banked", "the ride's wish stands")
 
 
 ## The pool pays the ride again once the shape is stepped down, and nothing
@@ -520,16 +584,73 @@ func test_a_filled_element_socket_names_itself_in_its_tooltip() -> void:
 	plan.set_shape(&"lightning", 6)
 	s.show_field(InfusionChoices.field_of(plan, SHAPE))
 	assert_eq(s.tooltip_text,
-			"Shape: Lightning, 6 points (level 3), 10 banked. Click to step up, right-click to empty",
+			"Shape: Lightning, 6 points (level 3), 10 banked. Scroll to step, click to change, right-click to empty",
 			"a shape that climbs names its level")
 	assert_eq(s.line_text(), "6/10", "the line under the socket is as it was")
 	plan.set_shape(&"fire", 1)
 	s.show_field(InfusionChoices.field_of(plan, SHAPE))
-	assert_eq(s.tooltip_text, "Shape: Fire, 1 point, 7 banked. Click to step up, right-click to empty",
+	assert_eq(s.tooltip_text, "Shape: Fire, 1 point, 7 banked. Scroll to step, click to change, right-click to empty",
 			"a Fire shape has no level")
 	plan.set_ride(&"fire", 3)
 	s.show_field(InfusionChoices.field_of(plan, RIDE))
-	assert_eq(s.tooltip_text, "Ride: Fire, 3 points, 7 banked. Click to step up, right-click to empty")
+	assert_eq(s.tooltip_text, "Ride: Fire, 3 points, 7 banked. Scroll to step, click to change, right-click to empty")
+
+
+func test_a_wheel_tick_on_an_element_socket_asks_for_one_step() -> void:
+	var plan := _volley(_caster({&"fire": 5}))
+	plan.set_stacks(&"fire", 2)
+	var s := _bare_socket()
+	s.index = RIDE
+	s.show_field(InfusionChoices.field_of(plan, RIDE))
+	watch_signals(s)
+	_press(s, MOUSE_BUTTON_WHEEL_UP)
+	assert_signal_emitted_with_parameters(s, "stepped", [RIDE, 1])
+	_press(s, MOUSE_BUTTON_WHEEL_DOWN)
+	assert_signal_emitted_with_parameters(s, "stepped", [RIDE, -1])
+	s.show_empty()
+	_press(s, MOUSE_BUTTON_WHEEL_UP)
+	assert_signal_emit_count(s, "stepped", 3, "an empty one asks too: the rule says no, not the view")
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_WHEEL_UP
+	release.pressed = false
+	s._gui_input(release)
+	assert_signal_emit_count(s, "stepped", 3, "a tick's released half is no second step")
+	s.disabled = true
+	_press(s, MOUSE_BUTTON_WHEEL_UP)
+	assert_signal_emit_count(s, "stepped", 3, "a disabled one asks for nothing")
+	s.disabled = false
+	s.index = 0
+	_press(s, MOUSE_BUTTON_WHEEL_UP)
+	assert_signal_emit_count(s, "stepped", 3, "nor does an aspect socket")
+
+
+## A tick on an element socket never reaches the board's zoom; one on an aspect
+## socket does. Pushed through the viewport, as a real tick arrives.
+func test_an_element_socket_keeps_the_scroll_from_the_board() -> void:
+	var s := _bare_socket()
+	s.size = s.get_combined_minimum_size()
+	await get_tree().process_frame
+	for case: Array in [[RIDE, false, true], [SHAPE, true, true], [0, false, false]]:
+		s.index = case[0]
+		s.disabled = case[1]
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_WHEEL_UP
+		ev.pressed = true
+		ev.position = s.get_global_rect().get_center()
+		ev.global_position = ev.position
+		var unhandled := UnhandledProbe.new()
+		add_child(unhandled)
+		s.get_viewport().push_input(ev, true)
+		assert_eq(unhandled.seen, 0 if case[2] else 1, "index %d, disabled %s" % [case[0], case[1]])
+		unhandled.free()
+
+
+class UnhandledProbe extends Node:
+	var seen := 0
+
+	func _unhandled_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton:
+			seen += 1
 
 
 ## "Banked" is the pool.

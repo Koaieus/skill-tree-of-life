@@ -25,7 +25,9 @@ extends CommandTrayBodyBase
 ## what the element pool holds, [method ArmedStack.clamp_fields]) —
 ## and submits one command, [ReloadCommand] via
 ## [method PlayerInputController.request_reload].
-## The socket's memory, carry, scout state and the hold while a volley flies:
+## The Scout button (%ScoutButton) arms the Scout action, which has a body of
+## its own ([ScoutBody]); this one never aims into fog.
+## The socket's memory, carry and the hold while a volley flies:
 ## `docs/domain/hud-widgets.md`, RangedBody.
 ##
 ## Readouts: `N / max` on the bar with the typed segments, notches at the wave
@@ -33,8 +35,8 @@ extends CommandTrayBodyBase
 ## card's count / stock / `+gain`, a gentle "room for k more" while the volley
 ## is below max, and the reload button's `⟳ Reload +yield −1 AP`. A volley
 ## that cannot launch says why on the line that otherwise prompts for a target
-## — the plan's first [method RangedAttackPlan.validate] error, else the AP it
-## lacks — and that reason replaces the "room" line. Each socket reads its
+## — the plan's first [method RangedAttackPlan.validate] error — and that
+## reason replaces the "room" line. Each socket reads its
 ## points over what the other setting leaves of its pool; %Readout, beside the
 ## cards, says in words what the load does and costs. No kills text
 ## anywhere (owner: "TMI").
@@ -65,6 +67,7 @@ const VOLLEYS_LINE := "volley %d of %d at this target"
 @onready var _default_order_button: Button = %DefaultOrderButton
 @onready var _reload_button: Button = %ReloadButton
 @onready var _reset_button: Button = %ResetButton
+@onready var _scout_button: Button = %ScoutButton
 @onready var _launch_button: LaunchAttackButton = %LaunchButton
 @onready var _flight_layer: ArrowFlightLayer = %ArrowFlightLayer
 @onready var _stacks_socket: InfusionSocket = %StacksSocket
@@ -103,6 +106,7 @@ func _ready() -> void:
 	for s in sockets:
 		s.toggled.connect(_on_socket_toggled)
 		s.cleared.connect(_on_socket_cleared)
+		s.stepped.connect(_on_socket_stepped)
 	_wheel.picked.connect(_on_wheel_picked)
 	_wheel.dismissed.connect(_chooser.dismiss)
 
@@ -113,6 +117,7 @@ func _on_bound() -> void:
 	_reset_button.pressed.connect(_reset_plan)
 	_launch_button.pressed.connect(_on_launch_pressed)
 	_reload_button.pressed.connect(_on_reload_pressed)
+	_scout_button.pressed.connect(_on_scout_pressed)
 	_default_order_button.pressed.connect(restore_default_order)
 	_row.order_changed.connect(_on_order_changed)
 	_volley_bar.step_requested.connect(_on_bar_step)
@@ -162,6 +167,8 @@ func teardown() -> void:
 	_pool_subs.clear()
 	if _reload_button.pressed.is_connected(_on_reload_pressed):
 		_reload_button.pressed.disconnect(_on_reload_pressed)
+	if _scout_button.pressed.is_connected(_on_scout_pressed):
+		_scout_button.pressed.disconnect(_on_scout_pressed)
 	if _volley_bar.step_requested.is_connected(_on_bar_step):
 		_volley_bar.step_requested.disconnect(_on_bar_step)
 	if _volley_bar.set_requested.is_connected(set_n):
@@ -245,7 +252,7 @@ func set_n(value: int) -> void:
 	var plan := _aimed()
 	var specials := 0
 	if plan != null:
-		for c in _clamped_specials(plan.max_n(), plan.is_scout_shot()).values():
+		for c in _clamped_specials(plan.max_n()).values():
 			specials += int(c)
 	pref.base_count = maxi(0, value - specials)
 	_refresh()
@@ -297,7 +304,7 @@ func set_special(type_id: StringName, value: int) -> void:
 	if plan != null and pref.fill:
 		var before := plan.count_of(type_id)
 		var base_now := plan.count_of(_BASE)
-		var base_room := _stock_for(_ROSTER.base_type(), plan.is_scout_shot()) - base_now
+		var base_room := _stock_for(_ROSTER.base_type()) - base_now
 		if before - value > base_room:
 			pref.fill = false
 			pref.base_count = base_now
@@ -312,7 +319,7 @@ func set_all(type_id: StringName) -> void:
 		return
 	var t := _ROSTER.by_id(type_id)
 	var counts := _counts_of(plan)
-	var v := mini(_stock_for(t, plan.is_scout_shot()), _room_for(type_id, counts, plan.max_n()))
+	var v := mini(_stock_for(t), _room_for(type_id, counts, plan.max_n()))
 	set_special(type_id, maxi(v, 0))
 
 
@@ -403,14 +410,14 @@ func _type_order() -> Array[AmmoType]:
 
 ## Each special's sticky count clamped, in card order, to its bin and to what
 ## [param cap] still holds — earlier cards win. Specials only, `{id: n > 0}`.
-func _clamped_specials(cap: int, scout_shot: bool) -> Dictionary:
+func _clamped_specials(cap: int) -> Dictionary:
 	var counts: Dictionary = {}
 	var sum_special := 0
 	var special_counts := _pref().special_counts
 	for t in _type_order():
 		if t.id == _BASE:
 			continue
-		var c := clampi(special_counts.get(t.id, 0), 0, mini(_stock_for(t, scout_shot), cap - sum_special))
+		var c := clampi(special_counts.get(t.id, 0), 0, mini(_stock_for(t), cap - sum_special))
 		if c > 0:
 			counts[t.id] = c
 		sum_special += c
@@ -424,26 +431,21 @@ func _clamped_specials(cap: int, scout_shot: bool) -> Dictionary:
 ## clamped to its bin and to the room — specials win the room.
 func _compose(plan: RangedAttackPlan) -> Array[Dictionary]:
 	var cap := plan.max_n()
-	# A scout shot (#1036, a sensed-only target): only scout arrows fly into
-	# fog, so every other bin reads as empty here.
-	var scout_shot := plan.is_scout_shot()
 	var pref := _pref()
 	var order := _type_order()
-	var counts := _clamped_specials(cap, scout_shot)
+	var counts := _clamped_specials(cap)
 	var sum_special := 0
 	for c in counts.values():
 		sum_special += int(c)
-	var base_stock := _stock_for(_ROSTER.base_type(), scout_shot)
+	var base_stock := _stock_for(_ROSTER.base_type())
 	var base := 0
 	if pref.fill:
 		base = mini(cap - sum_special, base_stock)
 	else:
 		base = clampi(pref.base_count, 0, mini(base_stock, cap - sum_special))
 	# The base bin cannot fill the room: top up the specials in card order
-	# (at max = stock this is "every arrow fires"). Into fog there is no base
-	# to hold, so a scout shot tops up whatever fill says: its default
-	# composition is all the scouts.
-	if pref.fill or scout_shot:
+	# (at max = stock this is "every arrow fires").
+	if pref.fill:
 		var shortfall := cap - sum_special - base
 		for t in order:
 			if shortfall <= 0:
@@ -451,7 +453,7 @@ func _compose(plan: RangedAttackPlan) -> Array[Dictionary]:
 			if t.id == _BASE:
 				continue
 			var have := int(counts.get(t.id, 0))
-			var extra := mini(shortfall, _stock_for(t, scout_shot) - have)
+			var extra := mini(shortfall, _stock_for(t) - have)
 			if extra > 0:
 				counts[t.id] = have + extra
 				shortfall -= extra
@@ -467,8 +469,6 @@ func _compose(plan: RangedAttackPlan) -> Array[Dictionary]:
 ## The remembered stacks as [param plan] carries them: what the element pool
 ## pays of [member VolleyPreference.fields] today
 ## ([method ArmedStack.clamp_fields]). Reads the preference, never writes it.
-## A scout shot's plan holds them too and carries none
-## ([method RangedAttackPlan.effective_elements]).
 func _carry_elements(plan: RangedAttackPlan) -> void:
 	var kept := ArmedStack.clamp_fields(plan.attacker, _remembered())
 	if kept.ride_points > 0:
@@ -477,16 +477,11 @@ func _carry_elements(plan: RangedAttackPlan) -> void:
 		plan.clear_stacks()
 
 
-## The socket shows its field of [param plan]; on a scout shot it is
-## disabled and an open chooser closes. Against the seat's memory a trimmed
+## The socket shows its field of [param plan]. Against the seat's memory a trimmed
 ## setting says so, and one the pool pays nothing of shows behind its empty
 ## socket, dimmed ([method InfusionSocket.show_field]). Null reads empty.
 func _paint_sockets(plan: RangedAttackPlan) -> void:
-	var scout := plan != null and plan.is_scout_shot()
-	if scout:
-		_chooser.dismiss()
 	for s in _chooser.sockets:
-		s.disabled = scout
 		s.show_field(InfusionChoices.field_of(plan, s.index), _remembered())
 
 
@@ -501,7 +496,7 @@ func _remembered() -> ElementFields:
 	return out
 
 
-## A player's edit of a socket — [param edit] is the chooser's pick or clear,
+## A player's edit of a socket — [param edit] is the chooser's pick, step or clear,
 ## answering whether the plan changed. The refresh is held across it: the
 ## plan's own announcement would otherwise re-carry the preference as it stood
 ## and undo the edit. A taken edit then writes the preference, for the field
@@ -530,6 +525,11 @@ func _on_socket_toggled(index: int) -> void:
 		_chooser.toggle(index)
 
 
+func _on_socket_stepped(index: int, direction: int) -> void:
+	if not _is_own_launch_in_flight(BattleSystem.AttackMode.RANGED):
+		_edit_elements(_chooser.step.bind(index, direction))
+
+
 ## A socket showing only a remembered setting has nothing in the plan to clear:
 ## the setting itself is dropped, for that field alone.
 func _on_socket_cleared(index: int) -> void:
@@ -556,12 +556,9 @@ func _counts_of(plan: RangedAttackPlan) -> Dictionary:
 	return out
 
 
-## The bin the composer may draw on: the quiver's stock, or 0 for a non-scout
-## type while the target is a sensed-only node.
-func _stock_for(t: AmmoType, scout_shot: bool) -> int:
+## The bin the composer may draw on: the quiver's stock.
+func _stock_for(t: AmmoType) -> int:
 	if _quiver == null or t == null:
-		return 0
-	if scout_shot and not t.is_scout():
 		return 0
 	return _quiver.stock_of(t.id)
 
@@ -669,18 +666,11 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 	var errors: Array[String] = []
 	if has_target:
 		errors = plan.validate()
-	# No AP term in the plan's own say on purpose: `can_afford` is the gate
-	# that reads the plan's AP cost.
-	var affordable := _input_ctl == null or _input_ctl.can_afford(plan)
-	# Why the volley cannot launch: the plan's first refusal, else the AP it
-	# lacks. Held while a volley flies — its bill is paid, so the armed plan's
-	# say against the pool it left is not about it.
+	# Why the volley cannot launch: the plan's first refusal. Held while a
+	# volley flies — its bill is paid, so the armed plan's say against the
+	# pool it left is not about it.
 	if not launching:
-		var reason := ""
-		if not errors.is_empty():
-			reason = errors[0]
-		elif has_target and not affordable:
-			reason = NOT_ENOUGH_AP
+		var reason := "" if errors.is_empty() else errors[0]
 		_hint.visible = not reason.is_empty() or not has_target
 		_hint.text = _prompt if reason.is_empty() else reason
 		# Informative only (owner: "0 pressure"): no colour, no blocking.
@@ -693,15 +683,16 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 	var can_act := _input_ctl == null or _input_ctl.can_player_act()
 	_reload_button.text = "⟳ Reload  +%d  −1 AP" % total_yield
 	_reload_button.disabled = not (can_act and _player != null and _player.can_reload())
-	_launch_button.set_enabled(has_target and errors.is_empty() and can_act and affordable)
+	_launch_button.set_enabled(has_target and errors.is_empty() and can_act)
+	ScoutBody.paint_arm_button(_scout_button, plan, can_act)
 
 
 ## What the volley's load does, in words: the stacks, each pool's bill, a
 ## setting the pools cut short, the volleys left at the target. A line with
-## nothing to say is gone, and all are on a scout shot. While a volley flies
+## nothing to say is gone. While a volley flies
 ## the lines hold as the socket does, but the pools' go: the bill is paid.
 func _paint_readout(plan: RangedAttackPlan, launching: bool) -> void:
-	var speaks := plan != null and not plan.is_scout_shot()
+	var speaks := plan != null
 	ReadoutLines.fill_pool_lines(_pool_lines, plan if speaks and not launching else null)
 	if not launching:
 		_say(_stacks_line, _stacks_text(plan) if speaks else "")
@@ -846,6 +837,14 @@ func _on_reload_pressed() -> void:
 		_input_ctl.request_reload()
 
 
+## Arm the Scout action: on success the tray swaps this body for the Scout one.
+## The button never stays pressed here: pressed is the Scout body's look.
+func _on_scout_pressed() -> void:
+	if _input_ctl != null:
+		_input_ctl.arm_scout()
+	_scout_button.set_pressed_no_signal(false)
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if _battle_system == null or not (event is InputEventKey):
 		return
@@ -864,7 +863,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			reset_n_to_max()
 			get_viewport().set_input_as_handled()
 		KEY_ENTER, KEY_KP_ENTER:
-			if plan.is_valid() and (_input_ctl == null or (_input_ctl.can_player_act() and _input_ctl.can_afford(plan))):
+			if plan.is_valid() and (_input_ctl == null or _input_ctl.can_player_act()):
 				_battle_system.launch_attack(_armed_plan())
 				get_viewport().set_input_as_handled()
 

@@ -8,7 +8,9 @@ extends CommandTrayBodyBase
 ##
 ## %ReachSocket sets the swing's reach: the cast's socket scene and wheel
 ## (%ElementWheel), driven by one [InfusionSockets.Chooser] through
-## [method InfusionChoices.field_of]. It is per swing, never remembered.
+## [method InfusionChoices.field_of]. The seat remembers what the player last set
+## there ([member MeleeMemory.fields]), and while a blade is up every refresh
+## carries what the pools pay of it onto the plan ([method _carry_reach]).
 
 ## The prompt while the armed plan has no pivot; the scene authors the same text.
 const PROMPT_NO_PIVOT := "Left-click one of your nodes to set the pivot."
@@ -37,6 +39,9 @@ const PROMPT_PIVOT := "Left-click connected nodes to grow the blade, up to %d. R
 
 var _chooser := InfusionSockets.Chooser.new()
 var _pool_subs := SubBag.new()
+## Held across [method _refresh] and an edit of the reach: a write to the plan
+## announces at once, and that announcement must not refresh in the middle.
+var _refreshing := false
 
 ## Blip tint per addon kind in the battle system's catalog — used for the
 ## upgrade-spend pips, the addon-outline decoration on blade-region pips and the
@@ -67,6 +72,7 @@ func _ready() -> void:
 	_chooser.sockets = sockets
 	_reach_socket.toggled.connect(_on_reach_toggled)
 	_reach_socket.cleared.connect(_on_reach_cleared)
+	_reach_socket.stepped.connect(_on_reach_stepped)
 	_wheel.picked.connect(_on_reach_picked)
 	_wheel.dismissed.connect(_chooser.dismiss)
 
@@ -312,8 +318,16 @@ func _on_swing_pressed() -> void:
 
 
 func _refresh() -> void:
+	if _refreshing:
+		return
+	_refreshing = true
 	_clear_hover()
 	var plan := _armed_plan() as MeleeAttackPlan
+	# First: Launch, the cards and the readouts below all read the carried plan.
+	# A swing in flight has paid its bill, so the pool it left trims nothing, nor
+	# at its release, while the flown plan still stands.
+	if plan != null and plan.source != null and not _is_swing_in_flight() and not _has_flown():
+		_carry_reach(plan)
 	var max_blades := plan.max_blades() if plan != null else 1
 	var count := plan.blade_nodes.size() if plan != null else 0
 	var temp_total := plan.temp_upgrade_cost_total() if plan != null else 0
@@ -410,12 +424,60 @@ func _refresh() -> void:
 	# once the whole gesture step is in.
 	if not _fuse_scrubber.is_editing():
 		_refresh_fuse_warning(plan)
+	_refreshing = false
+
+
+## The remembered reach as [param plan] carries it: what the element pools pay
+## of it today beside the swing's addons ([method ArmedStack.clamp_fields]).
+## Reads the memory, never writes it; with nothing remembered it clears a reach
+## somebody else wrote.
+func _carry_reach(plan: MeleeAttackPlan) -> void:
+	var kept := ArmedStack.clamp_fields(plan.attacker, _remembered(),
+			plan.element_bill_beside_reach())
+	if kept.shape_points > 0:
+		plan.set_reach(kept.shape_element, kept.shape_points)
+	else:
+		plan.clear_reach()
+
+
+## The reach the seat remembers, as fresh fields. The shape alone is read: a
+## swing's stacks are its addons.
+func _remembered() -> ElementFields:
+	var out := ElementFields.new()
+	if _armed_stack == null:
+		return out
+	var kept := ElementFields.new()
+	kept.read(_armed_stack.memory_for(_player).melee.fields)
+	out.set_shape(kept.shape_element, kept.shape_points)
+	return out
+
+
+## A player's edit of the reach: [param edit] is the chooser's pick, step or
+## clear, answering whether the plan changed. The refresh is held across it, or
+## the plan's own announcement would re-carry the memory as it stood and undo
+## the edit. A taken edit then writes the memory ([method ArmedStack.write_wish]);
+## a refused one writes nothing. Returns whether it was taken.
+func _edit_reach(edit: Callable) -> bool:
+	var plan := _armed_plan() as MeleeAttackPlan
+	if plan == null or _refreshing:
+		return false
+	var before := plan.elements.to_dict()
+	_refreshing = true
+	var taken: bool = edit.call()
+	_refreshing = false
+	if taken:
+		ArmedStack.write_wish(_armed_stack.memory_for(_player).melee.fields, before,
+				plan.elements.to_dict())
+	_refresh()
+	return taken
 
 
 ## The socket shows [param plan]'s reach. It is off while no blade is up, as the
 ## addon cards are, and while the swing flies: the launch has paid for it. Off
 ## turn it still shows the reach and only [method _can_edit_reach] stops an edit.
-## In both of the last two [method _reach_held_reason] is its tooltip.
+## In both of the last two [method _reach_held_reason] is its tooltip. Against
+## the seat's memory a trimmed reach says so, and one the pools pay nothing of
+## waits behind the empty socket ([method InfusionSocket.show_field]).
 func _refresh_reach(plan: MeleeAttackPlan) -> void:
 	_chooser.bind(plan, _armed_stack)
 	_reach_socket.disabled = plan == null or plan.source == null or _is_swing_in_flight() \
@@ -423,7 +485,7 @@ func _refresh_reach(plan: MeleeAttackPlan) -> void:
 	if not _can_edit_reach():
 		_chooser.dismiss()
 	_reach_socket.held_reason = _reach_held_reason()
-	_reach_socket.show_field(InfusionChoices.field_of(plan, _reach_socket.index))
+	_reach_socket.show_field(InfusionChoices.field_of(plan, _reach_socket.index), _remembered())
 
 
 func _can_edit_reach() -> bool:
@@ -445,19 +507,45 @@ func _on_reach_toggled(index: int) -> void:
 		_chooser.toggle(index)
 
 
+## A socket showing only a remembered reach has nothing in the plan to clear:
+## the memory itself is dropped.
 func _on_reach_cleared(index: int) -> void:
-	if _can_edit_reach():
-		_chooser.clear(index)
+	if not _can_edit_reach():
+		return
+	if not _reach_socket.is_remembered():
+		_edit_reach(_chooser.clear.bind(index))
+		return
+	var wish := _remembered()
+	var before := wish.to_dict()
+	InfusionChoices.empty_in(wish, index)
+	ArmedStack.write_wish(_armed_stack.memory_for(_player).melee.fields, before, wish.to_dict())
+	_refresh()
 
 
-## The wheel's pick. One the pools cannot pay beside the swing's addons changes
+## A scroll. A step up the pools cannot pay beside the swing's addons changes
 ## nothing and is announced as a refused temp addon is.
+func _on_reach_stepped(index: int, direction: int) -> void:
+	var plan := _armed_plan() as MeleeAttackPlan
+	if plan == null or not _can_edit_reach():
+		return
+	if not _edit_reach(_chooser.step.bind(index, direction)) and direction > 0 and plan.elements.shape_points > 0:
+		_deny_reach(plan)
+
+
+func _deny_reach(plan: MeleeAttackPlan) -> void:
+	if plan.source != null:
+		Events.node_action_denied.emit(plan.source, "temp_upgrade_denied_pool")
+
+
+## The wheel's pick. A refused one is announced as a refused step is; one of
+## the element already in the socket moves nothing and is no refusal.
 func _on_reach_picked(id: StringName) -> void:
 	var plan := _armed_plan() as MeleeAttackPlan
 	if plan == null or not _can_edit_reach() or _chooser.open() == null:
 		return
-	if not _chooser.pick(id) and id != InfusionChoices.CLEAR and plan.source != null:
-		Events.node_action_denied.emit(plan.source, "temp_upgrade_denied_pool")
+	var standing := InfusionChoices.field_of(plan, InfusionChoices.SHAPE_SOCKET).own(id) > 0
+	if not _edit_reach(_chooser.pick.bind(id)) and id != InfusionChoices.CLEAR and not standing:
+		_deny_reach(plan)
 
 
 func _input(event: InputEvent) -> void:
@@ -466,6 +554,12 @@ func _input(event: InputEvent) -> void:
 
 func _is_swing_in_flight() -> bool:
 	return _is_own_launch_in_flight(BattleSystem.AttackMode.MELEE)
+
+
+## Whether the armed plan has launched and its level has not dropped it yet.
+func _has_flown() -> bool:
+	var level := _armed_stack.find(AttackArmMode) as AttackArmMode if _armed_stack != null else null
+	return level != null and level.has_flown()
 
 
 ## [method MeleeAttackPlan.validate]'s errors, verbatim, once there is a blade to

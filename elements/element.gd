@@ -22,10 +22,15 @@ extends Resource
 @export var movers: Array[StatusDef] = []
 ## The attribute whose pool rolls this count ([code]Kind.ATTRIBUTE[/code]).
 @export var school: Identity = null
-## The look every arrow of a volley flies in while the volley carries this
-## element's stacks, in the [member terrain] stack's tint; it replaces the
-## arrow type's own look. Read by [ArrowVolleyCoordinator].
+## The look of an arrow that has none of its own (the base arrow) while its
+## volley carries this element's stacks, in the [member terrain] stack's tint.
+## Read by [ArrowVolleyCoordinator].
 @export var arrow_look: PackedScene = null
+## The one part this element adds to an arrow that keeps its type's own look
+## under stacks: a scene whose root is an [ArrowPart] with
+## [member ArrowPart.element_part] set, in the [member terrain] stack's tint.
+## [member arrow_look] holds an instance of the same scene.
+@export var arrow_part: PackedScene = null
 ## The element's [SkillNodeAddon] scene. Null until its addon cell lands (#1804).
 @export var addon_scene: PackedScene = null
 ## Spells expressing the element. Empty until its spell cells land.

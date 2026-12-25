@@ -45,6 +45,15 @@ func set_active_mode(mode: BattleSystem.AttackMode) -> void:
 	for btn: AttackModeButton in _group.get_buttons():
 		btn.override_toggle(btn.attack_mode == mode)
 
+
+## Light no tab: what is armed has no tab of its own (the Scout action). The
+## bar then holds no active mode, so a press on any attack tab asks for that
+## mode and a press on Manage puts the armed thing away.
+func clear_active() -> void:
+	_active_mode = BattleSystem.AttackMode.NONE
+	for btn: AttackModeButton in _group.get_buttons():
+		btn.override_toggle(false)
+
 func set_enabled(enabled: bool) -> void:
 	for btn: AttackModeButton in _group.get_buttons():
 		btn.enabled = enabled

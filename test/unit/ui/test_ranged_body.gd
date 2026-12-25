@@ -151,6 +151,10 @@ func test_bar_max_and_default_n_and_wave_notches() -> void:
 	assert_eq(_counts(), {_ARROW: 9, _POISON: 2}, "the body writes the explicit composition")
 
 
+func test_the_bar_names_its_wave_step() -> void:
+	assert_string_contains(_bar().tooltip_text, "Shift+scroll ±wave")
+
+
 ## N = max = stock (11) means every arrow fires, so the default already reads
 ## {arrow 9, poison 2}. Lowering a special the base bin cannot absorb turns
 ## fill off at the current base; with fill off the base count is the control
@@ -257,54 +261,6 @@ func test_body_stays_inside_the_tray_budget() -> void:
 	gut.p("ranged body min size = %s" % min_size)
 	assert_lt(min_size.x, 891.0, "min width inside the tray slot")
 	assert_lt(min_size.y, 231.0, "min height inside the tray budget")
-
-
-## An override over an earlier SET needs a higher [param priority]: an
-## equal-priority SET conflict is an authoring error (ADR 0043).
-func _set_local(node: SkillNode, id: StringName, value: float, priority := 0) -> void:
-	var m := StatModifier.new()
-	m.stat_id = id
-	m.operation = StatModifier.Operation.SET
-	m.value = value
-	m.priority = priority
-	node.add_local_modifier(m)
-
-
-## A viewer fog in which `_target` is sensed and not seen: the plan that reads
-## it aims a scout shot.
-func _sensed_vision() -> VisionSystem:
-	_graph.add_edge(_near, _target)
-	for n in [_mid, _near, _mid_leaf, _far]:
-		_set_local(n, &"vision_range", 10.0)
-		_set_local(n, &"sensor_range", 0.0)
-	_set_local(_near, &"sensor_range", 1.0, 1)
-	var vision := VisionSystem.new()
-	vision.graph = _graph
-	vision.viewers = [_attacker]
-	add_child_autofree(vision)
-	await get_tree().process_frame
-	vision._recompute()
-	assert_true(vision.is_sensed(_target) and not vision.is_visible(_target), "fixture: target is sensed-only")
-	return vision
-
-
-## #1036: at a sensed-only target only scouts fly, so the composer reads every
-## other bin as empty — the default composition is all the scouts in stock and
-## validates, rather than opening on the mix error.
-func test_a_sensed_target_composes_scouts_only() -> void:
-	_attacker.stat_board.arrows.add(&"scout", 2)
-	var vision: VisionSystem = await _sensed_vision()
-	_body.set_special(_POISON, 1)
-	assert_false(_body.fill(), "fixture: lowering poison past the base bin turns fill off")
-	assert_true(_counts().has(_POISON) and _counts().has(_ARROW), "control: without the viewer fog poison and base fire")
-	_plan.viewer_vision = vision
-	_plan.reset()
-	_plan.set_target(_target)
-	assert_true(_plan.is_scout_shot(), "fixture: the plan sees a scout shot")
-	assert_eq(_counts(), {&"scout": 2}, "scouts only, poison and base forced to 0")
-	assert_eq(_plan.validate(), [] as Array[String], "the default composition validates")
-	_card(_POISON).set_requested.emit(_POISON, 1)
-	assert_eq(_counts(), {&"scout": 2}, "a poison step is clamped back to 0 into fog")
 
 
 ## The counts are the entity's [VolleyPreference], not the body's: a tray tab
@@ -537,25 +493,6 @@ func test_an_empty_quiver_says_why() -> void:
 	assert_false(_launch_button().enabled, "nothing launches")
 
 
-## The launch gate's own refusal: the plan has no objection, the seat no AP.
-func test_a_volley_the_seat_cannot_afford_says_why() -> void:
-	_attacker.stat_board.arrows.add(&"scout", 2)
-	var vision: VisionSystem = await _sensed_vision()
-	_plan.viewer_vision = vision
-	_plan.reset()
-	_plan.set_target(_target)
-	assert_eq(_plan.validate(), [] as Array[String], "fixture: the plan itself has no objection")
-	assert_gt(_plan.ap_cost(), 0, "fixture: this volley costs AP")
-	assert_false(_hint().visible, "affordable: no reason")
-	var ap: PoolStat = _attacker.stat_board.action_points
-	ap.deplete(ap.current)
-	_plan.state_changed.emit()
-	assert_false(_ctl.can_afford(_plan), "fixture: the seat cannot pay")
-	assert_true(_hint().visible, "the reason shows")
-	assert_eq(_hint().text, "Not enough AP")
-	assert_false(_launch_button().enabled, "nothing launches")
-
-
 ## [param check] runs while the armed volley is in the air, its bill paid; back
 ## once control is, on the fresh plan the level re-armed with, aimed again.
 func _fly_volley(check: Callable) -> void:
@@ -613,6 +550,21 @@ func test_many_leaves_stay_inside_the_tray_budget() -> void:
 	await get_tree().process_frame
 	assert_eq(leaves.get_combined_minimum_size().x, at_three, "the leaf count moves no minimum")
 	assert_lt(_body.get_combined_minimum_size().x, 891.0, "min width inside the tray slot")
+
+
+## The action row takes its buttons' full width and the bar only what is left.
+## A row that outgrows the slot first eats the bar, whose minimum width is zero,
+## so the bar is measured beside the body.
+func test_the_action_row_stays_inside_the_tray_budget() -> void:
+	for id in _starter_count_ids():
+		_attacker.stat_board.get_stat(id).base_value = 99.0
+	_plan.state_changed.emit()
+	_body.size = Vector2(890.0, _body.get_combined_minimum_size().y)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true((_body.get_node("%ScoutButton") as Button).visible, "fixture: Scout stands on the row")
+	assert_lt(_body.get_combined_minimum_size().x, 891.0, "min width inside the tray slot")
+	assert_gt(_bar().size.x, VolleyBar.LABEL_W, "the bar keeps a track beside its label")
 
 
 ## Four stocked cards and no gain-only ones: the starter count would add a

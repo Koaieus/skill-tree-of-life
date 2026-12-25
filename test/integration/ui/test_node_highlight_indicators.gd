@@ -147,6 +147,10 @@ class KeyedProvider extends HighlightProvider:
 	var pips: Dictionary = {}
 	var red: Dictionary = {}
 	var muted: Dictionary = {}
+	var marks: Dictionary = {}
+
+	func get_node_marks(node: SkillNode) -> Vector2i:
+		return marks.get(node, Vector2i.ZERO)
 
 	func get_theme_key() -> StringName:
 		return key
@@ -410,3 +414,102 @@ func test_the_reticle_writes_the_pip_and_marks_red_in_text() -> void:
 	var red_text: String = label.get("text")
 	assert_true(red_text.begins_with("+5") and red_text != "+5",
 			"over the cap reads in the text, not only the colour a role tint can swallow")
+
+
+# --- marks: a target's volleys taken of volleys allowed -----------------------
+
+const _RANGED_THEME := preload("res://ui/indicator/themes/ranged.tres")
+const _ArmingCtl := preload("res://test/support/arming_ctl.gd")
+
+
+func test_overlay_pushes_the_marks_and_repaints_them() -> void:
+	_overlay.default_theme = _theme(HighlightProvider.HighlightRole.IN_RANGE, _SCENE_A)
+	var p := KeyedProvider.new()
+	for sn in [_nodes[0], _nodes[2]]:
+		p.roles[sn] = HighlightProvider.HighlightRole.IN_RANGE
+	p.marks[_nodes[0]] = Vector2i(1, 2)
+	_ctl.provider = p
+	var marked := _indicator_on(_nodes[0]) as Indicator
+	assert_eq(marked.marks, Vector2i(1, 2))
+	assert_eq((_indicator_on(_nodes[2]) as Indicator).marks, Vector2i.ZERO, "an unmarked target carries none")
+	p.marks[_nodes[0]] = Vector2i(2, 3)
+	p.state_changed.emit()
+	assert_same(_indicator_on(_nodes[0]), marked, "same instance, repainted")
+	assert_eq(marked.marks, Vector2i(2, 3))
+
+
+func test_a_target_going_spent_swaps_to_the_ranged_themes_ghost() -> void:
+	_overlay.themes = {&"ranged": _RANGED_THEME} as Dictionary[StringName, IndicatorTheme]
+	var p := KeyedProvider.new()
+	p.key = &"ranged"
+	p.roles[_nodes[1]] = HighlightProvider.HighlightRole.IN_RANGE
+	_ctl.provider = p
+	var fresh := _indicator_on(_nodes[1])
+	assert_true(fresh is TargetGhost, "control: a fresh target is a ghost")
+	p.roles[_nodes[1]] = HighlightProvider.HighlightRole.INVALID
+	p.state_changed.emit()
+	assert_eq(_indicators().size(), 1)
+	var spent := _indicator_on(_nodes[1])
+	assert_not_same(spent, fresh, "a role change re-instances")
+	assert_true(spent is TargetGhost, "the same marker, not the default theme's ring")
+	assert_eq((spent as Indicator).tint,
+			NodeHighlightOverlay.ROLE_COLORS[HighlightProvider.HighlightRole.INVALID], "in grey")
+
+
+## The composed path: the seat arms ranged, a real launch flies, and the level
+## re-arms by itself.
+func test_a_launch_repaints_the_targets_count_with_ranged_still_armed() -> void:
+	var f: VolleyBoardFixture = await VolleyBoardFixture.build(self)
+	VolleyBoardFixture.set_stat(f.target, &"node_health", 1000.0)
+	f.attacker.stat_board.arrows.add(AmmoTypeRoster.BASE_ID, 8)
+	var tm := TurnManager.new()
+	add_child_autofree(tm)
+	tm.start_turn(f.attacker)
+	var bs := BattleSystem.new()
+	bs.turn_manager = tm
+	bs.allocation_system = f.alloc
+	bs.graph = f.graph
+	bs.instant_mutation = true
+	add_child_autofree(bs)
+	var input: PlayerInputController = _ArmingCtl.make(self, f.graph, f.alloc, bs, tm, f.attacker)
+	_ctl.battle_system = bs
+	_ctl.armed_stack = input.armed_stack
+	add_child(_ctl)
+	_overlay.graph = f.graph
+	_overlay.themes = {&"ranged": _RANGED_THEME} as Dictionary[StringName, IndicatorTheme]
+	input.arm_attack(BattleSystem.AttackMode.RANGED)
+	var cap := int(f.attacker.stat_board.volleys_per_target.value)
+	assert_eq(cap, 2, "fixture: the default cap")
+	assert_eq((_indicator_on(f.target) as Indicator).marks, Vector2i.ZERO, "control: a fresh target")
+
+	for taken in [1, 2]:
+		var plan := input.armed_stack.attack_plan() as RangedAttackPlan
+		assert_not_null(plan, "ranged is armed for volley %d" % taken)
+		if plan == null:
+			return
+		plan.set_target(f.target)
+		plan.ammo = [{"type": AmmoTypeRoster.BASE_ID, "count": 1}]
+		await bs.launch_attack(plan)
+		await wait_until(func() -> bool:
+			var next := input.armed_stack.attack_plan()
+			return next != null and next != plan, 2.0)
+		assert_eq(f.attacker.volleys_at(f.target), taken, "sanity: the volley launched")
+		var ind := _indicator_on(f.target) as Indicator
+		assert_true(ind is TargetGhost, "volley %d: a candidate again" % taken)
+		assert_eq(ind.marks, Vector2i(taken, cap), "volley %d: the new count, without re-arming" % taken)
+	assert_eq((input.armed_stack.attack_plan() as RangedAttackPlan).get_node_role(f.target),
+			HighlightProvider.HighlightRole.INVALID, "and the second one spends it")
+
+
+func test_the_reticle_lays_its_marks_out_from_the_two_numbers_and_the_limit() -> void:
+	for row in [
+		# count, bars, lit, long, share
+		[Vector2i(2, 3), 3, 2, false, 0.0],
+		[Vector2i(1, 6), 6, 1, false, 0.0],
+		[Vector2i(1, 8), 0, 0, true, 0.125],
+		[Vector2i(8, 8), 0, 0, true, 1.0],
+		[Vector2i(0, 0), 0, 0, false, 0.0],
+	]:
+		var layout := TargetReticle.marks_layout(row[0], 6)
+		assert_eq([layout.bars, layout.lit, layout.long], [row[1], row[2], row[3]], "%s" % row[0])
+		assert_almost_eq(layout.share, float(row[4]), 0.0001, "%s: the share filled" % row[0])

@@ -29,8 +29,22 @@ static func from_dict(d: Dictionary, graph: Graph,
 		BattleSystem.AttackMode.MELEE:
 			return MeleeAttackPlan.from_dict(d, graph, catalog)
 		BattleSystem.AttackMode.RANGED:
-			return RangedAttackPlan.from_dict(d, graph)
+			return _ranged_from_dict(d, graph)
 		BattleSystem.AttackMode.MAGIC:
 			return MagicAttackPlan.from_dict(d, graph, spell_catalog)
 	push_warning("AttackPlanCodec: unknown attack mode %s" % d.get("mode"))
+	return null
+
+
+## A ranged launch by its kind ([constant ScoutShotPlan.KEY_KIND]): no key is
+## an ordinary volley, so a plan dictionary written before the key existed
+## still decodes. A kind nobody knows is refused like an unknown mode, never
+## read as a volley.
+static func _ranged_from_dict(d: Dictionary, graph: Graph) -> AttackPlan:
+	if not d.has(ScoutShotPlan.KEY_KIND):
+		return RangedAttackPlan.from_dict(d, graph)
+	var kind := str(d[ScoutShotPlan.KEY_KIND])
+	if kind == ScoutShotPlan.KIND:
+		return ScoutShotPlan.from_dict(d, graph)
+	push_warning("AttackPlanCodec: unknown ranged kind %s" % kind)
 	return null

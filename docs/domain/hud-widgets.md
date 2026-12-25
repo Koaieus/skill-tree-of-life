@@ -81,17 +81,27 @@ passes the negative index through). The wheel's wedges come from
 - **The next level:** a Lightning wedge or readout line names the next level
   only when the pool could bank it at its current cap (`ElementPool.cap`), so the last
   reachable level promises nothing further.
+- **The clear wedge:** a cross and no number (`AspectWheelEntry.GLYPH_CLEAR`),
+  there only while points are forged into the field.
 
 The chosen wedge's text sits in the wheel's hub, over the socket it opened on.
 `AspectWheel.hub_paragraph` wraps it by whole words between the side badges and
-draws it on a dark plate. The open wheel follows its socket when the tray lays
+draws it on a dark plate. The whole wheel lies on an opaque disc
+(`AspectWheel.backing_color`), so nothing under it shows through, and the socket
+under its open wheel draws its ring and glyph and no line
+(`InfusionSocket.drawn_line`). The open wheel follows its socket when the tray lays
 out again (`InfusionSocket.moved`). A host that cannot take a click sets
 `InfusionSocket.held_reason`, which replaces every tooltip with the reason.
 
-A pick (`InfusionChoices.pick_element`) forges one point. Picking the same
-element again steps it, up to the offer: one more point, or for a Lightning
-shape the next level's points (1, 3, 6, 10). Each pick closes the chooser
-(`InfusionPickMode.pick`). A right-click clears the field. Hovering an element socket focuses its
+A pick (`InfusionChoices.pick_element`) forges one point of an element that is
+not in the socket; a pick of the one that is changes nothing. Each pick closes
+the chooser (`InfusionPickMode.pick`). A scroll on the socket steps what is in
+it (`InfusionSocket.stepped`, `InfusionChoices.step_element`): up to the offer,
+one more point, or for a Lightning shape the next level's points (1, 3, 6, 10);
+down the same way, and the last step down empties it. An empty socket, and one
+showing only its innate default or a waiting wish, takes no step. An element
+socket accepts every scroll over it, so the board never zooms from there. A
+right-click clears the field. Hovering an element socket focuses its
 ride or shape line in the readout (`CrucibleReadout.focus_of`). The element
 wedges in the aspect chooser stay, shown but never pickable.
 
@@ -153,6 +163,13 @@ exports. The role's tint multiplies the pip's colour. `MagicAttackPlan`
 answers the pip; its `is_node_muted` override is not on master yet, so the
 muted look is wired but never fires in game.
 
+**The marks** take the same road: `HighlightProvider.get_node_marks` (lit in `x`,
+total in `y`, ZERO = none) onto `Indicator.marks`, which `TargetReticle` draws as
+small upright bars at the lower right, one per mark, the unlit ones dim. Past
+`marks_limit` they become one long bar filled by the share lit
+(`TargetReticle.marks_layout`). Only `RangedAttackPlan` answers them: the volleys a
+seen hostile node has taken of `volleys_per_target`. `ScoutShotPlan` answers none.
+
 **The picker floats.** Pressing the vessel toggles `SpellPickMode` on the seat's
 `ArmedStack` (`MagicMode.toggle_picker`). The spell bar lives in `%PickerPanel`, a
 `top_level` panel whose bottom edge sits `picker_gap_px` above the body's top edge
@@ -192,9 +209,9 @@ it when empty, and a pick writes through the plan's verbs (`set_stacks`,
 
 - **The memory.** `VolleyPreference.fields` is what the player picked: the stacks, its ride
   entry alone (`_remembered` reads no other). Only a taken
-  pick or a right-click clear (`_edit_elements`), or a right-click on a waiting
-  setting (`_on_socket_cleared`), writes it
-  (`ArmedStack.write_wish`). A refused pick writes nothing.
+  pick, a taken scroll step or a right-click clear (`_edit_elements`), or a
+  right-click on a waiting setting (`_on_socket_cleared`), writes it
+  (`ArmedStack.write_wish`). A refused pick or step writes nothing.
 - **The carry.** Every `_refresh` writes `ArmedStack.clamp_fields(attacker, wish)`
   to the armed plan, with or without a target (`_carry_elements`), by the law the
   ammo follows: the body reads the preference and the clamp lives in the plan. The
@@ -209,29 +226,49 @@ it when empty, and a pick writes through the plan's verbs (`set_stacks`,
 - **The pools.** Both this body and `MeleeBody` repaint on any move of the
   player's three element pools (`InfusionChoices.watch_pools`), an open wheel
   included, so a snapshot's restore needs no other signal to reach the tray.
-- **The held refresh.** A pick steps from the plan and the plan announces it at
-  once, so `_edit_elements` holds `_refreshing` across the write. Without that the
-  announcement re-carries the preference as it stood and undoes the pick.
-- **A scout shot** disables the socket (`InfusionSocket.disabled`): it reads
-  empty, an open chooser closes, and the preference keeps what it holds. The carry
-  still writes the plan's own fields on every refresh; the shot carries none of
-  them (`RangedAttackPlan.effective_elements`).
+- **The held refresh.** A pick or a scroll step writes the plan and the plan
+  announces it at once, so `_edit_elements` holds `_refreshing` across the write.
+  Without that the announcement re-carries the preference as it stood and undoes
+  the edit.
 - **A volley in flight** has paid its bill. While this seat's flies
   (`CommandTrayBodyBase._is_own_launch_in_flight`) the body carries nothing,
   repaints no socket and leaves `%Hint` as it stood, as the bar holds its
   slices. Its socket, like a flying cast's (`InfusionSockets.held_reason`),
   takes no click and says so.
 
+**The Scout body** (`bodies/scout_body.tscn`, `ScoutBody`) is the tray's body
+while the Scout action is armed (`ScoutMode`, a `ScoutShotPlan`): `CommandTray`
+keys its body on the scene, `_scene_for(plan)`, since the Scout plan shares
+`mode == RANGED` with the volley. It holds the volley bar as the count of scout
+arrows, Reset, Launch, `%Hint` (the prompt, else the plan's first `validate()`
+error) and `%PriceLine`, which reads in scout arrows and leaf shots. It has no
+element socket, no readout and no volleys line: a Scout action carries no
+element and counts as no volley.
+
+- **The count** is the plan's, never the seat's memory. An empty
+  `ScoutShotPlan.ammo` reads as one arrow; every refresh writes the list back,
+  scout types only in roster order, clamped to `ScoutShotPlan.max_n()` (the scout
+  stock within the shots left on the reaching leaves; the scout stock alone
+  before a target is aimed). A plan re-armed after a launch starts at one again.
+  Nothing is written while the seat's own shot flies. The bar steps by one only,
+  Shift or not (`VolleyBar.steps_by_wave` off, so its tooltip names no wave).
+- **The Scout button** (`%ScoutButton`) stands in both bodies. Unpressed in the
+  ranged body, a press calls `PlayerInputController.arm_scout()`; it is disabled,
+  with the reason as its tooltip, while the quiver holds no scout arrow or no
+  firing leaf has a shot left (`ScoutBody.paint_arm_button`, the one answer both
+  bodies give). Pressed in the Scout body, a press calls `arm_attack(NONE)`.
+- **No tab is lit** while Scout is armed (`AttackModeBar.clear_active`), so a
+  press on Ranged asks for Ranged and a press on Manage puts Scout away.
+
 **The info row.** `%Hint` prompts for a target and, once one is aimed, says why
-the volley cannot launch: the plan's first `validate()` error, else `Not enough
-AP` when `PlayerInputController.can_afford` refuses. A reason hides the "room for
-k more" line. `%LeavesLabel` takes the row's free width and clips, with the whole
+the volley cannot launch: the plan's first `validate()` error. A reason hides the
+"room for k more" line. `%LeavesLabel` takes the row's free width and clips, with the whole
 line in its tooltip, so the leaf count moves no minimum width
 (`test_many_leaves_stay_inside_the_tray_budget`).
 
 **The readout** (`%Readout`, `_paint_readout`) says what the load does, beside the
 cards and left of the socket, in this order. Each line is gone when it has nothing
-to say, the column with them, and a scout shot shows none.
+to say, the column with them.
 
 - `%StacksLine`: the stacks an arrow, the arrows, the total, from
   `ReadoutLines.volley_stacks`; it needs a composed volley. When the points buy
@@ -242,7 +279,9 @@ to say, the column with them, and a scout shot shows none.
 - `%PoolNotice`: a setting the pools cut short, in the cast's words
   (`ReadoutLines.pool_notice_text`).
 - `%VolleysLine`: which volley the next one is at the target, once one was spent
-  there. At a spent target it is gone and `%Hint` carries the refusal.
+  there. At a spent target it is gone and `%Hint` carries the refusal. The board
+  shows the same count as marks on every target volleyed this turn, and a spent
+  one's marker turns grey (`HighlightRole.INVALID`) unless it is the one aimed at.
 
 A flying volley holds them as it does the socket, except the pool lines, which go:
 the bill is paid. The column's width is authored and its own lines are one clipped
@@ -253,7 +292,8 @@ width; only the card row gives way
 ## HeroSigilCard (`ui/hud/hero_sigil_card/`)
 
 Left column, top card: class emblem (spinning ring + glyph), level badge, entity
-name + class subtitle, Health as a `PoolGauge` with a dimmed "+N/t" regen caption.
+name + class subtitle, the hero's element gains as pips, Health as a `PoolGauge`
+with a dimmed "+N/t" regen caption.
 Also the floater-anchor origin for entity/core stat-change toasts
 (`float_anchor`; `GameRoot` wires `FloaterDirector.player_anchor`).
 
@@ -261,6 +301,14 @@ The whole card is the door to the inner ring (a left click emits
 `ring_requested`), so hovering anywhere on it swells `%HoverHalo` (`EmblemHalo`,
 chrome gold like the badge and level tab) round the portrait. The exit handler
 rect-checks the pointer, because a mouse-stopping child reports as an exit.
+
+**The element gains.** `%GainPips` is the scene a core wears on the board
+(`ElementGainPips`, `docs/domain/node-readouts.md`), here with every element on one
+line and no gate: it shows while a hero is bound, follows his gains live, and never
+shows a bank (that is the turn panel's). `bind` hands it the hero's board; it drops
+the last board's subscriptions itself, so it stays out of `_binds`. The row keeps
+one pip's height (`custom_minimum_size`, twice the default `pip_radius`) so a first
+gain does not move the card; change the two together.
 
 **XP is not this card's business.** The gauge, its "+N XP" chip and the
 level-replay state machine live in `XpTrack`. `XPRow` survives only as hidden,

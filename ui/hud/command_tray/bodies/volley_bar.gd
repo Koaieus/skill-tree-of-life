@@ -53,6 +53,10 @@ const DRAIN_TIME: float = 0.15
 		shaft_gap = maxf(0.0, v)
 		queue_redraw()
 
+## Whether the owner answers a Shift+scroll with a whole wave; the tooltip
+## names that step only then.
+@export var steps_by_wave: bool = true
+
 var n: int = 0
 var max_n: int = 0
 ## Cumulative wave sizes strictly below max, e.g. 3, 6, 9 for max 11.
@@ -94,7 +98,8 @@ func set_volley(p_n: int, p_max: int, p_notches: PackedInt32Array, p_segments: A
 	max_n = p_max
 	notches = p_notches
 	segments = p_segments
-	tooltip_text = "%d / %d arrows · scroll ±1 · Shift+scroll ±wave · M = max" % [n, max_n]
+	var wave := "Shift+scroll ±wave · " if steps_by_wave else ""
+	tooltip_text = "%d / %d arrows · scroll ±1 · %sM = max" % [n, max_n, wave]
 	queue_redraw()
 
 

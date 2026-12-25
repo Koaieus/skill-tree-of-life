@@ -1,13 +1,14 @@
 @tool
 class_name CommandTrayBodyBase
 extends MarginContainer
-## Base for the four Command Tray per-mode body scenes (#114): Manage /
-## Melee / Ranged / Magic. [CommandTray] instantiates exactly one of these
-## into its content slot per the currently-selected attack mode and calls
-## [method bind] / [method teardown] across swaps — same "swap a
-## pre-authored scene by context" shape [ContextPanel] already uses, but
-## keyed by *attack mode* rather than *player context* (attack-plan active /
-## core-move targeting / pinned node / idle), which is a different axis:
+## Base for the five Command Tray body scenes: Manage / Melee / Ranged /
+## Magic / Scout. [CommandTray] instantiates exactly one of these into its
+## content slot and calls [method bind] / [method teardown] across swaps —
+## same "swap a pre-authored scene by context" shape [ContextPanel] already
+## uses, but keyed by *body scene* ([method CommandTray._scene_for]: the armed
+## plan's mode, with Scout apart from Ranged though they share one) rather than
+## *player context* (attack-plan active / core-move targeting / pinned node /
+## idle), which is a different axis:
 ## e.g. picking the Melee tab doesn't mean an attack plan exists yet, and
 ## a pinned node has nothing to do with which mode tab is selected. That
 ## mismatch is why the tray can't just reuse a ContextPanel instance

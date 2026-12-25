@@ -46,9 +46,9 @@ const _CANDIDATE_GATE_K := 3
 ## the live launch rolls its own, so one spare arrow covers a crit that does
 ## not repeat. Tuning: owner tunes (hub); never a per-target formula.
 const KILL_MARGIN_ARROWS := 1
-## The authored [AmmoType] roster a volley's composition follows:
-## specials first in roster `order`, base fills the rest — the AI has no
-## composer, so this IS its composition policy.
+## The authored [AmmoType] roster a volley's composition follows — the AI has
+## no composer (owner, 2026-09-18), so [method _compose_volley]'s loading
+## order IS its composition policy.
 const _AMMO_TYPES: AmmoTypeRoster = preload("res://attack/ammo/ammo_type_roster.tres")
 ## The temp upgrade a phantom clamp becomes at launch — a kind is its scene.
 const _CLAMP_ADDON: PackedScene = preload("res://skill_node/addons/defs/clamp_addon.tscn")
@@ -243,7 +243,7 @@ func take_turn() -> void:
 			# A kill on the table fires first; otherwise a due reload (1 AP)
 			# tops the quiver up BEFORE the chip volley, so the chip is as
 			# large as the leaves can carry. Bounded: each reload spends AP,
-			# and a reload that minted nothing stops the reloading for good.
+			# and one that added no arrow a volley could use stops the reloading for good.
 			var no_kill_volley := best == null \
 					or (best.mode == BattleSystem.AttackMode.RANGED and not best.is_kill)
 			if no_kill_volley and not reload_stalled and _reload_is_due():
@@ -454,7 +454,7 @@ func _best_attack_candidate(visible_enemies: Array[SkillNode], ranged_only: bool
 ## .can_reload]) and some bin has room — plain arrows below capacity, or a
 ## special the reload mints below its own [member AmmoType.max_stock] (ADR 0041:
 ## specials bank outside capacity, so a full plain quiver is not a full quiver). Stock is
-## every arrow held, plain and special. Σ shots_left is over every firing
+## [method _covering_stock]. Σ shots_left is over every firing
 ## position the entity holds, not one target's reaching subset — the question
 ## is "could my leaves fire more than I carry", whoever the target is.
 func _reload_is_due() -> bool:
@@ -463,13 +463,27 @@ func _reload_is_due() -> bool:
 	var quiver := entity.stat_board.arrows as Quiver
 	if quiver == null or not _reload_has_room(quiver):
 		return false
-	var stock: int = quiver.total_stock()
+	var stock := _covering_stock(quiver)
 	var probe := RangedAttackPlan.new()
 	probe.attacker = entity
 	var shots := 0
 	for leaf in probe.get_firing_positions():
 		shots += leaf.shots_left()
 	return stock < shots
+
+
+## The arrows [param quiver] can put in a volley: every arrow held, plain and
+## special — but 0 when scouts are all there is, since [method
+## _gather_ranged_candidates] offers no volley of scouts alone.
+func _covering_stock(quiver: Quiver) -> int:
+	return quiver.total_stock() if _stocks_a_non_scout(quiver) else 0
+
+
+func _stocks_a_non_scout(quiver: Quiver) -> bool:
+	for t in _AMMO_TYPES.types:
+		if not t.is_scout() and quiver.stock_of(t.id) > 0:
+			return true
+	return false
 
 
 ## Plain arrows below capacity, or a special with a positive reload mint below
@@ -487,44 +501,62 @@ func _reload_has_room(quiver: Quiver) -> bool:
 	return false
 
 
-## Submit a [ReloadCommand] and report whether it actually grew the stock —
+## Submit a [ReloadCommand] and report whether it grew [method _covering_stock] —
 ## the loop's progress signal, since a reload with nothing to mint (no
-## turn-start leaves, a core that is not a producer) still pays its AP and
-## would otherwise be re-decided every pass until the AP ran dry.
+## turn-start leaves, a core that is not a producer), or scouts alone, still
+## pays its AP and would otherwise be re-decided every pass until the AP ran dry.
 func _reload() -> bool:
 	var quiver := entity.stat_board.arrows as Quiver
 	var before: int = quiver.total_stock()
+	var covering := _covering_stock(quiver)
 	var ok := await _submit_and_wait(ReloadCommand.new(entity.entity_id))
 	var after: int = quiver.total_stock()
 	_decide("reload: %d → %d arrows" % [before, after])
-	return ok and after > before
+	return ok and _covering_stock(quiver) > covering
 
 
-## The typed composition of an [param n]-arrow volley from the live quiver:
-## specials first in roster `order`, base fills the rest (owner, 2026-09-18 —
-## the AI has no composer). Each bin contributes at most what it holds.
+## The typed composition of an [param n]-arrow volley from the live quiver.
+## Loaded by priority: every special that is no scout
+## ([method AmmoType.is_scout]) in roster `order`, then the base arrow, then
+## scouts on the shots still free. Each bin contributes at most what it holds.
+## Listed, and so fired and landed, in roster `order`. On the shipped roster
+## that is the loading order too, so a smaller [param n] is a prefix of a
+## larger one in landing order; the kill-sized re-compose relies on it.
 func _compose_volley(n: int) -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	var counts: Dictionary = {}
 	var quiver := entity.stat_board.arrows as Quiver
 	if quiver == null or n <= 0:
 		return list
+	var roster := _AMMO_TYPES.sorted()
+	var specials: Array[AmmoType] = []
+	var scouts: Array[AmmoType] = []
+	for t in roster:
+		if t.is_scout():
+			scouts.append(t)
+		elif t.id != AmmoTypeRoster.BASE_ID:
+			specials.append(t)
+	var loading := specials + [_AMMO_TYPES.base_type()] + scouts
 	var remaining := n
-	for t in _AMMO_TYPES.sorted():
-		if t.id == AmmoTypeRoster.BASE_ID:
-			continue
+	for t: AmmoType in loading:
 		var take := mini(remaining, quiver.stock_of(t.id))
 		if take > 0:
 			counts[t.id] = take
 			remaining -= take
-	var base := mini(remaining, quiver.stock_of(AmmoTypeRoster.BASE_ID))
-	if base > 0:
-		counts[AmmoTypeRoster.BASE_ID] = base
 	# Fired in the roster's authored order: the AI keeps no card order.
-	for t in _AMMO_TYPES.sorted():
+	for t in roster:
 		if counts.has(t.id):
 			list.append({"type": t.id, "count": int(counts[t.id])})
 	return list
+
+
+## Whether [param volley] holds an arrow that is no scout. Scouts alone are no
+## attack; a type that deals no damage but is no scout (blindness) is one.
+func _holds_a_non_scout(volley: Array[Dictionary]) -> bool:
+	for entry in volley:
+		if not _AMMO_TYPES.by_id(entry.type).is_scout():
+			return true
+	return false
 
 
 ## Bounded melee rollout — see [AiBladeRollout] for the reach-bound rejection
@@ -539,7 +571,8 @@ func _gather_melee_candidates(visible_enemies: Array[SkillNode]) -> Array[AiComb
 ## 1 — no shadow world, no snapshot (see [method AttackPlan.validate]) — so
 ## every reachable target is enumerated and cheaply ranked for free. It judges
 ## the largest volley [method _compose_volley] makes, the one PASS 2 resolves,
-## never the plan's plain-arrow default. Only the
+## never the plan's plain-arrow default; a volley of scouts alone is no
+## candidate ([method _holds_a_non_scout]). Only the
 ## top [constant _CANDIDATE_GATE_K] then pay for the real
 ## [method AttackPlan.resolve] in PASS 2. `order.sort()` after the promotion
 ## restores fog-list order among the survivors: below the gate (the common
@@ -560,7 +593,7 @@ func _gather_ranged_candidates(visible_enemies: Array[SkillNode]) -> Array[AiCom
 		plan.attacker = entity
 		plan.target = target
 		plan.ammo = _compose_volley(plan.max_n())
-		if plan.is_valid():
+		if plan.is_valid() and _holds_a_non_scout(plan.ammo):
 			reachable.append(target)
 	var order := AiBladeRollout.top_k_indices(
 			reachable,

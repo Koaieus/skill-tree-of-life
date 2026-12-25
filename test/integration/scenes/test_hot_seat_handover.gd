@@ -185,6 +185,58 @@ func test_the_hud_follows_the_active_hero_and_not_the_previous_one() -> void:
 			"player 2's health must drive the gauge it is now bound to")
 
 
+## The card's element gains are the active hero's, and the outgoing hero's
+## stats are let go of.
+func test_the_cards_gain_pips_follow_the_active_hero() -> void:
+	var pips: ElementGainPips = _root.hud_root.hero_sigil_card.get_node("%GainPips")
+	_add_gain(_p1, &"fire", 3)
+	_add_gain(_p2, &"ice", 2)
+	# Player 2 has never been bound. His core's own mark listens to these stats
+	# too, so the baseline is not zero.
+	var baseline := {}
+	for element in ElementRoster.shared().elements:
+		baseline[element.stat.id] = _connection_count(_p2, element.stat.id)
+
+	_hand_turn_to(_p1)
+	_hand_turn_to(_p2)
+	await wait_physics_frames(1)
+	assert_eq(pips.shown_counts(), _gains_of(_p2), "player 2's gains on his turn")
+	for stat_id: StringName in baseline:
+		assert_gt(_connection_count(_p2, stat_id), int(baseline[stat_id]),
+				"sanity: the bound HUD listens to his %s" % stat_id)
+
+	_hand_turn_to(_p1)
+	await wait_physics_frames(1)
+	var incoming := _gains_of(_p1)
+	assert_ne(incoming, _gains_of(_p2), "sanity: the two heroes differ")
+	assert_eq(pips.shown_counts(), incoming, "player 1's gains after the handover")
+	for stat_id: StringName in baseline:
+		assert_eq(_connection_count(_p2, stat_id), int(baseline[stat_id]),
+				"nothing of the card is left on player 2's %s" % stat_id)
+	_add_gain(_p2, &"fire", 1)
+	assert_eq(pips.shown_counts(), incoming, "player 2's gain moves nothing on the card")
+	_add_gain(_p1, &"fire", 1)
+	assert_eq(pips.shown_counts(), _gains_of(_p1), "player 1's does")
+
+
+func _add_gain(ent: Entity, element: StringName, delta: int) -> void:
+	var m := StatModifier.new()
+	m.stat_id = StatRegistry.facet_def(element, StatDef.Role.COUNT).id
+	m.operation = StatModifier.Operation.ADD_BASE
+	m.value = float(delta)
+	ent.stat_board.add_modifier(m)
+
+
+## Element id to points a turn, only those above 0.
+func _gains_of(ent: Entity) -> Dictionary[StringName, int]:
+	var out: Dictionary[StringName, int] = {}
+	for element in ElementRoster.shared().elements:
+		var gain := int(ent.stat_board.facet(element.id(), StatDef.Role.COUNT).get_value())
+		if gain > 0:
+			out[element.id()] = gain
+	return out
+
+
 ## The emblem carries ownership (same contract as a node's `entity_tint` on the
 ## board), so on a hot-seat handover it must recolour to whoever now holds the
 ## turn — otherwise the most prominent card on screen keeps flying the previous

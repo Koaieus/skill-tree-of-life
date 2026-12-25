@@ -66,8 +66,12 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     with no shape-taking band, Ice, changes nothing, whatever the points),
     then 0 points clear, then the write. The verbs are not gated by the pools. The
     reach clears wherever the pivot clears (a re-pivot and a reform included)
-    and is not remembered. One set before the first pivot survives arming it;
-    `reset()` drops it either way.
+    and `reset()` drops it. On the plan alone, one set before the first pivot
+    survives arming it. The plan remembers nothing: the player's last reach is
+    `MeleeMemory.fields`, seat memory as `VolleyPreference.fields` is, and
+    while a blade is up and not flying the melee tray writes to the plan what
+    the pools pay of it beside the addons (`MeleeBody._carry_reach`), clearing
+    a reach nobody set there (ADR 0108).
   - **Bill.** `element_bill()` is the reach's points plus the element addons',
     per element; the swing pays once at the launch, whatever it contacts.
     `currency_spent` of an element's count id is that same number, so a reach
@@ -84,7 +88,10 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     when there are any `"fuses"`, `"temps"` (`[stable id, kind]` pairs) and the
     reach under `"shape"` (`{id, points}`).
 - **`RangedAttackPlan`** — left-click an enemy node sets the target (a different
-  hostile node retargets directly); right-click pops it. Firing positions are
+  hostile node retargets directly); right-click pops it. Only a hostile node the
+  seat sees takes the aim: a sensed-only one is the Scout action's. Sight gates
+  the aim alone and `validate()` never reads it, so an aimed target that leaves
+  sight stays aimed and seat and host judge one launch alike. Firing positions are
   derived from `attacker.navigator.get_leaf_nodes()`; a leaf whose per-node-board
   reach (`get_node_range`) covers the target lights up as `ORIGIN` and fires.
   Shots are ranked wave-major (`get_firing_schedule`), one `DamageInstance` per
@@ -98,18 +105,20 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     once when it did. The order is the contract: the id is judged first (an
     id the roster does not know changes nothing, whatever the points), then 0
     points clear, then the write. The verbs are not gated by the pools.
-  - **What the volley carries.** `effective_elements()`: empty on a scout shot,
-    the ride of `elements` otherwise, as a fresh copy and never a shape (a write
-    on it changes nothing; the verbs write). A scout shot holds its stacks without carrying or
-    paying for them, and they are in force again at a visible target. Every
-    reader goes through it, never the raw field.
+  - **What the volley carries.** `effective_elements()`: the ride of `elements`,
+    as a fresh copy and never a shape (a write on it changes nothing; the verbs
+    write). Every reader goes through it, never the raw field.
+  - **Price.** `ap_cost()` is 0 whatever the target: a volley is paid in arrows,
+    leaf shots and its stacks' bill, and capped by `volleys_per_target`.
+    `BattleSystem._commit` counts it on `counts_as_volley()` alone. Scout arrows
+    ride it like any other type.
   - **Bill.** `element_bill()` is `effective_elements().bill()`: the volley
     pays its stacks once at the launch, whatever its arrow count. `validate()`
     refuses a bill the pools cannot pay, naming the element;
     `BattleSystem._can_afford` backs it, `_commit` pays.
   - **Wire.** `"target"`, `"ammo"` (the effective list), and the effective
-    stacks under `"ride"` (`{id, points}`), only when set. A scout shot's held
-    stacks stay off the wire. `to_dict` writes no `"shape"` and `from_dict`
+    stacks under `"ride"` (`{id, points}`), only when set. `to_dict`
+    writes no `"shape"` and `from_dict`
     reads none: one a peer sends is dropped, never held and never billed.
   - **Landing.** `resolve_against` hands `RangedDamageFormula.ride` the stacks
     as one more rider for every arrow and stamps no shape on an arrow's head,
@@ -117,6 +126,52 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     `docs/domain/elements.md` § Cast shapes.
   - **Preview.** `get_node_role` never answers `PROPAGATION` and
     `get_range_visual` draws no reach ring.
+  - **Hooks a ranged kind re-answers.** `_read_volley` (the wire fields, for a
+    kind's own `from_dict`), `_composition_errors` (the arrow list against the
+    quiver and the shots left), `_loose` (one scheduled shot's hits) and
+    `counts_as_volley()`. The schedule, the exerts, the timing and the applier
+    pass stay `resolve_against`'s.
+- **`ScoutShotPlan`** (`attack/plan/scout_shot_plan.gd`), **the Scout action** —
+  a ranged launch of its own kind beside the volley (ADR 0107): `mode` stays
+  `RANGED`, and `BattleSystem.mint_scout_plan(attacker, vision)` mints it, since
+  `mint_plan` is keyed by `AttackMode`. It reuses the volley's leaves, firing
+  schedule and quiver draw (`_consume_volley` spends its arrows and leaf shots
+  like any volley's) and answers five things itself:
+  - **Target.** Any node, whoever owns it, allocated or not. A seat's plan asks
+    that the node be visible or sensed; a decoded plan has no `viewer_vision`
+    and skips that check, so the host checks only what it can know (ADR 0035).
+  - **Reach.** `_leaf_range` is the leaf's `range` ×
+    `ScoutStatus.shot_range_factor` (authored on `scouted.tres`, read through
+    the scout arrow type's rider), so the reaching leaves, the schedule and the
+    range circles follow from one override.
+  - **Price.** `ap_cost()` is 0. `validate()` wants at least one arrow, scout
+    arrows only, within the scout stock and the shots left on the reaching
+    leaves. `effective_ammo()` is the list as written: an empty one is refused
+    as `ERR_NO_SCOUTS`, never filled with base arrows. `effective_elements()`
+    is always empty: stacks held on the plan stay off the bill and the wire.
+  - **Volley count.** `counts_as_volley()` is false (false on `AttackPlan`,
+    true on `RangedAttackPlan`): `BattleSystem._commit` notes no volley at the
+    target and `volleys_per_target` never refuses the action.
+  - **Landing.** `_loose` appends `RangedDamageFormula.scout_arrow`, a
+    zero-amount `ScoutCarrier` that rolls no crit and is gated only on its
+    firing leaf still being allocated, then `ride_scout` runs the scout type's
+    own `on_hit_effects` paired to it. The landing has no ownership mask and is
+    never `place()`d, so the carrier heads no gather and a primed node it lands
+    on does not go off. In the record the carrier is an ordinary zero-amount
+    damage hit with an ammo id, as a scout arrow on a volley already is, so the
+    record, the replay and the arrow flight need no new hit kind. The firing
+    leaves exert as a volley's do.
+  - **Wire.** The volley's fields plus `"kind": "scout"`
+    (`ScoutShotPlan.KEY_KIND`). `AttackPlanCodec` builds the subclass when the
+    key is present and an ordinary volley when it is absent; a kind it does not
+    know is refused like an unknown mode.
+  - **Roles.** The target reads `HOSTILE_TARGET` whoever owns it; every other
+    seen-or-sensed node in reach reads `IN_RANGE`, own, allied, hostile or
+    unowned alike, so a mark never tells whose node it is. The firing leaves
+    keep `ORIGIN` / `CASTER`.
+  - **Fade.** Nothing of its own: `scouted.tres` is `LINGER`, so stacks on an
+    owned node decay at its owner's turn end and stacks on an unowned node
+    once per world turn (ADR 0055).
 - **`MagicAttackPlan`** — pick the spell in the tray (`SpellPickMode`,
   `ui/spell_picker_bar`), then left-click a target directly; the cast-from node
   is auto-picked and stamped in the same click (no source-selection step).
@@ -145,7 +200,9 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
   `MagicAttackPlan` filters highlights through the seat's `VisionSystem`;
   the AI keeps `AiRecon`. Baking one viewer's fog into a function the AI
   also calls would be wrong under `SeatPolicy` couch handover, where the
-  acting entity is not the viewing seat.
+  acting entity is not the viewing seat. A plan in flight without a fog of its
+  own (an AI's, a decoded one) gets the seat's from `HighlightController` for
+  the length of the flight, in every mode.
 
 ## Plumbing
 

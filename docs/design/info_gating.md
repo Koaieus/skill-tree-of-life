@@ -199,9 +199,8 @@ system to land cleanly:
   info level for the caster only, for a duration.
 - **The Fairy** (design, lore) — narrative reveals can be modelled as
   the Fairy opening specific gates at story beats. Same surface.
-- **The scout shot** (design settled; an earlier form is built) —
-  ranged's way to open gates at a distance: an action of its own that
-  lights a seen or sensed node for the firer's camp. § The scout shot.
+- **The scout shot** (built) — ranged's way to open gates at a
+  distance: an action of its own that lights a seen or sensed node for the firer's camp. § The scout shot.
 - **PvP fog of war** (design, GDD) — each entity has its own gate
   vector toward every other node. The current single-viewer
   VisionSystem implicitly assumes the player is the one viewer; the
@@ -217,9 +216,8 @@ vector" rather than each one adding a new render path.
 **Settled 2026-12-24.** The record of the decision, with the options that
 lost and why, is
 [ADR 0107](../adr/0107-a-scout-shot-is-its-own-action-whose-launch-carries-its-kind-paid-in-scout-arrows-and-leaf-shots-at-no-action-point.md).
-The build is issue #1915 and the issues filed from it, which also say what
-a scout shot does in the build today. This section is the design, with the
-owner's words as its record.
+What the build does is `ScoutShotPlan` in
+`docs/domain/attack_plan_system.md`. This section is the design, with the owner's words as its record.
 
 ### The problem ranged has
 

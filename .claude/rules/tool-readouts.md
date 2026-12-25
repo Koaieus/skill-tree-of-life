@@ -7,7 +7,7 @@ paths:
 
 # Tool-script readouts write nothing in the edited scene
 
-A tool-script readout (HealthBar, CoreHealthBar, ShotsPips, TerrainBars,
+A tool-script readout (HealthBar, CoreHealthBar, ShotsPips, ElementGainPips, TerrainBars,
 StatusOverlay, a sandbox tab's ReadoutMenu) makes no saved write from live
 state while it is part of the scene open for editing. It may still draw. The
 one spelling of that question is `Node.is_part_of_edited_scene()`; it is false

@@ -15,11 +15,17 @@ What moves a pool's `current` across a turn and a hit — turn-start upkeep, for
 | `HOST_ADD` | the pool does nothing; `Entity._apply_turn_upkeep` reads `PoolStat.host_upkeep_amount` and calls `EntityCombat.heal(amount, rate_id)` | `health` (+`core_healing`) |
 | `CUSTOM` | `PoolStat._custom_turn_upkeep(board)` | `skill_points` (heals `wound_heal_per_turn` wounds) |
 
-`StatBoard.apply_per_turn_upkeep()` enumerates every `PoolStat` (`get_pool_stats()`: the typed fields, then the minted pools in ascending id order, so host and peer sweep alike) and calls `pool.run_turn_upkeep(self)`. **A new pool opts into upkeep by setting `per_turn_mode` on its def, not by editing `begin_turn`.** ADD resolves its rate through `PoolStatDef.resolved_per_turn_stat_id()` and `push_warning`s if missing. `initiative` is `NONE` (TurnManager ticks it).
+`StatBoard.apply_per_turn_upkeep()` enumerates every `PoolStat` (`get_pool_stats()`: the typed fields, then the minted pools in ascending id order, so host and peer sweep alike) and calls `pool.run_turn_upkeep(self)`. **A new pool opts into upkeep by setting `per_turn_mode` on its def, not by editing `begin_turn`.** ADD and HOST_ADD resolve their rate through `PoolStatDef.resolved_per_turn_stat_id()` and `push_warning` when it resolves nothing or the board lacks the stat. `initiative` is `NONE` (TurnManager ticks it).
 
 **The first turn runs no upkeep, with one opt-in.** On an entity's first turn (`turns_taken == 1`) `begin_turn` skips everything above: it opens in the state it spawned in. A pool whose def sets `PoolStatDef.fills_on_first_turn` is the exception: `StatBoard.apply_first_turn_upkeep()` runs that pool's upkeep, and nothing else, on turn one. The three element pools set it, because a minted pool starts at `current` 0 and would otherwise open empty; the count is read at that moment, after intrinsics, the core class and the level's setup grants. `mark_turn_adopted()` runs neither sweep: the snapshot an adopted turn arrives with already holds the result.
 
-**ADD's rate stat is `<id>_per_turn` by convention, overridable via `per_turn_stat_id`** — `health`'s rate is `core_healing`, named for the mechanic (D-25 and the #268 balance invariant use that name). Override only for that reason. A `CoreClass.on_turn_started` hook is not the place for pool upkeep.
+**A pool finds its gain through its concept, never through how two ids are spelt** (ADR 0108). `PoolStatDef.resolved_per_turn_stat_id()` is the one resolver, shared by ADD and HOST_ADD, and answers in order:
+
+1. `per_turn_stat_id`, when the def writes one. `health` writes `core_healing`: that rate is named for the mechanic (D-25 and the #268 balance invariant use that name) and is no facet of health. Write an id only for that reason.
+2. Else the id of `StatRegistry.facet_def(identity.id, per_turn_role)`: the facet, of the pool's own concept, whose role the def names. An element pool names `COUNT` (`fire_pool` gains `fire_element`); `xp` names `GAIN` (`xp_per_turn`, the one `GAIN` facet, which stays a typed `EntityStatBoard` field).
+3. Else nothing: the pool gains nothing and warns at turn start. `test/unit/stats/test_concept_facets.gd` walks every registered ADD and HOST_ADD pool def and fails on one that resolves no registered stat.
+
+A `CoreClass.on_turn_started` hook is not the place for pool upkeep.
 
 **Every heal enters through one door per host:** `NodeCombat.heal_damage` for `node_health`, `EntityCombat.heal` for `health`; each multiplies by `healing_received` once, `raw := true` is the only bypass, and `test/unit/test_heal_door_drift.gd` scans the tree for a `replenish`/`set_current`/`.current +=` on either pool outside the two door bodies. That is why `health` is `HOST_ADD` rather than `ADD`: an entity-hosted Wither inverts the core's own trickle exactly as it inverts node heals.
 

@@ -3,7 +3,8 @@ class_name HeroSigilCard
 extends MarginContainer
 
 ## Left column, top card: class emblem (ring + glyph), level tab in the top-right
-## corner, name + class subtitle, Health as a [PoolGauge]. The emblem ring spins
+## corner, name + class subtitle, the hero's element gains as
+## [ElementGainPips], Health as a [PoolGauge]. The emblem ring spins
 ## in the hero's colour until they buy into the inner ring, then holds still as
 ## their build's segments. Also the floater-anchor origin
 ## ([member float_anchor]). XP lives in [XpTrack]; `XPRow` is hidden and UNBOUND.
@@ -22,6 +23,8 @@ signal ring_requested
 @onready var _level_badge: Label = %LevelBadge
 @onready var _name_label: Label = %NameLabel
 @onready var _class_label: Label = %ClassLabel
+## What each element pays the hero a turn; the banked points are never here.
+@onready var _gain_pips: ElementGainPips = %GainPips
 @onready var _health_gauge: PoolGauge = %HealthGauge
 @onready var _health_caption: Label = %HealthCaption
 ## The hero's entity-hosted status rows over the health gauge.
@@ -120,6 +123,7 @@ func _process(delta: float) -> void:
 func bind(entity: Entity) -> void:
 	_binds.release()
 	_entity = entity
+	_gain_pips.bind_board(_entity.stat_board if _entity != null else null)
 	# Above the null check on purpose: null is a real argument here (level
 	# teardown, or a handover to nobody), and letting go of the hero has to let
 	# go of their colour too — otherwise the departed hero's tint stays on the

@@ -81,15 +81,17 @@ the `SkillNode` directly and are driven by `configure_visual`, not by the
 composite's identity fan-out, so borrowing that base class's statics would imply
 a membership that doesn't exist.
 
-## Readouts: above the node
+## Readouts: above and beside the node
 
 A third register, for a *number the player checks* rather than a thing the node is
-or carries: a row of pips outside every band. One occupant:
+or carries: pips outside every band. Two occupants, on two sides:
 
 | Readout | Where | Elements | Shown when |
 |---|---|---|---|
 | ShotsPips (`skill_node/shots_pips.gd`) | `row_offset_r = -1.7`: y = `-1.7 * radius` (negative is above the node), centred | `shots_left()` lit of `max_shots_per_leaf` dots | the local attacker's plan is RANGED and the node is a leaf of *their* territory |
+| ElementGainPips (`skill_node/readouts/element_gain_pips.gd`) | to the right (`anchor_bearing_deg = 0`), near edge at `anchor_offset_r = 1.6` radii: past SpikeRing's 1.45, clear of the bars above and the terrain bars below | one line an element, one dot a point gained a turn, in the element's tint on a named `Emissive` tier | the node is a visible core whose owner gains any element |
 
+ElementGainPips is on cores alone, a handful a level, so it is a plain `_draw`.
 ShotsPips is the render-budget template for any per-node readout that
 hundreds of nodes carry at once: **one `Sprite2D`, one shared strip texture
 (`CAPACITY` lit dots then `CAPACITY` unlit, built once in a `static var`),

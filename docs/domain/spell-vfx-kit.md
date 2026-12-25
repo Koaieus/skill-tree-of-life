@@ -206,7 +206,7 @@ One per "shape" of action — see [attack_plan_system.md](attack_plan_system.md)
 | Coordinator | Used by | Visual | Cadence knob |
 |---|---|---|---|
 | `MagicBounceCoordinator` (`ui/vfx/coordinator/magic_bounce_coordinator.gd`) | All magic spells (`SpellDef.vfx_coordinator_scene`) | `GlowingDot` is the built-in *fallback*; every spell selects from the kit above | `beat_interval` |
-| `ArrowVolleyCoordinator` (`ui/vfx/coordinator/arrow_volley_coordinator.gd`) | Ranged attacks (`AttackVFX.RANGED_VOLLEY_COORDINATOR`, mounted at commit) | `LightArrow` (oriented, sticks + fades); a typed shot flies its `AmmoType.visual_scene` (`StatusArrow` family), picked per shot off `HitInstance.ammo_type_id`; a volley carrying stacks flies every arrow in its element's `Element.arrow_look` instead | `PresentationTempo.volley_flight_time` — each shot's own `ScheduleEntry.window` carries its airtime; the reveal rides `DamageInstance.arrival_time` |
+| `ArrowVolleyCoordinator` (`ui/vfx/coordinator/arrow_volley_coordinator.gd`) | Ranged attacks (`AttackVFX.RANGED_VOLLEY_COORDINATOR`, mounted at commit) | `LightArrow` (oriented, sticks + fades); a typed shot flies its `AmmoType.visual_scene` (`StatusArrow` family), picked per shot off `HitInstance.ammo_type_id`; in a volley carrying stacks an arrow with its own look keeps it and gains `Element.arrow_part`, and one with none flies `Element.arrow_look` | `PresentationTempo.volley_flight_time` — each shot's own `ScheduleEntry.window` carries its airtime; the reveal rides `DamageInstance.arrival_time` |
 
 ### The cadence clock (load-bearing)
 

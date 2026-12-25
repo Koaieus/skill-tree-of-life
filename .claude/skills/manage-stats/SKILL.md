@@ -68,8 +68,9 @@ Steps 1–6 above, with:
 - **4.** A `PoolStat` sub-resource on `entity/default_entity_board.tres`.
   → still **unpinned**, and a null pool can break turns, so verify this
   one in a running scene, not just by reading.
-- A pool with a companion per-turn scalar (`<pool>_per_turn` /
-  `per_turn_stat_id`) is two scalar-checklist passes plus this one.
+- A pool with a companion per-turn scalar (its concept's gain facet, named
+  by `per_turn_role`, or a written `per_turn_stat_id`) is two
+  scalar-checklist passes plus this one.
 
 ## Checklist: modifier / derived formula
 
