@@ -38,7 +38,9 @@ One `AmmoType` resource, `attack/ammo/types/<concept>.tres`, plus one line
 on `attack/ammo/ammo_type_roster.tres` (hard `ExtResource` edges; a folder
 scan does not survive export), plus one look scene. No code:
 `Entity.reload_yield`, the ranged tray's ammo cards and
-`AIController._compose_volley` iterate the roster. The column's design —
+`AIController._compose_volley` iterate the roster (the AI loads the specials
+that are no scout in roster order, then plain arrows, then scouts on the shots
+still free). The column's design —
 markers, the flare, every arrow's look — is `docs/design/aspect_matrix.md`
 § Arrow faces; this section is the shelf a new arrow shops from.
 
