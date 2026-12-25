@@ -60,7 +60,9 @@ the model re-checks it live, per `docs/domain/attack-timeline.md`).
 - The same read picks the **absorb** beat, `_on_absorbed(gained)`, for a landing that
   went through mitigation and changed nothing hostile: `gained = true` when it flipped
   to `HitInstance.Kind.HEAL` (the shot fed the defender), `false` when it mitigated to
-  exactly zero (the armour held). The gate is checked first: a gated hit never reached
+  exactly zero (the armour held). An arrow whose type deals no damage
+  (`damage_scale` 0: scout, blindness) is never held: its zero is no verdict, so its
+  impact plays. The gate is checked first: a gated hit never reached
   mitigation and its `effective_amount` is 0.0 by construction, so it must never read
   as "held". Only the impact beat differs — the flight never anticipates the outcome.
 - Every landing that was not a dud then gets `_on_impact(ctx)` with its

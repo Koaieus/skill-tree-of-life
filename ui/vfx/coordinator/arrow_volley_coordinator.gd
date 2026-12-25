@@ -570,8 +570,9 @@ func _on_last_release(landing_points: PackedVector2Array, target: SkillNode) -> 
 ## The dud / absorb / impact beats at an arrow's arrival. [param hit] is the SAME
 ## [HitInstance] [OutcomeApplier] just landed: [member HitInstance.gated] -> `_on_dud()`
 ## (the visual owns what a dud looks like; the coordinator never retints it); a
-## mitigated landing -> `_on_absorbed(gained)`; every non-dud then gets
-## `_on_impact(ctx)`. The gate is checked first. See docs/domain/vfx-units.md
+## landing that healed, or a damage arrow's ([method _carries_damage]) stopped at
+## zero -> `_on_absorbed(gained)`; every non-dud then gets `_on_impact(ctx)`. The
+## gate is checked first. See docs/domain/vfx-units.md
 func _on_arrow_arrived(proj: Projectile, hits: Array[HitInstance], i: int) -> void:
 	if proj.get_child_count() == 0:
 		return
@@ -582,11 +583,19 @@ func _on_arrow_arrived(proj: Projectile, hits: Array[HitInstance], i: int) -> vo
 			v.call(&"_on_dud")
 		return
 	var healed := hit.kind == HitInstance.Kind.HEAL
-	var held := hit.kind == HitInstance.Kind.DAMAGE and is_zero_approx(hit.effective_amount)
+	var held := hit.kind == HitInstance.Kind.DAMAGE and is_zero_approx(hit.effective_amount) \
+			and _carries_damage(hit)
 	if (healed or held) and v.has_method(&"_on_absorbed"):
 		v.call(&"_on_absorbed", healed)
 	if v.has_method(&"_on_impact"):
 		v.call(&"_on_impact", impact_context_for(hits, i))
+
+
+## Whether [param hit]'s arrow deals damage at all, so that zero is the armour's
+## doing. Read off its type: a rebuilt hit keeps no raw amount. An untyped arrow does.
+func _carries_damage(hit: HitInstance) -> bool:
+	var type := _type_of(hit.ammo_type_id)
+	return type == null or type.damage_scale > 0.0
 
 
 ## The [ArrowImpactContext] for the arrow at [param i]: its target's centre

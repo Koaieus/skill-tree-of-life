@@ -549,6 +549,42 @@ func test_a_live_damage_landing_plays_no_extra_beat() -> void:
 			"a live hit keeps the plain stick-and-fade")
 
 
+## A part that records the impacts its arrow plays.
+class _ImpactPart extends ArrowPart:
+	var impacts := 0
+	func arrive(_ctx: ArrowImpactContext) -> void:
+		impacts += 1
+
+
+## Land a [param id] arrow in its own look for [param effective] damage:
+## `[reads as held, impacts played]`.
+func _land_look(id: StringName, effective: float) -> Array:
+	var coord := _mount_coord()
+	var proj: Projectile = autofree(Projectile.new())
+	var visual := ArrowVolleyCoordinator._ROSTER.by_id(id).visual_scene.instantiate() as StatusArrow
+	var part := _ImpactPart.new()
+	visual.add_child(part)
+	proj.add_child(visual)
+	add_child(proj)
+	visual.status_tint = Color.RED
+	var hit := _hit(0.0, effective)
+	hit.ammo_type_id = id
+	coord._on_arrow_arrived(proj, [hit] as Array[HitInstance], 0)
+	return [visual._absorbed, part.impacts]
+
+
+## Scout and blindness deal no damage by type: a zero landing is their whole
+## landing, no verdict of the armour's.
+func test_an_arrow_that_carries_no_damage_plays_its_impact_and_never_reads_as_held() -> void:
+	for id: StringName in [&"scout", &"blindness"]:
+		assert_eq(_land_look(id, 0.0), [false, 1], "%s: not held, and its impact plays" % id)
+
+
+func test_a_damage_arrow_stopped_by_armour_still_reads_as_held() -> void:
+	assert_eq(_land_look(&"poison", 0.0), [true, 0], "stopped at zero: held, no impact")
+	assert_eq(_land_look(&"poison", 2.0), [false, 1], "through: its impact plays")
+
+
 # -- the stacks' look ---------------------------------------------------------
 
 
