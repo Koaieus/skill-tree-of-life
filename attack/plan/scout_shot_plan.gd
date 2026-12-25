@@ -44,6 +44,12 @@ static func from_dict(d: Dictionary, graph: Graph) -> ScoutShotPlan:
 	return plan
 
 
+## The most scout arrows this action can fire at its target: the scout stock,
+## within the shots left on the reaching leaves. 0 with no target.
+func max_n() -> int:
+	return mini(scout_stock(_quiver()), _shots_available())
+
+
 ## The arrow list as written: a Scout action has no bare default.
 func effective_ammo() -> Array[Dictionary]:
 	return ammo

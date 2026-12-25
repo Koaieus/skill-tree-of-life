@@ -145,8 +145,7 @@ class _CastField extends Field:
 ## A volley's stacks, the ride socket:
 ## [method RangedAttackPlan.effective_elements], written by
 ## [method RangedAttackPlan.set_stacks] / [method RangedAttackPlan.clear_stacks].
-## A volley has no reach, so it has no shape socket; a scout shot carries no
-## element, so the socket then offers none.
+## A volley has no reach, so it has no shape socket.
 class _VolleyField extends Field:
 	var _plan: RangedAttackPlan
 
@@ -162,9 +161,6 @@ class _VolleyField extends Field:
 
 	func write(id: StringName, points: int) -> bool:
 		return _plan.set_stacks(id, points) if points > 0 else _plan.clear_stacks()
-
-	func offers(_id: StringName) -> bool:
-		return not _plan.is_scout_shot()
 
 
 ## A swing's reach, the shape socket: [member MeleeAttackPlan.elements]. The

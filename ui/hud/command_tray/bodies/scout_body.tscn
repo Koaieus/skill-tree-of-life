@@ -1,0 +1,87 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://ui/hud/command_tray/bodies/command_tray_body_base.tscn" id="1_base"]
+[ext_resource type="Script" path="res://ui/hud/command_tray/bodies/scout_body.gd" id="2_script"]
+[ext_resource type="PackedScene" uid="uid://b5lvy7n8p4qbk" path="res://ui/launch_attack_button/launch_attack_button.tscn" id="3_launch"]
+[ext_resource type="PackedScene" path="res://ui/hud/command_tray/bodies/volley_bar.tscn" id="4_bar"]
+
+[node name="ScoutBody" instance=ExtResource("1_base")]
+script = ExtResource("2_script")
+
+[node name="Stack" type="VBoxContainer" parent="BodyContent"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="VolleyRow" type="HBoxContainer" parent="BodyContent/Stack"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="VolleyBar" parent="BodyContent/Stack/VolleyRow" instance=ExtResource("4_bar")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+
+[node name="Actions" type="HBoxContainer" parent="BodyContent/Stack/VolleyRow"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 6
+
+[node name="ScoutButton" type="Button" parent="BodyContent/Stack/VolleyRow/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Scout is armed. Press to put it away."
+toggle_mode = true
+button_pressed = true
+text = "◎ Scout"
+
+[node name="ResetButton" type="Button" parent="BodyContent/Stack/VolleyRow/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "⟲ Reset"
+
+[node name="LaunchButton" parent="BodyContent/Stack/VolleyRow/Actions" instance=ExtResource("3_launch")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 34)
+layout_mode = 2
+tint = Color(0.55, 0.9, 1, 1)
+text = "◎ Scout shot"
+
+[node name="InfoRow" type="HBoxContainer" parent="BodyContent/Stack"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="BodyContent/Stack/InfoRow"]
+layout_mode = 2
+theme_type_variation = &"CinzelHeader"
+theme_override_font_sizes/font_size = 12
+modulate = Color(0.55, 0.9, 1, 1)
+text = "◎ Scout"
+
+[node name="Hint" type="Label" parent="BodyContent/Stack/InfoRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+theme_override_font_sizes/font_size = 11
+modulate = Color(0.784, 0.824, 0.902, 0.75)
+text = "Click a node you see or sense, in reach, to scout it."
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Keys" type="Label" parent="BodyContent/Stack/InfoRow"]
+layout_mode = 2
+size_flags_horizontal = 8
+theme_override_font_sizes/font_size = 9
+modulate = Color(0.667, 0.714, 0.824, 0.45)
+text = "scroll ±1 · M max · Enter launch · R reload"
+
+[node name="PriceLine" type="Label" parent="BodyContent/Stack"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+theme_override_font_sizes/font_size = 11
+modulate = Color(0.725, 0.765, 0.863, 0.7)
+text = "0 of 0 scout arrows · 0 of 0 leaf shots"
+clip_text = true
+text_overrun_behavior = 3

@@ -2,8 +2,8 @@
 class_name AttackArmMode
 extends ArmedMode
 
-## The base of the three attack levels — [MeleeMode], [RangedMode],
-## [MagicMode]. The level OWNS the plan: pushing mints it (with the seat's
+## The base of the attack levels — [MeleeMode], [RangedMode], [MagicMode] and
+## [ScoutMode]. The level OWNS the plan: pushing mints it (with the seat's
 ## sticky preferences off [ArmedStack]), popping drops it, and
 ## [method ArmedStack.attack_plan] exposes it. [BattleSystem] never holds it:
 ## it only resolves the plan [method BattleSystem.launch_attack] is handed.
@@ -108,7 +108,7 @@ func _request() -> bool:
 	if ctl.turn_manager != null and ctl.turn_manager.current_entity != ctl.player:
 		_set_plan(null)
 		return true
-	var p := BattleSystem.mint_plan(mode, ctl.player, ctl.vision_system)
+	var p := _mint()
 	if p == null:
 		return false
 	var seat := stack if stack != null else ctl.armed_stack
@@ -120,6 +120,12 @@ func _request() -> bool:
 			(p as MeleeAttackPlan).swing_cw = memory.melee.next_swing_cw
 	_set_plan(p)
 	return true
+
+
+## Hook: a fresh plan for the seat's player, under the seat's fog. The plan of
+## [member mode] unless the level arms another kind of launch; null = none.
+func _mint() -> AttackPlan:
+	return BattleSystem.mint_plan(mode, ctl.player, ctl.vision_system)
 
 
 func _set_plan(p: AttackPlan) -> void:

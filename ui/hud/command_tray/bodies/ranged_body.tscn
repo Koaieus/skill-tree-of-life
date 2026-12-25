@@ -34,6 +34,13 @@ layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = 6
 
+[node name="ScoutButton" type="Button" parent="BodyContent/Stack/VolleyRow/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Arm Scout: fire scout arrows at any node you see or sense."
+toggle_mode = true
+text = "◎ Scout"
+
 [node name="ReloadButton" type="Button" parent="BodyContent/Stack/VolleyRow/Actions"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(170, 0)
@@ -210,7 +217,6 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 empty_tooltip = "Click to give the volley stacks: every arrow plants them where it lands"
-disabled_tooltip = "A scout shot carries no element"
 
 [node name="ElementWheel" parent="." instance=ExtResource("10_wheel")]
 unique_name_in_owner = true
