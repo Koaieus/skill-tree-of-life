@@ -25,6 +25,10 @@ extends Node2D
 ## Fades with the shaft after the strike ([member CanvasItem.self_modulate] alpha).
 ## Emitters leave it off: their particles drain on their own lifetime.
 @export var fades_with_shaft: bool = false
+## The volley's element speaks through this part: [StatusArrow] paints it in
+## [member StatusArrow.element_tint] instead of the status tint, hands it the
+## points through [method ride], and hides it while no stacks ride.
+@export var element_part: bool = false
 
 
 ## Repaint for [param tint] (SDR status colour, alpha 0 = no status). The base

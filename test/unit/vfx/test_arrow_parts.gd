@@ -16,9 +16,15 @@ class StubPart extends ArrowPart:
 	var arrivals: Array[ArrowImpactContext] = []
 	var last_dud := false
 	var last_absorbed := false
+	var last_tint := Color(0, 0, 0, 0)
+	var ridden: Array[int] = []
+
+	func ride(points: int) -> void:
+		ridden.append(points)
 
 	func paint(tint: Color, dud: bool, absorbed: bool) -> void:
 		super.paint(tint, dud, absorbed)
+		last_tint = tint
 		last_dud = dud
 		last_absorbed = absorbed
 
@@ -98,6 +104,75 @@ func test_no_status_hides_and_never_launches_the_parts() -> void:
 	assert_false(stub.visible, "a plain arrow shows no status part")
 	arrow._on_launch()
 	assert_eq(stub.launched, 0, "and launches none")
+
+
+const _ELEMENT_TINT := Color(1.0, 0.4, 0.1, 1.0)
+const _NO_TINT := Color(0, 0, 0, 0)
+
+
+## [method _arrow] with its stub flagged as the element's part.
+func _element_arrow(status: Color, element: Color, points: int) -> Array:
+	var pair := _arrow(status)
+	(pair[1] as StubPart).element_part = true
+	(pair[0] as StatusArrow).element_points = points
+	(pair[0] as StatusArrow).element_tint = element
+	return pair
+
+
+func test_an_element_part_wears_the_element_tint_and_is_handed_the_points() -> void:
+	var stub: StubPart = _element_arrow(_TINT, _ELEMENT_TINT, 4)[1]
+	assert_eq(stub.last_tint, _ELEMENT_TINT, "painted in the element's tint, not the status's")
+	assert_eq(stub.ridden.back() if not stub.ridden.is_empty() else -1, 4, "handed the points")
+
+
+func test_an_element_part_without_an_element_tint_never_shows_launches_or_drains() -> void:
+	var pair := _element_arrow(_TINT, _NO_TINT, 4)
+	var arrow: StatusArrow = pair[0]
+	var stub: StubPart = pair[1]
+	assert_false(stub.visible, "hidden, whatever the status tint")
+	arrow._on_launch()
+	assert_eq(stub.launched, 0, "never launched")
+	assert_lt(arrow.drain_seconds(), _STUB_DRAIN, "and never waited for")
+	arrow._on_arrival()
+	arrow._on_impact(ArrowImpactContext.new())
+	assert_eq(stub.arrivals.size(), 0, "and plays no impact")
+
+
+func test_an_element_part_flies_on_an_arrow_with_no_status() -> void:
+	var pair := _element_arrow(_NO_TINT, _ELEMENT_TINT, 1)
+	var arrow: StatusArrow = pair[0]
+	var stub: StubPart = pair[1]
+	assert_true(stub.visible, "shown")
+	arrow._on_launch()
+	assert_eq(stub.launched, 1, "launched")
+	assert_eq(arrow.drain_seconds(), _STUB_DRAIN, "waited for")
+	assert_false((arrow.get_node(^"Trail") as ArrowPart).visible, "the status parts stay hidden")
+	assert_false((arrow.get_node(^"Trail") as ArrowShedEmitter).particles().emitting, "and unlaunched")
+
+
+func test_an_unflagged_part_ignores_the_element() -> void:
+	var pair := _arrow()
+	var arrow: StatusArrow = pair[0]
+	var stub: StubPart = pair[1]
+	arrow.element_points = 7
+	arrow.element_tint = _ELEMENT_TINT
+	assert_eq(stub.last_tint, _TINT, "painted in the status tint")
+	assert_eq(stub.ridden, [] as Array[int], "handed no points")
+	var plain: StubPart = _arrow(_NO_TINT)[1]
+	(plain.get_parent() as StatusArrow).element_tint = _ELEMENT_TINT
+	assert_false(plain.visible, "an element tint never shows a status part")
+
+
+func test_shed_density_grows_a_point_at_a_time_until_full() -> void:
+	var at := func(points: int) -> float: return ArrowShedEmitter.density_at(points, 0.2, 0.05, 10)
+	assert_almost_eq(at.call(0) as float, 0.2, 0.0001, "no points: the authored density")
+	assert_almost_eq(at.call(1) as float, 0.2, 0.0001, "one point: the authored density")
+	assert_almost_eq(at.call(2) as float, 0.25, 0.0001, "the second point adds the knob once")
+	assert_gt(at.call(10) as float, at.call(1) as float, "full sheds more than one point")
+	assert_eq(at.call(30), at.call(10), "nothing past full")
+	for points in 30:
+		assert_true((at.call(points + 1) as float) >= (at.call(points) as float), "never less at %d" % (points + 1))
+	assert_almost_eq(ArrowShedEmitter.density_at(10, 0.5, 0.5, 10), 1.0, 0.0001, "never above 1")
 
 
 func test_the_coordinator_hands_only_this_arrows_non_dud_rider_targets() -> void:

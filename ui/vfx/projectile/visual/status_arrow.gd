@@ -32,6 +32,17 @@ extends LightArrow
 		status_tint = v
 		_paint_parts()
 
+## The tint of the element whose stacks the volley carries (SDR, alpha 0 = none).
+@export var element_tint: Color = Color(0, 0, 0, 0):
+	set(v):
+		element_tint = v
+		_paint_parts()
+## The volley's points of that element: each is one stack on every arrow.
+@export var element_points: int = 0:
+	set(v):
+		element_points = v
+		_paint_parts()
+
 ## Set once the parts have been told to stop (arrival or dud); a late launch never restarts them.
 var _stopped: bool = false
 

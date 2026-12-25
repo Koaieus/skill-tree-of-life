@@ -164,3 +164,23 @@ func test_every_element_has_its_own_arrow_look() -> void:
 		if element.arrow_look != null:
 			assert_eq(element.arrow_look.resource_path,
 					"res://ui/vfx/projectile/visual/arrows/%s_arrow.tscn" % id, "%s: its look" % id)
+
+
+## The part an arrow with its own look gains under stacks is the very scene the
+## element's full look holds, so the two never drift apart.
+func test_every_arrow_look_holds_the_elements_own_part() -> void:
+	for element in _elements():
+		var id := element.id()
+		if element.arrow_look == null:
+			continue
+		assert_not_null(element.arrow_part, "%s names an arrow part" % id)
+		if element.arrow_part == null:
+			continue
+		var part: Node = autofree(element.arrow_part.instantiate())
+		assert_true(part is ArrowPart and (part as ArrowPart).element_part, "%s: a flagged ArrowPart" % id)
+		var look: Node = autofree(element.arrow_look.instantiate())
+		var held := look.get_children().filter(func(c: Node) -> bool:
+			return c is ArrowPart and (c as ArrowPart).element_part)
+		assert_eq(held.size(), 1, "%s: one element part in the full look" % id)
+		if held.size() == 1:
+			assert_eq((held[0] as Node).scene_file_path, element.arrow_part.resource_path, "%s: the same scene" % id)

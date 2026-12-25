@@ -589,18 +589,48 @@ func _poison() -> AmmoType:
 	return ArrowVolleyCoordinator._ROSTER.by_id(&"poison")
 
 
-## Every arrow drawn by [param coord] flies [param element]'s look in its
-## stack's tint: a transparent tint would hide every part of the look.
-func _assert_flies_in(coord: ArrowVolleyCoordinator, element: Element, label: String) -> void:
+## The parts of [param visual] that speak for the volley's element.
+func _element_parts(visual: Node) -> Array[ArrowPart]:
+	var out: Array[ArrowPart] = []
+	for child in visual.get_children():
+		if child is ArrowPart and (child as ArrowPart).element_part:
+			out.append(child)
+	return out
+
+
+func _part_count(visual: Node) -> int:
+	return visual.get_children().filter(func(c: Node) -> bool: return c is ArrowPart).size()
+
+
+## The base arrow, with no look of its own, flies [param element]'s look in its
+## stack's tint; the poison arrow keeps its own look and tint and gains exactly
+## one part, the element's, in the stack's tint.
+func _assert_flies_under(coord: ArrowVolleyCoordinator, element: Element, label: String) -> void:
 	var drawn := _projectiles(coord)
 	assert_eq(drawn.size(), 2, "%s: both arrows drawn" % label)
 	assert_not_null(element.arrow_look, "%s: the element has a look" % label)
-	if element.arrow_look == null:
+	assert_not_null(element.arrow_part, "%s: the element has a part" % label)
+	if drawn.size() != 2 or element.arrow_look == null:
 		return
-	for i in drawn.size():
-		var visual := drawn[i].get_child(0)
-		assert_eq(visual.scene_file_path, element.arrow_look.resource_path, "%s: arrow %d's look" % [label, i])
-		assert_eq(visual.get(&"status_tint"), element.terrain.tint, "%s: arrow %d's tint" % [label, i])
+	var base := drawn[0].get_child(0)
+	assert_eq(base.scene_file_path, element.arrow_look.resource_path, "%s: the base arrow's look" % label)
+	assert_eq(base.get(&"status_tint"), element.terrain.tint, "%s: the base arrow's tint" % label)
+	assert_eq(base.get(&"element_tint"), element.terrain.tint, "%s: the base arrow's element tint" % label)
+	assert_eq(_element_parts(base).size(), 1, "%s: the full look holds the part once" % label)
+	var typed := drawn[1].get_child(0)
+	assert_eq(typed.scene_file_path, _poison().visual_scene.resource_path, "%s: the poison arrow's own look" % label)
+	assert_eq(typed.get(&"status_tint"), _poison().first_status_def().tint, "%s: the poison arrow's own tint" % label)
+	var own: Node = autofree(_poison().visual_scene.instantiate())
+	assert_eq(_part_count(typed), _part_count(own) + 1, "%s: one part more than its own look" % label)
+	var overlay := _element_parts(typed)
+	assert_eq(overlay.size(), 1, "%s: one element part" % label)
+	if overlay.size() != 1 or element.arrow_part == null:
+		return
+	assert_eq(overlay[0].scene_file_path, element.arrow_part.resource_path, "%s: it is the element's" % label)
+	assert_true(overlay[0].visible, "%s: it shows" % label)
+	var emitter := overlay[0] as ArrowShedEmitter
+	assert_eq(emitter.particles().modulate, ArrowPart.lit(element.terrain.tint, emitter.tier),
+			"%s: painted in the stack's tint" % label)
 
 
 ## The base arrow flies the default and the poison arrow its own look.
@@ -613,19 +643,21 @@ func _assert_flies_by_type(coord: ArrowVolleyCoordinator, label: String) -> void
 	var typed := drawn[1].get_child(0)
 	assert_eq(typed.scene_file_path, _poison().visual_scene.resource_path, "%s: the poison arrow's look" % label)
 	assert_eq(typed.get(&"status_tint"), _poison().first_status_def().tint, "%s: the poison arrow's tint" % label)
+	for arrow in drawn:
+		assert_eq(_element_parts(arrow.get_child(0)).size(), 0, "%s: no element part" % label)
 
 
-func test_a_volley_with_stacks_flies_every_arrow_in_the_elements_look() -> void:
+func test_under_stacks_an_arrow_with_its_own_look_keeps_it_and_gains_the_elements_part() -> void:
 	for element in ElementRoster.shared().elements:
 		var plan := RangedAttackPlan.new()
 		assert_true(plan.set_stacks(element.id(), 1), "fixture: %s stacks set" % element.id())
 		var coord := _look_coord()
 		coord.outcome = _mixed_outcome()
 		coord.begin_windup(plan, _windup_tempo())
-		_assert_flies_in(coord, element, "%s, from the outcome" % element.id())
+		_assert_flies_under(coord, element, "%s, from the outcome" % element.id())
 
 
-func test_the_firing_schedule_flies_the_elements_look_too() -> void:
+func test_the_firing_schedule_flies_the_same_looks() -> void:
 	for element in ElementRoster.shared().elements:
 		var plan := _ScheduledPlan.new()
 		for type: AmmoType in [null, _poison()]:
@@ -635,12 +667,12 @@ func test_the_firing_schedule_flies_the_elements_look_too() -> void:
 		plan.set_stacks(element.id(), 1)
 		var coord := _look_coord()
 		coord.begin_windup(plan, _windup_tempo())
-		_assert_flies_in(coord, element, "%s, from the schedule" % element.id())
+		_assert_flies_under(coord, element, "%s, from the schedule" % element.id())
 
 
 ## A zero draw parks nothing, so [method ArrowVolleyCoordinator.play] spawns
 ## the arrows itself, with no plan in hand.
-func test_a_zero_draw_volley_flies_the_elements_look() -> void:
+func test_a_zero_draw_volley_flies_the_same_looks() -> void:
 	var element := ElementRoster.shared().by_id(&"fire")
 	var plan := RangedAttackPlan.new()
 	plan.set_stacks(&"fire", 1)
@@ -651,7 +683,49 @@ func test_a_zero_draw_volley_flies_the_elements_look() -> void:
 	coord.outcome = outcome
 	coord.begin_windup(plan, tempo)
 	coord.play(outcome)
-	_assert_flies_in(coord, element, "zero draw")
+	_assert_flies_under(coord, element, "zero draw")
+
+
+func test_a_parked_arrow_launched_by_play_holds_one_element_part() -> void:
+	var element := ElementRoster.shared().by_id(&"fire")
+	var plan := RangedAttackPlan.new()
+	plan.set_stacks(&"fire", 1)
+	var coord := _look_coord()
+	var outcome := _mixed_outcome()
+	coord.outcome = outcome
+	coord.begin_windup(plan, _windup_tempo())
+	var parked := _projectiles(coord)
+	coord.play(outcome)
+	assert_eq(_projectiles(coord), parked, "fixture: play launches the parked arrows")
+	_assert_flies_under(coord, element, "parked, then launched")
+
+
+## The emission of the element part on the poison arrow of a volley loaded with
+## [param points] of [param element]; [param parked] false draws without a wind-up.
+func _overlay_ratio(element: Element, points: int, parked: bool) -> float:
+	var plan := RangedAttackPlan.new()
+	assert_true(plan.set_stacks(element.id(), points), "fixture: %d %s points set" % [points, element.id()])
+	var tempo := _windup_tempo()
+	if not parked:
+		tempo.volley_draw_time = 0.0
+	var coord := _look_coord()
+	var outcome := _mixed_outcome()
+	coord.outcome = outcome
+	coord.begin_windup(plan, tempo)
+	if not parked:
+		coord.play(outcome)
+	var overlay := _element_parts(_projectiles(coord)[1].get_child(0))
+	return (overlay[0] as ArrowShedEmitter).particles().amount_ratio if overlay.size() == 1 else -1.0
+
+
+func test_the_element_part_grows_with_the_load_until_it_is_full() -> void:
+	for element in ElementRoster.shared().elements:
+		for parked: bool in [true, false]:
+			var label := "%s, %s" % [element.id(), "parked" if parked else "no draw"]
+			var one := _overlay_ratio(element, 1, parked)
+			var ten := _overlay_ratio(element, 10, parked)
+			assert_gt(ten, one, "%s: ten points shed more than one" % label)
+			assert_eq(_overlay_ratio(element, 30, parked), ten, "%s: thirty draw as ten" % label)
 
 
 func test_no_stacks_and_a_scout_shot_fly_the_types_looks() -> void:
