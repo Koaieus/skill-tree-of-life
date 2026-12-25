@@ -225,15 +225,34 @@ it when empty, and a pick writes through the plan's verbs (`set_stacks`,
   announces it at once, so `_edit_elements` holds `_refreshing` across the write.
   Without that the announcement re-carries the preference as it stood and undoes
   the edit.
-- **A scout shot** disables the socket (`InfusionSocket.disabled`): it reads
-  empty, an open chooser closes, and the preference keeps what it holds. The carry
-  still writes the plan's own fields on every refresh; the shot carries none of
-  them (`RangedAttackPlan.effective_elements`).
 - **A volley in flight** has paid its bill. While this seat's flies
   (`CommandTrayBodyBase._is_own_launch_in_flight`) the body carries nothing,
   repaints no socket and leaves `%Hint` as it stood, as the bar holds its
   slices. Its socket, like a flying cast's (`InfusionSockets.held_reason`),
   takes no click and says so.
+
+**The Scout body** (`bodies/scout_body.tscn`, `ScoutBody`) is the tray's body
+while the Scout action is armed (`ScoutMode`, a `ScoutShotPlan`): `CommandTray`
+keys its body on the scene, `_scene_for(plan)`, since the Scout plan shares
+`mode == RANGED` with the volley. It holds the volley bar as the count of scout
+arrows, Reset, Launch, `%Hint` (the prompt, else the plan's first `validate()`
+error) and `%PriceLine`, which reads in scout arrows and leaf shots. It has no
+element socket, no readout and no volleys line: a Scout action carries no
+element and counts as no volley.
+
+- **The count** is the plan's, never the seat's memory. An empty
+  `ScoutShotPlan.ammo` reads as one arrow; every refresh writes the list back,
+  scout types only in roster order, clamped to `ScoutShotPlan.max_n()` (the scout
+  stock within the shots left on the reaching leaves; the scout stock alone
+  before a target is aimed). A plan re-armed after a launch starts at one again.
+  Nothing is written while the seat's own shot flies.
+- **The Scout button** (`%ScoutButton`) stands in both bodies. Unpressed in the
+  ranged body, a press calls `PlayerInputController.arm_scout()`; it is disabled,
+  with the reason as its tooltip, while the quiver holds no scout arrow or no
+  firing leaf has a shot left (`ScoutBody.paint_arm_button`, the one answer both
+  bodies give). Pressed in the Scout body, a press calls `arm_attack(NONE)`.
+- **No tab is lit** while Scout is armed (`AttackModeBar.clear_active`), so a
+  press on Ranged asks for Ranged and a press on Manage puts Scout away.
 
 **The info row.** `%Hint` prompts for a target and, once one is aimed, says why
 the volley cannot launch: the plan's first `validate()` error, else `Not enough
@@ -244,7 +263,7 @@ line in its tooltip, so the leaf count moves no minimum width
 
 **The readout** (`%Readout`, `_paint_readout`) says what the load does, beside the
 cards and left of the socket, in this order. Each line is gone when it has nothing
-to say, the column with them, and a scout shot shows none.
+to say, the column with them.
 
 - `%StacksLine`: the stacks an arrow, the arrows, the total, from
   `ReadoutLines.volley_stacks`; it needs a composed volley. When the points buy

@@ -89,8 +89,8 @@ re-fitted to what is left.
 | `BladeNodeMenuMode` | `BladeMode` | a picked node's menu (un-pick + placeable temps) is open | nothing on the plan |
 | `TempUpgradeMode` | `BladeMode` | a temp-upgrade card (Clamp, Spikes…) is armed — only ever with a blade up (owner, 2026-09-30) | just the arm — never the pivot/members under it |
 | `BladeMode` | `MeleeMode` | a pivot is set | the pivot and every member |
-| `TargetMode` | `RangedMode` / `MagicMode` | a target is set | the target (magic: and its auto-picked caster) |
-| `MeleeMode` / `RangedMode` / `MagicMode` | `ManageMode` | that attack is armed | the plan itself (`cancel_attack`) |
+| `TargetMode` | `RangedMode` / `MagicMode` / `ScoutMode` | a target is set | the target (magic: and its auto-picked caster) |
+| `MeleeMode` / `RangedMode` / `MagicMode` / `ScoutMode` | `ManageMode` | that attack is armed (`arm_attack(mode)`; Scout by `arm_scout()`, refused with no scout arrow) | the plan itself (`cancel_attack`) |
 | `CoreMoveMode` | `ManageMode` | core-move targeting has a source | the source |
 | `StakeMode` / `ExtractMode` / `DeallocateMode` | `ManageMode` | that card is armed (Allocate is not a level) | the verb |
 
@@ -105,7 +105,8 @@ Opposite ends, on purpose.
 | Melee | pivot (an owned node) | blade members, toggled, cap `blade_size` | pivot + all members |
 | Melee, a picked node | *(its menu: un-pick at the hub, a card places that temp there)* | — | the menu only |
 | Melee + temp upgrade | *(the card, armed from the command tray)* | a blade member; the arm stays set for repeat placement | the arm only |
-| Ranged | *(none — firing positions are derived)* | the target, retargeted directly: a visible hostile, or any sensed node while the quiver holds scout arrows | the target |
+| Ranged | *(none — firing positions are derived)* | the target, retargeted directly: a visible hostile | the target |
+| Scout | *(none — firing positions are derived)* | the target, retargeted directly: any seen or sensed node in reach, whoever owns it. Sensed outlines take the click only while Scout is armed and the quiver holds a scout arrow (`VisionSystem.pick_sensed`) | the target |
 | Magic | *(none — the cast-from node is auto-picked from the spell's reach union)* | the spell target, directly | source + target |
 
 Ranged and Magic are two-level: their only step is the **target**, since a

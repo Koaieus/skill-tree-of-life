@@ -154,9 +154,13 @@ one stack on the host owner's turn end like any node status, and rides the
   looks draw when both camps hold a row. The tooltip row is separate and unchanged:
   it shows a foreign row by name only (`visible_if`).
 - **`pick_sensed`.** An `@export` marker: when true, `input_pickable = visible or
-  sensed`. Toggled by the scout shot while a scout-armed ranged plan is live; default
-  false. A scout type is `AmmoType.is_scout()` (a `ScoutStatus` rider) — the one
-  predicate the shot, the composer and the armed mode read.
+  sensed`; default false. The Scout armed level (`ScoutMode`,
+  `systems/armed/scout_mode.gd`) owns the one write: true while it holds a plan
+  and the attacker's quiver holds a scout arrow, false the moment the last one is
+  spent (`Quiver.bin_changed`, no re-arm needed) and when the level pops. An
+  armed Ranged plan never raises it, so no volley is aimed at a sensed-only node
+  from the seat. A scout type is `AmmoType.is_scout()` (a `ScoutStatus` rider) —
+  the one predicate the shot, the composer and the armed level read.
 
 Tests: `test/unit/systems/test_vision_scout_marks.gd`,
 `test/unit/systems/test_vision_sources.gd`, `test/unit/attack/test_scout_arrow.gd`.
