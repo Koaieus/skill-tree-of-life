@@ -151,14 +151,14 @@ func test_bar_max_and_default_n_and_wave_notches() -> void:
 	assert_eq(_counts(), {_ARROW: 9, _POISON: 2}, "the body writes the explicit composition")
 
 
-## N = max = stock (11) means every arrow fires, so the default already reads
-## {arrow 9, poison 2}. Lowering a special the base bin cannot absorb turns
-## fill off at the current base; with fill off the base count is the control
-## (the bar moves it), and `M` turns fill back on.
 func test_the_bar_names_its_wave_step() -> void:
 	assert_string_contains(_bar().tooltip_text, "Shift+scroll ±wave")
 
 
+## N = max = stock (11) means every arrow fires, so the default already reads
+## {arrow 9, poison 2}. Lowering a special the base bin cannot absorb turns
+## fill off at the current base; with fill off the base count is the control
+## (the bar moves it), and `M` turns fill back on.
 func test_lowering_a_special_and_scrolling_the_bar_move_the_base() -> void:
 	_body.set_special(_POISON, 1)
 	assert_eq(_counts(), {_ARROW: 9, _POISON: 1}, "base is bin-capped at 9 → fill turns off at 9")
