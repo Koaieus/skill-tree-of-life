@@ -556,7 +556,7 @@ func _is_swing_in_flight() -> bool:
 	return _is_own_launch_in_flight(BattleSystem.AttackMode.MELEE)
 
 
-## Whether the armed plan is a flown one, about to be dropped.
+## Whether the armed plan has launched and its level has not dropped it yet.
 func _has_flown() -> bool:
 	var level := _armed_stack.find(AttackArmMode) as AttackArmMode if _armed_stack != null else null
 	return level != null and level.has_flown()
