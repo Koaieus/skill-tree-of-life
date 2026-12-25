@@ -129,17 +129,17 @@ The owner, 2026-12-24, verbatim:
 
 and, the same day, told that the gain and the bank are two stats in the build:
 
-> i thought it was 1 composite stat (which PoolStats are, a computed/targetable cap + a [often clamped between 0 and cap iff configured as such] `current`). like a regular pool stat like health means the max health is the cap == the poolstat's value computed from base + modifiers, and the current health is the `current` of that pool
-> i see this elemental attunement as a similar composite: the current (secret always) and the "cap" (secret unless revealed) that is not really a cap but just the per turn gain; and there being no true cap to the amount you can bank
+> i see this elemental attunement as a similar composite: the current (secret always) and the "cap" (secret unless revealed) that is not really a cap but just the per turn gain […]
 
 So **what an entity has banked in an element pool is read by its holder
 only, always, and what it gains a turn (the element's count) is readable
-once revealed.** His *"no true cap"* and the one-stat picture were taken up
-the same day and settled otherwise: a bank has a cap, and the gain and the
-bank are two stats ([elements/pool.md](elements/pool.md) § One concept, two
+once revealed.** The gain and the bank are two stats, and the bank has a
+cap of its own ([elements/pool.md](elements/pool.md) § One concept, two
 facets, and the pool's name).
 
-The pass's reading, not the owner's words:
+The pass's reading, not the owner's words (tentative, 2026-12-24; reopened
+by the owner wanting an ally to read an ally's bank, or a gain learned some
+other way than by seeing the core):
 
 - **"Revealed" is rule 3.** With the entity's core in a viewer's vision
   the gain is exact. Without it the gain is rule 2's best estimate from the
@@ -175,7 +175,8 @@ Tentative pass picks, easy to change (2026-12-24, none the owner's): one
 group of pips an element, in the element's tint, one pip a point of gain;
 own and allied cores wear them too; an entity whose core the viewer cannot
 see shows nothing in these three places, its estimate belonging to the
-shift panel above.
+shift panel above; a core seen only by a lantern's light wears its pips, as
+it wears its health bar, and opens no tooltip, as for its every other row.
 
 ---
 

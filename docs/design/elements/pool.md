@@ -52,6 +52,15 @@ The pass's table, which the owner agreed to on 2026-12-22:
   1-point shape, which spends it until the next turn start, or holds for the
   3; 3 in one element buys the 3-point shape every turn or holds a turn for
   the 6.
+- **One attack's load has no top of its own: the bank's cap is the limit.**
+  With the cap at 30 one attack carries up to 30 points: Lightning reaches
+  level 7 (its levels cost 1, 3, 6, 10, 15, 21 and 28 points), and a shape, a
+  volley's stacks or a cast's ride run to 30. Shown those numbers and asked
+  whether one attack's load should have a top of its own, the owner,
+  2026-12-25: *"No top, the bank is the limit (Recommended)"*. As the option
+  was put to him: what you banked is what you can throw, one rule and no new
+  knob, and one very big strike is possible. Not taken: a top of 10 points on
+  one load as a new knob, and keeping the bank at 10 (ADR 0108).
 - **The pool has a cap of its own, 30, and the count is not it.** Owner,
   2026-12-22: *"the pool would need to get the setting to not cap on
   overflow (like a "1/3" stat value, read as "current 1, per turn +3", would
@@ -71,7 +80,7 @@ The pass's table, which the owner agreed to on 2026-12-22:
   its points as held back, and arming, editing or cancelling costs nothing.
   An attack that launches has paid, whatever it hits.
 - **No point is spent on nothing** (pass pick): where a ladder has gaps the
-  forge steps rung to rung (Lightning's 1, 3, 6, 10), and a pool too short
+  forge steps rung to rung (Lightning's 1, 3, 6, 10 and on), and a pool too short
   for a remembered load arms what it can, ride given up first, on the rung
   below; the load comes back whole as the pool recovers.
 - **The scale is 0–5.** Owner, 2026-12-22: *"The 0..5 magnitude shape does
@@ -355,10 +364,9 @@ stat id uses the word, which already names a step of the rounding rules
 (`docs/domain/rounding.md`).
 
 The turn panel shows each pool beside AP, what is banked and what a turn
-adds. With a cap of 30 the bank reads as a number, the row being the
-element's badge, the banked number and "+N" (pass pick, tentative: thirty
-cells do not fit a row). The forge shows the pool where it shows the count
-today (pass pick).
+adds. With a cap of 30 the bank reads as a number (Fix 1 above). The row's
+form is a pass pick, tentative: the element's badge, the banked number and
+"+N". The forge shows the pool where it shows the count today (pass pick).
 
 ## Who reads a pool (owner, 2026-12-24)
 

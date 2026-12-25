@@ -103,7 +103,7 @@ status: settling
   `fire_element` are the same facet of their concept (pass pick; nothing
   enumerates stats by role). What reads the facet is where they part: an
   aspect count is the budget itself, an element count feeds its pool
-  ([pool.md](pool.md), the data shape deferred). `Identity.Kind.ELEMENT` is added (owner: *"yes Kind.ELEMENT is
+  ([pool.md](pool.md) § One concept, two facets, and the pool's name). `Identity.Kind.ELEMENT` is added (owner: *"yes Kind.ELEMENT is
   surely needed"*) and stays presentation-only: every reader of `Kind` is UI.
   Facet ids key per status (#1660 A1), so a member keys on itself (`heat_`,
   `cold_`). An element is authored as its own `Element` def beside `Aspect`
