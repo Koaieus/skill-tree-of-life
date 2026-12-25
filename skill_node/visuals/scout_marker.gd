@@ -13,6 +13,17 @@ extends Node2D
 @export var ring_gap: float = 5.0
 @export var ring_width: float = 2.0
 
+## Draw the scouting camp's look: "my camp watches this node".
+var own: bool = false:
+	set(value):
+		own = value
+		queue_redraw()
+## Draw the scouted side's look: "this node of my camp is being watched".
+var watched: bool = false:
+	set(value):
+		watched = value
+		queue_redraw()
+
 var ring_radius: float = 0.0:
 	set(value):
 		ring_radius = value

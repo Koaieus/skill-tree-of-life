@@ -5,7 +5,8 @@ extends GutTest
 ## camp; every viewer of that camp sees a disc of
 ## [method ScoutStatus.radius_for] on the node, another camp sees nothing, the
 ## row decays on the victim's turn end like any node status, and a mirror
-## rebuilt from the [AttackRecord] draws the same disc.
+## rebuilt from the [AttackRecord] draws the same disc. The scouted side's mark
+## ([member SkillNode.scouted_by_other]) is covered at the end of the file.
 ##
 ## Layout (world units, all on y=0): the attacker (player camp) owns core x=0
 ## and leaf x=100, both sight 50; the defender (npc camp) owns target x=400
@@ -208,3 +209,179 @@ func test_pick_sensed_makes_a_sensed_only_node_pickable() -> void:
 	_vision.pick_sensed = true
 	_vision._recompute()
 	assert_true((_nodes.target as SkillNode).input_pickable, "pick_sensed opens sensed-only nodes to input")
+
+
+# ── The scouted side's mark ─────────────────────────────────────────────────
+
+const _THIRD_FACTION := preload("res://entity/factions/camp_3.tres")
+const _STATUS_ROW := preload("res://ui/tooltip_fan/status_row.tscn")
+
+
+## One landing of [param stacks] by [param camp], with nothing else in the step.
+func _scout_by(camp: Faction, node: SkillNode, stacks: int = 1) -> void:
+	node.get_combat().apply_status(_SCOUTED, float(stacks), camp.id, 0)
+
+
+func _look_through(who: Entity) -> void:
+	_vision.viewers = [who] as Array[Entity]
+	await get_tree().process_frame
+
+
+func _marker(node: SkillNode) -> ScoutMarker:
+	for c in node.get_children():
+		if c is ScoutMarker:
+			return c
+	return null
+
+
+func _assert_marker(node: SkillNode, own: bool, watched: bool) -> void:
+	var m := _marker(node)
+	if not own and not watched:
+		assert_true(m == null or not m.visible, "no marker shows")
+		return
+	assert_not_null(m, "the marker is instanced")
+	if m != null:
+		assert_true(m.visible, "the marker shows")
+		assert_eq(m.own, own, "the scouting camp's look")
+		assert_eq(m.watched, watched, "the scouted side's look")
+
+
+func test_the_owner_of_a_scouted_node_sees_the_mark_and_no_disc() -> void:
+	var n: SkillNode = _nodes.leaf
+	_scout_by(_NPC_FACTION, n, 3)
+	_vision._recompute()
+	assert_true(n.scouted_by_other, "another camp's row on my node marks it")
+	assert_false(n.scouted, "it is not my camp's scout")
+	_assert_marker(n, false, true)
+	assert_eq(_scout_sources(_vision, _attacker).size(), 0, "the scouting camp's disc stays hidden")
+
+
+func test_the_scouting_camp_and_a_third_camp_see_no_owner_mark() -> void:
+	var n: SkillNode = _nodes.leaf
+	_scout_by(_NPC_FACTION, n)
+	await _look_through(_defender)
+	assert_true(n.scouted, "the scouting camp sees its own stacks")
+	assert_false(n.scouted_by_other, "and not the scouted side's mark")
+	_assert_marker(n, true, false)
+	await _look_through(_entity("Third", _THIRD_FACTION))
+	assert_false(n.scouted, "a third camp holds no row")
+	assert_false(n.scouted_by_other, "and does not own the node")
+	_assert_marker(n, false, false)
+
+
+func test_my_own_row_on_my_own_node_is_not_the_mark() -> void:
+	var n: SkillNode = _nodes.leaf
+	_scout_by(_PLAYER_FACTION, n)
+	_vision._recompute()
+	assert_true(n.scouted)
+	assert_false(n.scouted_by_other)
+	_assert_marker(n, true, false)
+
+
+func test_both_rows_on_one_node_show_both_looks() -> void:
+	var n: SkillNode = _nodes.leaf
+	_scout_by(_PLAYER_FACTION, n)
+	_scout_by(_NPC_FACTION, n)
+	_vision._recompute()
+	assert_true(n.scouted)
+	assert_true(n.scouted_by_other)
+	_assert_marker(n, true, true)
+
+
+func test_the_mark_refreshes_when_the_row_lands_and_when_it_has_faded() -> void:
+	var n: SkillNode = _nodes.leaf
+	var pending := _vision._recompute_deferred
+	await get_tree().process_frame
+	assert_false(n.scouted_by_other, "fixture: unmarked")
+	assert_false(pending.is_queued(), "fixture: nothing pending")
+	_scout_by(_NPC_FACTION, n)
+	assert_true(pending.is_queued(), "the first foreign stack asks for a recompute")
+	await get_tree().process_frame
+	assert_true(n.scouted_by_other, "marked one frame later")
+	_assert_marker(n, false, true)
+	assert_false(pending.is_queued())
+	_scout_by(_NPC_FACTION, n)
+	assert_false(pending.is_queued(), "a second stack changes nothing the mark shows")
+	_attacker.resolve_turn_end()
+	await get_tree().process_frame
+	assert_eq(n.get_combat().get_status_power(_SCOUTED.id, _NPC_FACTION.id), 1.0, "one stack left")
+	assert_true(n.scouted_by_other, "still marked while a stack is left")
+	_attacker.resolve_turn_end()
+	assert_eq(n.get_combat().get_status_power(_SCOUTED.id, _NPC_FACTION.id), 0.0, "all faded")
+	await get_tree().process_frame
+	assert_false(n.scouted_by_other, "the last stack is gone, so is the mark")
+	_assert_marker(n, false, false)
+
+
+func test_a_row_removed_at_once_clears_the_mark() -> void:
+	var n: SkillNode = _nodes.leaf
+	_scout_by(_NPC_FACTION, n, 4)
+	await get_tree().process_frame
+	assert_true(n.scouted_by_other)
+	n.get_combat().remove_status(_SCOUTED.id)
+	await get_tree().process_frame
+	assert_false(n.scouted_by_other)
+	_assert_marker(n, false, false)
+
+
+func test_the_mark_follows_the_owner_while_the_row_stays() -> void:
+	var n: SkillNode = _nodes.leaf
+	var alloc := _bs.allocation_system
+	_vision.free()
+	_vision = VisionSystem.new()
+	_vision.graph = _graph
+	_vision.allocation_system = alloc
+	_vision.viewers = [_attacker] as Array[Entity]
+	add_child_autofree(_vision)
+	_scout_by(_NPC_FACTION, n, 4)
+	await get_tree().process_frame
+	assert_true(n.scouted_by_other)
+	assert_true(alloc.deallocate(n, _attacker), "fixture: a voluntary dealloc keeps the row")
+	await get_tree().process_frame
+	assert_eq(n.get_combat().get_status_power(_SCOUTED.id, _NPC_FACTION.id), 4.0, "the row is still there")
+	assert_false(n.scouted_by_other, "nobody owns it, so nobody is told")
+	alloc.force_allocate(_attacker, n)
+	await get_tree().process_frame
+	assert_true(n.scouted_by_other, "owned by my camp again")
+	alloc.deallocate(n, _attacker)
+	alloc.force_allocate(_entity("Third", _THIRD_FACTION), n)
+	await get_tree().process_frame
+	assert_eq(n.get_combat().get_status_power(_SCOUTED.id, _NPC_FACTION.id), 4.0, "the row is still there")
+	assert_false(n.scouted_by_other, "another camp's node now")
+
+
+func test_a_node_nobody_owns_is_never_marked() -> void:
+	var n: SkillNode = _nodes.probe
+	_scout_by(_NPC_FACTION, n)
+	_vision._recompute()
+	assert_false(n.scouted_by_other)
+
+
+func test_an_allys_node_is_marked_too() -> void:
+	var n: SkillNode = _nodes.probe
+	_bs.allocation_system.force_allocate(_entity("Ally", _PLAYER_FACTION), n)
+	_scout_by(_NPC_FACTION, n)
+	_vision._recompute()
+	assert_true(n.scouted_by_other, "the camp's node, not only the viewer's own")
+
+
+func test_disabled_vision_shows_no_mark() -> void:
+	var n: SkillNode = _nodes.leaf
+	_scout_by(_NPC_FACTION, n)
+	await get_tree().process_frame
+	assert_true(n.scouted_by_other)
+	_vision.enabled = false
+	await get_tree().process_frame
+	assert_false(n.scouted_by_other)
+	_scout_by(_NPC_FACTION, n)
+	assert_false(_vision._recompute_deferred.is_queued(), "and a landing asks for nothing")
+
+
+func test_the_tooltip_row_tells_the_scouted_side_no_count() -> void:
+	var n: SkillNode = _nodes.leaf
+	_scout_by(_NPC_FACTION, n, 3)
+	_vision._recompute()
+	var row := _STATUS_ROW.instantiate() as StatusRow
+	add_child_autofree(row)
+	row.bind(n.get_combat().get_statuses()[0], n.get_combat())
+	assert_eq(row._label.text, _SCOUTED.display_name, "the bare name: no count, no camp")

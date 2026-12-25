@@ -427,11 +427,24 @@ var lantern_lit: bool = false:
 ## primary feedback; this drives the [ScoutMarker] ring beside it, whose
 ## `def` the scene authors to `scouted.tres` — the status' canonical tint
 ## everywhere. Not a stat — a per-frame render hint, like [member sensed].
+## The scouted side's own mark is [member scouted_by_other].
 var scouted: bool = false:
 	set(value):
 		if scouted == value:
 			return
 		scouted = value
+		_apply_scouted_state()
+
+## The scouted side's flag, written by VisionSystem on every recompute: true
+## while the node's owner is in this MACHINE's camp and another camp holds a
+## scouted row on it. It says only that — not which camp, not how many stacks,
+## not what they see. Drives [ScoutMarker]'s second look; independent of
+## [member scouted], and both can hold at once.
+var scouted_by_other: bool = false:
+	set(value):
+		if scouted_by_other == value:
+			return
+		scouted_by_other = value
 		_apply_scouted_state()
 
 ## The machine's local eyes, as [VisionSystem] pushes them on every recompute
