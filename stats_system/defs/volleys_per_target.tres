@@ -6,7 +6,7 @@
 script = ExtResource("1_stat_def")
 id = &"volleys_per_target"
 display_name = "Volleys Per Target"
-description = "How many ranged volleys an entity may launch at one target node in one of its turns. A volley counts once, at the node it was aimed at, whatever it hits; a scout shot into fog never counts. Entity scope only: never node-local, not a procgen roll, no HUD stat row. The count per target lives on Entity (volleys_at), cleared at turn start; this stat is only the cap. Tentative default 2, easy to change."
+description = "How many ranged volleys an entity may launch at one target node in one of its turns. A volley counts once, at the node it was aimed at, whatever it hits; a Scout action never counts. Entity scope only: never node-local, not a procgen roll, no HUD stat row. The count per target lives on Entity (volleys_at), cleared at turn start; this stat is only the cap. Tentative default 2, easy to change."
 value_type = 0
 default_value = 2.0
 tint_color = Color(0.4, 0.65, 0.9, 1)

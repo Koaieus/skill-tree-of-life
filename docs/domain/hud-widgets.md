@@ -260,9 +260,8 @@ element and counts as no volley.
   press on Ranged asks for Ranged and a press on Manage puts Scout away.
 
 **The info row.** `%Hint` prompts for a target and, once one is aimed, says why
-the volley cannot launch: the plan's first `validate()` error, else `Not enough
-AP` when `PlayerInputController.can_afford` refuses. A reason hides the "room for
-k more" line. `%LeavesLabel` takes the row's free width and clips, with the whole
+the volley cannot launch: the plan's first `validate()` error. A reason hides the
+"room for k more" line. `%LeavesLabel` takes the row's free width and clips, with the whole
 line in its tooltip, so the leaf count moves no minimum width
 (`test_many_leaves_stay_inside_the_tray_budget`).
 
