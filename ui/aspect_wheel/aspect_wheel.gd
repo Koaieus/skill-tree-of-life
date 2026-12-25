@@ -63,7 +63,7 @@ signal dismissed
 ## The disc behind the whole wheel, hub included, so nothing under it shows
 ## through. Every channel under 1.0 so it never glows; alpha 0 draws none.
 ## Tentative.
-@export var backing_color: Color = Color(0.0, 0.0, 0.0, 0.0):
+@export var backing_color: Color = Color(0.06, 0.07, 0.09, 1.0):
 	set(v):
 		backing_color = v
 		queue_redraw()
@@ -226,6 +226,8 @@ func _draw() -> void:
 	var center := _center()
 	var n := _entries.size()
 	var grey := Emissive.neutral(Emissive.stops(Emissive.Tier.INERT))
+	if backing_color.a > 0.0:
+		draw_circle(center, radius_px, backing_color, true, -1.0, true)
 	draw_arc(center, inner_radius_px, 0.0, TAU, _ARC_STEPS_PER_TURN, Color(grey, 0.5), 1.0, true)
 	if n == 0:
 		return
@@ -249,9 +251,10 @@ func _draw() -> void:
 		var badge := IdentityBadge.composite(entry.identity, badge_px)
 		if badge != null:
 			draw_texture_rect(badge, Rect2(badge_pos - Vector2.ONE * badge_px * 0.5, Vector2.ONE * badge_px), false, tint)
+		if entry.glyph == AspectWheelEntry.GLYPH_CLEAR:
+			_draw_cross(badge_pos, tint)
 		var value_pos := center + _dir(mid) * (badge_r + badge_px * 0.5 + (radius_px - badge_r - badge_px * 0.5) * 0.5)
-		if not read_only:
-			_draw_centered(font, value_pos, str(entry.value), 12, tint)
+		_draw_centered(font, value_pos, value_text(entry), 12, tint)
 		if not entry.is_pickable():
 			draw_line(center + _dir(span.x) * inner_radius_px, center + _dir(span.y) * radius_px, Color(grey, 0.8), 1.5, true)
 		elif entry.checked:
@@ -275,8 +278,10 @@ func _tint(entry: AspectWheelEntry, is_hover: bool) -> Color:
 
 
 ## What [param entry]'s wedge prints as its value; empty when it prints none.
-func value_text(_entry_stub: AspectWheelEntry) -> String:
-	return "stub"
+func value_text(entry: AspectWheelEntry) -> String:
+	if read_only or entry.glyph != AspectWheelEntry.GLYPH_NONE:
+		return ""
+	return str(entry.value)
 
 
 ## [param text] as the hub sets it: whole words, wrapped between the badges of
@@ -338,3 +343,10 @@ func _draw_mark(at: Vector2, mark: StringName, color: Color) -> void:
 	elif mark == AspectWheelEntry.MARK_REPLACES:
 		draw_polyline(PackedVector2Array([at + Vector2(-4, -2), at + Vector2(4, -2), at + Vector2(2, -4)]), color, 1.2, true)
 		draw_polyline(PackedVector2Array([at + Vector2(4, 2), at + Vector2(-4, 2), at + Vector2(-2, 4)]), color, 1.2, true)
+
+
+## The clear wedge's cross, as wide as a badge.
+func _draw_cross(at: Vector2, color: Color) -> void:
+	var arm := Vector2.ONE * badge_px * 0.5
+	draw_line(at - arm, at + arm, color, 1.5, true)
+	draw_line(at + Vector2(-arm.x, arm.y), at + Vector2(arm.x, -arm.y), color, 1.5, true)

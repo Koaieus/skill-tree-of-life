@@ -404,7 +404,13 @@ func _gui_input(event: InputEvent) -> void:
 ## What [method _draw] writes under the ring: nothing while this socket's wheel
 ## is open over it, else the hint while it flashes, else the line.
 func drawn_line() -> String:
-	return "stub"
+	if is_open:
+		return ""
+	return _hint if _is_hinting() else _line
+
+
+func _is_hinting() -> bool:
+	return state != State.LOCKED and not _hint.is_empty() and _flash > 0.0
 
 
 func _draw() -> void:
@@ -440,8 +446,8 @@ func _draw() -> void:
 		if glyph != null:
 			draw_texture_rect(glyph, Rect2(center - Vector2.ONE * glyph_px * 0.5, Vector2.ONE * glyph_px), false,
 					Color(tint, ghost_alpha) if is_remembered() else tint)
-	var hinting := state != State.LOCKED and not _hint.is_empty() and _flash > 0.0
-	var line := _hint if hinting else _line
+	var hinting := _is_hinting()
+	var line := drawn_line()
 	if line.is_empty() or line_px <= 0:
 		return
 	var font := get_theme_default_font()

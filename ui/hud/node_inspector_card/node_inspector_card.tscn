@@ -78,4 +78,5 @@ inner_radius_px = 30.0
 wedge_gap_deg = 4.0
 badge_px = 10
 fill_alpha = 0.5
+backing_color = Color(0.06, 0.07, 0.09, 0)
 read_only = true

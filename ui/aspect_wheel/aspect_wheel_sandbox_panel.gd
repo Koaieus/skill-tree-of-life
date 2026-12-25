@@ -1,10 +1,10 @@
 @tool
 extends PanelContainer
 
-## AspectWheel sandbox: three wheels bound to 2, 5 and 12 entries (rostered
-## aspects first, demo hues past them), each with a disabled and a checked
-## wedge once it has room. Sliders drive every wheel's knobs live; the log
-## echoes the signals.
+## AspectWheel sandbox: three wheels of 2, 5 and 12 aspects (rostered ones
+## first, demo hues past them), each with a disabled and a checked wedge and a
+## clear wedge once it has room. Sliders drive every wheel's knobs live; the
+## log echoes the signals.
 
 const _KNOB_ROW := preload("res://ui/aspect_wheel/aspect_wheel_knob_row.tscn")
 const _COUNTS: Array[int] = [2, 5, 12]
@@ -60,6 +60,11 @@ func _fake_entries(n: int) -> Array[AspectWheelEntry]:
 		out[2].checked = true
 	elif n >= 1:
 		out[0].checked = true
+	if n >= 3:
+		var clear := AspectWheelEntry.new(&"clear", null, 0)
+		clear.glyph = AspectWheelEntry.GLYPH_CLEAR
+		clear.hub_text = "clear"
+		out.append(clear)
 	return out
 
 

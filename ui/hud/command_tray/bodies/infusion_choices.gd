@@ -391,6 +391,7 @@ static func field_entries(plan: AttackPlan, field: int) -> Array[AspectWheelEntr
 	if forged[1] > 0:
 		var none := AspectWheelEntry.new(CLEAR, null, 0)
 		none.hub_text = "clear" if default_element == null else "clear (back to %s)" % default_element.identity.noun
+		none.glyph = AspectWheelEntry.GLYPH_CLEAR
 		out.append(none)
 	return out
 

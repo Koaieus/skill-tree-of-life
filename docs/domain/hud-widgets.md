@@ -81,10 +81,15 @@ passes the negative index through). The wheel's wedges come from
 - **The next level:** a Lightning wedge or readout line names the next level
   only when the pool could bank it at its current cap (`ElementPool.cap`), so the last
   reachable level promises nothing further.
+- **The clear wedge:** a cross and no number (`AspectWheelEntry.GLYPH_CLEAR`),
+  there only while points are forged into the field.
 
 The chosen wedge's text sits in the wheel's hub, over the socket it opened on.
 `AspectWheel.hub_paragraph` wraps it by whole words between the side badges and
-draws it on a dark plate. The open wheel follows its socket when the tray lays
+draws it on a dark plate. The whole wheel lies on an opaque disc
+(`AspectWheel.backing_color`), so nothing under it shows through, and the socket
+under its open wheel draws its ring and glyph and no line
+(`InfusionSocket.drawn_line`). The open wheel follows its socket when the tray lays
 out again (`InfusionSocket.moved`). A host that cannot take a click sets
 `InfusionSocket.held_reason`, which replaces every tooltip with the reason.
 
