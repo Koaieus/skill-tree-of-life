@@ -64,21 +64,26 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   the pool holds less what the plan's other field spends on that element
   (`InfusionChoices.field_entries`), and its text reads `points/held`
   (`InfusionSocket.show_field`).
-- **The forge's step.** A first pick forges 1 point; a re-pick of the same
-  element steps it. A shape that goes off along edges (Lightning) steps level
-  by level, 1, 3, 6, 10 (`EdgeGoOff.points_for_level`, the only ladder), and a
-  level the offer cannot pay is not taken. A Fire or Ice shape and every ride
-  step by one. The rule lives in one place: `InfusionChoices.held_after`
-  answers what a socket would hold after a pick (`step_of` is its points), and
-  `pick_element` writes exactly that.
-- **The step is shown before the click.** Three readers of `held_after`, so
-  none can disagree with the pick:
-  - the wedge's hub line (`InfusionChoices._hub_line`): "Lightning 3 → 6 · 4
-    left" for a step that would be taken, "4 more for level 4" for a level past
-    the offer but within the pool's cap, "Fire 7 · all 7 in" at the top. The
-    adds / replaces mark is the wedge's `mark` alone;
+- **The forge's step.** A pick forges 1 point; a scroll on the socket steps the
+  element in it, up or down. A shape that goes off along edges (Lightning)
+  steps level by level, 1, 3, 6, 10 (`EdgeGoOff.points_for_level`, the only
+  ladder), and a level the offer cannot pay is not taken. A Fire or Ice shape
+  and every ride step by one. The last step down empties the socket, and no
+  pool refuses a step down. The rule lives in one place:
+  `InfusionChoices.stepped_after` answers what a socket would hold after a step
+  and `step_element` writes exactly that, as `held_after` (`step_of` is its
+  points) and `pick_element` do for a pick. A pick of the element already in the
+  socket changes nothing.
+- **The pick is shown before the click.** Three readers, so none can disagree
+  with the pick:
+  - the wedge's hub line (`InfusionChoices._hub_line`): "Fire 0 → 1 · 6 left"
+    for a pick that would be taken. The wedge of the element in the socket shows
+    no before and after: "Lightning 3 · 7 left", "4 more for level 4" for a
+    level past the offer but within the pool's cap, "Fire 7 · all 7 in" at the
+    top. The adds / replaces mark is the wedge's `mark` alone;
   - the cast's readout: `ReadoutLines.preview_field` builds the lines the pick
-    would leave on a copy of the infusion, and `CrucibleReadout.preview_wedge`
+    would leave on a copy of the infusion (the standing lines for the element
+    in the socket), and `CrucibleReadout.preview_wedge`
     shows and focuses them while a wedge of an element socket is hovered. A
     volley's and a swing's trays have no such line and get the hub line only;
   - the filled socket's tooltip (`InfusionSocket.field_tooltip`): "Shape:
@@ -116,7 +121,7 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   `InfusionSockets.Chooser` through `InfusionChoices.field_of`, which answers
   a volley a field for the ride socket and none for the shape socket. The
   offer, the step and the refusal above are the picker's: the stacks offer
-  all three elements, a point a pick, and read their points over what the
+  all three elements, step a point a scroll, and read their points over what the
   pool holds. The volley's wish is `VolleyPreference.fields`, the ride alone,
   one a seat and not one a spell, kept by the cast's rule
   (`ArmedStack.write_wish`: only the field an edit moved) and trimmed by the

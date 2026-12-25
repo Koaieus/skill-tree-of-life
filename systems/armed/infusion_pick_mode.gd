@@ -63,9 +63,9 @@ func on_popped() -> void:
 
 ## Take [param id] in this socket and close: [method MagicAttackPlan.set_socket]
 ## on a cast's aspect socket, [method InfusionChoices.pick_element] on an
-## element socket (a negative [member socket]), where reopening and re-picking
-## steps its points. True iff the pick was taken — an element pick the pools
-## refuse closes the chooser too and answers false.
+## element socket (a negative [member socket]). True iff the pick was taken — an
+## element pick the pools refuse, and one of the element already in the socket,
+## close the chooser too and answer false.
 func pick(id: StringName) -> bool:
 	var plan := arm.plan()
 	var taken := false

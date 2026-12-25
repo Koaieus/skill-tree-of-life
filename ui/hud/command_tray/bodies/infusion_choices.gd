@@ -6,7 +6,8 @@ extends RefCounted
 ## what an aspect pick would do ([method MagicAttackPlan.socket_order_with] /
 ## [method MagicAttackPlan.socket_points]). An element socket is any plan's that
 ## has one, read and written through its [InfusionChoices.Field]
-## ([method field_of]). The one write here is [method pick_element].
+## ([method field_of]). The writes here are [method pick_element] and
+## [method step_element].
 
 ## The shape socket's index: not one of the aspect sockets. Below −1, which
 ## stays "no socket" everywhere a socket index is read (a hover, a line). A
@@ -95,7 +96,7 @@ class Field extends RefCounted:
 	func reachable(id: StringName, points: int) -> bool:
 		return points <= ElementPool.cap(payer(), id)
 
-	## Whether a re-pick of [param id] climbs level by level: the shape socket,
+	## Whether a scroll step of [param id] climbs level by level: the shape socket,
 	## on an element [method ArmedStack.climbs_by_level] says walks edges.
 	func climbs(id: StringName) -> bool:
 		return socket == InfusionChoices.SHAPE_SOCKET and ArmedStack.climbs_by_level(id)
@@ -249,9 +250,9 @@ static func field_of(plan: AttackPlan, field: int) -> Field:
 
 
 ## Pick element [param id] in element socket [param field] of [param plan]:
-## write what [method held_after] answers, so the step previewed is the step
-## taken. A greyed or missing entry, and a step that leaves the socket as it
-## is, are no-ops. True iff the plan changed.
+## write what [method held_after] answers, so the pick previewed is the pick
+## taken. A greyed or missing entry, and the element already in the socket, are
+## no-ops: its points move by [method step_element]. True iff the plan changed.
 static func pick_element(plan: AttackPlan, field: int, id: StringName) -> bool:
 	var f := field_of(plan, field)
 	if f == null:
@@ -264,9 +265,9 @@ static func pick_element(plan: AttackPlan, field: int, id: StringName) -> bool:
 
 ## What element socket [param field] of [param plan] would hold after a pick of
 ## [param id], as `[id, points]` — what it holds now when the pick is a no-op
-## (a greyed or missing entry, a step that cannot be taken), `[&"", 0]` for
-## [constant CLEAR] and for a plan with no such field. The stepping rule is
-## [method _step].
+## (a greyed or missing entry, the element already there), `[&"", 0]` for
+## [constant CLEAR] and for a plan with no such field. The rule is
+## [method _picked].
 static func held_after(plan: AttackPlan, field: int, id: StringName) -> Array:
 	var f := field_of(plan, field)
 	if f == null:
@@ -275,7 +276,7 @@ static func held_after(plan: AttackPlan, field: int, id: StringName) -> Array:
 		return [&"", 0]
 	for e in field_entries(plan, field):
 		if e.id == id:
-			return _step(f, id, e.value, e.is_pickable())
+			return _picked(f, id, e.value, e.is_pickable())
 	return f.forged()
 
 
@@ -286,32 +287,64 @@ static func step_of(plan: AttackPlan, field: int, id: StringName) -> int:
 	return held_after(plan, field, id)[1]
 
 
-## The forge's step, the one place it is ruled: what [param f]'s socket holds,
-## as `[id, points]`, after a pick of element [param id] offered at
-## [param value] points. A fresh element takes one point, a re-pick of the one
-## already there one more, never past [param value]. A shape that goes off
-## along edges (Lightning) steps to its next level's points instead
-## ([method EdgeGoOff.points_for_level]), and a level past [param value] is not
-## taken. Not [param pickable]: the socket as it stands.
+## What [param f]'s socket holds, as `[id, points]`, after a pick of element
+## [param id]: as it stands for the element already in it, else [method _step].
+static func _picked(f: Field, id: StringName, value: int, pickable: bool) -> Array:
+	return f.forged() if f.own(id) > 0 else _step(f, id, value, pickable)
+
+
+## The step up, the one place it is ruled: what [param f]'s socket holds, as
+## `[id, points]`, after one step of element [param id] offered at
+## [param value] points. A fresh element (a first pick) takes one point, the one
+## already there (a scroll) one more. A shape that goes off along edges
+## (Lightning) steps to its next level's points instead
+## ([method EdgeGoOff.points_for_level]). A step past [param value], or not
+## [param pickable]: the socket as it stands.
 static func _step(f: Field, id: StringName, value: int, pickable: bool) -> Array:
 	var current := f.forged()
 	if not pickable:
 		return current
 	if current[0] != id:
 		return [id, 1]
-	if f.climbs(id):
-		var next := _next_level_points(current[1])
-		return [id, next] if next <= value else current
-	return [id, mini(current[1] + 1, value)]
+	var next: int = _next_level_points(current[1]) if f.climbs(id) else current[1] + 1
+	return [id, next] if next <= value else current
 
 
-static func stepped_after(plan: AttackPlan, field: int, _direction: int) -> Array:
+## What element socket [param field] of [param plan] would hold after one step
+## of the element in it, as `[id, points]`: up ([method _step]) for a
+## [param direction] above 0, else one down, a point or a climbing shape's whole
+## level, to `[&"", 0]` from the lowest. An empty socket takes no step, and a
+## step up the wedge's offer does not pay leaves the socket as it stands; a step
+## down is never refused. `[&"", 0]` for a plan with no such field.
+static func stepped_after(plan: AttackPlan, field: int, direction: int) -> Array:
 	var f := field_of(plan, field)
-	return f.forged() if f != null else [&"", 0]
+	if f == null:
+		return [&"", 0]
+	var current := f.forged()
+	var id: StringName = current[0]
+	var points: int = current[1]
+	if points <= 0:
+		return current
+	if direction > 0:
+		for e in field_entries(plan, field):
+			if e.id == id:
+				return _step(f, id, e.value, e.is_pickable())
+		return current
+	var below := EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(points) - 1) \
+			if f.climbs(id) else points - 1
+	return [id, below] if below > 0 else [&"", 0]
 
 
-static func step_element(_plan: AttackPlan, _field: int, _direction: int) -> bool:
-	return false
+## Step the element in element socket [param field] of [param plan] up or down
+## by one: write what [method stepped_after] answers. True iff the plan changed.
+static func step_element(plan: AttackPlan, field: int, direction: int) -> bool:
+	var f := field_of(plan, field)
+	if f == null:
+		return false
+	var after := stepped_after(plan, field, direction)
+	if after == f.forged():
+		return false
+	return f.write(after[0], after[1])
 
 
 ## The points of the level above the one [param points] buys.
@@ -333,7 +366,7 @@ static func default_of(spell: SpellDef, field: int) -> StringName:
 ## `checked` = in this socket, `mark` = adds / replaces against
 ## [method Field.default_id] (none against an empty default),
 ## `disabled_reason` = [method Field.refusal], else nothing left in the pool,
-## `hub_text` = the step a pick would take ([method _hub_line]). Empty for a
+## `hub_text` = what a pick would do ([method _hub_line]). Empty for a
 ## plan with no such field.
 static func field_entries(plan: AttackPlan, field: int) -> Array[AspectWheelEntry]:
 	var out: Array[AspectWheelEntry] = []
@@ -367,9 +400,10 @@ static func field_entries(plan: AttackPlan, field: int) -> Array[AspectWheelEntr
 
 
 ## What the hub says over [param element]'s wedge [param entry] of [param f]'s
-## socket — the step ([method _step]) in a few words, each a default text:
-## "Lightning 3 → 6 · 4 left" for a step that would be taken (the socket's
-## points of it now and after, and what the offer keeps past it);
+## socket — the pick ([method _picked]) in a few words, each a default text:
+## "Fire 0 → 1 · 6 left" for a pick that would be taken (the socket's points of
+## it now and after, and what the offer keeps past it), so never for the element
+## already in the socket. For that one:
 ## "4 more for level 4" for a climbing shape whose next level is past the offer
 ## but within the pool's cap ([method Field.reachable]); "Fire 7 · all 7 in"
 ## with the whole offer in the socket; else the points in and what is left,
@@ -378,7 +412,7 @@ static func _hub_line(f: Field, element: Element, entry: AspectWheelEntry) -> St
 	var id := element.id()
 	var noun := element.identity.noun
 	var own := f.own(id)
-	var after: Array = _step(f, id, entry.value, entry.is_pickable())
+	var after: Array = _picked(f, id, entry.value, entry.is_pickable())
 	if after[0] == id and after[1] != own:
 		return "%s %d → %d · %d left" % [noun, own, after[1], entry.value - after[1]]
 	if own > 0 and f.climbs(id):

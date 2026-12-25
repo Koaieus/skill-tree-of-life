@@ -31,6 +31,8 @@ origin set, selecting targets   (pivot locked, picking members/target)
 - **Re-pivoting is pop-then-push**: right-click clears the pivot, left-click
   sets the new one. Right-click never re-pivots, so one button never means two
   things depending on the node under it.
+- **A scroll on an element socket** pushes and pops nothing: it steps the
+  points in the socket.
 - **Nothing armed**: right-click toggles the pin of the hovered node instead
   (a no-op over empty space).
 

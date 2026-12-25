@@ -279,7 +279,7 @@ static func short_of(attacker: Entity, wanted: ElementFields, ride: bool) -> int
 ## Whether a shape of [param element_id] climbs the level ladder
 ## ([method EdgeGoOff.points_for_level]) and not point by point: its shape band
 ## goes off along edges, where an effect moves only at a whole level. False for
-## an id that names no element. What a trim and a re-pick both ask.
+## an id that names no element. What a trim and a scroll step both ask.
 static func climbs_by_level(element_id: StringName) -> bool:
 	var band := HitGather.shape_band(ElementRoster.shared().by_id(element_id))
 	return band != null and band.go_off is EdgeGoOff

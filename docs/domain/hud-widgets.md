@@ -88,10 +88,15 @@ draws it on a dark plate. The open wheel follows its socket when the tray lays
 out again (`InfusionSocket.moved`). A host that cannot take a click sets
 `InfusionSocket.held_reason`, which replaces every tooltip with the reason.
 
-A pick (`InfusionChoices.pick_element`) forges one point. Picking the same
-element again steps it, up to the offer: one more point, or for a Lightning
-shape the next level's points (1, 3, 6, 10). Each pick closes the chooser
-(`InfusionPickMode.pick`). A right-click clears the field. Hovering an element socket focuses its
+A pick (`InfusionChoices.pick_element`) forges one point of an element that is
+not in the socket; a pick of the one that is changes nothing. Each pick closes
+the chooser (`InfusionPickMode.pick`). A scroll on the socket steps what is in
+it (`InfusionSocket.stepped`, `InfusionChoices.step_element`): up to the offer,
+one more point, or for a Lightning shape the next level's points (1, 3, 6, 10);
+down the same way, and the last step down empties it. An empty socket, and one
+showing only its innate default or a waiting wish, takes no step. An element
+socket accepts every scroll over it, so the board never zooms from there. A
+right-click clears the field. Hovering an element socket focuses its
 ride or shape line in the readout (`CrucibleReadout.focus_of`). The element
 wedges in the aspect chooser stay, shown but never pickable.
 
@@ -192,9 +197,9 @@ it when empty, and a pick writes through the plan's verbs (`set_stacks`,
 
 - **The memory.** `VolleyPreference.fields` is what the player picked: the stacks, its ride
   entry alone (`_remembered` reads no other). Only a taken
-  pick or a right-click clear (`_edit_elements`), or a right-click on a waiting
-  setting (`_on_socket_cleared`), writes it
-  (`ArmedStack.write_wish`). A refused pick writes nothing.
+  pick, a taken scroll step or a right-click clear (`_edit_elements`), or a
+  right-click on a waiting setting (`_on_socket_cleared`), writes it
+  (`ArmedStack.write_wish`). A refused pick or step writes nothing.
 - **The carry.** Every `_refresh` writes `ArmedStack.clamp_fields(attacker, wish)`
   to the armed plan, with or without a target (`_carry_elements`), by the law the
   ammo follows: the body reads the preference and the clamp lives in the plan. The
@@ -209,9 +214,10 @@ it when empty, and a pick writes through the plan's verbs (`set_stacks`,
 - **The pools.** Both this body and `MeleeBody` repaint on any move of the
   player's three element pools (`InfusionChoices.watch_pools`), an open wheel
   included, so a snapshot's restore needs no other signal to reach the tray.
-- **The held refresh.** A pick steps from the plan and the plan announces it at
-  once, so `_edit_elements` holds `_refreshing` across the write. Without that the
-  announcement re-carries the preference as it stood and undoes the pick.
+- **The held refresh.** A pick or a scroll step writes the plan and the plan
+  announces it at once, so `_edit_elements` holds `_refreshing` across the write.
+  Without that the announcement re-carries the preference as it stood and undoes
+  the edit.
 - **A scout shot** disables the socket (`InfusionSocket.disabled`): it reads
   empty, an open chooser closes, and the preference keeps what it holds. The carry
   still writes the plan's own fields on every refresh; the shot carries none of

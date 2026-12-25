@@ -67,6 +67,7 @@ func _ready() -> void:
 	_chooser.sockets = sockets
 	_reach_socket.toggled.connect(_on_reach_toggled)
 	_reach_socket.cleared.connect(_on_reach_cleared)
+	_reach_socket.stepped.connect(_on_reach_stepped)
 	_wheel.picked.connect(_on_reach_picked)
 	_wheel.dismissed.connect(_chooser.dismiss)
 
@@ -450,14 +451,30 @@ func _on_reach_cleared(index: int) -> void:
 		_chooser.clear(index)
 
 
-## The wheel's pick. One the pools cannot pay beside the swing's addons changes
+## A scroll. A step up the pools cannot pay beside the swing's addons changes
 ## nothing and is announced as a refused temp addon is.
+func _on_reach_stepped(index: int, direction: int) -> void:
+	var plan := _armed_plan() as MeleeAttackPlan
+	if plan == null or not _can_edit_reach():
+		return
+	if not _chooser.step(index, direction) and direction > 0 and plan.elements.shape_points > 0:
+		_deny_reach(plan)
+
+
+func _deny_reach(plan: MeleeAttackPlan) -> void:
+	if plan.source != null:
+		Events.node_action_denied.emit(plan.source, "temp_upgrade_denied_pool")
+
+
+## The wheel's pick. A refused one is announced as a refused step is; one of
+## the element already in the socket moves nothing and is no refusal.
 func _on_reach_picked(id: StringName) -> void:
 	var plan := _armed_plan() as MeleeAttackPlan
 	if plan == null or not _can_edit_reach() or _chooser.open() == null:
 		return
-	if not _chooser.pick(id) and id != InfusionChoices.CLEAR and plan.source != null:
-		Events.node_action_denied.emit(plan.source, "temp_upgrade_denied_pool")
+	var standing := InfusionChoices.field_of(plan, InfusionChoices.SHAPE_SOCKET).own(id) > 0
+	if not _chooser.pick(id) and id != InfusionChoices.CLEAR and not standing:
+		_deny_reach(plan)
 
 
 func _input(event: InputEvent) -> void:

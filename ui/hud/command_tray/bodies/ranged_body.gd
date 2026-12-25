@@ -103,6 +103,7 @@ func _ready() -> void:
 	for s in sockets:
 		s.toggled.connect(_on_socket_toggled)
 		s.cleared.connect(_on_socket_cleared)
+		s.stepped.connect(_on_socket_stepped)
 	_wheel.picked.connect(_on_wheel_picked)
 	_wheel.dismissed.connect(_chooser.dismiss)
 
@@ -501,7 +502,7 @@ func _remembered() -> ElementFields:
 	return out
 
 
-## A player's edit of a socket — [param edit] is the chooser's pick or clear,
+## A player's edit of a socket — [param edit] is the chooser's pick, step or clear,
 ## answering whether the plan changed. The refresh is held across it: the
 ## plan's own announcement would otherwise re-carry the preference as it stood
 ## and undo the edit. A taken edit then writes the preference, for the field
@@ -528,6 +529,11 @@ func _on_wheel_picked(id: StringName) -> void:
 func _on_socket_toggled(index: int) -> void:
 	if not _is_own_launch_in_flight(BattleSystem.AttackMode.RANGED):
 		_chooser.toggle(index)
+
+
+func _on_socket_stepped(index: int, direction: int) -> void:
+	if not _is_own_launch_in_flight(BattleSystem.AttackMode.RANGED):
+		_edit_elements(_chooser.step.bind(index, direction))
 
 
 ## A socket showing only a remembered setting has nothing in the plan to clear:

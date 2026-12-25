@@ -19,6 +19,9 @@ signal toggled(index: int)
 ## Right-click on a filled socket, or on an empty one with a setting waiting
 ## behind it ([method is_remembered]).
 signal cleared(index: int)
+## A wheel tick on an element socket ([constant InfusionChoices.SHAPE_SOCKET] /
+## [constant InfusionChoices.RIDE_SOCKET]): [param direction] is +1 up, −1 down.
+## Whether a step is taken is the host's and the rule's.
 signal stepped(index: int, direction: int)
 ## The socket moved on screen, by itself or with any ancestor.
 signal moved
@@ -91,7 +94,7 @@ enum State { EMPTY, FILLED, LOCKED }
 ## What an empty socket's tooltip invites.
 @export var empty_tooltip: String = "Click to socket an aspect"
 ## Inert while true: it reads empty whatever it is told to show and neither
-## click leaves it. Its host sets it; showing again after it is the host's too.
+## click nor scroll leaves it. Its host sets it; showing again after it is the host's too.
 @export var disabled: bool = false:
 	set(v):
 		if v != disabled:
@@ -242,8 +245,8 @@ func show_field(field: InfusionChoices.Field, wish: ElementFields = null) -> voi
 
 
 ## What a filled element socket says of itself, a default text: "Shape:
-## Lightning, 6 points (level 3), 10 banked. Click to step up, right-click to
-## empty". The field's name is its tray's word ([method InfusionChoices.Field.title]),
+## Lightning, 6 points (level 3), 10 banked. Scroll to step, click to change,
+## right-click to empty". The field's name is its tray's word ([method InfusionChoices.Field.title]),
 ## the level a shape's that climbs by level ([method InfusionChoices.Field.climbs]),
 ## and "banked" what the payer's pool holds ([method ElementPool.held]) — the
 ## pool, not what the socket's line reads its points over. [param trim] adds
@@ -252,7 +255,7 @@ static func field_tooltip(field: InfusionChoices.Field, element: Element, points
 		trim: Trim = null) -> String:
 	var id := element.id()
 	var level := " (level %d)" % EdgeGoOff.level_for_points(points) if field.climbs(id) else ""
-	return "%s: %s, %d %s%s, %d banked. %sClick to step up, right-click to empty" % [
+	return "%s: %s, %d %s%s, %d banked. %sScroll to step, click to change, right-click to empty" % [
 			field.title(), element.identity.noun, points, "point" if points == 1 else "points", level,
 			ElementPool.held(field.payer(), id), trim.sentence() + " " if trim != null else ""]
 
@@ -371,6 +374,14 @@ func label_alpha() -> float:
 
 func _gui_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed):
+		return
+	# An element socket owns the scroll whatever its state: a tick nobody
+	# accepts zooms the board.
+	if (index == InfusionChoices.SHAPE_SOCKET or index == InfusionChoices.RIDE_SOCKET) \
+			and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		accept_event()
+		if not disabled:
+			stepped.emit(index, 1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
 		return
 	if disabled:
 		if event.button_index == MOUSE_BUTTON_LEFT or event.button_index == MOUSE_BUTTON_RIGHT:
