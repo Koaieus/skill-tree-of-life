@@ -39,3 +39,23 @@ func test_the_launch_button_advertises_its_own_action() -> void:
 	assert_eq(chip.action, &"ui_launch_attack")
 	assert_eq(chip.text, KeyChip.keycap_for(&"ui_launch_attack"))
 	assert_true(chip.visible)
+
+
+## The label and the keycap share one line in every body that hosts the button:
+## neither lies over the other or leaves the button, and it keeps the height its
+## body gives it.
+func test_the_launch_label_and_its_keycap_never_overlap() -> void:
+	for path: String in ["ranged", "scout", "melee", "magic"]:
+		var body := (load("res://ui/hud/command_tray/bodies/%s_body.tscn" % path) as PackedScene).instantiate() as Control
+		var btn := body.get_node("%LaunchButton") as LaunchAttackButton
+		var height := btn.custom_minimum_size.y
+		add_child_autofree(body)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var label := btn.find_child("Label", true, false) as Label
+		var words := label.get_global_rect()
+		var chip := (btn.find_child("KeyChip", true, false) as KeyChip).get_global_rect()
+		assert_gte(words.size.x, label.get_minimum_size().x, "%s: the whole label fits its slot" % path)
+		assert_false(words.intersects(chip), "%s: label %s under chip %s" % [path, words, chip])
+		assert_true(btn.get_global_rect().encloses(words.merge(chip)), "%s: both stay inside the button" % path)
+		assert_eq(btn.size.y, height, "%s: the row keeps its height" % path)

@@ -66,7 +66,7 @@ shown = look revealed AND (mode == ON OR (mode == AUTO AND ((hover_counts AND ho
 | `catalyst` | `StatusOverlay`, `layer = CATALYST` (`Visuals/CatalystLayer`) | crystals present or a conversion pulse running | no |
 | `core_health_bar` | `skill_node/core_health_bar.gd` | this node is its owner's core and a pool is bound | no |
 | `shot_pips` | `skill_node/shots_pips.gd` | a ranged plan is armed and this node is one of its leaves; `ON` shows the unlit row of `max_shots_per_leaf` | no |
-| `element_gain` | `ElementGainPips` (`skill_node/readouts/element_gain_pips.gd` / `.tscn`), instanced by `SkillNode` the first time a node is a core; beside the core, one line an element, one pip a point gained a turn, a small "+" past `max_pips_per_element` | this node is its owner's core and a board is bound; no gain above 0 → hidden in every mode. Never the bank: it is its holder's secret (`docs/design/info_gating.md`), an ally's too | no |
+| `element_gain` | `ElementGainPips` (`skill_node/readouts/element_gain_pips.gd` / `.tscn`), instanced by `SkillNode` the first time a node is a core; beside the core, one line an element, one pip a point gained a turn, a small "+" past `max_pips_per_element` (with `number_past_max`, as on the hero card, one pip and the number instead) | this node is its owner's core and a board is bound; no gain above 0 → hidden in every mode. Never the bank: it is its holder's secret (`docs/design/info_gating.md`), an ally's too | no |
 
 The pips scene has a second host: with no node attached (the hero card) it
 builds no gate and draws while a board is bound, laid out by its container.

@@ -511,6 +511,30 @@ func test_a_flying_volley_keeps_its_stacks() -> void:
 	assert_eq(_wish(), wish, "the preference whole throughout")
 
 
+## The launch paid 3 of 4 points and all but two of the leaf's shots: a carry on
+## the release frame would trim the flown stacks to 1, a compose the flown arrows
+## to 2.
+func test_the_release_of_a_volley_rewrites_nothing_of_it() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 4)
+	_load(_FIRE, 3)
+	# More than the shots, so no bin the drain leaves short recomposes mid-flight.
+	_attacker.stat_board.arrows.add(&"arrow", 9)
+	_body.set_n(_body.max_n() - 2)
+	var flown := _plan
+	var ammo := flown.ammo.duplicate(true)
+	assert_false(ammo.is_empty(), "fixture: arrows are loaded")
+	var changes: Array = []
+	flown.state_changed.connect(func() -> void: changes.append(flown.to_dict(_graph)))
+	var released: Array = []
+	_ctl.player_can_act_changed.connect(func(_can: bool) -> void:
+		if not _battle.is_launching and _ctl.armed_stack.attack_plan() == flown:
+			released.append([_carried(), flown.ammo.duplicate(true), changes.size()]))
+	await _fly_volley(func() -> void: pass)
+	assert_eq(released, [[[_FIRE, 3], ammo, 0]],
+			"the release refresh: [stacks, arrows, changes since the launch]")
+	assert_eq(_carried(), [_FIRE, 1], "control: the next volley is trimmed")
+
+
 ## The arrows fly with what they were loaded with: a socket that takes no edit
 ## then neither offers one nor answers a click.
 func test_a_flying_volleys_socket_says_why_it_takes_no_click() -> void:

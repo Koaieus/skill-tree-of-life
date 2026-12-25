@@ -12,8 +12,8 @@ extends CommandTrayBodyBase
 ## [member RangedAttackPlan.ammo] reads as one arrow, and every refresh writes
 ## the list back clamped to [method max_n], scout types in roster order. A
 ## plan the level re-armed after a launch therefore starts at one again. While
-## the seat's own shot flies nothing is written: its bill is paid, and the bar
-## holds what flew.
+## the seat's own shot flies, and at its release, nothing is written: its bill
+## is paid, and the bar holds what flew.
 ##
 ## The unpressed Scout button of the ranged body is painted from here too
 ## ([method paint_arm_button]), so both bodies give one answer to "can Scout
@@ -204,7 +204,7 @@ func _refresh() -> void:
 	_refreshing = true
 	var plan := _plan()
 	var launching := _is_own_launch_in_flight(BattleSystem.AttackMode.RANGED)
-	if plan != null and not launching:
+	if plan != null and not launching and not _has_flown():
 		_write(plan, maxi(plan.total(), 1))
 	_paint(plan, launching)
 	_refreshing = false

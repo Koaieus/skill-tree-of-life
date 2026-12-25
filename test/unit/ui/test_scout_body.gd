@@ -307,6 +307,28 @@ func test_firing_the_whole_stock_holds_the_body_in_flight_then_puts_scout_away()
 	assert_eq(_scout_button().tooltip_text, ScoutBody.NO_SCOUTS)
 
 
+## Two of three scouts fly: a clamp on the release frame would cut the flown
+## count to the one left in the quiver.
+func test_the_release_of_a_shot_rewrites_nothing_of_it() -> void:
+	FastPresentation.on_battle_system(_battle)
+	_quiver().add(_SCOUT, 3)
+	var body := _scout_body()
+	var flown := _plan()
+	flown.set_target(_target)
+	body.set_n(2)
+	var fired := [{"type": _SCOUT, "count": 2}] as Array[Dictionary]
+	assert_eq(flown.ammo, fired, "fixture: two are loaded")
+	var released: Array = []
+	_ctl.player_can_act_changed.connect(func(_can: bool) -> void:
+		if not _battle.is_launching and _plan() == flown:
+			released.append(flown.ammo.duplicate(true)))
+	_launch_button().pressed.emit()
+	await wait_until(func() -> bool: return not _battle.is_launching, 5.0)
+	await get_tree().process_frame
+	assert_eq(released, [fired], "the release refresh leaves the count that flew")
+	assert_eq(body.n(), 1, "control: the fresh plan starts at one")
+
+
 func _press(key: Key) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = key

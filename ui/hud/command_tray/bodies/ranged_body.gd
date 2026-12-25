@@ -578,15 +578,17 @@ func _refresh() -> void:
 	for s in _chooser.sockets:
 		s.held_reason = _HELD if launching else ""
 	# A volley in flight has paid its bill: the pool it left trims nothing, and
-	# the socket holds what it showed, as the bar holds its slices.
+	# the socket holds what it showed, as the bar holds its slices. Nor does it
+	# trim anything at the release, while the flown plan still stands.
+	var at_release := not launching and _has_flown()
 	if not launching:
-		if armed != null:
+		if armed != null and not at_release:
 			_carry_elements(armed)
 		_paint_sockets(armed)
 	var plan := _aimed()
 	var old_list: Array[Dictionary] = []
 	var changed := false
-	if plan != null:
+	if plan != null and not at_release:
 		var list := _compose(plan)
 		if list != plan.ammo:
 			old_list = plan.ammo.duplicate()

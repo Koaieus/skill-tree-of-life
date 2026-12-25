@@ -235,3 +235,18 @@ func test_groups_per_line_lays_the_groups_side_by_side() -> void:
 	var two_lines := pips.get_combined_minimum_size()
 	assert_gt(two_lines.y, one_line.y, "the third group wraps to a second line")
 	assert_lt(two_lines.y, stacked.y)
+
+
+func test_a_gain_past_the_most_can_be_one_pip_and_its_number() -> void:
+	var pips := _bare(_entity.stat_board)
+	assert_false(pips.number_past_max, "a core's instance keeps its line of pips")
+	pips.number_past_max = true
+	_add_gain(_entity.stat_board, &"fire", pips.max_pips_per_element - 3)
+	var full := pips.get_combined_minimum_size()
+	assert_eq(pips.shown_counts(), {&"fire": pips.max_pips_per_element, &"lightning": 1})
+	_add_gain(_entity.stat_board, &"fire", 1)
+	var numbered := pips.get_combined_minimum_size()
+	assert_eq(pips.shown_counts(), {&"fire": pips.max_pips_per_element + 1, &"lightning": 1},
+			"the number tells the whole gain")
+	assert_lt(numbered.x, full.x, "and stands on less room than the full line")
+	assert_eq(numbered.y, full.y, "at the same height")

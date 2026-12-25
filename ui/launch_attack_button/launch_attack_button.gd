@@ -19,12 +19,21 @@ extends Button
 ## bg [ColorRect], one on the [Label], both fed by the same `_push()` so
 ## param names match across shaders. Tweens drive `hovered` / `active` /
 ## `_disabled` smoothly so state changes don't snap.
+##
+## The label and the keycap share one row, `Content`. The width a host authors
+## is a floor: [method _fit_width] widens the button to what that row needs.
 
 const TEXT_SHADER := preload("res://ui/attack_mode_bar/attack_mode_button_text.gdshader")
 const ANIMATION_TIME: float = 0.25
 
 @export_color_no_alpha var tint: Color = Color(1.0, 0.55, 0.1)
 @export_color_no_alpha var hot_color: Color = Color(1.0, 1.0, 0.7)
+## How far a disabled button dims its label, as a share of what it dims its
+## background by: at 1 the words sink into it. Tentative, easy to change.
+@export_range(0.0, 1.0, 0.05) var disabled_text_dim: float = 0.6:
+	set(value):
+		disabled_text_dim = value
+		_disabled = _disabled
 
 var _text_mat := ShaderMaterial.new()
 var _materials: Array[ShaderMaterial] = []
@@ -34,7 +43,8 @@ var _active_tweener: Tween
 var _disabled_tweener: Tween
 
 @onready var color_rect: ColorRect = $ColorRect
-@onready var label: Label = $Label
+@onready var label: Label = $Content/Label
+@onready var _content: HBoxContainer = $Content
 @onready var _bg_mat: ShaderMaterial = color_rect.material as ShaderMaterial
 
 
@@ -52,6 +62,7 @@ var _disabled: float = 0.0:
 	set(value):
 		_disabled = value
 		_push("disabled_strength", value)
+		_text_mat.set_shader_parameter("disabled_strength", value * disabled_text_dim)
 
 ## Sole write-path for the button's enabled state. Mirrors to the engine's
 ## native `disabled` and drives the shader tweens. See AttackModeButton's
@@ -71,6 +82,8 @@ func _ready() -> void:
 	if not InputMap.has_action(&"ui_launch_attack"):
 		shortcut = null
 	update_label_text()
+	_content.minimum_size_changed.connect(_fit_width)
+	_fit_width()
 
 	_text_mat.shader = TEXT_SHADER
 	label.material = _text_mat
@@ -91,6 +104,15 @@ func update_label_text() -> void:
 	if not label: return
 	if label.text != text:
 		label.text = text
+
+
+## Anchored content adds nothing to a [Button]'s own minimum, so the row's is
+## written here. Never in the scene being edited: a save would bake it in.
+func _fit_width() -> void:
+	if is_part_of_edited_scene():
+		return
+	var needed := _content.get_combined_minimum_size().x + _content.offset_left - _content.offset_right
+	custom_minimum_size.x = maxf(custom_minimum_size.x, needed)
 
 
 func _process(_delta: float) -> void:
