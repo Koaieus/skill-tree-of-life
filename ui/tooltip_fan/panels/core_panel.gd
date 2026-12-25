@@ -6,13 +6,12 @@ extends FanPanel
 ## false unless the hovered node IS a core. Meant to read gold (the doc's skin
 ## exception), but it renders the default skin: nothing sets or reads
 ## [member FanPanel.glow_tint] today. [method bind] renders the
-## class `display_name`, core HP as a numeric [StatValueRow], then one row per
-## flattened leaf of `entity.core_class.modifiers`; a formula-driven leaf renders
-## its coefficient plus "(scales)", never [method StatModifier.format].
+## class `display_name`, core HP as a numeric [StatValueRow], one row an element
+## the entity gains points of (the gain a turn, never the bank, which is its
+## holder's secret), then one row per flattened leaf of
+## `entity.core_class.modifiers`; a formula-driven leaf renders its coefficient
+## plus "(scales)", never [method StatModifier.format].
 ## See docs/domain/tooltip-fan-units.md
-
-const _ENVELOPE_ROWS := 12
-
 
 const _MOD_SLAB_SCENE: PackedScene = preload("res://ui/tooltip_fan/mod_slab_row.tscn")
 const _STAT_VALUE_ROW_SCENE: PackedScene = preload("res://ui/tooltip_fan/stat_value_row.tscn")
@@ -28,6 +27,9 @@ var _bound_node: SkillNode = null
 ## One entry per rendered row, parallel to `_rows`' children — drives the
 ## staggered reveal from [method _apply_progress].
 var _row_setters: Array[Callable] = []
+
+## The rows of [method gain_rows].
+var _gain_rows: Array[StatValueRow] = []
 
 
 func _ready() -> void:
@@ -52,6 +54,12 @@ func has_content() -> bool:
 	return _bound_node != null and _bound_node.is_core()
 
 
+## The element gain rows of the last [method bind], in roster order; an element
+## that gains nothing has none.
+func gain_rows() -> Array[StatValueRow]:
+	return _gain_rows
+
+
 func _rebuild_rows() -> void:
 	if _rows == null:
 		return
@@ -59,6 +67,7 @@ func _rebuild_rows() -> void:
 		_rows.remove_child(child)
 		child.queue_free()
 	_row_setters.clear()
+	_gain_rows.clear()
 	if _bound_node == null:
 		return
 	var entity: Entity = _bound_node.owned_by

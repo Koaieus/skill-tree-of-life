@@ -8,6 +8,7 @@
 [ext_resource type="Shader" uid="uid://kwbk1ysay5bw" path="res://ui/gauges/pool_gauge.gdshader" id="5_whxag"]
 [ext_resource type="PackedScene" path="res://ui/status_overlay/status_overlay.tscn" id="6_overlay"]
 [ext_resource type="Script" path="res://ui/hud/hero_sigil_card/emblem_halo.gd" id="7_halo"]
+[ext_resource type="PackedScene" path="res://skill_node/readouts/element_gain_pips.tscn" id="8_gain"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_badge"]
 content_margin_left = 4.0
@@ -202,6 +203,12 @@ modulate = Color(1, 1, 1, 0.6)
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "Allround"
+
+[node name="GainPips" parent="Padded/Content/Vitals" instance=ExtResource("8_gain")]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 6)
+layout_mode = 2
+groups_per_line = 3
 
 [node name="HealthRow" type="HBoxContainer" parent="Padded/Content/Vitals" unique_id=17544486]
 layout_mode = 2

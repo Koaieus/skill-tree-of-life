@@ -36,3 +36,35 @@ func test_an_unrevealed_node_opens_no_fan() -> void:
 	Events.skill_node_hovered.emit(_node)
 	assert_null(_fan._current_fan, "a sensed-only (unrevealed) node shows nothing on hover")
 	assert_false(_fan.visible)
+
+
+## The core panel's element gains sit behind the same gate: a lantern lights a
+## core's look, never its tooltip.
+func test_a_cores_gains_open_only_with_the_node_revealed() -> void:
+	var world := TestWorld.create(self)
+	var entity := world.add_entity("", TestBoards.flat_entity_board())
+	var core := world.build([[0, 1]])[0]
+	await get_tree().process_frame
+	entity.core_class = preload("res://entity/core/balanced_core.tres")
+	world.allocator().force_allocate(entity, core)
+	entity.core_location = core
+	var gain := StatModifier.new()
+	gain.stat_id = StatRegistry.facet_def(&"fire", StatDef.Role.COUNT).id
+	gain.operation = StatModifier.Operation.ADD_BASE
+	gain.value = 3.0
+	entity.stat_board.add_modifier(gain)
+
+	core.revealed = true
+	Events.skill_node_hovered.emit(core)
+	assert_not_null(_fan._current_fan, "the revealed core opens a fan")
+	var panels := _fan._current_fan.find_children("*", "CorePanel", true, false)
+	assert_eq(panels.size(), 1)
+	assert_gt((panels[0] as CorePanel).gain_rows().size(), 0, "with the gains in it")
+	Events.skill_node_unhovered.emit()
+
+	core.revealed = false
+	Events.skill_node_hovered.emit(core)
+	assert_false(_fan.visible, "no fan in the fog")
+	core.lantern_lit = true
+	Events.skill_node_hovered.emit(core)
+	assert_false(_fan.visible, "nor by a lantern's light")
