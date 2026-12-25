@@ -2,8 +2,9 @@ extends GutTest
 
 ## Declarative start-of-turn pool replenishment: PoolStatDef.per_turn_mode
 ## drives StatBoard.apply_per_turn_upkeep() in one sweep (no per-pool wiring in
-## Entity.begin_turn). REFILL pools go to cap; ADD pools gain their
-## `<id>_per_turn` companion; NONE pools (skill_points, health) are untouched.
+## Entity.begin_turn). REFILL pools go to cap; ADD pools gain the stat their
+## def resolves (a written id, else the concept's gain facet); NONE pools
+## (initiative) are untouched.
 
 const _BOARD := preload("res://entity/default_entity_board.tres")
 
@@ -89,8 +90,44 @@ func test_none_pool_is_untouched() -> void:
 
 
 func test_add_pool_can_name_its_companion_stat() -> void:
-	# health is ADD via an explicit per_turn_stat_id (`core_healing`, D-25)
-	# rather than the `<id>_per_turn` convention — the override must resolve.
+	# health names its rate by a written per_turn_stat_id (`core_healing`,
+	# D-25); xp writes none and finds its gain through its concept.
 	assert_eq(_board.health.pool_definition.resolved_per_turn_stat_id(), &"core_healing")
 	assert_eq(_board.xp.pool_definition.resolved_per_turn_stat_id(), &"xp_per_turn",
-		"pools without an override keep the <id>_per_turn convention")
+		"xp found its gain through its concept (the xp identity's GAIN facet)")
+
+
+func _hand_built_add_def() -> StandardPoolStatDef:
+	var def := StandardPoolStatDef.new()
+	def.id = &"test_add_pool"
+	def.per_turn_mode = PoolStatDef.PerTurnMode.ADD
+	return def
+
+
+func test_no_name_convention_ties_a_pool_to_its_gain() -> void:
+	var def := _hand_built_add_def()
+	assert_eq(def.resolved_per_turn_stat_id(), &"",
+		"a def with neither a written id nor a role resolves to nothing")
+	def.per_turn_role = StatDef.Role.GAIN
+	assert_eq(def.resolved_per_turn_stat_id(), &"",
+		"a role with no identity to ask resolves to nothing")
+
+
+func test_role_finds_the_gain_facet_of_the_pools_own_concept() -> void:
+	var def := _hand_built_add_def()
+	def.identity = _board.xp.definition.identity
+	def.per_turn_role = StatDef.Role.GAIN
+	assert_eq(def.resolved_per_turn_stat_id(), &"xp_per_turn",
+		"the xp concept's GAIN facet")
+	def.per_turn_role = StatDef.Role.RESISTANCE
+	assert_eq(def.resolved_per_turn_stat_id(), &"",
+		"a facet the concept lacks resolves to nothing")
+
+
+func test_a_written_id_wins_over_the_role() -> void:
+	var def := _hand_built_add_def()
+	def.identity = _board.xp.definition.identity
+	def.per_turn_role = StatDef.Role.GAIN
+	def.per_turn_stat_id = &"core_healing"
+	assert_eq(def.resolved_per_turn_stat_id(), &"core_healing",
+		"a written per_turn_stat_id outranks per_turn_role")

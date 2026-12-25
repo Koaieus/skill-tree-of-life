@@ -51,6 +51,11 @@ enum PerTurnMode { NONE, REFILL, ADD, CUSTOM, HOST_ADD }
 ## is named for the mechanic rather than for the pool it fills.
 @export var per_turn_stat_id: StringName = &""
 
+## ADD / HOST_ADD: the role of the facet, of this pool's own concept
+## ([member StatDef.identity]), that carries its per-turn amount. An element's
+## pool names [code]COUNT[/code], `xp` names [code]GAIN[/code].
+@export var per_turn_role: StatDef.Role = StatDef.Role.NONE
+
 ## Whether this pool's upkeep also runs on its owner's FIRST turn, which every
 ## other pool skips (an entity opens in the state it spawned in). True for a
 ## pool that starts empty and must open holding one turn's income (the
