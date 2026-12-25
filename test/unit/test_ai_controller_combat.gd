@@ -1118,6 +1118,27 @@ func test_scouts_alone_are_no_ranged_candidate() -> void:
 	assert_eq(_offered_on_h0().size(), 1, "blindness deals no damage either, but is no scout")
 
 
+## Scouts alone are no volley, so they are no reason to skip the reload.
+func test_a_quiver_of_scouts_alone_reloads() -> void:
+	_stock_and_shots({&"arrow": 1, &"scout": 11}, 5)
+	assert_eq(_max_n(_nodes[2]), 10, "fixture: two leaves in reach, 10 shots, 12 arrows")
+	assert_true(_ai._reload_has_room(_enemy.stat_board.arrows), "fixture: room for plain arrows")
+	assert_true(_enemy.can_reload(), "fixture: the reload can be paid")
+	assert_false(_ai._reload_is_due(), "a plain arrow in the same total: stock covers the shots")
+
+	_stock_and_shots({&"scout": 12}, 5)
+	assert_true(_ai._reload_is_due(), "scouts alone cover no shot")
+
+	var reloads: Array[Command] = []
+	_applier.command_applied.connect(func(cmd: Command, ok: bool) -> void:
+		if cmd is ReloadCommand and ok:
+			reloads.append(cmd))
+	_tm.start_turn(_enemy)
+	await _await_enemy_turn_end()
+	assert_gt(reloads.size(), 0, "the AI's turn reloads")
+	assert_gt(_launches.count(BattleSystem.AttackMode.RANGED), 0, "and fires what it minted")
+
+
 func test_a_kill_sized_volley_carries_the_kill_and_no_scout() -> void:
 	await _grow_two_more_leaves()
 	var h1: SkillNode = await _add_hostile_leaf()
