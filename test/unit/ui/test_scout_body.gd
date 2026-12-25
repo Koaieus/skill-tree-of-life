@@ -250,3 +250,66 @@ func test_fire_sends_a_launch_that_decodes_as_the_scout_plan() -> void:
 	assert_eq(_quiver().stock_of(AmmoTypeRoster.BASE_ID), 9, "and no base arrow")
 	assert_true(_plan() is ScoutShotPlan, "a scout arrow is left: the level re-armed")
 	assert_eq(body.n(), 1, "the fresh plan starts at one again")
+
+
+## Every scout arrow in one launch, with nothing left to re-arm on. The drain
+## empties the bin while the shot flies, so the quiver's own signal repaints the
+## body mid-flight: bar, texts and plan stand as they were launched.
+func test_firing_the_whole_stock_holds_the_body_in_flight_then_puts_scout_away() -> void:
+	FastPresentation.on_battle_system(_battle)
+	_quiver().add(_SCOUT, 3)
+	var body := _scout_body()
+	var plan := _plan()
+	plan.set_target(_target)
+	_press(KEY_M)
+	var bar := body.get_node("%VolleyBar") as VolleyBar
+	var price := body.get_node("%PriceLine") as Label
+	var fired := [{"type": _SCOUT, "count": 3}] as Array[Dictionary]
+	assert_eq(plan.ammo, fired, "M loads the whole stock, so a key reaches the body")
+	var segments := bar.segments.duplicate(true)
+	var hint := _hint().text
+	var price_text := price.text
+	var launches: Array[bool] = []
+	_battle.attack_launched.connect(func(_m: BattleSystem.AttackMode, _s: SpellDef) -> void:
+		launches.append(true))
+	var assert_held := func(when: String) -> void:
+		assert_eq([bar.n, bar.max_n], [3, 3], "%s: the bar holds what flew" % when)
+		assert_eq(bar.segments, segments, "%s: and its slices" % when)
+		assert_eq(_hint().text, hint, "%s: the hint stands" % when)
+		assert_eq(price.text, price_text, "%s: the price stands" % when)
+		assert_eq(plan.ammo, fired, "%s: the plan is not rewritten" % when)
+		assert_false(_launch_button().enabled, "%s: nothing to launch" % when)
+	var seen: Array[String] = []
+	# Connected after the body's own handler, so it reads the repainted body.
+	_quiver().bin_changed.connect(func(_id: StringName) -> void:
+		if _battle.is_launching:
+			seen.append("drain")
+			assert_held.call("at the drain"))
+	_battle.attack_committed.connect(func(_o: AttackOutcome, _by: Entity) -> void:
+		seen.append("commit")
+		assert_eq(_quiver().stock_of(_SCOUT), 0, "the stock is spent at the commit")
+		body.set_n(1)
+		_press(KEY_M)
+		_press(KEY_ENTER)
+		assert_held.call("in flight"))
+	_launch_button().pressed.emit()
+	await wait_until(func() -> bool: return not _battle.is_launching, 5.0)
+	await get_tree().process_frame
+	assert_has(seen, "drain", "fixture: the drain repainted the body in flight")
+	assert_has(seen, "commit", "fixture: the shot committed")
+	assert_eq(launches.size(), 1, "Enter in flight launched nothing")
+	assert_eq(_quiver().stock_of(_SCOUT), 0)
+	assert_eq(_quiver().stock_of(AmmoTypeRoster.BASE_ID), 9, "no base arrow flew")
+	assert_null(_ctl.armed_stack.find(ScoutMode), "no scout arrow left: the level popped")
+	body.teardown()
+	_ranged_body()
+	assert_true(_scout_button().disabled, "and Scout cannot be armed again")
+	assert_eq(_scout_button().tooltip_text, ScoutBody.NO_SCOUTS)
+
+
+func _press(key: Key) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.keycode = key
+	event.pressed = true
+	get_viewport().push_input(event)

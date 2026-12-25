@@ -552,6 +552,21 @@ func test_many_leaves_stay_inside_the_tray_budget() -> void:
 	assert_lt(_body.get_combined_minimum_size().x, 891.0, "min width inside the tray slot")
 
 
+## The action row takes its buttons' full width and the bar only what is left.
+## A row that outgrows the slot first eats the bar, whose minimum width is zero,
+## so the bar is measured beside the body.
+func test_the_action_row_stays_inside_the_tray_budget() -> void:
+	for id in _starter_count_ids():
+		_attacker.stat_board.get_stat(id).base_value = 99.0
+	_plan.state_changed.emit()
+	_body.size = Vector2(890.0, _body.get_combined_minimum_size().y)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_true((_body.get_node("%ScoutButton") as Button).visible, "fixture: Scout stands on the row")
+	assert_lt(_body.get_combined_minimum_size().x, 891.0, "min width inside the tray slot")
+	assert_gt(_bar().size.x, VolleyBar.LABEL_W, "the bar keeps a track beside its label")
+
+
 ## Four stocked cards and no gain-only ones: the starter count would add a
 ## Catalyst card that the plan never fires.
 func _four_types() -> void:
