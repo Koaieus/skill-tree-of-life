@@ -9,6 +9,7 @@ status: settling
 > The income, the free built-in element and the shelving of recoil are recorded in ADR [0103](../../adr/0103-an-element-count-is-an-income-into-a-banked-pool-spent-at-the-strike-the-only-price-of-a-thrown-element-and-recoil-is-shelved.md).
 > How a volley and a swing lay an element out (stacks, a swing's reach, the end of the element ammo types) and the AI's habit are recorded in ADR [0104](../../adr/0104-a-volley-and-a-swing-carry-an-element-as-settings-of-the-attack-a-volleys-stacks-ride-every-arrow-a-swings-are-its-addons-and-the-element-ammo-types-go.md).
 > A volley has no reach of its own, and only a hit's own landing plants its stacks, in every attack mode: ADR [0105](../../adr/0105-a-volley-has-no-reach-of-its-own-only-a-hits-own-landing-plants-its-stacks-chains-stay-unbounded-and-a-node-that-went-off-in-this-hit-takes-no-stack-back.md).
+> A banked element as one concept with two facets, the bank's cap of 30 and a swing that remembers its reach: ADR [0108](../../adr/0108-element-pool-corrections-a-banked-resource-is-one-concept-with-two-facets-an-element-banks-cap-is-30-and-a-swing-remembers-its-reach.md).
 
 ## An element count is an income (owner, 2026-12-22)
 
@@ -51,22 +52,35 @@ The pass's table, which the owner agreed to on 2026-12-22:
   1-point shape, which spends it until the next turn start, or holds for the
   3; 3 in one element buys the 3-point shape every turn or holds a turn for
   the 6.
-- **The pool has a cap of its own, and the count is not it.** Owner,
+- **One attack's load has no top of its own: the bank's cap is the limit.**
+  With the cap at 30 one attack carries up to 30 points: Lightning reaches
+  level 7 (its levels cost 1, 3, 6, 10, 15, 21 and 28 points), and a shape, a
+  volley's stacks or a cast's ride run to 30. Shown those numbers and asked
+  whether one attack's load should have a top of its own, the owner,
+  2026-12-25: *"No top, the bank is the limit (Recommended)"*. As the option
+  was put to him: what you banked is what you can throw, one rule and no new
+  knob, and one very big strike is possible. Not taken: a top of 10 points on
+  one load as a new knob, and keeping the bank at 10 (ADR 0108).
+- **The pool has a cap of its own, 30, and the count is not it.** Owner,
   2026-12-22: *"the pool would need to get the setting to not cap on
   overflow (like a "1/3" stat value, read as "current 1, per turn +3", would
-  need to allow 4/3 when they get +3 next turn, not clamp it to 3"*. The cap
-  is a pass pick inside the analysis the owner agreed to, and its value is a
-  knob: flat, the top rung of the ladder (10), so every count reaches every
-  rung by waiting and none hoards past it. The owner on banked element
-  stock, said of element arrows in a quiver: *"storing 1000 heat arrows
-  sounds like bad juju"*.
+  need to allow 4/3 when they get +3 next turn, not clamp it to 3"*. Asked
+  on 2026-12-24 whether banked points should have a cap at all, the owner:
+  *"no cap. or a high cap like 30."* and, in the same answer, *"a pool stat
+  not capping is a real smell"* (the whole answer: § One concept, two
+  facets, and the pool's name). The pass's reading, which the option he
+  then picked carried as its first fix: the cap is 30, flat, the knob it
+  already is, since he calls an uncapped pool a smell in the same answer.
+  The pool stays a pool: what is banked never passes its cap (ADR 0108).
+  The owner on banked element stock, said of element arrows in a quiver:
+  *"storing 1000 heat arrows sounds like bad juju"*.
 - **A run starts with one turn's income** (pass pick): an entity holds its
   count on its first turn, so an element can be thrown from turn one.
 - **A point is spent at the launch** (pass pick): loading an attack shows
   its points as held back, and arming, editing or cancelling costs nothing.
   An attack that launches has paid, whatever it hits.
 - **No point is spent on nothing** (pass pick): where a ladder has gaps the
-  forge steps rung to rung (Lightning's 1, 3, 6, 10), and a pool too short
+  forge steps rung to rung (Lightning's 1, 3, 6, 10 and on), and a pool too short
   for a remembered load arms what it can, ride given up first, on the rung
   below; the load comes back whole as the pool recovers.
 - **The scale is 0–5.** Owner, 2026-12-22: *"The 0..5 magnitude shape does
@@ -212,7 +226,8 @@ volley has none (§ Ranged spends at the shot, by the volley). Stacks are a
 setting on a cast and on a volley, whose hits nobody places one by one; on a
 swing they are addons, placed on the vertices that carry them (pass wording).
 
-The remaining details, each a pass pick listed to the owner on 2026-12-22:
+The remaining details, each a pass pick listed to the owner on 2026-12-22
+unless it names a later call:
 
 - **Each contact spreads its own hit**, and shapes that overlap each land.
   A swing whose three contacts touch two neighbouring nodes lands on both
@@ -232,9 +247,15 @@ The remaining details, each a pass pick listed to the owner on 2026-12-22:
 - **Ice gives a swing no reach**: its points buy Cold addons. The
   owner's words are under Ranged above; the touch that then breaks the ice
   is [frozen.md](frozen.md) § A blade on Frozen, and what breaks the ice.
-- **A swing's reach is set per swing and not remembered**, as its addons
-  are not; a cast remembers its shape and a volley its stacks, as they
-  remember their other settings.
+- **A swing remembers its reach, as a volley remembers its stacks** (the
+  owner's call, 2026-12-24, picking *"Yes, as a volley does
+  (Recommended)"*): a new blade starts with the reach last set, as far as
+  the pools pay it, as a cast remembers its shape and ride. The cost he was
+  told with it: a remembered reach spends pool points on the next swing if
+  the player forgot it was set, and a reach can land on the attacker's own
+  nodes (#1936), so the socket has to be glanced at. It ends the pass's
+  pick of 2026-12-22 that a reach is set per swing (ADR 0108). A swing's
+  addons are still placed per swing (pass pick).
 - **What a swing's shape adds lands at the swing's own share**, a knob,
   shipped equal to a cast's.
 
@@ -275,14 +296,65 @@ effect a spell may carry (the forge's uses are an open set,
 taken, from the same extras: a go-off returning what it voids to whoever set
 it off, and a different cap and overflow per element.
 
-## The pool's two stats, and its name (a pass pick on the owner's brief)
+## One concept, two facets, and the pool's name (owner, 2026-12-24)
 
-Owner, 2026-12-22, on the data shape: *"whatever we can decide on later is
-the **cleanest** data-wise and type-safety wise"*. The pick: two stats an
-element. The count stays the stat every "+1 Fire" raises and becomes the
-pool's income; the pool is a second stat beside it, with a cap of its own,
-that gains the count at turn start. Nothing clamps the pool to the count
-(§ An element count is an income, "The pool has a cap of its own").
+**A banked element is one concept with two facets, its gain and its bank,
+each a stat a modifier can target.** The gain is the count
+(`fire_element`): the stat every "+1 Fire" raises, and the pool's income.
+The bank is the pool (`fire_pool`): a second stat beside it, with a cap of
+its own, that gains the count at turn start. Nothing clamps the pool to the
+count (§ An element count is an income, "The pool has a cap of its own").
+The screen reads the two as one thing, "4 banked, +3 a turn".
+
+Two stats an element was the pass's pick of 2026-12-22, on the owner's
+brief of that day for the data shape (*"whatever we can decide on later is
+the **cleanest** data-wise and type-safety wise"*). On 2026-12-24 the
+owner, who had taken a pool for one composite stat (his words are in
+[../info_gating.md](../info_gating.md) § Refined 2026-12-24), was asked
+whether banked points should have a cap, and answered with the question of
+the shape itself. Verbatim:
+
+> no cap. or a high cap like 30.
+> and a pool stat not capping is a real smell. though pool stats do have options to how they react to overflows -- clamp, or allow, etc. like `movement` is a poolstat which refills to max at turn start but if you had unspent AP last turn you get some bonus movement points that sit "on top" of your movement pool like say you have 3/3 normally you could get say 5/3, where the 2 extra are lost at turn end if not spent.
+> in this project i had more friction of "stats that are actually two stats" e.g. `X` and `X_per_turn`. in my mind, these could be modeled as one stat, where value requests would give the value or per turn value depending on how it is queried, or perhaps targeted too -- when authoring a StatModifier say `+1 X` OR `+1 X per turn` separately. so far we had solved this by splitting it. but to be honest a X_per_turn stat has no reason for existing if `X` didn't exist, and less so the other way around; and additionally: _per_turn implies it would 100% need to be accompanied with subscribing to an `on_turn_started` of sorts that then simply adds the per turn value to the stat's \<value>. we had something going on there to keep it more dry (writing the same "add this to that on turn start" is besides tedious a wasteful risk duplicated logic) but cant recall what the state was today
+> so.. what *would* be a good shape here?
+
+He was answered from the code and shown three shapes. What he was told
+first: the dry mechanism he recalled is live, each pool's definition saying
+how it fills at turn start and one sweep running them all, so nobody writes
+a turn-start add by hand; a pool never holds more than its max, movement's
+5/3 being a separate surplus bin outside the max; and Fire is already one
+concept with two typed facets, health and XP showing the general case of
+two numbers a modifier can move, the max and the gain, beside the stored
+amount. The owner, 2026-12-24, picked:
+
+> One concept, two facets (Recommended)
+
+As the option was put to him: as built, with two fixes. A modifier moves
+the gain ("+1 Fire") or the bank's max separately, and the screen reads one
+thing.
+
+- **Fix 1: the max goes from 10 to 30, as a knob**, and the turn panel
+  shows the bank as a number (§ An element count is an income, "The pool
+  has a cap of its own").
+- **Fix 2: a pool finds its gain through its concept**, and not through the
+  name `<pool>_per_turn`. `xp` with `xp_per_turn` is tied the same way.
+
+**Not taken** (owner, 2026-12-24, shown both beside the one he picked; the
+grounds are the pass's, as put to him):
+
+- **One bank stat an element, whose value is the gain**, his composite. It
+  needs a second kind of stored stat beside the pool, because every pool
+  reader takes the value as the max, and it fits the elements only: health
+  and XP have a max that modifiers move.
+- **One stat whose modifiers each name the number they move** ("+1 X" or
+  "+1 X per turn" on the one stat): a second modifier pipeline inside every
+  stat.
+
+Tentative pass picks, easy to change (2026-12-24, none the owner's): how a
+concept names its gain facet (an element's is its count; `xp_per_turn`
+needs a role of its own), and `health` keeping its rate by name, since
+`core_healing` is named for a mechanic and not for the pool it fills.
 
 The pool's stat is named for what it is, `fire_pool` beside the count's
 `fire_element`. Owner, 2026-12-22: *"fire_pool sounds like a good name,
@@ -292,8 +364,17 @@ stat id uses the word, which already names a step of the rounding rules
 (`docs/domain/rounding.md`).
 
 The turn panel shows each pool beside AP, what is banked and what a turn
-adds, and the forge shows the pool where it shows the count today (pass
-pick).
+adds. With a cap of 30 the bank reads as a number (Fix 1 above). The row's
+form is a pass pick, tentative: the element's badge, the banked number and
+"+N". The forge shows the pool where it shows the count today (pass pick).
+
+## Who reads a pool (owner, 2026-12-24)
+
+What an entity has banked is read by its holder alone; what it gains a turn
+is readable once revealed. The rule, the owner's words, the pass's reading
+of them and the three places the gain is shown are in
+[../info_gating.md](../info_gating.md) § Refined 2026-12-24: an element
+pool's bank is its holder's alone, its gain is readable once revealed.
 
 ## Open
 

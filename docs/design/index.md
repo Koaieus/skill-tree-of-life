@@ -34,7 +34,7 @@ Status is each doc's `status:` frontmatter — `exploring` → `settling` → `b
 | [spells.md](spells.md) | `exploring` | How a spell dies (structural vs energetic), the issue-backed spell designs, and a fenced idea pool of spells that do **not** exist (roster: `attack/spell/defs/`) |
 | [damage_over_time.md](damage_over_time.md) | `exploring` | The DoT family's unbuilt half — cures, per-type content, contagion, the defensive-axis matrix. The shipped model is `../domain/status-effects.md` |
 | [lifeline-grace.md](lifeline-grace.md) | `exploring` | LifeLine grace — surviving disconnection for a turn (#240); the shipped tag channel lives in `../domain/effect-system.md` |
-| [info_gating.md](info_gating.md) | `exploring` | Info-gating dimensions (existence/archetype/owner/modifiers/addons/…) — why vision is a vector not a boolean, and how sensor/recon/anti-recon mechanics share one surface |
+| [info_gating.md](info_gating.md) | `exploring` | Info-gating dimensions (existence/archetype/owner/modifiers/addons/…) — why vision is a vector not a boolean, how sensor/recon/anti-recon mechanics share one surface, and the scout shot, ranged's answer to vision |
 
 ## Reading order
 

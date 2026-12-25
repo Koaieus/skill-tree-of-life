@@ -103,7 +103,7 @@ status: settling
   `fire_element` are the same facet of their concept (pass pick; nothing
   enumerates stats by role). What reads the facet is where they part: an
   aspect count is the budget itself, an element count feeds its pool
-  ([pool.md](pool.md), the data shape deferred). `Identity.Kind.ELEMENT` is added (owner: *"yes Kind.ELEMENT is
+  ([pool.md](pool.md) § One concept, two facets, and the pool's name). `Identity.Kind.ELEMENT` is added (owner: *"yes Kind.ELEMENT is
   surely needed"*) and stays presentation-only: every reader of `Kind` is UI.
   Facet ids key per status (#1660 A1), so a member keys on itself (`heat_`,
   `cold_`). An element is authored as its own `Element` def beside `Aspect`
@@ -132,7 +132,7 @@ status: settling
   fraction 1.0; ice break threshold 10% max HP; blade sweep-speed
   clamp(1 + c·t/T, 1 − c, 1 + c), c = 0.5; Catalyst ratio 1:1, cap k × T, slow
   decay; terrain decay 1 per world turn below the first band; an element
-  pool's cap 10, the ladder's top rung ([pool.md](pool.md)); starter count 1 each, dev sandbox Player
+  pool's cap 30 (the owner's *"a high cap like 30"* of 2026-12-24, as the pass read it; [pool.md](pool.md)); starter count 1 each, dev sandbox Player
   3 each, Catalyst the same (owner); Frozen vertex snap +10% per excess stack
   as its own multiplier, no base term; Charge generator +2 per world tick,
   ceiling ~4T (owner, tentative).
