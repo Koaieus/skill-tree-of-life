@@ -60,7 +60,9 @@ var _blade_mirror: GraphMirror = null
 ## swing's stacks are its addons. The swing pays for it, once, whatever it
 ## contacts ([method element_bill]). Written through [method set_reach] and
 ## [method clear_reach]. It clears wherever the pivot clears, so one set before
-## the first pivot survives arming it. Not remembered by [MeleeMemory].
+## the first pivot survives arming it. The plan remembers nothing: the player's
+## last reach is [member MeleeMemory.fields], and once a pivot is up the melee
+## tray writes what the pools pay of it over whatever stands here.
 var elements: ElementFields = ElementFields.new()
 
 ## Timed gate fuses: gate -> t, a fraction of the hot window

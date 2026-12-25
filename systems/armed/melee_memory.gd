@@ -27,4 +27,4 @@ var quickbar := TempQuickbar.new()
 ## ([method ArmedStack.write_wish]); a trim, a cleared pivot, a reset and a
 ## launch leave it alone. Every blade carries what the pools can pay of it
 ## beside its addons ([method ArmedStack.clamp_fields]).
-static var fields: Dictionary = {}
+var fields: Dictionary = {}

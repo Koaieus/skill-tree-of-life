@@ -66,8 +66,12 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     with no shape-taking band, Ice, changes nothing, whatever the points),
     then 0 points clear, then the write. The verbs are not gated by the pools. The
     reach clears wherever the pivot clears (a re-pivot and a reform included)
-    and is not remembered. One set before the first pivot survives arming it;
-    `reset()` drops it either way.
+    and `reset()` drops it. On the plan alone, one set before the first pivot
+    survives arming it. The plan remembers nothing: the player's last reach is
+    `MeleeMemory.fields`, seat memory as `VolleyPreference.fields` is, and
+    while a blade is up and not flying the melee tray writes to the plan what
+    the pools pay of it beside the addons (`MeleeBody._carry_reach`), clearing
+    a reach nobody set there (ADR 0108).
   - **Bill.** `element_bill()` is the reach's points plus the element addons',
     per element; the swing pays once at the launch, whatever it contacts.
     `currency_spent` of an element's count id is that same number, so a reach
