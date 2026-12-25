@@ -1046,6 +1046,100 @@ func test_a_quiver_of_specials_alone_still_offers_and_fires_a_volley() -> void:
 	assert_eq(_enemy.volleys_at(h0), volleys + 1)
 
 
+## Stocks the AI's quiver with exactly [param stock] and sets
+## [param shots_per_leaf] on every firing node.
+func _stock_and_shots(stock: Dictionary, shots_per_leaf: int) -> void:
+	var quiver: Quiver = _enemy.stat_board.arrows
+	var bins := quiver.ammo_bins()
+	for id in bins:
+		quiver.take(id, bins[id])
+	for id in stock:
+		assert_eq(quiver.add(id, stock[id]), stock[id], "fixture: %s in stock" % id)
+	_enemy.stat_board.max_shots_per_leaf.base_value = shots_per_leaf
+
+
+func _max_n(target: SkillNode) -> int:
+	var plan := RangedAttackPlan.new()
+	plan.attacker = _enemy
+	plan.target = target
+	return plan.max_n()
+
+
+## `{type: count}` of an offered candidate's volley.
+func _loaded(candidate: AiCombatScorer.ScoredCandidate) -> Dictionary:
+	var counts: Dictionary = {}
+	for entry in candidate.ammo:
+		counts[entry.type] = int(entry.count)
+	return counts
+
+
+## What the AI offers on H0 (a full-health core, no kill on the table).
+func _offered_on_h0() -> Array[AiCombatScorer.ScoredCandidate]:
+	return _ai._gather_ranged_candidates([_nodes[2]] as Array[SkillNode])
+
+
+func test_plain_arrows_load_before_scouts() -> void:
+	await _grow_two_more_leaves()
+	_stock_and_shots({&"arrow": 10, &"scout": 3}, 1)
+	assert_eq(_max_n(_nodes[2]), 3, "fixture: 3 shots")
+	var offered := _offered_on_h0()
+	assert_eq(offered.size(), 1, "the volley is offered")
+	if not offered.is_empty():
+		assert_eq(_loaded(offered[0]), {&"arrow": 3}, "no shot is left for a scout")
+
+
+func test_scouts_fill_the_shots_the_damage_arrows_leave_free() -> void:
+	await _grow_two_more_leaves()
+	_stock_and_shots({&"arrow": 2, &"scout": 3}, 5)
+	assert_eq(_max_n(_nodes[2]), 5, "fixture: every arrow held has a shot")
+	var offered := _offered_on_h0()
+	assert_eq(offered.size(), 1, "the volley is offered")
+	if not offered.is_empty():
+		assert_eq(_loaded(offered[0]), {&"arrow": 2, &"scout": 3})
+
+
+func test_the_other_specials_still_load_before_plain_arrows() -> void:
+	await _grow_two_more_leaves()
+	_stock_and_shots({&"curse": 1, &"arrow": 10, &"scout": 3}, 1)
+	assert_eq(_max_n(_nodes[2]), 3, "fixture: 3 shots")
+	var offered := _offered_on_h0()
+	assert_eq(offered.size(), 1, "the volley is offered")
+	if not offered.is_empty():
+		assert_eq(_loaded(offered[0]), {&"curse": 1, &"arrow": 2})
+
+
+func test_scouts_alone_are_no_ranged_candidate() -> void:
+	_stock_and_shots({&"scout": 3}, 5)
+	assert_eq(_max_n(_nodes[2]), 3, "fixture: the scouts have shots")
+	assert_eq(_offered_on_h0().size(), 0, "scouts alone are not fired as an attack")
+	_stock_and_shots({&"arrow": 1, &"scout": 3}, 5)
+	assert_eq(_offered_on_h0().size(), 1, "one plain arrow beside them makes a volley")
+	_stock_and_shots({&"blindness": 3}, 5)
+	assert_eq(_offered_on_h0().size(), 1, "blindness deals no damage either, but is no scout")
+
+
+func test_a_kill_sized_volley_carries_the_kill_and_no_scout() -> void:
+	await _grow_two_more_leaves()
+	var h1: SkillNode = await _add_hostile_leaf()
+	_stock_and_shots({&"arrow": 12, &"scout": 3}, 5)
+	assert_eq(_max_n(h1), 15, "fixture: the largest volley carries the scouts too")
+	var per_arrow := _effective_per_arrow(h1)
+	_true_damage(h1, h1.get_current_hp() - (per_arrow * 2.0 + 1.0))
+	assert_almost_eq(h1.get_current_hp(), per_arrow * 2.0 + 1.0, 0.01, "fixture: H1 is worth 3 arrows")
+
+	var offered := _ai._gather_ranged_candidates([h1] as Array[SkillNode])
+	assert_eq(offered.size(), 1, "the volley is offered")
+	if offered.is_empty():
+		return
+	assert_eq(_loaded(offered[0]), {&"arrow": 3 + AIController.KILL_MARGIN_ARROWS})
+
+	# Adopted, not started: `start_turn` would run the AI's own turn.
+	_tm.adopt_turn(_enemy, 1)
+	assert_true(await _ai._execute_candidate(offered[0]), "and it launches")
+	assert_eq((_enemy.stat_board.arrows as Quiver).stock_of(&"scout"), 3, "no scout is spent")
+	assert_ne(h1.owned_by, _hostile, "and it kills H1")
+
+
 func test_fires_before_reloading_when_a_kill_is_on_the_table() -> void:
 	# Stock below the leaves' shot budget and a killable target: the volley
 	# goes first; the reload comes after.
