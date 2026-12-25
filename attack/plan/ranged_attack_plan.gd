@@ -363,7 +363,9 @@ func _ranks_before(a: SkillNode, b: SkillNode) -> bool:
 ## 0). [code]ORIGIN[/code] means "will fire": in range of the target with a
 ## shot left, so a spent leaf never reads it.
 ## A hostile node reads [code]IN_RANGE[/code], never
-## [code]PROPAGATION[/code]: a volley has no reach to preview. One the viewer
+## [code]PROPAGATION[/code]: a volley has no reach to preview. One that has
+## taken all its volleys this turn ([method _is_spent]) reads
+## [code]INVALID[/code] instead, and can still be aimed at. One the viewer
 ## cannot see reads nothing, sensed or not, since a role would tell whose it is.
 func get_node_role(node: SkillNode) -> HighlightRole:
 	if node == null or attacker == null:
@@ -375,8 +377,39 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 			return HighlightRole.ORIGIN if _fires(node) else HighlightRole.CASTER
 		return HighlightRole.NONE
 	if node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE and _is_seen(node):
-		return HighlightRole.IN_RANGE
+		return HighlightRole.INVALID if _is_spent(node) else HighlightRole.IN_RANGE
 	return HighlightRole.NONE
+
+
+## The volleys [param node] has taken from the attacker this turn, of the
+## volleys it may take. ZERO for a node with none taken, and for any node that
+## is not a seen hostile. The fog is asked here and not left to the role: an
+## aimed target keeps its role when it leaves sight.
+func get_node_marks(node: SkillNode) -> Vector2i:
+	if node == null or attacker == null:
+		return Vector2i.ZERO
+	var taken := attacker.volleys_at(node)
+	var allowed := _volleys_allowed()
+	if taken <= 0 or allowed <= 0:
+		return Vector2i.ZERO
+	if node.ownership_bit(attacker) != SkillNode.Ownership.HOSTILE or not _is_seen(node):
+		return Vector2i.ZERO
+	return Vector2i(mini(taken, allowed), allowed)
+
+
+## The volleys the attacker may launch at one node a turn; -1 on a board
+## without the stat, where nothing caps them.
+func _volleys_allowed() -> int:
+	if attacker.stat_board == null or attacker.stat_board.volleys_per_target == null:
+		return -1
+	return int(attacker.stat_board.volleys_per_target.value)
+
+
+## Whether [param node] has taken all the volleys the attacker may launch at it
+## this turn.
+func _is_spent(node: SkillNode) -> bool:
+	var allowed := _volleys_allowed()
+	return allowed >= 0 and attacker.volleys_at(node) >= allowed
 
 
 ## At the target when [param node] is an [code]ORIGIN[/code]; otherwise
@@ -443,8 +476,7 @@ func validate() -> Array[String]:
 	var quiver := _quiver()
 	if quiver == null or quiver.total_stock() <= 0:
 		errors.append(ERR_NO_AMMO)
-	if not scout_shot and attacker.stat_board != null and attacker.stat_board.volleys_per_target != null \
-			and attacker.volleys_at(target) >= int(attacker.stat_board.volleys_per_target.value):
+	if not scout_shot and _is_spent(target):
 		errors.append(ERR_TARGET_VOLLEY_LIMIT)
 	if not errors.is_empty():
 		return errors

@@ -146,6 +146,11 @@ func get_node_role(node: SkillNode) -> HighlightRole:
 	return HighlightRole.NONE
 
 
+## None: a Scout action counts toward no target's volleys.
+func get_node_marks(_node: SkillNode) -> Vector2i:
+	return Vector2i.ZERO
+
+
 ## A zero carrier and the scout type's own rider: no damage, no crit, no
 ## stacks rider, no gather.
 func _loose(shot: FiringShot, key: float, hits: Array[HitInstance],

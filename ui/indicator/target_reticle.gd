@@ -64,6 +64,33 @@ extends Indicator
 		pip_red_suffix = value
 		_apply_geometry()
 
+@export_group("Marks")
+## One mark's bar, width by height. The long bar takes [member marks_limit] of
+## them with their gaps.
+@export var mark_size: Vector2 = Vector2(3.0, 7.0):
+	set(value):
+		mark_size = value
+		_apply_geometry()
+@export var mark_gap: float = 2.0:
+	set(value):
+		mark_gap = value
+		_apply_geometry()
+## Gap from the wrapped boundary to the bars' near corner, down and to the right.
+@export var marks_offset: float = 14.0:
+	set(value):
+		marks_offset = value
+		_apply_geometry()
+## Alpha of an unlit bar and of the long bar's unfilled part.
+@export_range(0.0, 1.0, 0.01) var mark_unlit_alpha: float = 0.3:
+	set(value):
+		mark_unlit_alpha = value
+		_apply_geometry()
+## Most single bars; past it one long bar fills by the share lit.
+@export_range(1, 12, 1) var marks_limit: int = 6:
+	set(value):
+		marks_limit = value
+		_apply_geometry()
+
 @export_group("Muted look")
 ## 0 = the role's tint as-is, 1 = its luminance grey.
 @export_range(0.0, 1.0, 0.01) var muted_desaturation: float = 0.7:
@@ -99,8 +126,31 @@ class MarksLayout:
 
 ## The layout of [param count] ([member Indicator.marks]), at most
 ## [param limit] single bars before the long bar takes over.
-static func marks_layout(_count: Vector2i, _limit: int) -> MarksLayout:
-	return MarksLayout.new()
+static func marks_layout(count: Vector2i, limit: int) -> MarksLayout:
+	var layout := MarksLayout.new()
+	if count.y <= 0:
+		return layout
+	var lit := clampi(count.x, 0, count.y)
+	if count.y > limit:
+		layout.long = true
+		layout.share = float(lit) / float(count.y)
+	else:
+		layout.bars = count.y
+		layout.lit = lit
+	return layout
+
+
+func _draw() -> void:
+	var layout := marks_layout(marks, marks_limit)
+	var at := Vector2.from_angle(PI / 4.0) * (radius + marks_offset)
+	var unlit := Color(1.0, 1.0, 1.0, mark_unlit_alpha)
+	var step := mark_size.x + mark_gap
+	if layout.long:
+		var full := Vector2(step * marks_limit - mark_gap, mark_size.y)
+		draw_rect(Rect2(at, full), unlit)
+		draw_rect(Rect2(at, Vector2(full.x * layout.share, full.y)), Color.WHITE)
+	for i in layout.bars:
+		draw_rect(Rect2(at + Vector2(step * i, 0.0), mark_size), Color.WHITE if i < layout.lit else unlit)
 
 
 ## A committed pick that trimmed the loadout: greyed and faded, drawn at the
@@ -116,6 +166,7 @@ func _update_modulate() -> void:
 
 
 func _apply_geometry() -> void:
+	queue_redraw()
 	var pip_label := get_node_or_null(^"%Pip") as IndicatorPipLabel
 	if pip_label != null:
 		pip_label.text = ("+%d%s" % [pip, pip_red_suffix if pip_red else ""]) if pip > 0 else ""

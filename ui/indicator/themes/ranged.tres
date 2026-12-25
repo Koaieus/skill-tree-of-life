@@ -10,5 +10,6 @@ script = ExtResource("1_theme")
 scenes = Dictionary[int, PackedScene]({
 1: ExtResource("3_armed"),
 5: ExtResource("4_target_ghost"),
-6: ExtResource("2_squad")
+6: ExtResource("2_squad"),
+7: ExtResource("4_target_ghost")
 })
