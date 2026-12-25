@@ -53,9 +53,10 @@ const _CORE_Z := 10
 	set(value):
 		number_past_max = value
 		_relayout()
+## The number's font size. It stands taller than a pip and claims no more height.
 @export_range(6, 24, 1, "or_greater") var number_px: int = 10:
 	set(value):
-		number_px = maxi(value, 1)
+		number_px = maxi(value, 6)
 		_relayout()
 ## [constant Emissive.Tier.INERT] gives a mark that does not glow.
 @export var tier: Emissive.Tier = Emissive.Tier.LABEL:
@@ -128,8 +129,9 @@ func bind_board(board: StatBoard) -> void:
 	_refresh()
 
 
-## Element id to the count the mark tells (its pips, or its number), only the elements above 0, in roster order. Filled
-## whether or not the fog lets the mark show; [method is_shown] answers that.
+## Element id to the count the mark tells (its pips, or its number), only the
+## elements above 0, in roster order. Filled whether or not the fog lets the mark
+## show; [method is_shown] answers that.
 func shown_counts() -> Dictionary[StringName, int]:
 	var out: Dictionary[StringName, int] = {}
 	for id: StringName in _gains:
