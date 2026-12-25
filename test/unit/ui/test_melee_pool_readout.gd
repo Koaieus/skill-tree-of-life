@@ -155,6 +155,11 @@ func _pick(id: StringName) -> void:
 	assert_false(_wheel().visible, "a pick closes the wheel")
 
 
+## One wheel tick on the reach socket: up adds a step, down takes one off.
+func _scroll(direction: int) -> void:
+	_press(MOUSE_BUTTON_WHEEL_UP if direction > 0 else MOUSE_BUTTON_WHEEL_DOWN)
+
+
 ## The reach on the plan, as `[element, points]`.
 func _reach() -> Array:
 	return [_plan().elements.shape_element, _plan().elements.shape_points]
@@ -217,13 +222,17 @@ func test_fire_steps_a_point_and_lightning_a_level() -> void:
 	_fund(&"fire", 5)
 	_fund(&"lightning", 10)
 	_blade()
+	_pick(&"fire")
 	for points in [1, 2, 3]:
-		_pick(&"fire")
+		if points > 1:
+			_scroll(1)
 		assert_eq(_reach(), [&"fire", points])
 		assert_eq(_socket().line_text(), "%d/5" % points)
 	assert_eq(_lines(), ["Fire: 3 points held back, 2 left in the pool"] as Array[String])
+	_pick(&"lightning")
 	for points in [1, 3, 6, 10]:
-		_pick(&"lightning")
+		if points > 1:
+			_scroll(1)
 		assert_eq(_reach(), [&"lightning", points])
 		assert_eq(_socket().shown_id, &"lightning")
 		assert_eq(_socket().line_text(), "%d/10" % points)
@@ -232,7 +241,7 @@ func test_fire_steps_a_point_and_lightning_a_level() -> void:
 	assert_eq(_socket().state, InfusionSocket.State.EMPTY)
 
 
-func test_a_pick_past_what_the_addons_leave_is_refused_out_loud() -> void:
+func test_a_step_past_what_the_addons_leave_is_refused_out_loud() -> void:
 	if not _has_socket():
 		return
 	_fund(&"fire", 2)
@@ -243,19 +252,73 @@ func test_a_pick_past_what_the_addons_leave_is_refused_out_loud() -> void:
 	_pick(&"fire")
 	assert_eq(_socket().line_text(), "1/1", "the socket reads what Heat leaves")
 	assert_signal_not_emitted(Events, "node_action_denied")
-	_pick(&"fire")
+	_scroll(1)
 	assert_eq(_reach(), [&"fire", 1], "Heat holds the other point")
 	assert_eq(_socket().line_text(), "1/1")
 	assert_signal_emitted_with_parameters(Events, "node_action_denied",
 			[_pivot, "temp_upgrade_denied_pool"])
 	assert_signal_emit_count(Events, "node_action_denied", 1)
 	_pick(&"lightning")
-	_pick(&"lightning")
+	_scroll(1)
 	assert_eq(_reach(), [&"lightning", 1], "level 2 costs 3 of a pool of 2")
 	assert_signal_emit_count(Events, "node_action_denied", 2)
 	_pick(InfusionChoices.CLEAR)
 	assert_eq(_plan().elements.shape_points, 0)
 	assert_signal_emit_count(Events, "node_action_denied", 2, "a clear is no refusal")
+
+
+func test_a_scroll_down_takes_a_lightning_reach_down_its_ladder() -> void:
+	if not _has_socket():
+		return
+	_fund(&"lightning", 10)
+	_blade().set_reach(&"lightning", 10)
+	for want: Array in [[&"lightning", 6], [&"lightning", 3], [&"lightning", 1], [&"", 0]]:
+		_scroll(-1)
+		assert_eq(_reach(), want)
+	assert_eq(_socket().state, InfusionSocket.State.EMPTY)
+
+
+func test_only_a_refused_step_up_is_said_out_loud() -> void:
+	if not _has_socket():
+		return
+	_fund(&"fire", 3)
+	_blade()
+	watch_signals(Events)
+	_pick(&"fire")
+	_scroll(1)
+	_scroll(1)
+	assert_eq(_reach(), [&"fire", 3], "up to what the pool holds")
+	assert_signal_not_emitted(Events, "node_action_denied")
+	_scroll(1)
+	assert_eq(_reach(), [&"fire", 3])
+	assert_signal_emit_count(Events, "node_action_denied", 1)
+	assert_signal_emitted_with_parameters(Events, "node_action_denied",
+			[_pivot, "temp_upgrade_denied_pool"])
+	_pick(&"fire")
+	assert_eq(_reach(), [&"fire", 3], "a pick of the element in the socket moves nothing")
+	assert_signal_emit_count(Events, "node_action_denied", 1, "and is no refusal")
+	_press(MOUSE_BUTTON_RIGHT)
+	for direction: int in [1, -1]:
+		_scroll(direction)
+		assert_eq(_reach(), [&"", 0], "an empty socket takes no step")
+	assert_signal_emit_count(Events, "node_action_denied", 1, "nor says anything")
+
+
+func test_off_turn_a_scroll_changes_nothing() -> void:
+	if not _has_socket():
+		return
+	_fund(&"fire", 5)
+	_blade()
+	_pick(&"fire")
+	_scroll(1)
+	assert_eq(_reach(), [&"fire", 2], "control: on the player's turn it steps")
+	var tm := _bs.turn_manager
+	tm.adopt_turn(null, tm.turns_taken)
+	_ctl.player_can_act_changed.emit(false)
+	assert_false(_ctl.can_player_act(), "fixture: not the player's turn")
+	for direction: int in [1, -1]:
+		_scroll(direction)
+		assert_eq(_reach(), [&"fire", 2])
 
 
 func test_a_reset_and_a_cleared_pivot_drop_the_reach_and_the_wheel() -> void:
@@ -463,6 +526,22 @@ func test_a_heat_card_is_disabled_once_the_pool_is_all_held_back() -> void:
 
 
 # ── Mid-swing ────────────────────────────────────────────────────────────────
+
+func test_a_flying_swing_takes_no_scroll() -> void:
+	_fund(&"fire", 6)
+	var plan := _blade()
+	_pick(&"fire")
+	_scroll(1)
+	assert_eq(_reach(), [&"fire", 2], "control: a scroll steps it before the launch")
+	var seen: Array = []
+	_bs.attack_committed.connect(func(_outcome: AttackOutcome, _by: Entity) -> void:
+		for direction: int in [1, -1]:
+			_scroll(direction)
+			seen.append([plan.elements.shape_element, plan.elements.shape_points]))
+	_bs.launch_attack(plan)
+	await wait_until(func() -> bool: return not _bs.is_launching, 5.0)
+	assert_eq(seen, [[&"fire", 2], [&"fire", 2]], "in flight it changes nothing")
+
 
 func test_a_paid_launch_keeps_the_stranded_chip_and_holds_nothing_back() -> void:
 	_fund(&"fire", 1)

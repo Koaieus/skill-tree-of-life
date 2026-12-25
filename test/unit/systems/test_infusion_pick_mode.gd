@@ -194,7 +194,7 @@ func test_the_chooser_opens_and_closes_over_a_ranged_level() -> void:
 
 
 func test_a_pick_over_a_ranged_level_writes_the_volley_and_says_whether_it_was_taken() -> void:
-	_arm_ranged(1)
+	_arm_ranged(2)
 	InfusionPickMode.toggle(_ranged_level(), InfusionChoices.RIDE_SOCKET)
 	assert_not_null(_picker(), "the chooser is open")
 	if _picker() == null:
@@ -203,8 +203,8 @@ func test_a_pick_over_a_ranged_level_writes_the_volley_and_says_whether_it_was_t
 	assert_null(_picker(), "a pick closes it")
 	assert_eq([_volley().elements.ride_element, _volley().elements.ride_points], [&"fire", 1])
 	InfusionPickMode.toggle(_ranged_level(), InfusionChoices.RIDE_SOCKET)
-	assert_false(_picker().pick(&"fire"), "the pool holds no second point")
-	assert_null(_picker(), "a refused pick closes it too")
+	assert_false(_picker().pick(&"fire"), "the element is already in the socket")
+	assert_null(_picker(), "a pick that moves nothing closes it too")
 	assert_eq(_volley().elements.ride_points, 1, "the stacks stand")
 
 

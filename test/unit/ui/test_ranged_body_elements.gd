@@ -125,6 +125,19 @@ func _pick(socket: InfusionSocket, id: StringName) -> void:
 	assert_false(_wheel().visible, "a pick closes the wheel")
 
 
+## One wheel tick on the stacks socket: up adds a step, down takes one off.
+func _scroll(direction: int) -> void:
+	_press(_stacks(), MOUSE_BUTTON_WHEEL_UP if direction > 0 else MOUSE_BUTTON_WHEEL_DOWN)
+
+
+## [param points] of [param id] in the empty stacks socket, as a player puts
+## them there: a pick, then a scroll a point.
+func _load(id: StringName, points: int) -> void:
+	_pick(_stacks(), id)
+	for _i in points - 1:
+		_scroll(1)
+
+
 ## The wedge the open chooser on [param index] offers for [param id], or null.
 func _wedge(index: int, id: StringName) -> AspectWheelEntry:
 	for e in InfusionChoices.entries(_plan, index):
@@ -258,22 +271,25 @@ func test_the_stacks_offer_all_three_elements_and_a_clear_once_set() -> void:
 
 # ── 3: the steps, read back from the plan ───────────────────────────────────
 
-func test_the_stacks_step_a_point_a_pick_whatever_the_element() -> void:
+func test_the_stacks_step_a_point_a_scroll_whatever_the_element() -> void:
 	TestPools.hold(self, _attacker, _ICE, 3)
 	TestPools.hold(self, _attacker, _LIGHTNING, 10)
+	_pick(_stacks(), _LIGHTNING)
 	for want in [1, 2, 3, 4]:
-		_pick(_stacks(), _LIGHTNING)
-		assert_eq(_carried(), [_LIGHTNING, want], "Lightning stacks step a point a pick, never a level")
+		if want > 1:
+			_scroll(1)
+		assert_eq(_carried(), [_LIGHTNING, want], "Lightning stacks step a point a scroll, never a level")
 	assert_eq(_stacks().shown_id, _LIGHTNING, "the socket shows its element")
 	assert_eq(_stacks().line_text(), "4/10", "and its points over the pool")
-	for want in [1, 2]:
-		_pick(_stacks(), _ICE)
-		assert_eq(_carried(), [_ICE, want], "another element starts over at one")
+	_pick(_stacks(), _ICE)
+	assert_eq(_carried(), [_ICE, 1], "another element starts over at one")
+	_scroll(1)
+	assert_eq(_carried(), [_ICE, 2])
 	assert_eq(_stacks().shown_id, _ICE)
 	assert_eq(_stacks().line_text(), "2/3")
-	assert_eq(_wish(), _plan.elements.to_dict(), "each pick is what the seat remembers")
+	assert_eq(_wish(), _plan.elements.to_dict(), "each edit is what the seat remembers")
 	assert_eq(_wish(), {"ride": {"id": "ice", "points": 2}}, "the stacks and nothing else")
-	assert_eq(_plan.elements.shape_points, 0, "no pick gives the volley a reach")
+	assert_eq(_plan.elements.shape_points, 0, "no edit gives the volley a reach")
 
 
 func test_a_right_click_clears_the_stacks_and_their_memory() -> void:
@@ -285,12 +301,73 @@ func test_a_right_click_clears_the_stacks_and_their_memory() -> void:
 	assert_eq(_stacks().state, InfusionSocket.State.EMPTY)
 
 
+func test_a_scroll_steps_the_stacks_both_ways_and_the_memory_with_them() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 5)
+	_load(_FIRE, 2)
+	_scroll(1)
+	assert_eq(_carried(), [_FIRE, 3])
+	assert_eq(_wish(), {"ride": {"id": "fire", "points": 3}}, "remembered")
+	_scroll(-1)
+	_scroll(-1)
+	assert_eq(_carried(), [_FIRE, 1])
+	_scroll(-1)
+	assert_eq(_carried(), [&"", 0], "the last step down empties it")
+	assert_eq(_stacks().state, InfusionSocket.State.EMPTY)
+	assert_eq(_wish(), {}, "and the memory's entry is gone")
+
+
+func test_a_scroll_past_the_pool_changes_neither_the_plan_nor_the_memory() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 2)
+	_pick(_stacks(), _FIRE)
+	_scroll(1)
+	assert_eq(_carried(), [_FIRE, 2], "up to all the pool holds")
+	var wish := _wish().duplicate(true)
+	_scroll(1)
+	assert_eq(_carried(), [_FIRE, 2])
+	assert_eq(_wish(), wish)
+
+
+func test_a_flying_volley_takes_no_scroll() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 6)
+	_load(_FIRE, 2)
+	assert_eq(_carried(), [_FIRE, 2], "control: a scroll steps the socket before the launch")
+	var wish := _wish().duplicate(true)
+	await _fly_volley(func() -> void:
+		for direction: int in [1, -1]:
+			_scroll(direction)
+			assert_eq(_carried(), [_FIRE, 2], "the arrows fly with what they were loaded with")
+			assert_eq(_wish(), wish))
+
+
+func test_a_disabled_stacks_socket_takes_no_scroll() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 5)
+	_load(_FIRE, 2)
+	assert_eq(_carried(), [_FIRE, 2], "control: a scroll steps the live socket")
+	var wish := _wish().duplicate(true)
+	_stacks().disabled = true
+	_scroll(1)
+	assert_eq(_carried(), [_FIRE, 2])
+	assert_eq(_wish(), wish)
+
+
+func test_a_waiting_setting_takes_no_scroll() -> void:
+	TestPools.hold(self, _attacker, _FIRE, 3)
+	_load(_FIRE, 2)
+	assert_eq(_carried(), [_FIRE, 2], "control: a scroll steps the forged socket")
+	var wish := _wish().duplicate(true)
+	ElementPool.pay(_attacker, {&"fire": 3} as Dictionary[StringName, int])
+	assert_true(_stacks().is_remembered(), "fixture: the setting only waits")
+	for direction: int in [1, -1]:
+		_scroll(direction)
+		assert_eq(_carried(), [&"", 0])
+		assert_eq(_wish(), wish)
+
+
 # ── 4: a pick the pools cannot pay ──────────────────────────────────────────
 
 func test_a_pick_the_pool_cannot_pay_is_refused() -> void:
 	TestPools.hold(self, _attacker, _FIRE, 2)
-	_pick(_stacks(), _FIRE)
-	_pick(_stacks(), _FIRE)
+	_load(_FIRE, 2)
 	var carried := _carried()
 	var wish := _wish().duplicate(true)
 	_press(_stacks())
@@ -299,8 +376,7 @@ func test_a_pick_the_pool_cannot_pay_is_refused() -> void:
 	assert_eq(wedge.disabled_reason, "no %s left" % _noun(_ICE), "and says why, as the cast's does")
 	_wheel().picked.emit(_ICE)
 	assert_eq(_carried(), carried, "the plan is as it was")
-	_press(_stacks())
-	_wheel().picked.emit(_FIRE)
+	_scroll(1)
 	assert_eq(_carried(), carried, "nor is a third Fire point taken of a pool of two")
 	assert_eq(_wish(), wish, "and the preference is as it was")
 
@@ -309,8 +385,7 @@ func test_a_pick_the_pool_cannot_pay_is_refused() -> void:
 
 func test_the_stacks_come_back_on_the_next_arm_trimmed_to_what_the_pool_holds() -> void:
 	TestPools.hold(self, _attacker, _LIGHTNING, 10)
-	for _i in 3:
-		_pick(_stacks(), _LIGHTNING)
+	_load(_LIGHTNING, 3)
 	assert_eq(_carried(), [_LIGHTNING, 3], "fixture: three stacks")
 	var wish := _wish().duplicate(true)
 	_rearm()
@@ -345,8 +420,7 @@ func test_a_reach_in_the_seats_memory_is_never_carried() -> void:
 
 func test_a_setting_the_pool_cannot_pay_shows_dimmed_with_its_reason() -> void:
 	TestPools.hold(self, _attacker, _FIRE, 3)
-	for _i in 3:
-		_pick(_stacks(), _FIRE)
+	_load(_FIRE, 3)
 	assert_false(_stacks().is_remembered(), "loaded: nothing is waiting")
 	ElementPool.pay(_attacker, {&"fire": 3} as Dictionary[StringName, int])
 	assert_eq(_carried(), [&"", 0], "the volley carries none of it")
@@ -380,8 +454,7 @@ func test_a_right_click_forgets_a_setting_the_pool_cannot_pay_for_good() -> void
 ## wheel draws a wedge against the largest one, so Lightning holds the scale.
 func test_a_pool_change_alone_repaints_the_socket_and_an_open_wheel() -> void:
 	TestPools.hold(self, _attacker, _FIRE, 3)
-	for _i in 3:
-		_pick(_stacks(), _FIRE)
+	_load(_FIRE, 3)
 	TestPools.hold(self, _attacker, _LIGHTNING, 3)
 	_press(_stacks())
 	var wedge := InfusionChoices.entries(_plan, RIDE).map(
@@ -420,8 +493,7 @@ func _fly_volley(check: Callable) -> void:
 ## trim made meanwhile is stale: the pool's own restore puts it right.
 func test_a_restored_pool_alone_brings_the_stacks_back() -> void:
 	TestPools.hold(self, _attacker, _FIRE, 3)
-	for _i in 3:
-		_pick(_stacks(), _FIRE)
+	_load(_FIRE, 3)
 	var pool_id := ElementRoster.shared().by_id(_FIRE).pool.id
 	var saved: Dictionary = _attacker.stat_board.get_stat(pool_id).to_dict()
 	ElementPool.pay(_attacker, {&"fire": 2} as Dictionary[StringName, int])
@@ -437,8 +509,7 @@ func test_a_restored_pool_alone_brings_the_stacks_back() -> void:
 ## the stacks the arrows are flying with.
 func test_a_flying_volley_keeps_its_stacks() -> void:
 	TestPools.hold(self, _attacker, _FIRE, 4)
-	for _i in 3:
-		_pick(_stacks(), _FIRE)
+	_load(_FIRE, 3)
 	var wish := _wish().duplicate(true)
 	await _fly_volley(func() -> void:
 		assert_eq(ElementPool.held(_attacker, _FIRE), 1, "fixture: the stacks are paid")
@@ -455,7 +526,7 @@ func test_a_flying_volleys_socket_says_why_it_takes_no_click() -> void:
 	TestPools.hold(self, _attacker, _FIRE, 4)
 	_pick(_stacks(), _FIRE)
 	var wish := _wish().duplicate(true)
-	assert_string_contains(_stacks().tooltip_text, "Click to step up", "fixture: an idle filled socket offers a click")
+	assert_string_contains(_stacks().tooltip_text, "Scroll to step", "fixture: an idle filled socket offers a click")
 	await _fly_volley(func() -> void:
 		var s := _stacks()
 		assert_false(s.tooltip_text.to_lower().contains("click"), "offers none: '%s'" % s.tooltip_text)
@@ -466,7 +537,7 @@ func test_a_flying_volleys_socket_says_why_it_takes_no_click() -> void:
 		_press(s, MOUSE_BUTTON_RIGHT)
 		assert_eq(_carried(), [_FIRE, 1], "nor does a right-click empty it"))
 	assert_eq(_wish(), wish, "the memory is as it was")
-	assert_string_contains(_stacks().tooltip_text, "Click to step up", "control back: the offer is too")
+	assert_string_contains(_stacks().tooltip_text, "Scroll to step", "control back: the offer is too")
 
 
 ## Off turn with the plan still held (a resync took the turn away) the offer is
@@ -495,8 +566,7 @@ func test_the_stacks_line_counts_the_arrows_as_composed() -> void:
 	_set_stat(_near, &"max_shots_per_leaf", 5.0)
 	_body.set_n(5)
 	assert_eq(_plan.n(), 5, "fixture: five arrows")
-	_pick(_stacks(), _FIRE)
-	_pick(_stacks(), _FIRE)
+	_load(_FIRE, 2)
 	assert_eq(_said("%StacksLine"), _stacks_text(_FIRE, 2, 5, 10))
 	_body.set_n(3)
 	assert_eq(_said("%StacksLine"), _stacks_text(_FIRE, 2, 3, 6), "the same repaint")
@@ -519,8 +589,7 @@ func test_the_pool_lines_are_the_plans_and_go_while_it_flies() -> void:
 
 func test_the_notice_names_a_trimmed_setting_until_the_pool_pays_it() -> void:
 	TestPools.hold(self, _attacker, _LIGHTNING, 6)
-	for _i in 3:
-		_pick(_stacks(), _LIGHTNING)
+	_load(_LIGHTNING, 3)
 	var wish := _wish().duplicate(true)
 	assert_eq(_said("%PoolNotice"), "", "whole: nothing waits")
 	TestPools.hold(self, _attacker, _LIGHTNING, 1)
@@ -556,8 +625,7 @@ func test_the_volleys_line_counts_against_the_stat() -> void:
 ## Every line at once, inside the slot the empty tray is held to.
 func test_the_whole_readout_stays_inside_the_tray_budget() -> void:
 	TestPools.hold(self, _attacker, _FIRE, 3)
-	for _i in 3:
-		_pick(_stacks(), _FIRE)
+	_load(_FIRE, 3)
 	TestPools.hold(self, _attacker, _FIRE, 1)
 	_take_volleys(1)
 	_body.size = Vector2(930.0, _body.get_combined_minimum_size().y)
@@ -582,7 +650,7 @@ func test_points_too_few_to_plant_a_stack_say_so() -> void:
 	assert_eq(_said("%StacksLine"), RangedBody.TOO_FEW_LINE % status)
 	assert_eq(_pool_said(), _bill_said(), "the point is billed all the same")
 	assert_false(_pool_said().is_empty())
-	_pick(_stacks(), _ICE)
+	_scroll(1)
 	assert_eq(_said("%StacksLine"), _stacks_text(_ICE, 1, _plan.n(), _plan.n()), "two points plant one")
 
 

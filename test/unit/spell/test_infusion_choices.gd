@@ -224,12 +224,15 @@ func test_with_no_ice_row_the_shape_socket_offers_ice() -> void:
 		assert_eq((shape[id] as AspectWheelEntry).disabled_reason, "", "%s not greyed" % id)
 
 
-## The points element socket [param field] forges after each of [param picks]
-## successive picks of [param id].
-func _climb(plan: MagicAttackPlan, field: int, id: StringName, picks: int) -> Array[int]:
+## The points element socket [param field] forges after a pick of [param id] and
+## each of the steps up that follow it, [param edits] in all.
+func _climb(plan: MagicAttackPlan, field: int, id: StringName, edits: int) -> Array[int]:
 	var out: Array[int] = []
-	for _i in picks:
-		InfusionChoices.pick_element(plan, field, id)
+	for i in edits:
+		if i == 0:
+			InfusionChoices.pick_element(plan, field, id)
+		else:
+			InfusionChoices.step_element(plan, field, 1)
 		out.append(plan.infusion.shape_points if field == InfusionChoices.SHAPE_SOCKET
 				else plan.infusion.ride_points)
 	return out
@@ -249,9 +252,9 @@ func test_a_level_the_pool_cannot_pay_is_not_taken_and_the_entry_says_what_is_mi
 	assert_false(_shape_entry(plan, &"lightning").hub_text.contains("more for"), "nothing forged yet")
 	InfusionChoices.pick_element(plan, InfusionChoices.SHAPE_SOCKET, &"lightning")
 	assert_false(_shape_entry(plan, &"lightning").hub_text.contains("more for"), "level 2 is payable")
-	InfusionChoices.pick_element(plan, InfusionChoices.SHAPE_SOCKET, &"lightning")
+	assert_true(InfusionChoices.step_element(plan, InfusionChoices.SHAPE_SOCKET, 1))
 	assert_eq(plan.infusion.shape_points, 3, "sanity: level 2")
-	assert_false(InfusionChoices.pick_element(plan, InfusionChoices.SHAPE_SOCKET, &"lightning"))
+	assert_false(InfusionChoices.step_element(plan, InfusionChoices.SHAPE_SOCKET, 1))
 	assert_eq(plan.infusion.shape_points, 3, "5 held cannot pay the 6 of level 3")
 	var entry := _shape_entry(plan, &"lightning")
 	assert_string_contains(entry.hub_text, "3 more for level 3")
@@ -287,7 +290,7 @@ func test_fire_and_ice_shapes_and_every_ride_step_by_one() -> void:
 		assert_eq(_climb(plan, InfusionChoices.RIDE_SOCKET, id, 3), [1, 2, 3] as Array[int], "%s ride" % id)
 
 
-# ── The step a pick would take, and the hub line that says it ────────────────
+# ── The step a pick or a scroll would take, and the hub line ─────────────────
 
 ## A cast holding [param payable] of [param id], [param forged] of them in
 ## element socket [param field].
@@ -305,7 +308,8 @@ func _points_in(plan: MagicAttackPlan, field: int) -> int:
 			else plan.infusion.ride_points
 
 
-## `[field, id, payable, forged, the points after a pick]`.
+## `[field, id, payable, forged, the points after one step up]`; an empty
+## socket's step up is its first pick.
 func _step_rows() -> Array:
 	var shape := InfusionChoices.SHAPE_SOCKET
 	var ride := InfusionChoices.RIDE_SOCKET
@@ -327,7 +331,9 @@ func _step_rows() -> Array:
 func test_step_of_answers_the_points_a_pick_would_leave() -> void:
 	for row in _step_rows():
 		var plan := _forged(row[0], row[1], row[2], row[3])
-		assert_eq(InfusionChoices.step_of(plan, row[0], row[1]), row[4],
+		var points: int = InfusionChoices.step_of(plan, row[0], row[1]) if row[3] == 0 \
+				else InfusionChoices.stepped_after(plan, row[0], 1)[1]
+		assert_eq(points, row[4],
 				"socket %d, %s: %d of %d payable" % [row[0], row[1], row[3], row[2]])
 		assert_eq(_points_in(plan, row[0]), row[3], "asking writes nothing")
 	var plan := _forged(InfusionChoices.SHAPE_SOCKET, &"fire", 3, 2)
@@ -338,14 +344,65 @@ func test_step_of_answers_the_points_a_pick_would_leave() -> void:
 func test_a_pick_leaves_the_socket_at_step_ofs_answer() -> void:
 	for row in _step_rows():
 		var plan := _forged(row[0], row[1], row[2], row[3])
-		var step := InfusionChoices.step_of(plan, row[0], row[1])
-		InfusionChoices.pick_element(plan, row[0], row[1])
-		assert_eq(_points_in(plan, row[0]), step,
-				"socket %d, %s: %d of %d payable" % [row[0], row[1], row[3], row[2]])
+		var first: bool = row[3] == 0
+		var step: int = InfusionChoices.step_of(plan, row[0], row[1]) if first \
+				else InfusionChoices.stepped_after(plan, row[0], 1)[1]
+		var taken := InfusionChoices.pick_element(plan, row[0], row[1]) if first \
+				else InfusionChoices.step_element(plan, row[0], 1)
+		var label := "socket %d, %s: %d of %d payable" % [row[0], row[1], row[3], row[2]]
+		assert_eq(_points_in(plan, row[0]), step, label)
+		assert_eq(taken, step != row[3], label + ": answers whether the plan changed")
 	var plan := _forged(InfusionChoices.RIDE_SOCKET, &"fire", 3, 2)
 	var step := InfusionChoices.step_of(plan, InfusionChoices.RIDE_SOCKET, InfusionChoices.CLEAR)
 	InfusionChoices.pick_element(plan, InfusionChoices.RIDE_SOCKET, InfusionChoices.CLEAR)
 	assert_eq(_points_in(plan, InfusionChoices.RIDE_SOCKET), step, "the clear wedge")
+
+
+## `[field, id, payable, forged, after a step up, after a step down]`.
+func _scroll_rows() -> Array:
+	return [
+		[_SHAPE, &"fire", 7, 3, 4, 2],
+		[_RIDE, &"fire", 7, 1, 2, 0],
+		[_SHAPE, &"lightning", 10, 6, 10, 3],
+		[_SHAPE, &"lightning", 9, 6, 6, 3],
+		[_SHAPE, &"lightning", 10, 1, 3, 0],
+	]
+
+
+func test_a_step_moves_the_socket_one_up_or_one_down() -> void:
+	for row in _scroll_rows():
+		var label := "socket %d, %s: %d of %d payable" % [row[0], row[1], row[3], row[2]]
+		for direction: int in [1, -1]:
+			var want: int = row[4] if direction > 0 else row[5]
+			var held := [row[1], want] if want > 0 else [&"", 0]
+			var plan := _forged(row[0], row[1], row[2], row[3])
+			assert_eq(InfusionChoices.stepped_after(plan, row[0], direction), held, label)
+			assert_eq(_points_in(plan, row[0]), row[3], "asking writes nothing")
+			assert_eq(InfusionChoices.step_element(plan, row[0], direction), want != row[3], label)
+			assert_eq(InfusionChoices.field_of(plan, row[0]).forged(), held, label)
+
+
+func test_an_empty_socket_takes_no_step() -> void:
+	var plan := _forged(_RIDE, &"fire", 7, 1)
+	assert_true(InfusionChoices.step_element(plan, _RIDE, -1), "control: the last point steps out")
+	for direction: int in [1, -1]:
+		assert_eq(InfusionChoices.stepped_after(plan, _RIDE, direction), [&"", 0])
+		assert_false(InfusionChoices.step_element(plan, _RIDE, direction), "nothing forged, no step")
+	assert_eq(plan.infusion.ride_points, 0)
+
+
+func test_a_pick_of_the_element_in_the_socket_changes_nothing() -> void:
+	for row in _scroll_rows():
+		var label := "socket %d, %s: %d of %d payable" % [row[0], row[1], row[3], row[2]]
+		var plan := _forged(row[0], row[1], row[2], row[3])
+		var direction := 1 if row[4] != row[3] else -1
+		assert_true(InfusionChoices.step_element(plan, row[0], direction), label + ": control, a step moves it")
+		var standing := InfusionChoices.field_of(plan, row[0]).forged()
+		assert_eq(InfusionChoices.held_after(plan, row[0], row[1]), standing, label)
+		assert_false(InfusionChoices.pick_element(plan, row[0], row[1]), label)
+		assert_eq(InfusionChoices.field_of(plan, row[0]).forged(), standing, label)
+		var entry: AspectWheelEntry = _by_id(InfusionChoices.entries(plan, row[0]))[row[1]]
+		assert_true(entry.checked and entry.is_pickable(), label + ": still lit and checked")
 
 
 ## A greyed wedge and a fresh element both answer "1" over a socket holding one
@@ -368,7 +425,8 @@ func _hub(plan: MagicAttackPlan, field: int, id: StringName) -> String:
 func test_the_hub_line_says_the_step_and_what_the_pool_keeps() -> void:
 	var shape := InfusionChoices.SHAPE_SOCKET
 	var ride := InfusionChoices.RIDE_SOCKET
-	assert_eq(_hub(_forged(shape, &"lightning", 10, 3), shape, &"lightning"), "Lightning 3 → 6 · 4 left")
+	assert_eq(_hub(_forged(shape, &"lightning", 10, 3), shape, &"lightning"), "Lightning 3 · 7 left",
+			"the element in the socket: a pick of it takes no step")
 	assert_eq(_hub(_forged(ride, &"fire", 7, 0), ride, &"fire"), "Fire 0 → 1 · 6 left",
 			"an empty socket steps from 0")
 	assert_eq(_hub(_forged(ride, &"fire", 7, 7), ride, &"fire"), "Fire 7 · all 7 in",
@@ -427,12 +485,15 @@ func _ids(entries: Array[AspectWheelEntry]) -> Array:
 	return entries.map(func(e: AspectWheelEntry) -> StringName: return e.id)
 
 
-## The stacks [param plan] carries after each of [param picks] successive
-## picks of [param id] in its ride socket.
-func _volley_climb(plan: RangedAttackPlan, id: StringName, picks: int) -> Array[int]:
+## The stacks [param plan] carries after a pick of [param id] and each of the
+## steps up that follow it, [param edits] in all.
+func _volley_climb(plan: RangedAttackPlan, id: StringName, edits: int) -> Array[int]:
 	var out: Array[int] = []
-	for _i in picks:
-		InfusionChoices.pick_element(plan, _RIDE, id)
+	for i in edits:
+		if i == 0:
+			InfusionChoices.pick_element(plan, _RIDE, id)
+		else:
+			InfusionChoices.step_element(plan, _RIDE, 1)
 		out.append(plan.effective_elements().ride_points)
 	return out
 
@@ -447,20 +508,63 @@ func test_a_volley_offers_all_three_elements_as_stacks_and_none_as_a_reach() -> 
 	assert_true(InfusionChoices.entries(plan, _SHAPE).is_empty(), "and a loaded volley still no reach")
 
 
-func test_a_volleys_stacks_step_a_point_a_pick() -> void:
+func test_a_volleys_stacks_step_a_point_at_a_time() -> void:
 	var held := {&"fire": 10, &"ice": 10, &"lightning": 10}
 	for id in [&"fire", &"ice", &"lightning"]:
 		assert_eq(_volley_climb(_volley(_caster(held)), id, 3), [1, 2, 3] as Array[int],
-				"%s stacks, a point a pick" % id)
+				"%s stacks, a point a step" % id)
 	assert_eq(_volley_climb(_volley(_caster(held)), &"lightning", 4), [1, 2, 3, 4] as Array[int],
 			"Lightning stacks never climb by level")
+
+
+func test_a_volleys_stacks_step_down_to_empty() -> void:
+	var plan := _volley(_caster({&"fire": 5}))
+	plan.set_stacks(&"fire", 2)
+	var seen: Array[int] = []
+	for direction: int in [1, -1, -1, -1]:
+		assert_true(InfusionChoices.step_element(plan, _RIDE, direction))
+		seen.append(plan.elements.ride_points)
+	assert_eq(seen, [3, 2, 1, 0] as Array[int])
+	assert_eq(plan.elements.ride_element, &"", "emptied as a clear empties it")
+
+
+## A swing that spends [member beside] on its addons.
+class LadenSwing extends MeleeAttackPlan:
+	var beside: Dictionary[StringName, int] = {}
+
+	func element_bill_beside_reach() -> Dictionary[StringName, int]:
+		return beside
+
+
+func test_a_swings_step_up_reads_what_the_addons_leave() -> void:
+	var plan := LadenSwing.new()
+	plan.attacker = _caster({&"fire": 4})
+	plan.beside = {&"fire": 1}
+	plan.set_reach(&"fire", 2)
+	assert_true(InfusionChoices.step_element(plan, _SHAPE, 1), "the addons leave 3")
+	assert_eq(plan.elements.shape_points, 3)
+	assert_false(InfusionChoices.step_element(plan, _SHAPE, 1), "the fourth is the addon's")
+	assert_eq(plan.elements.shape_points, 3)
+
+
+## A swing's reach is not trimmed when its pool falls, so it may stand past the offer.
+func test_a_step_up_never_lowers_a_reach_past_the_offer() -> void:
+	var plan := LadenSwing.new()
+	plan.attacker = _caster({&"fire": 3})
+	plan.set_reach(&"fire", 2)
+	assert_true(InfusionChoices.step_element(plan, _SHAPE, 1), "control: payable")
+	TestPools.hold(self, plan.attacker, &"fire", 1)
+	assert_eq(InfusionChoices.stepped_after(plan, _SHAPE, 1), [&"fire", 3], "past the offer: as it stands")
+	assert_false(InfusionChoices.step_element(plan, _SHAPE, 1))
+	assert_true(InfusionChoices.step_element(plan, _SHAPE, -1), "a step down is never refused")
+	assert_eq(plan.elements.shape_points, 2)
 
 
 func test_a_volley_pick_the_pool_cannot_pay_is_refused() -> void:
 	var plan := _volley(_caster({&"fire": 2}))
 	plan.set_stacks(&"fire", 2)
 	watch_signals(plan)
-	assert_false(InfusionChoices.pick_element(plan, _RIDE, &"fire"), "no third Fire point to take")
+	assert_false(InfusionChoices.step_element(plan, _RIDE, 1), "no third Fire point to take")
 	assert_eq(plan.elements.ride_points, 2, "the stacks stand")
 	assert_signal_not_emitted(plan, "state_changed")
 	var bolt: AspectWheelEntry = _by_id(InfusionChoices.entries(plan, _RIDE)).get(&"lightning")
@@ -526,6 +630,6 @@ func test_a_cast_pick_answers_whether_the_plan_changed() -> void:
 	var plan := _plan(_caster({&"fire": 2}), _walk_spell(false))
 	assert_false(InfusionChoices.pick_element(plan, _SHAPE, InfusionChoices.CLEAR), "nothing to clear")
 	assert_true(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the first point")
-	assert_true(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the second")
-	assert_false(InfusionChoices.pick_element(plan, _SHAPE, &"fire"), "the pool holds no third")
+	assert_true(InfusionChoices.step_element(plan, _SHAPE, 1), "the second")
+	assert_false(InfusionChoices.step_element(plan, _SHAPE, 1), "the pool holds no third")
 	assert_eq(plan.infusion.shape_points, 2, "the shape stands")

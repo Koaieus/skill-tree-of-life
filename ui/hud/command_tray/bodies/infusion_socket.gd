@@ -19,6 +19,7 @@ signal toggled(index: int)
 ## Right-click on a filled socket, or on an empty one with a setting waiting
 ## behind it ([method is_remembered]).
 signal cleared(index: int)
+signal stepped(index: int, direction: int)
 ## The socket moved on screen, by itself or with any ancestor.
 signal moved
 ## Left-click on a locked ghost; it has already flashed its threshold label.

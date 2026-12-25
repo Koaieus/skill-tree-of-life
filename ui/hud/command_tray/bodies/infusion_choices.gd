@@ -305,6 +305,15 @@ static func _step(f: Field, id: StringName, value: int, pickable: bool) -> Array
 	return [id, mini(current[1] + 1, value)]
 
 
+static func stepped_after(plan: AttackPlan, field: int, _direction: int) -> Array:
+	var f := field_of(plan, field)
+	return f.forged() if f != null else [&"", 0]
+
+
+static func step_element(_plan: AttackPlan, _field: int, _direction: int) -> bool:
+	return false
+
+
 ## The points of the level above the one [param points] buys.
 static func _next_level_points(points: int) -> int:
 	return EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(points) + 1)

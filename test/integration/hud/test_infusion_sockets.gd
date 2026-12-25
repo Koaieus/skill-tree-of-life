@@ -312,7 +312,7 @@ func test_a_launch_empties_the_pool_and_keeps_the_forged_load_as_the_wish() -> v
 	var sockets := _sockets(plan, _stack())
 	_pick_element(sockets, InfusionChoices.SHAPE_SOCKET, &"fire")
 	_pick_element(sockets, InfusionChoices.RIDE_SOCKET, &"fire")
-	_pick_element(sockets, InfusionChoices.RIDE_SOCKET, &"fire")
+	_click(sockets.socket(InfusionChoices.RIDE_SOCKET), MOUSE_BUTTON_WHEEL_UP)
 	assert_eq(plan.element_bill(), {&"fire": 3} as Dictionary[StringName, int], "precondition: forged")
 	assert_true(_stack().find(MagicMode).set_target(_enemy), "precondition")
 	await _bs.launch_attack(plan)
