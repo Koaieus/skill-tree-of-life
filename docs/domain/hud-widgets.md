@@ -158,6 +158,13 @@ exports. The role's tint multiplies the pip's colour. `MagicAttackPlan`
 answers the pip; its `is_node_muted` override is not on master yet, so the
 muted look is wired but never fires in game.
 
+**The marks** take the same road: `HighlightProvider.get_node_marks` (lit in `x`,
+total in `y`, ZERO = none) onto `Indicator.marks`, which `TargetReticle` draws as
+small upright bars at the lower right, one per mark, the unlit ones dim. Past
+`marks_limit` they become one long bar filled by the share lit
+(`TargetReticle.marks_layout`). Only `RangedAttackPlan` answers them: the volleys a
+seen hostile node has taken of `volleys_per_target`. `ScoutShotPlan` answers none.
+
 **The picker floats.** Pressing the vessel toggles `SpellPickMode` on the seat's
 `ArmedStack` (`MagicMode.toggle_picker`). The spell bar lives in `%PickerPanel`, a
 `top_level` panel whose bottom edge sits `picker_gap_px` above the body's top edge
@@ -248,7 +255,9 @@ to say, the column with them, and a scout shot shows none.
 - `%PoolNotice`: a setting the pools cut short, in the cast's words
   (`ReadoutLines.pool_notice_text`).
 - `%VolleysLine`: which volley the next one is at the target, once one was spent
-  there. At a spent target it is gone and `%Hint` carries the refusal.
+  there. At a spent target it is gone and `%Hint` carries the refusal. The board
+  shows the same count as marks on every target volleyed this turn, and a spent
+  one's marker turns grey (`HighlightRole.INVALID`) unless it is the one aimed at.
 
 A flying volley holds them as it does the socket, except the pool lines, which go:
 the bill is paid. The column's width is authored and its own lines are one clipped
