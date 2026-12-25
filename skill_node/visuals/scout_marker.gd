@@ -32,7 +32,7 @@ const _BRACKETS := 4
 	set(value):
 		watched_gap = value
 		queue_redraw()
-@export_range(0.5, 10.0, 0.5, "or_greater") var watched_width: float = 3.0:
+@export_range(0.5, 10.0, 0.5, "or_greater") var watched_width: float = 4.0:
 	set(value):
 		watched_width = value
 		queue_redraw()
@@ -42,7 +42,7 @@ const _BRACKETS := 4
 		watched_arc = value
 		queue_redraw()
 ## Length of the tick each bracket points at the node.
-@export_range(0.0, 20.0, 0.5, "or_greater") var watched_tick: float = 6.0:
+@export_range(0.0, 20.0, 0.5, "or_greater") var watched_tick: float = 8.0:
 	set(value):
 		watched_tick = value
 		queue_redraw()
