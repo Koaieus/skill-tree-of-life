@@ -11,9 +11,9 @@ paths:
 
 `systems/turn_manager.gd` owns who has the turn (`current_entity`) and the initiative clock that hands turns over.
 
-## Single-phase turn (no more CONTRACT/EXPAND/BATTLE)
+## Single-phase turn
 
-There is **one implicit phase per turn** (issue #60 removed the 3-phase model). On `turn_started` every per-turn budget replenishes; the entity spends them in any order until End Turn. There is no `Phase` enum, no `current_phase`, no `advance_phase()`, no `phase_changed` signal, and no `can_allocate`/`can_deallocate`/`can_act` on the TurnManager.
+There is **one implicit phase per turn**. On `turn_started` every per-turn budget replenishes; the entity spends them in any order until End Turn. The TurnManager has no phase and no `can_allocate`/`can_deallocate`/`can_act`.
 
 Intent is disambiguated **by input channel**, each gated only by "is it your turn?" + its own budget (all enforced inside the systems, not the TurnManager):
 
@@ -22,9 +22,9 @@ Intent is disambiguated **by input channel**, each gated only by "is it your tur
 | Allocate | bare left-click on an unowned node | `skill_points` + adjacency (`AllocationSystem.allocate`) |
 | Deallocate | hover a node + press `D` | `deallocation_points`, non-islanding (`AllocationSystem.deallocate`) |
 | Move core | left-click own core, then click an adjacent owned node (#21) | `movement_points` (`AllocationSystem.move_core`) |
-| Attack / cast | `AttackModeBar` picks the mode, then node clicks feed the plan | `action_points` (`BattleSystem`) |
+| Attack / cast | `AttackModeBar` picks the mode (Scout: its tray button), then node clicks feed the plan | `action_points` for a swing, a cast and a reload; a volley and a Scout action cost none (`BattleSystem`) |
 
-Click dispatch lives in `PlayerInputController._on_skill_node_left_clicked` (battle plan → core-move → allocate) and `_unhandled_input` (the `D` deallocate channel). `can_player_act()` = your turn + AP > 0.
+Click dispatch lives in `PlayerInputController._on_skill_node_left_clicked` (battle plan → core-move → allocate) and `_unhandled_input` (the `D` deallocate channel). `can_player_act()` = your turn, nothing in flight or pending; AP is per verb (`can_afford`).
 
 ## Initiative
 
