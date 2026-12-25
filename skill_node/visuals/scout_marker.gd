@@ -19,6 +19,12 @@ const _BRACKETS := 4
 @export var def: StatusDef
 @export var ring_gap: float = 5.0
 @export var ring_width: float = 2.0
+## Height the icon is drawn at, whatever the texture's own size. Tentative,
+## easy to change.
+@export_range(4.0, 64.0, 1.0, "or_greater") var icon_px: float = 22.0:
+	set(value):
+		icon_px = value
+		queue_redraw()
 
 ## The watched look. Tentative, easy to change.
 @export_group("Watched")
@@ -76,7 +82,7 @@ func _draw_own() -> void:
 	draw_arc(Vector2.ZERO, ring_radius + ring_gap, 0.0, TAU, 48, tint, ring_width, true)
 	var icon: Texture2D = def.icon if def != null else null
 	if icon != null:
-		var size: Vector2 = icon.get_size()
+		var size := Vector2(icon_px * icon.get_width() / icon.get_height(), icon_px)
 		draw_texture_rect(icon,
 				Rect2(Vector2(-size.x * 0.5, -(ring_radius + ring_gap + size.y + 2.0)), size),
 				false, tint)
