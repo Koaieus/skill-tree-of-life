@@ -86,6 +86,10 @@ class Field extends RefCounted:
 		var f := fields()
 		return f.spent_on(id) - own(id) if f != null else 0
 
+	## What the plan spends per element beside both its fields: a swing's addons.
+	func spent_beside_fields() -> Dictionary[StringName, int]:
+		return {}
+
 	## The most this socket may hold of [param id]: what its pool holds
 	## ([method ElementPool.held]) less [method spent_elsewhere].
 	func budget(id: StringName) -> int:
@@ -188,7 +192,10 @@ class _SwingField extends Field:
 		return budget(id)
 
 	func spent_elsewhere(id: StringName) -> int:
-		return _plan.element_bill_beside_reach().get(id, 0)
+		return spent_beside_fields().get(id, 0)
+
+	func spent_beside_fields() -> Dictionary[StringName, int]:
+		return _plan.element_bill_beside_reach()
 
 
 ## What [param fields] keeps for element socket [param socket], as

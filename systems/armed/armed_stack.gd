@@ -266,15 +266,19 @@ static func clamp_fields(attacker: Entity, wanted: ElementFields,
 ## shape whole, or its ride whole beside its whole shape when [param ride]; 0 or
 ## less when it is payable today. A shape that climbs by level is priced at its
 ## level, and a ride waits for a shape on its own element, which is paid first.
+## [param spent_elsewhere] is [method clamp_fields]': points the pool must pay
+## besides the two fields, never one field's beside the other.
 static func short_of(attacker: Entity, wanted: ElementFields, ride: bool,
-		_spent_elsewhere: Dictionary[StringName, int] = {}) -> int:
+		spent_elsewhere: Dictionary[StringName, int] = {}) -> int:
 	var shape_price := wanted.shape_points
 	if climbs_by_level(wanted.shape_element):
 		shape_price = EdgeGoOff.points_for_level(EdgeGoOff.level_for_points(shape_price))
 	if not ride:
-		return shape_price - ElementPool.held(attacker, wanted.shape_element)
+		return shape_price + int(spent_elsewhere.get(wanted.shape_element, 0)) \
+				- ElementPool.held(attacker, wanted.shape_element)
 	var ahead := shape_price if wanted.shape_element == wanted.ride_element else 0
-	return ahead + wanted.ride_points - ElementPool.held(attacker, wanted.ride_element)
+	return ahead + wanted.ride_points + int(spent_elsewhere.get(wanted.ride_element, 0)) \
+			- ElementPool.held(attacker, wanted.ride_element)
 
 
 ## Whether a shape of [param element_id] climbs the level ladder

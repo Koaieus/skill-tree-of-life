@@ -209,7 +209,8 @@ static func trim_of(field: InfusionChoices.Field, wish: ElementFields) -> Trim:
 	out.carried = mine[1]
 	out.wished = wanted[1]
 	out.held = ElementPool.held(field.payer(), wanted[0])
-	out.short = ArmedStack.short_of(field.payer(), wish, field.socket == InfusionChoices.RIDE_SOCKET)
+	out.short = ArmedStack.short_of(field.payer(), wish,
+			field.socket == InfusionChoices.RIDE_SOCKET, field.spent_beside_fields())
 	return out
 
 
