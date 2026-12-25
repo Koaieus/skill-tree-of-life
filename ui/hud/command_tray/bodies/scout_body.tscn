@@ -46,7 +46,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(130, 34)
 layout_mode = 2
 tint = Color(0.55, 0.9, 1, 1)
-text = "◎ Scout shot"
+text = "◎ Launch"
 
 [node name="InfoRow" type="HBoxContainer" parent="BodyContent/Stack"]
 layout_mode = 2
