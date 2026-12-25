@@ -30,7 +30,7 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   `stats_system/defs/<element>_pool.tres`: a `StandardPoolStatDef` with the
   element identity and `role = POOL`, named by `Element.pool` and minted
   beside the count. At every turn start the pool gains the count
-  (`per_turn_mode = ADD`, `per_turn_stat_id` the count), the entity's first
+  (`per_turn_mode = ADD`, `per_turn_role = COUNT`), the entity's first
   turn included (`fills_on_first_turn`), so a fresh entity opens holding one
   turn's income. Unspent points are held over. The pool is clamped to its own
   cap (the def's `default_value`, 30) and never to the count: 1
