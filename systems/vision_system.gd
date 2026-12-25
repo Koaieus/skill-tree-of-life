@@ -504,10 +504,11 @@ func _recompute() -> void:
 	# Single lever for input gating. Non-visible nodes can't be hovered,
 	# clicked, or hit by spell targeting — tooltip suppression falls out
 	# of mouse_entered never firing.
-	# `pick_sensed` widens the lever to sensed-only nodes (what an
-	# armed Scout action may aim at). `scouted` is this machine's own camp's marks only; a node
-	# of this camp that another camp scouts gets `scouted_by_other` instead,
-	# which says that it is watched, never by whom, how strongly or how far.
+	# `pick_sensed` widens the lever to sensed-only nodes (what an armed Scout
+	# action may aim at). `scouted` is this machine's own camp's marks only; a
+	# node of this camp that another camp scouts gets `scouted_by_other`
+	# instead, which says that it is watched, never by whom, how strongly or
+	# how far.
 	var camps := _camps_of(effective)
 	for n in nodes:
 		n.input_pickable = _visible.has(n) or (pick_sensed and _sensed.has(n))
