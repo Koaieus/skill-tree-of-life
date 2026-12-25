@@ -421,6 +421,134 @@ func test_an_ordinary_volley_of_scouts_sets_a_primed_node_off() -> void:
 	assert_ne(near.get_combat().terrain_t(), heat, "the volley's arrows are gathered: the node went off")
 
 
+# ── The ordinary volley beside it ───────────────────────────────────────────
+
+func test_a_volley_never_takes_a_sensed_only_node() -> void:
+	var ctx: Dictionary = await _build()
+	var plan := BattleSystem.mint_plan(BattleSystem.AttackMode.RANGED, ctx.attacker, ctx.vision) as RangedAttackPlan
+	plan.ammo = [{"type": &"scout", "count": 2}]
+	for id in ["target", "fog"]:
+		assert_false(plan.set_target(ctx.nodes[id]), "%s: sensed and not seen, so the aim is refused" % id)
+		assert_null(plan.target, "%s: and does not stick" % id)
+		assert_false(plan.is_valid(), "%s: scout arrows alone make it no valid volley" % id)
+	assert_true(plan.set_target(ctx.nodes.near), "a visible hostile is still a target")
+
+
+## Sight gates the aim and nothing after it: a target that goes dark is still
+## the ordinary volley's it was aimed as, at the ordinary price and count.
+func test_an_aimed_target_that_leaves_sight_stays_an_ordinary_volley() -> void:
+	var ctx: Dictionary = await _build()
+	var leaf: SkillNode = ctx.nodes.leaf
+	var vision: VisionSystem = ctx.vision
+	_set_local(leaf, &"vision_range", 500.0)
+	vision._recompute()
+	assert_true(vision.is_visible(ctx.nodes.target), "fixture: the target is seen when aimed at")
+	var plan := _volley(ctx, ctx.nodes.target, {&"arrow": 1, &"scout": 1})
+	_set_local(leaf, &"range", 500.0)
+	_set_local(leaf, &"vision_range", 50.0)
+	vision._recompute()
+	assert_true(vision.is_sensed(ctx.nodes.target) and not vision.is_visible(ctx.nodes.target), "fixture: and sensed-only now")
+	assert_eq(plan.target, ctx.nodes.target, "the aim holds")
+	assert_eq(plan.validate(), [] as Array[String], "a mixed volley is still valid")
+	assert_eq(plan.ap_cost(), 0, "and still free")
+	assert_true(plan.counts_as_volley(), "and still a volley")
+
+
+## Launch [param plan] down both paths: the seat's own plan and the one the
+## host decodes give equal records at no AP, and the count at the
+## target rises by [param volleys] each time.
+func _assert_both_paths(ctx: Dictionary, plan: RangedAttackPlan, volleys: int, label: String) -> void:
+	var bs: BattleSystem = ctx.bs
+	var attacker: Entity = ctx.attacker
+	var ap: Stat = attacker.stat_board.action_points
+	var target := plan.target
+	assert_eq(plan.ap_cost(), 0, "%s: no AP" % label)
+	var seat := bs.build_launch_command(plan)
+	assert_not_null(seat, "%s: launchable: %s" % [label, plan.validate()])
+	if seat == null:
+		return
+	var host := LaunchAttackCommand.from_dict(seat.to_dict())
+	host.local_plan = null
+	assert_true(bs.prepare_launch_command(seat), "%s: the seat's plan prepares" % label)
+	assert_true(bs.prepare_launch_command(host), "%s: the decoded plan prepares" % label)
+	assert_eq(_keyless(host.record), _keyless(seat.record), "%s: one launch, one record" % label)
+	for command: LaunchAttackCommand in [seat, host]:
+		var path := "%s, %s" % [label, "seat" if command == seat else "host"]
+		assert_eq(int(command.record.get(AttackRecord.KEY_AP, -1)), 0, "%s: the record carries no AP" % path)
+		var ap_before: float = ap.current
+		var count_before := attacker.volleys_at(target)
+		@warning_ignore("redundant_await")
+		assert_true(await bs.apply_launch_command(command), "%s: applies" % path)
+		assert_eq(ap.current, ap_before, "%s: the entity pays no AP" % path)
+		assert_eq(attacker.volleys_at(target) - count_before, volleys, "%s: volleys counted" % path)
+
+
+## [param record] without its landing keys: they come off a process-wide
+## counter, so two resolves of one launch differ in them and in nothing else.
+func _keyless(record: Dictionary) -> Dictionary:
+	var out := record.duplicate(true)
+	out.erase(AttackRecord.KEY_HIT_STATUS_KEY)
+	return out
+
+
+func test_a_volley_counts_once_and_a_scout_action_never_on_both_paths() -> void:
+	var ctx: Dictionary = await _build()
+	await _assert_both_paths(ctx, _volley(ctx, ctx.nodes.near, {&"arrow": 1}), 1, "a volley")
+	await _assert_both_paths(ctx, _seat_plan(ctx, ctx.nodes.near, {&"scout": 1}), 0, "a Scout action at a hostile")
+	await _assert_both_paths(ctx, _seat_plan(ctx, ctx.nodes.target, {&"scout": 1}), 0, "a Scout action into fog")
+
+
+func test_scouts_still_ride_an_ordinary_volley() -> void:
+	var ctx: Dictionary = await _build()
+	var near: SkillNode = ctx.nodes.near
+	var plan := _volley(ctx, near, {&"arrow": 2, &"scout": 2})
+	assert_eq(plan.validate(), [] as Array[String], "a mixed volley at a visible hostile is valid")
+	var life := near.get_combat().get_current_hp()
+	await _launch(ctx, plan)
+	assert_eq(_scouted(near, ctx.attacker), 2.0, "each scout arrow lands its stack")
+	assert_lt(near.get_combat().get_current_hp(), life, "beside the damage arrows")
+
+
+# ── The cap and the elements never reach it ─────────────────────────────────
+
+func test_a_target_that_took_its_volleys_is_still_a_scout_target() -> void:
+	var ctx: Dictionary = await _build()
+	var near: SkillNode = ctx.nodes.near
+	var attacker: Entity = ctx.attacker
+	var spent: Dictionary[SkillNode, int] = {near: int(attacker.stat_board.volleys_per_target.value)}
+	attacker.restore_volleys_by_target(spent)
+	assert_has(_volley(ctx, near, {&"scout": 1}).validate(), String(RangedAttackPlan.ERR_TARGET_VOLLEY_LIMIT),
+			"fixture: no volley is left at the target")
+	assert_eq(_seat_plan(ctx, near, {&"scout": 1}).validate(), [] as Array[String], "the cap never refuses a Scout action")
+
+
+## Stacks held on the plan stay held: off the bill, off the wire, and no pool
+## is asked or paid for them, on the machine that fires or on a peer's replay.
+func test_held_stacks_are_never_billed_sent_or_paid() -> void:
+	var ctx: Dictionary = await _build()
+	var bs: BattleSystem = ctx.bs
+	var attacker: Entity = ctx.attacker
+	var def := StatRegistry.facet_def(&"ice", StatDef.Role.POOL)
+	var pool := attacker.stat_board.get_stat(def.id) as PoolStat
+	pool.deplete(pool.current)
+	var plan := _seat_plan(ctx, ctx.nodes.target, {&"scout": 2})
+	assert_true(plan.set_stacks(&"ice", 2), "fixture: the stacks are held")
+	assert_eq(plan.validate(), [] as Array[String], "an empty pool refuses nothing")
+	assert_true(plan.element_bill().is_empty(), "nothing is billed")
+	assert_false(plan.to_dict(ctx.graph).has("ride"), "nothing rides the wire")
+	assert_eq([plan.elements.ride_element, plan.elements.ride_points], [&"ice", 2], "the plan still holds them")
+	pool.replenish(5.0)
+	var command := bs.build_launch_command(plan)
+	assert_true(bs.prepare_launch_command(command), "the launch is accepted")
+	var replay := LaunchAttackCommand.from_dict(command.to_dict())
+	assert_false(replay.computed_here, "fixture: the wire copy is a replay")
+	@warning_ignore("redundant_await")
+	assert_true(await bs.apply_launch_command(replay), "the replay applies")
+	assert_eq(ElementPool.held(attacker, &"ice"), 5, "a peer pays no pool for a Scout action")
+	assert_eq(attacker.volleys_at(ctx.nodes.target), 0, "and counts no volley")
+	assert_eq(_scouted(ctx.nodes.target, attacker), 2.0, "and lands the stacks")
+
+
 # ── Wire ────────────────────────────────────────────────────────────────────
 
 func test_the_kind_rides_the_wire_and_its_absence_is_an_ordinary_volley() -> void:
