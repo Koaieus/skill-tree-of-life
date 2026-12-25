@@ -181,15 +181,22 @@ func to_dict(graph: Graph) -> Dictionary:
 
 static func from_dict(d: Dictionary, graph: Graph) -> RangedAttackPlan:
 	var plan := RangedAttackPlan.new()
-	plan._read_base(d, graph)
-	plan.target = graph.get_by_stable_id(int(d.get("target", 0))) if graph != null else null
+	plan._read_volley(d, graph)
+	return plan
+
+
+## Read a ranged launch's wire fields back onto this plan: the base fields, the
+## target, the arrow list and the stacks. What every ranged kind's own
+## `static from_dict` calls on the plan it built.
+func _read_volley(d: Dictionary, graph: Graph) -> void:
+	_read_base(d, graph)
+	target = graph.get_by_stable_id(int(d.get("target", 0))) if graph != null else null
 	# Read back verbatim, duplicates included: validate is what refuses them.
 	for entry in d.get("ammo", []):
-		plan.ammo.append({"type": StringName(entry.get("type", "")), "count": int(entry.get("count", 0))})
+		ammo.append({"type": StringName(entry.get("type", "")), "count": int(entry.get("count", 0))})
 	# The stacks alone, points up to ElementFields.MAX_READ_POINTS. A `"shape"`
 	# a peer sends is dropped here: never held, never billed, no refusal.
-	plan.elements.read({"ride": d.get("ride", {})})
-	return plan
+	elements.read({"ride": d.get("ride", {})})
 
 
 ## Aim the volley at [param node]. Refused unless it is a valid target (a
@@ -441,6 +448,20 @@ func validate() -> Array[String]:
 		errors.append(ERR_TARGET_VOLLEY_LIMIT)
 	if not errors.is_empty():
 		return errors
+	errors.append_array(_composition_errors(quiver, scout_shot))
+	# The volley's stacks, as carried (none on a scout shot): a bill the pools
+	# can pay.
+	errors.append_array(_unpaid_lines())
+	return errors
+
+
+## What is wrong with the arrow list this plan fires ([method effective_ammo])
+## against [param quiver] and the shots left on the reaching leaves: a repeated
+## or unknown type, a count past its bin, an empty list, a sum past the shots.
+## With [param scouts_only], one [constant ERR_SCOUT_ONLY] for any arrow that is
+## no scout, never one per bin. Empty = the composition can fire.
+func _composition_errors(quiver: Quiver, scouts_only: bool) -> Array[String]:
+	var errors: Array[String] = []
 	var sum := 0
 	var seen: Dictionary[StringName, bool] = {}
 	for entry in effective_ammo():
@@ -454,16 +475,12 @@ func validate() -> Array[String]:
 		elif count > quiver.stock_of(id):
 			errors.append(&'Not enough %s arrows (%d < %d)' % [id, quiver.stock_of(id), count])
 		sum += count
-		# Into fog only scouts fly: one error for the mix, never one per bin.
-		if scout_shot and not _is_scout_type(id) and not errors.has(ERR_SCOUT_ONLY):
+		if scouts_only and not _is_scout_type(id) and not errors.has(ERR_SCOUT_ONLY):
 			errors.append(ERR_SCOUT_ONLY)
 	if sum <= 0:
 		errors.append(&'Volley is empty')
 	elif sum > _shots_available():
 		errors.append(&'Volley exceeds the shots left on reaching leaves (%d > %d)' % [sum, _shots_available()])
-	# The volley's stacks, as carried (none on a scout shot): a bill the pools
-	# can pay.
-	errors.append_array(_unpaid_lines())
 	return errors
 
 
@@ -504,6 +521,11 @@ func ap_cost() -> int:
 	return 1 if is_scout_shot() else 0
 
 
+## A ranged volley is one of its attacker's volleys at its target.
+func counts_as_volley() -> bool:
+	return true
+
+
 ## The volley's stacks points, one line for their element
 ## ([method ElementFields.bill] of [method effective_elements]): the volley's
 ## price, the same for 1 arrow and for 30, and `{}` on a scout shot.
@@ -519,6 +541,24 @@ func stacks_per_arrow() -> int:
 	var tunables := HitGather.tunables
 	var per_point := tunables.volley_stacks_per_point if tunables != null else 1.0
 	return floori(effective_elements().ride_points * per_point)
+
+
+## Loose [param shot]'s arrow into [param hits] at structural key [param key]:
+## the arrow's own hit, then its riders. What a ranged kind re-answers to land
+## something else; the schedule, the exerts and the timing stay
+## [method resolve_against]'s. [param gather_cache] and [param pierce_cache] are
+## the volley's, [param stacks] its stacks rider (null = none).
+func _loose(shot: FiringShot, key: float, hits: Array[HitInstance],
+		gather_cache: Dictionary, pierce_cache: Dictionary, stacks: OnHitEffect) -> void:
+	var hit := RangedDamageFormula.compute(attacker, shot.firing_node, shot.target, shot.ammo_type, pierce_cache)
+	hit.source = self
+	hit.structural_key = key
+	hits.append(hit)
+	# The arrow's riders, its type's and then the volley's stacks, are
+	# further hits for the same landing: same key, placed just after it, all
+	# on the arrow's beat (the schedule's original-index tiebreak), never
+	# past the next arrow.
+	RangedDamageFormula.ride(hit, hits, gather_cache, stacks)
 
 
 func resolve_against(world: CombatWorld) -> AttackOutcome:
@@ -570,15 +610,7 @@ func resolve_against(world: CombatWorld) -> AttackOutcome:
 		# garbage, with no error.
 		var frac: float = 0.0 if span <= 0.0 else (shot.distance - d_min) / span
 		var key: float = (float(shot.wave) + frac) / float(maxi(waves, 1))
-		var hit := RangedDamageFormula.compute(attacker, shot.firing_node, shot.target, shot.ammo_type, pierce_cache)
-		hit.source = self
-		hit.structural_key = key
-		outcome.hits.append(hit)
-		# The arrow's riders, its type's and then the volley's stacks, are
-		# further hits for the same landing: same key, placed just after it, all
-		# on the arrow's beat (the schedule's original-index tiebreak), never
-		# past the next arrow.
-		RangedDamageFormula.ride(hit, outcome.hits, gather_cache, stacks)
+		_loose(shot, key, outcome.hits, gather_cache, pierce_cache, stacks)
 	# Seconds, once, before anything consumes an order: the landing below
 	# draws the seeded crit stream in landing order, which is the schedule's.
 	outcome.schedule = OutcomeSchedule.compile(outcome)
