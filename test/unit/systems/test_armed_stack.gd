@@ -474,3 +474,36 @@ func test_a_volleys_wanted_stacks_trim_to_what_the_pool_holds() -> void:
 			"the stacks fall to the points the pool holds, never to a level")
 	assert_true(ElementPool.can_pay(caster, volley.element_bill()), "the trimmed volley is payable")
 	assert_eq(wanted.ride_points, 7, "what was wanted is not rewritten")
+
+
+## A swing's addons hold points beside its reach: the shortfall counts them, as
+## the clamp does, and a climbing shape is still priced at its level.
+func test_the_shortfall_counts_what_is_spent_beside_the_fields() -> void:
+	var caster := _caster(2, 0, 6)
+	var beside: Dictionary[StringName, int] = {&"fire": 1, &"lightning": 1}
+	var wanted := ElementFields.new()
+	wanted.set_shape(&"fire", 2)
+	assert_lt(ArmedStack.short_of(caster, wanted, false), 1, "control: payable alone")
+	assert_eq(ArmedStack.short_of(caster, wanted, false, beside), 1)
+	wanted.set_shape(&"lightning", 6)
+	assert_eq(ArmedStack.short_of(caster, wanted, false, beside), 1)
+	TestPools.hold(self, caster, &"lightning", 7)
+	assert_eq(ArmedStack.clamp_fields(caster, wanted, beside).shape_points, 6, "one more point pays it")
+	TestPools.hold(self, caster, &"fire", 0)
+	wanted.set_shape(&"fire", 2)
+	assert_eq(ArmedStack.short_of(caster, wanted, false, beside), 3, "and the addon's own unpaid point")
+
+
+## A cast's shape is no spend beside its ride: the shortfall already prices it.
+func test_a_trimmed_ride_counts_its_own_shape_once() -> void:
+	var plan := _magic(_caster(4, 0, 0))
+	plan.set_shape(&"fire", 2)
+	plan.set_ride(&"fire", 2)
+	var wish := ElementFields.new()
+	wish.set_shape(&"fire", 2)
+	wish.set_ride(&"fire", 3)
+	var trim := InfusionSocket.trim_of(
+			InfusionChoices.field_of(plan, InfusionChoices.RIDE_SOCKET), wish)
+	assert_not_null(trim, "fixture: the ride is trimmed")
+	if trim != null:
+		assert_eq(trim.short, 1, "5 for both, 4 banked")

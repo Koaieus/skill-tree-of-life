@@ -740,6 +740,38 @@ func test_the_carry_leaves_the_addons_their_points() -> void:
 	assert_eq(plan.validate(), [] as Array[String])
 
 
+func test_a_reach_trimmed_beside_an_addon_says_what_the_pool_is_short_of() -> void:
+	_fund(&"fire", 3)
+	var plan := _blade()
+	_set_by_socket(&"fire", 2)
+	assert_true(plan.toggle_temp_upgrade(_members[0], _HEAT), "fixture: Heat goes on")
+	ElementPool.pay(_attacker, {&"fire": 1} as Dictionary[StringName, int])
+	assert_eq(_reach(), [&"fire", 1], "fixture: Heat holds the other of the 2 left")
+	assert_string_contains(_socket().tooltip_text,
+			"Set to 2; the pool pays 1 now and is 1 short of the rest.")
+
+
+## The launch paid 2 of 3, so a carry on the release frame would trim the flown
+## reach to 1 and the fuse warning would resolve the spent plan once more.
+func test_the_release_of_a_swing_resolves_it_no_second_time() -> void:
+	_fund(&"fire", 3)
+	var plan := _blade()
+	_set_by_socket(&"fire", 2)
+	var scrubber := _body.get_node(^"%FuseScrubber") as FuseScrubber
+	scrubber.drag(_gate, 0.5)
+	assert_eq(scrubber.stranded_count(), 2, "fixture: the fuse warning resolved the swing")
+	var runs := plan.prediction_runs
+	var released: Array = []
+	_ctl.player_can_act_changed.connect(func(_can: bool) -> void:
+		if not _bs.is_launching and _plan() == plan:
+			released.append([plan.elements.shape_points, plan.prediction_runs - runs]))
+	_bs.launch_attack(plan)
+	await wait_until(func() -> bool: return not _bs.is_launching, 5.0)
+	assert_eq(released, [[2, 0]], "the release refresh: [reach, resolves since the launch]")
+	_new_pivot()
+	assert_eq(_reach(), [&"fire", 1], "control: the next blade is trimmed")
+
+
 func test_a_flying_swing_keeps_the_reach_it_paid_for() -> void:
 	_fund(&"fire", 3)
 	var plan := _blade()
