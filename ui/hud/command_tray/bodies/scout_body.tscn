@@ -21,6 +21,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
+steps_by_wave = false
 
 [node name="Actions" type="HBoxContainer" parent="BodyContent/Stack/VolleyRow"]
 layout_mode = 2

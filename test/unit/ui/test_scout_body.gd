@@ -173,6 +173,17 @@ func test_the_count_starts_at_one_and_clamps_to_the_scout_stock() -> void:
 	assert_eq(_plan().validate(), [] as Array[String], "what the body composes launches")
 
 
+## Shift+scroll steps by one here, so the shared bar must not promise a wave.
+func test_the_bar_promises_no_wave_step() -> void:
+	_quiver().add(_SCOUT, 3)
+	var body := _scout_body()
+	_plan().set_target(_target)
+	var bar := body.get_node("%VolleyBar") as VolleyBar
+	assert_eq(bar.tooltip_text, "1 / 3 arrows · scroll ±1 · M = max")
+	bar.step_requested.emit(1, true)
+	assert_eq(body.n(), 2, "Shift+scroll is one arrow")
+
+
 func test_the_count_clamps_to_the_shots_left_on_the_reaching_leaves() -> void:
 	_quiver().add(_SCOUT, 8)
 	_leave_shots([2, 0, 1])

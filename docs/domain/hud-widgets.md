@@ -250,7 +250,8 @@ element and counts as no volley.
   scout types only in roster order, clamped to `ScoutShotPlan.max_n()` (the scout
   stock within the shots left on the reaching leaves; the scout stock alone
   before a target is aimed). A plan re-armed after a launch starts at one again.
-  Nothing is written while the seat's own shot flies.
+  Nothing is written while the seat's own shot flies. The bar steps by one only,
+  Shift or not (`VolleyBar.steps_by_wave` off, so its tooltip names no wave).
 - **The Scout button** (`%ScoutButton`) stands in both bodies. Unpressed in the
   ranged body, a press calls `PlayerInputController.arm_scout()`; it is disabled,
   with the reason as its tooltip, while the quiver holds no scout arrow or no
