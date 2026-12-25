@@ -197,7 +197,8 @@ cap, never by a quiver bin.
   input i guess"*. Pass pick: a point plants 1 stack on every arrow, and
   the stacks a point plants is a knob, turned down if play asks for it
   (§ Open, "What a point yields").
-- **A scout shot carries no element** (pass pick): no stacks.
+- **The Scout action carries no element** (pass pick): no stacks. Scout arrows
+  in an ordinary volley take its stacks like any arrow.
 - **Not taken** (owner, 2026-12-22): a point buying one element arrow
   (*"consider that volley but also 30 plain arrows in there. the 1 Fire
   point spent to add fire reach does ∞ more than the two spent on gaining 2

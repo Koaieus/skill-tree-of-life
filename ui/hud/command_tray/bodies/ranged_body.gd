@@ -35,8 +35,8 @@ extends CommandTrayBodyBase
 ## card's count / stock / `+gain`, a gentle "room for k more" while the volley
 ## is below max, and the reload button's `⟳ Reload +yield −1 AP`. A volley
 ## that cannot launch says why on the line that otherwise prompts for a target
-## — the plan's first [method RangedAttackPlan.validate] error, else the AP it
-## lacks — and that reason replaces the "room" line. Each socket reads its
+## — the plan's first [method RangedAttackPlan.validate] error — and that
+## reason replaces the "room" line. Each socket reads its
 ## points over what the other setting leaves of its pool; %Readout, beside the
 ## cards, says in words what the load does and costs. No kills text
 ## anywhere (owner: "TMI").
@@ -666,18 +666,11 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 	var errors: Array[String] = []
 	if has_target:
 		errors = plan.validate()
-	# No AP term in the plan's own say on purpose: `can_afford` is the gate
-	# that reads the plan's AP cost.
-	var affordable := _input_ctl == null or _input_ctl.can_afford(plan)
-	# Why the volley cannot launch: the plan's first refusal, else the AP it
-	# lacks. Held while a volley flies — its bill is paid, so the armed plan's
-	# say against the pool it left is not about it.
+	# Why the volley cannot launch: the plan's first refusal. Held while a
+	# volley flies — its bill is paid, so the armed plan's say against the
+	# pool it left is not about it.
 	if not launching:
-		var reason := ""
-		if not errors.is_empty():
-			reason = errors[0]
-		elif has_target and not affordable:
-			reason = NOT_ENOUGH_AP
+		var reason := "" if errors.is_empty() else errors[0]
 		_hint.visible = not reason.is_empty() or not has_target
 		_hint.text = _prompt if reason.is_empty() else reason
 		# Informative only (owner: "0 pressure"): no colour, no blocking.
@@ -690,7 +683,7 @@ func _paint(plan: RangedAttackPlan, has_target: bool) -> void:
 	var can_act := _input_ctl == null or _input_ctl.can_player_act()
 	_reload_button.text = "⟳ Reload  +%d  −1 AP" % total_yield
 	_reload_button.disabled = not (can_act and _player != null and _player.can_reload())
-	_launch_button.set_enabled(has_target and errors.is_empty() and can_act and affordable)
+	_launch_button.set_enabled(has_target and errors.is_empty() and can_act)
 	ScoutBody.paint_arm_button(_scout_button, plan, can_act)
 
 
@@ -870,7 +863,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			reset_n_to_max()
 			get_viewport().set_input_as_handled()
 		KEY_ENTER, KEY_KP_ENTER:
-			if plan.is_valid() and (_input_ctl == null or (_input_ctl.can_player_act() and _input_ctl.can_afford(plan))):
+			if plan.is_valid() and (_input_ctl == null or _input_ctl.can_player_act()):
 				_battle_system.launch_attack(_armed_plan())
 				get_viewport().set_input_as_handled()
 

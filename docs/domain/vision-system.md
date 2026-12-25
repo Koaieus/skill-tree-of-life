@@ -119,9 +119,11 @@ no vision must still see itself.
 
 A scout disc is a **node status**: the scout arrow (`attack/ammo/types/scout.tres`,
 `damage_scale` 0) is a zero-damage carrier whose one rider lands one stack of
-`effects/status/scouted.tres` (a `ScoutStatus`, id `scout`) on the target — the
-common `compute` + `riders_for` path, gated like any arrow (a dud on a node no longer
-hostile). The affected node grants vision to the camp of the firer, one stack per
+`effects/status/scouted.tres` (a `ScoutStatus`, id `scout`) on the target. Two launches
+land it: an ordinary volley with scout arrows in it, on the common `compute` +
+`riders_for` path and gated like any arrow (a dud on a node no longer hostile), and
+the Scout action, on any seen or sensed node whoever owns it
+(`docs/domain/attack_plan_system.md`). The affected node grants vision to the camp of the firer, one stack per
 arrow. Rows are grouped by `camp_id`, so each camp holds its own count; a row decays
 one stack on the host owner's turn end like any node status, and rides the
 `AttackRecord` as a plain `STATUS` hit, so a peer lands the same row.
@@ -158,8 +160,8 @@ one stack on the host owner's turn end like any node status, and rides the
   `systems/armed/scout_mode.gd`) owns the one write: true while it holds a plan
   and the attacker's quiver holds a scout arrow, false the moment the last one is
   spent (`Quiver.bin_changed`, no re-arm needed) and when the level pops. An
-  armed Ranged plan never raises it, so no volley is aimed at a sensed-only node
-  from the seat. A scout type is `AmmoType.is_scout()` (a `ScoutStatus` rider) —
+  armed Ranged plan never raises it, and a volley takes no sensed-only node as its
+  target. A scout type is `AmmoType.is_scout()` (a `ScoutStatus` rider) —
   the one predicate the shot, the composer and the armed level read.
 
 Tests: `test/unit/systems/test_vision_scout_marks.gd`,

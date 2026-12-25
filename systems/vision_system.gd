@@ -60,8 +60,8 @@ signal vision_render_tick
 ## a test or a level can swap the def.
 @export var scouted_def: ScoutStatus = preload("res://effects/status/scouted.tres")
 ## Whether a sensed-only node is open to input (hover, click, spell target).
-## Built for the scout shot (#1036 toggles it while a scout-armed ranged plan
-## is live); off, `input_pickable` tracks visibility alone.
+## Raised while the Scout armed level ([ScoutMode], its one writer) has a scout
+## arrow to fire; off, `input_pickable` tracks visibility alone.
 @export var pick_sensed: bool = false:
 	set(value):
 		if pick_sensed == value:
@@ -504,8 +504,8 @@ func _recompute() -> void:
 	# Single lever for input gating. Non-visible nodes can't be hovered,
 	# clicked, or hit by spell targeting — tooltip suppression falls out
 	# of mouse_entered never firing.
-	# `pick_sensed` widens the lever to sensed-only nodes (the scout shot's
-	# target set). `scouted` is this machine's own camp's marks only; a node
+	# `pick_sensed` widens the lever to sensed-only nodes (what an
+	# armed Scout action may aim at). `scouted` is this machine's own camp's marks only; a node
 	# of this camp that another camp scouts gets `scouted_by_other` instead,
 	# which says that it is watched, never by whom, how strongly or how far.
 	var camps := _camps_of(effective)

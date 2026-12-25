@@ -316,7 +316,7 @@ func test_no_scout_stock_is_refused() -> void:
 func test_an_arrow_that_is_no_scout_is_refused() -> void:
 	var ctx: Dictionary = await _build()
 	var plan := _seat_plan(ctx, ctx.nodes.target, {&"arrow": 1, &"scout": 1})
-	assert_has(plan.validate(), String(RangedAttackPlan.ERR_SCOUT_ONLY), "scout arrows only")
+	assert_eq(plan.validate(), [String(ScoutShotPlan.ERR_NOT_SCOUTS)] as Array[String], "one refusal, naming the mix")
 
 
 func test_an_empty_arrow_list_is_refused_like_no_stock_and_never_filled() -> void:

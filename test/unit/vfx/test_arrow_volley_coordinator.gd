@@ -562,11 +562,6 @@ class _ScheduledPlan extends RangedAttackPlan:
 		return shots
 
 
-class _ScoutShotPlan extends RangedAttackPlan:
-	func is_scout_shot() -> bool:
-		return true
-
-
 func _look_coord() -> ArrowVolleyCoordinator:
 	var coord: ArrowVolleyCoordinator = _COORD_SCENE.instantiate()
 	coord.tempo = _windup_tempo()
@@ -728,14 +723,8 @@ func test_the_element_part_grows_with_the_load_until_it_is_full() -> void:
 			assert_eq(_overlay_ratio(element, 30, parked), ten, "%s: thirty draw as ten" % label)
 
 
-func test_no_stacks_and_a_scout_shot_fly_the_types_looks() -> void:
-	var bare := RangedAttackPlan.new()
-	var scout := _ScoutShotPlan.new()
-	assert_true(scout.set_stacks(&"fire", 1), "fixture: a scout shot holds stacks")
-	var plans: Dictionary[String, RangedAttackPlan] = {
-		"no stacks": bare, "a scout shot": scout}
-	for label in plans:
-		var coord := _look_coord()
-		coord.outcome = _mixed_outcome()
-		coord.begin_windup(plans[label], _windup_tempo())
-		_assert_flies_by_type(coord, label)
+func test_no_stacks_fly_the_types_looks() -> void:
+	var coord := _look_coord()
+	coord.outcome = _mixed_outcome()
+	coord.begin_windup(RangedAttackPlan.new(), _windup_tempo())
+	_assert_flies_by_type(coord, "no stacks")

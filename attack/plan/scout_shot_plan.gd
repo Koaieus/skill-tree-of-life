@@ -29,6 +29,8 @@ const KIND := "scout"
 ## No scout arrow to fire: none in the quiver, or none in the arrow list. An
 ## empty list is never filled with base arrows.
 const ERR_NO_SCOUTS := &'No scout arrows to fire'
+## An arrow of another type in the list; one refusal, however many there are.
+const ERR_NOT_SCOUTS := &'A Scout action fires scout arrows only'
 const ERR_UNSEEN := &'Target is neither seen nor sensed'
 
 
@@ -126,8 +128,23 @@ func validate() -> Array[String]:
 		errors.append(ERR_NO_SCOUTS)
 	if not errors.is_empty():
 		return errors
-	errors.append_array(_composition_errors(quiver, true))
+	errors.append_array(_composition_errors(quiver))
+	if not _all_scouts():
+		errors.append(ERR_NOT_SCOUTS)
 	return errors
+
+
+## Whether every type on the arrow list is a scout type.
+func _all_scouts() -> bool:
+	for entry in effective_ammo():
+		if not _is_scout_type(StringName(entry.type)):
+			return false
+	return true
+
+
+static func _is_scout_type(id: StringName) -> bool:
+	var type := _roster().by_id(id)
+	return type != null and type.is_scout()
 
 
 ## The target reads one role whoever owns it, and so does every candidate: a

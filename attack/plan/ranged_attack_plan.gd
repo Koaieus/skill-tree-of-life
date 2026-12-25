@@ -24,8 +24,8 @@ var ammo: Array[Dictionary] = []
 ## stays unset: no verb writes one and [method from_dict] reads none. The
 ## volley pays for its stacks once, whatever its arrow count
 ## ([method element_bill]). Written through [method set_stacks] and
-## [method clear_stacks]; a scout shot holds them without carrying them, so
-## read [method effective_elements], never this field.
+## [method clear_stacks]. A plan can hold stacks it does not carry
+## ([ScoutShotPlan]), so read [method effective_elements], never this field.
 var elements: ElementFields = ElementFields.new()
 
 const _ROSTER_PATH := "res://attack/ammo/ammo_type_roster.tres"
@@ -40,7 +40,6 @@ static func _roster() -> AmmoTypeRoster:
 const ERR_NO_AMMO := &'No arrows in the quiver'
 const ERR_NO_SHOTS := &'No firing leaf in range has shots left'
 const ERR_TARGET_VOLLEY_LIMIT := &'This target has taken its volleys this turn'
-const ERR_SCOUT_ONLY := &'Only scout arrows can fire into fog'
 
 
 ## The quiver this plan draws from, or null on a board without one.
@@ -173,8 +172,8 @@ func to_dict(graph: Graph) -> Dictionary:
 	for entry in effective_ammo():
 		list.append({"type": String(entry.type), "count": int(entry.count)})
 	d["ammo"] = list
-	# The EFFECTIVE settings too: a plan rebuilt from this has no fog and is
-	# never a scout shot, so a held setting on the wire would be billed there.
+	# The EFFECTIVE settings too: what the plan holds and does not carry is
+	# no part of the launch.
 	d.merge(effective_elements().to_dict())
 	return d
 
@@ -199,9 +198,8 @@ func _read_volley(d: Dictionary, graph: Graph) -> void:
 	elements.read({"ride": d.get("ride", {})})
 
 
-## Aim the volley at [param node]. Refused unless it is a valid target (a
-## visible hostile, or a sensed-only node for a scout shot); re-aiming at the
-## current target is a no-op.
+## Aim the volley at [param node]. Refused unless it is a valid target
+## ([method _is_valid_target]); re-aiming at the current target is a no-op.
 func set_target(node: SkillNode) -> bool:
 	if not _is_valid_target(node):
 		return false
@@ -247,15 +245,13 @@ func clear_stacks() -> bool:
 	return true
 
 
-## The stacks the volley carries: none on a scout shot, the ride of
-## [member elements] otherwise, never a shape. A fresh copy, so a write on it
-## changes nothing: write through the verbs. What the bill, the wire and every
-## reader of a volley's elements go through, never the raw field. Mirrors
-## [method effective_ammo].
+## The stacks the volley carries: the ride of [member elements], never a shape.
+## A fresh copy, so a write on it changes nothing: write through the verbs.
+## What the bill, the wire and every reader of a volley's elements go through,
+## never the raw field. Mirrors [method effective_ammo].
 func effective_elements() -> ElementFields:
 	var out := ElementFields.new()
-	if not is_scout_shot():
-		out.set_ride(elements.ride_element, elements.ride_points)
+	out.set_ride(elements.ride_element, elements.ride_points)
 	return out
 
 
@@ -463,8 +459,7 @@ func validate() -> Array[String]:
 	if target == null:
 		errors.append(&'No target')
 		return errors
-	var scout_shot := is_scout_shot()
-	if not scout_shot and target.ownership_bit(attacker) != SkillNode.Ownership.HOSTILE:
+	if target.ownership_bit(attacker) != SkillNode.Ownership.HOSTILE:
 		errors.append(&'Target node is not owned by an enemy')
 	if get_reaching_firing_positions().is_empty():
 		errors.append(&'No firing position can reach target')
@@ -476,13 +471,12 @@ func validate() -> Array[String]:
 	var quiver := _quiver()
 	if quiver == null or quiver.total_stock() <= 0:
 		errors.append(ERR_NO_AMMO)
-	if not scout_shot and _is_spent(target):
+	if _is_spent(target):
 		errors.append(ERR_TARGET_VOLLEY_LIMIT)
 	if not errors.is_empty():
 		return errors
-	errors.append_array(_composition_errors(quiver, scout_shot))
-	# The volley's stacks, as carried (none on a scout shot): a bill the pools
-	# can pay.
+	errors.append_array(_composition_errors(quiver))
+	# The volley's stacks, as carried: a bill the pools can pay.
 	errors.append_array(_unpaid_lines())
 	return errors
 
@@ -490,9 +484,8 @@ func validate() -> Array[String]:
 ## What is wrong with the arrow list this plan fires ([method effective_ammo])
 ## against [param quiver] and the shots left on the reaching leaves: a repeated
 ## or unknown type, a count past its bin, an empty list, a sum past the shots.
-## With [param scouts_only], one [constant ERR_SCOUT_ONLY] for any arrow that is
-## no scout, never one per bin. Empty = the composition can fire.
-func _composition_errors(quiver: Quiver, scouts_only: bool) -> Array[String]:
+## Empty = the composition can fire.
+func _composition_errors(quiver: Quiver) -> Array[String]:
 	var errors: Array[String] = []
 	var sum := 0
 	var seen: Dictionary[StringName, bool] = {}
@@ -507,8 +500,6 @@ func _composition_errors(quiver: Quiver, scouts_only: bool) -> Array[String]:
 		elif count > quiver.stock_of(id):
 			errors.append(&'Not enough %s arrows (%d < %d)' % [id, quiver.stock_of(id), count])
 		sum += count
-		if scouts_only and not _is_scout_type(id) and not errors.has(ERR_SCOUT_ONLY):
-			errors.append(ERR_SCOUT_ONLY)
 	if sum <= 0:
 		errors.append(&'Volley is empty')
 	elif sum > _shots_available():
@@ -516,41 +507,19 @@ func _composition_errors(quiver: Quiver, scouts_only: bool) -> Array[String]:
 	return errors
 
 
-## A visible hostile, or any sensed-only node (the scout shot's target —
-## ownership stays hidden, so it is never read here). Composition is not
-## checked: an all-arrow click on a sensed node sticks and reads as
-## [constant ERR_SCOUT_ONLY] from [method validate], not as a refused click.
+## Whether a click can aim here: a hostile node the seat sees. Sight gates the
+## aim alone. [method validate] never reads it, so an aimed target that leaves
+## sight stays aimed, and seat and host judge one launch alike.
 func _is_valid_target(node: SkillNode) -> bool:
 	if node == null or attacker == null:
 		return false
-	if _is_sensed_only(node):
-		return true
 	return node.ownership_bit(attacker) == SkillNode.Ownership.HOSTILE and _is_seen(node)
 
 
-## Sensed but not visible through [member viewer_vision] — the scout shot.
-func _is_sensed_only(node: SkillNode) -> bool:
-	return viewer_vision != null and viewer_vision.is_sensed(node) \
-			and not viewer_vision.is_visible(node)
-
-
-## True while the target is a sensed-only node: the volley must be all
-## scouts and costs [method ap_cost] 1 (owner, 2026-09-21: fog is pushed for
-## free at visible nodes and at an AP cost at sensed ones).
-func is_scout_shot() -> bool:
-	return target != null and _is_sensed_only(target)
-
-
-static func _is_scout_type(id: StringName) -> bool:
-	var t := _roster().by_id(id)
-	return t != null and t.is_scout()
-
-
-## Owner (2026-09-18): "Firing costs 0 AP" — the volley economy is arrows
-## and per-leaf shots, both consumed by BattleSystem._commit. The one
-## exception is the scout shot into fog: 1 AP, rides the record.
+## Always free: a volley is paid in arrows and per-leaf shots, both consumed by
+## [method BattleSystem._commit], and capped per target.
 func ap_cost() -> int:
-	return 1 if is_scout_shot() else 0
+	return 0
 
 
 ## A ranged volley is one of its attacker's volleys at its target.
@@ -560,14 +529,14 @@ func counts_as_volley() -> bool:
 
 ## The volley's stacks points, one line for their element
 ## ([method ElementFields.bill] of [method effective_elements]): the volley's
-## price, the same for 1 arrow and for 30, and `{}` on a scout shot.
+## price, the same for 1 arrow and for 30.
 func element_bill() -> Dictionary[StringName, int]:
 	return effective_elements().bill()
 
 
 ## The stacks every arrow of this volley plants where it lands: its stacks
-## points × [member HitGatherTunables.volley_stacks_per_point], rounded down,
-## and 0 on a scout shot. The one seat of that conversion: the bill
+## points × [member HitGatherTunables.volley_stacks_per_point], rounded down.
+## The one seat of that conversion: the bill
 ## ([method element_bill]) stays the points.
 func stacks_per_arrow() -> int:
 	var tunables := HitGather.tunables
@@ -626,7 +595,7 @@ func resolve_against(world: CombatWorld) -> AttackOutcome:
 	# board once ([member HitLanding.gather_cache]). Dies with this compile.
 	var gather_cache: Dictionary = {}
 	var pierce_cache: Dictionary = {}
-	# The volley's stacks, as carried (none on a scout shot): one rider, run on
+	# The volley's stacks, as carried: one rider, run on
 	# every arrow's landing. An arrow's head is stamped with no shape, so its
 	# only copies are the ones a node's own go-off makes.
 	var carried := effective_elements()

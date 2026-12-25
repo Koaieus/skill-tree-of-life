@@ -88,7 +88,10 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     when there are any `"fuses"`, `"temps"` (`[stable id, kind]` pairs) and the
     reach under `"shape"` (`{id, points}`).
 - **`RangedAttackPlan`** — left-click an enemy node sets the target (a different
-  hostile node retargets directly); right-click pops it. Firing positions are
+  hostile node retargets directly); right-click pops it. Only a hostile node the
+  seat sees takes the aim: a sensed-only one is the Scout action's. Sight gates
+  the aim alone and `validate()` never reads it, so an aimed target that leaves
+  sight stays aimed and seat and host judge one launch alike. Firing positions are
   derived from `attacker.navigator.get_leaf_nodes()`; a leaf whose per-node-board
   reach (`get_node_range`) covers the target lights up as `ORIGIN` and fires.
   Shots are ranked wave-major (`get_firing_schedule`), one `DamageInstance` per
@@ -102,18 +105,19 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     once when it did. The order is the contract: the id is judged first (an
     id the roster does not know changes nothing, whatever the points), then 0
     points clear, then the write. The verbs are not gated by the pools.
-  - **What the volley carries.** `effective_elements()`: empty on a scout shot,
-    the ride of `elements` otherwise, as a fresh copy and never a shape (a write
-    on it changes nothing; the verbs write). A scout shot holds its stacks without carrying or
-    paying for them, and they are in force again at a visible target. Every
-    reader goes through it, never the raw field.
+  - **What the volley carries.** `effective_elements()`: the ride of `elements`,
+    as a fresh copy and never a shape (a write on it changes nothing; the verbs
+    write). Every reader goes through it, never the raw field.
+  - **Price.** `ap_cost()` is 0 whatever the target: a volley is paid in arrows,
+    leaf shots and its stacks' bill, and capped by `volleys_per_target`.
+    `BattleSystem._commit` counts it on `counts_as_volley()` alone. Scout arrows
+    ride it like any other type.
   - **Bill.** `element_bill()` is `effective_elements().bill()`: the volley
     pays its stacks once at the launch, whatever its arrow count. `validate()`
     refuses a bill the pools cannot pay, naming the element;
     `BattleSystem._can_afford` backs it, `_commit` pays.
   - **Wire.** `"target"`, `"ammo"` (the effective list), and the effective
-    stacks under `"ride"` (`{id, points}`), only when set. A scout shot's held
-    stacks stay off the wire. `to_dict` writes no `"shape"` and `from_dict`
+    stacks under `"ride"` (`{id, points}`), only when set. `to_dict` writes no `"shape"` and `from_dict`
     reads none: one a peer sends is dropped, never held and never billed.
   - **Landing.** `resolve_against` hands `RangedDamageFormula.ride` the stacks
     as one more rider for every arrow and stamps no shape on an arrow's head,
@@ -143,7 +147,7 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     arrows only, within the scout stock and the shots left on the reaching
     leaves. `effective_ammo()` is the list as written: an empty one is refused
     as `ERR_NO_SCOUTS`, never filled with base arrows. `effective_elements()`
-    is always empty, so the bill and the wire carry no stacks.
+    is always empty: stacks held on the plan stay off the bill and the wire.
   - **Volley count.** `counts_as_volley()` is false (false on `AttackPlan`,
     true on `RangedAttackPlan`): `BattleSystem._commit` notes no volley at the
     target and `volleys_per_target` never refuses the action.

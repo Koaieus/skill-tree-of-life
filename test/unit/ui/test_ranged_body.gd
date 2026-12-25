@@ -259,36 +259,6 @@ func test_body_stays_inside_the_tray_budget() -> void:
 	assert_lt(min_size.y, 231.0, "min height inside the tray budget")
 
 
-## An override over an earlier SET needs a higher [param priority]: an
-## equal-priority SET conflict is an authoring error (ADR 0043).
-func _set_local(node: SkillNode, id: StringName, value: float, priority := 0) -> void:
-	var m := StatModifier.new()
-	m.stat_id = id
-	m.operation = StatModifier.Operation.SET
-	m.value = value
-	m.priority = priority
-	node.add_local_modifier(m)
-
-
-## A viewer fog in which `_target` is sensed and not seen. No seat input aims a
-## volley there (the Scout action has its own body); a plan handed this fog is
-## priced by core's fog-read path, the one volley that costs AP.
-func _sensed_vision() -> VisionSystem:
-	_graph.add_edge(_near, _target)
-	for n in [_mid, _near, _mid_leaf, _far]:
-		_set_local(n, &"vision_range", 10.0)
-		_set_local(n, &"sensor_range", 0.0)
-	_set_local(_near, &"sensor_range", 1.0, 1)
-	var vision := VisionSystem.new()
-	vision.graph = _graph
-	vision.viewers = [_attacker]
-	add_child_autofree(vision)
-	await get_tree().process_frame
-	vision._recompute()
-	assert_true(vision.is_sensed(_target) and not vision.is_visible(_target), "fixture: target is sensed-only")
-	return vision
-
-
 ## The counts are the entity's [VolleyPreference], not the body's: a tray tab
 ## switch rebuilds the body, a launch or turn end re-arms a fresh plan, and the
 ## same entity's special counts are still there.
@@ -516,29 +486,6 @@ func test_an_empty_quiver_says_why() -> void:
 	assert_true(_hint().visible, "the refusal shows")
 	assert_eq(_hint().text, errors[0], "in the plan's own words, its first")
 	assert_false(_capacity_hint().visible, "and takes the room line's place")
-	assert_false(_launch_button().enabled, "nothing launches")
-
-
-## The launch gate's own refusal: the plan has no objection, the seat no AP.
-func test_a_volley_the_seat_cannot_afford_says_why() -> void:
-	_attacker.stat_board.arrows.add(&"scout", 2)
-	var vision: VisionSystem = await _sensed_vision()
-	# Scouts alone, composed by hand: the tray composes every bin alike.
-	_body.set_base(0)
-	_body.set_special(_POISON, 0)
-	_body.set_special(&"scout", 2)
-	_plan.viewer_vision = vision
-	_plan.reset()
-	_plan.set_target(_target)
-	assert_eq(_plan.validate(), [] as Array[String], "fixture: the plan itself has no objection")
-	assert_gt(_plan.ap_cost(), 0, "fixture: this volley costs AP")
-	assert_false(_hint().visible, "affordable: no reason")
-	var ap: PoolStat = _attacker.stat_board.action_points
-	ap.deplete(ap.current)
-	_plan.state_changed.emit()
-	assert_false(_ctl.can_afford(_plan), "fixture: the seat cannot pay")
-	assert_true(_hint().visible, "the reason shows")
-	assert_eq(_hint().text, "Not enough AP")
 	assert_false(_launch_button().enabled, "nothing launches")
 
 
