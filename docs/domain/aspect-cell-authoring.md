@@ -57,15 +57,22 @@ markers, the flare, every arrow's look — is `docs/design/aspect_matrix.md`
 the aspect arrows (the Catalyst goo is one), and a reload mints nothing off an
 element's count. An element is a setting of the whole volley, its
 stacks, paid once from its pool at the launch whatever the arrows
-(ADR 0105; `docs/domain/elements.md`), so it needs no cell here but its look.
+(ADR 0105; `docs/domain/elements.md`), so it needs no cell here but its look
+and its part.
 
-**A volley's stacks take over the look.** While a volley carries an element's
-stacks (`RangedAttackPlan.effective_elements()`), `ArrowVolleyCoordinator`
-flies every arrow of it, base and aspect alike, in `Element.arrow_look`,
-tinted by the element's `terrain` status; the type's `visual_scene` and tint
-are not blended in. Author that look on the element def
-(`elements/defs/<element>.tres`). A reach alone changes no look, and a scout
-shot carries no stacks. The arrow gallery's Stacks picker shows each one.
+**A volley's stacks add one part to an arrow's own look.** While a volley
+carries an element's stacks (`RangedAttackPlan.effective_elements()`), an arrow
+whose type has a `visual_scene` keeps it, in its own status tint, and
+`ArrowVolleyCoordinator` adds one instance of `Element.arrow_part` to it. An
+arrow with no look of its own (the base arrow) flies `Element.arrow_look`
+instead, tinted by the element's `terrain` status. The part is a kit part with
+`element_part` set: it is painted in the `terrain` tint whatever the status
+tint, and it grows with the volley's points (`density_per_point`) until
+`full_at_points`. The full look holds an instance of the same part scene, so
+author the part once (`ui/vfx/projectile/visual/arrows/<element>_part.tscn`)
+and name both on the element def (`elements/defs/<element>.tres`). A scout shot
+carries no stacks. The arrow gallery's Stacks picker and its `stack_points`
+show each one at any load.
 
 Guards: `test/unit/attack/test_ammo_type_roster.gd` (roster vs disk, ids,
 distinct mint stats, order invariants, own status, own scene per statused type,
@@ -117,12 +124,14 @@ carries `Trail` (`ArrowShedEmitter`), `Tip` (`ArrowTip`) and `Burst`
 instance, or instances more parts from `ui/vfx/projectile/visual/arrow_parts/`.
 
 The lifecycle, the same for every part (`arrow_part.gd`):
-`paint(tint, dud, absorbed)` — the shot's SDR status colour, or the verdict;
+`ride(points)` — the volley's points, to an `element_part` only;
+`paint(tint, dud, absorbed)` — the shot's SDR status colour (an
+`element_part`'s is the element's), or the verdict;
 `launch()` — leaves the string; `stop()` — struck or spent;
 `arrive(ctx)` — only a landing that *counted* (not a dud, not absorbed),
 with the `ArrowImpactContext` the coordinator built; `drain_seconds()` —
-how long the part outlives its stop. Shared exports: `show_on_dud`,
-`show_on_absorbed`, `fades_with_shaft` — off on `ArrowPart` and the impact
+how long the part outlives its stop. Shared exports: `element_part` (above),
+`show_on_dud`, `show_on_absorbed`, `fades_with_shaft` — off on `ArrowPart` and the impact
 parts, but `ArrowTip` defaults to `show_on_dud` + `fades_with_shaft` and
 `ArrowShedEmitter` to both `show_on_*` (the plain trail keeps flying for the
 defender's absorb). A part reads only its arguments and
@@ -131,7 +140,7 @@ its exports — never the arrow or a `SkillNode`.
 | part | knobs a look sets | used by |
 |---|---|---|
 | `ArrowTip` | `shape` POINTED / BLUNT / CLUB, `length`, `width`, `tier`, `fade_to_shaft` (colour runs out toward the shaft), `pulse_hz` + `pulse_depth` (a beating head) | every look; blunt: sunder, blindness; club: corruption, weakness; pulse: corruption, greed, mark; fade: poison, wither |
-| `ArrowShedEmitter` | (emitter knobs) + `density` (share of `amount` emitted; keeps a 20-arrow volley readable), `world_space` | the base trail; a second one: poison's froth |
+| `ArrowShedEmitter` | (emitter knobs) + `density` (share of `amount` emitted; keeps a 20-arrow volley readable), `density_per_point` and `full_at_points` (growth with the volley's points, on an `element_part`), `world_space` | the base trail; a second one: poison's froth; an element's part |
 | `ArrowImpactEmitter` | (emitter knobs) + `spread` TIP / RIM / RIDERS (every non-dud rider's target), `rim_spots`, `per_spot`, `delay` (hold the burst while a mark lingers) | the base burst; rim: wither; riders: blindness's cloud; delay: corruption |
 | `ArrowImpactSprite` | `texture`, or with none a `shape` RING / EYE (`lid_ratio`, `pupil_ratio`; the scale curve is the lid opening — a blink); `anchor` TIP / NODE; `lifetime`, `size`, `ring_width`, `scale_curve`, `alpha_curve`, `tier` | corruption's pustule, curse's contracting ring, greed's gilding, weakness's thud, mark's eye |
 
@@ -147,7 +156,8 @@ edge list) is a new context field filled by
 Gotchas:
 
 - **Colour is never authored.** `status_tint` is stamped per shot from
-  `AmmoType.first_status_def().tint`; each part lifts it to its `tier`
+  `AmmoType.first_status_def().tint`, `element_tint` from the stacks'
+  `terrain`; each part lifts it to its `tier`
   (`Emissive`), and an inert-looking part is `tier = 0`. The part scene's own
   `process_material` is the one material every instance shares, so a volley
   stays batched — a look that needs a different motion gives its instance a

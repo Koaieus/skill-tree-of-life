@@ -150,7 +150,8 @@ One `elements/defs/<element>.tres` per element. The fields it shares with
 | `terrain` | the one terrain stack (`StatusDef`) |
 | `movers` | the sided movers; empty in v1 (Frostbite joins Ice with #1444) |
 | `school` | the attribute `Identity` whose pool rolls the count |
-| `arrow_look` | the arrow scene (`ui/vfx/projectile/visual/arrows/<element>_arrow.tscn`) every arrow of a volley flies in while the volley carries this element's stacks, tinted by `terrain`; read by `ArrowVolleyCoordinator` |
+| `arrow_look` | the arrow scene (`ui/vfx/projectile/visual/arrows/<element>_arrow.tscn`) an arrow with no look of its own (the base arrow) flies in while its volley carries this element's stacks, tinted by `terrain`; read by `ArrowVolleyCoordinator` |
+| `arrow_part` | the one part (`ui/vfx/projectile/visual/arrows/<element>_part.tscn`) added to an arrow that keeps its type's own look under this element's stacks, tinted by `terrain`; it grows with the load's points up to its `full_at_points`. `arrow_look` holds an instance of the same scene |
 | `addon_scene`, `spells` | empty until #1804 and the spell cells |
 | `decay_per_world_turn` | terrain decay per world turn below the first band; 1 on all three (owner, 2026-11-11). Read by #1795 |
 | `bands` | `Array[ElementBand]`, ascending |

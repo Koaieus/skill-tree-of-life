@@ -10,6 +10,7 @@
 [ext_resource type="Resource" path="res://identity/defs/shocked.tres" id="7_primed"]
 [ext_resource type="Script" path="res://elements/edge_go_off.gd" id="8_edge"]
 [ext_resource type="PackedScene" path="res://ui/vfx/projectile/visual/arrows/lightning_arrow.tscn" id="arrow_look"]
+[ext_resource type="PackedScene" path="res://ui/vfx/projectile/visual/arrows/lightning_part.tscn" id="arrow_part"]
 
 [sub_resource type="Resource" id="edge_go_off"]
 script = ExtResource("8_edge")
@@ -36,5 +37,6 @@ pool = ExtResource("4b_pool")
 terrain = ExtResource("5_terrain")
 school = ExtResource("6_school")
 arrow_look = ExtResource("arrow_look")
+arrow_part = ExtResource("arrow_part")
 decay_per_world_turn = 1
 bands = Array[ExtResource("2_band")]([SubResource("band_primed"), SubResource("band_overflow")])

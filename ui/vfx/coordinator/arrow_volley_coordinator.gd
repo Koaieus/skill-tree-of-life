@@ -7,9 +7,10 @@ extends VFXCoordinator
 ## ramp read off the shot's own [ScheduleEntry]. A pure observer — never calls
 ## take_damage; it runs CONCURRENTLY with the mutation loop and the applier never
 ## waits on it. Every scheduled shot flies and arrives whatever it did
-## ([method _on_arrow_arrived]). A volley that carries stacks flies every arrow in
-## its stack element's [member Element.arrow_look]; otherwise typed shots fly their
-## [member AmmoType.visual_scene] via [member ammo_roster]. See docs/domain/vfx-units.md
+## ([method _on_arrow_arrived]). A typed shot flies its
+## [member AmmoType.visual_scene] via [member ammo_roster]; in a volley that
+## carries stacks it gains the element's [member Element.arrow_part], and an arrow
+## with no look of its own flies [member Element.arrow_look]. See docs/domain/vfx-units.md
 
 const _DEFAULT_VISUAL: PackedScene = preload("res://ui/vfx/projectile/visual/light_arrow.tscn")
 const _ROSTER: AmmoTypeRoster = preload("res://attack/ammo/ammo_type_roster.tres")
@@ -74,6 +75,8 @@ var _parked_landings: PackedVector2Array = PackedVector2Array()
 ## by every [method begin_windup], the one call that is handed it; a bare
 ## [method play] flies the arrow types' own looks.
 var _stack_element: Element = null
+## The points of [member _stack_element]'s stacks the volley carries, 0 with none.
+var _stack_points: int = 0
 ## Leaves dimmed for the wind-up, restored on exit so a cut-short wind-up
 ## never leaves a node under-lit.
 var _dimmed_leaves: Array[SkillNode] = []
@@ -124,6 +127,8 @@ func _focus() -> SwarmFocus:
 func begin_windup(plan: AttackPlan, tempo: PresentationTempo) -> float:
 	_handed_marker = null
 	_stack_element = _stack_element_of(plan)
+	_stack_points = (plan as RangedAttackPlan).effective_elements().ride_points \
+			if _stack_element != null else 0
 	var draw: float = maxf(0.0, tempo.volley_draw_time) if tempo != null else 0.0
 	if draw <= 0.0:
 		return 0.0
@@ -157,8 +162,10 @@ func begin_windup(plan: AttackPlan, tempo: PresentationTempo) -> float:
 		var path: ProjectilePath = proj.path
 		var tangent: Vector2 = path.evaluate(_TANGENT_EPS, at, landing) - path.evaluate(0.0, at, landing)
 		proj.place(at, tangent.angle() if tangent.length_squared() > 1e-9 else (landing - at).angle())
-		# Status colour only: the attacker tint is stamped at release, as it
-		# always was, so a parked plain arrow looks exactly as before.
+		_attach_element_part(proj, type)
+		_stamp_element(proj)
+		# Not the attacker tint: that is stamped at release, as it always was,
+		# so a parked plain arrow looks exactly as before.
 		_stamp_field(proj, &"status_tint", _status_tint_for(type))
 		_attach_lantern(proj, type, shot.attacker, leaf)
 		_parked.append(proj)
@@ -269,11 +276,32 @@ func _stamp_tint(proj: Projectile, tint: Color, status_tint: Color) -> void:
 	_stamp_field(proj, &"status_tint", status_tint)
 
 
-func _stamp_field(proj: Projectile, field: StringName, value: Color) -> void:
+func _stamp_field(proj: Projectile, field: StringName, value: Variant) -> void:
 	if proj.get_child_count() > 0:
 		var v: Node = proj.get_child(0)
 		if field in v:
 			v.set(field, value)
+
+
+## The volley's points and element tint, for the look's element parts; nothing
+## without stacks. Call it after [method _attach_element_part], so the part is painted.
+func _stamp_element(proj: Projectile) -> void:
+	if _stack_element == null:
+		return
+	_stamp_field(proj, &"element_points", _stack_points)
+	_stamp_field(proj, &"element_tint", _terrain_tint())
+
+
+## Under stacks, adds the element's [member Element.arrow_part] to an arrow that
+## keeps its type's own look, as one more part of that look. Once per projectile,
+## when its visual is first there: a parked arrow already has it at launch. A
+## look that takes no element tint gets none.
+func _attach_element_part(proj: Projectile, type: AmmoType) -> void:
+	if _stack_element == null or _stack_element.arrow_part == null or not _has_own_look(type):
+		return
+	var visual: Node = proj.get_child(0) if proj.get_child_count() > 0 else null
+	if visual != null and &"element_tint" in visual:
+		visual.add_child(_stack_element.arrow_part.instantiate())
 
 
 ## The shot's [AmmoType], or null for an untyped hit (`&""`: a spell, an old
@@ -320,25 +348,35 @@ func _stack_element_of(plan: AttackPlan) -> Element:
 	return element if element != null and element.arrow_look != null else null
 
 
-## The stack element's look when the volley carries stacks, else the type's
-## own, else [member visual_scene].
+## Whether [param type] names a look, which it then flies with or without stacks.
+func _has_own_look(type: AmmoType) -> bool:
+	return type != null and type.visual_scene != null
+
+
+## The type's own look, else the stack element's when the volley carries
+## stacks, else [member visual_scene].
 func _scene_for(type: AmmoType) -> PackedScene:
-	if _stack_element != null:
-		return _stack_element.arrow_look
-	return type.visual_scene if type != null and type.visual_scene != null else visual_scene
+	if _has_own_look(type):
+		return type.visual_scene
+	return _stack_element.arrow_look if _stack_element != null else visual_scene
 
 
 ## The colour the look of [method _scene_for] flies in: the stack element's
-## terrain tint when the volley carries stacks, else the type's first status
-## rider's [member StatusDef.tint] ([method AmmoType.first_status_def]);
-## transparent, which hides a look's parts, when there is neither.
+## terrain tint on the element's look, else the type's first status rider's
+## [member StatusDef.tint] ([method AmmoType.first_status_def]); transparent,
+## which hides a look's status parts, when there is neither.
 func _status_tint_for(type: AmmoType) -> Color:
-	var def: StatusDef = null
-	if _stack_element != null:
-		def = _stack_element.terrain
-	elif type != null:
-		def = type.first_status_def()
+	if _stack_element != null and not _has_own_look(type):
+		return _terrain_tint()
+	var def: StatusDef = type.first_status_def() if type != null else null
 	return def.tint if def != null else Color(0, 0, 0, 0)
+
+
+## The tint of the stacks the volley carries; transparent with none.
+func _terrain_tint() -> Color:
+	if _stack_element == null or _stack_element.terrain == null:
+		return Color(0, 0, 0, 0)
+	return _stack_element.terrain.tint
 
 
 ## Whether [param hit] is drawn as an arrow: it has both ends, and is neither a
@@ -493,6 +531,9 @@ func play(payload: Variant) -> void:
 		var landing: Vector2 = _parked_landings[k] if parked != null \
 				else hit.target.global_position + _landing_offset(outcome.resolve_seed, i, hit.target)
 		proj.launch(origin, landing, launch_delay)
+		if parked == null:
+			_attach_element_part(proj, type)
+		_stamp_element(proj)
 		_stamp_tint(proj, tint, _status_tint_for(type))
 		if parked == null:
 			_attach_lantern(proj, type, hit.attacker, hit.origin)

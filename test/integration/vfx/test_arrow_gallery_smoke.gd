@@ -167,7 +167,7 @@ func test_a_stacks_choice_dresses_only_an_arrow_with_no_look_of_its_own() -> voi
 			var outcome: AttackOutcome = await _panel.fire(
 					_type_index(type_id), _panel.Preset.NORMAL, 3, "d_target", i + 1)
 			assert_not_null(outcome, "%s: the pools pay and it fires" % label)
-			var own := _panel.type_at(_type_index(type_id)).visual_scene
+			var own: PackedScene = _panel.type_at(_type_index(type_id)).visual_scene
 			assert_eq(_looks_in_flight(), _times(own if own != null else element.arrow_look, 3),
 					"%s: every arrow in its look" % label)
 	_panel.reset(_panel.Preset.NORMAL)

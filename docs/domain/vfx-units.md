@@ -26,8 +26,10 @@ the target node and fades. A typed shot flies its own `AmmoType.visual_scene`, p
 PER SHOT off `HitInstance.ammo_type_id` through `ammo_roster` — so a rebuilt record
 draws what the host drew — and is stamped the type's status colour as `status_tint`
 beside the attacker `tint`. A volley that carries an element's stacks
-(`RangedAttackPlan.effective_elements()`) overrides both on every arrow: the look is
-`Element.arrow_look`, the `status_tint` its `terrain` tint. Arrows are tinted by the attacker's `Entity.color`, read
+(`RangedAttackPlan.effective_elements()`) adds one part, `Element.arrow_part`, to an
+arrow with its own look, which keeps that look and its tint; an arrow with none flies
+`Element.arrow_look`, its `status_tint` the `terrain` tint. Every look is then stamped
+`element_points` and `element_tint` too, which its element parts read. Arrows are tinted by the attacker's `Entity.color`, read
 off `HitInstance.attacker` (the record round-trip drops `HitInstance.source`, so tint
 must never read it).
 

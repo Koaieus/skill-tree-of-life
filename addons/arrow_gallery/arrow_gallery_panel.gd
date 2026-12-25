@@ -32,7 +32,9 @@ extends PanelContainer
 ## The type picker is filled from `ammo_type_roster.tres` at runtime, so a new
 ## arrow appears with no edit here. The stacks picker is filled the same way from
 ## the [ElementRoster], behind a none: the picked element's stacks ride every
-## arrow, and the volley flies in its [member Element.arrow_look].
+## arrow: a base arrow flies its [member Element.arrow_look], an arrow with its
+## own look keeps it and gains the [member Element.arrow_part], which grows with
+## [member stack_points].
 ## This tab owns the arrow LOOKS; the VFX tab's
 ## primitive gallery stays a catalogue of the parts a spell coordinator shops for.
 ##

@@ -7,8 +7,9 @@ extends Node2D
 ## configures parts; [StatusArrow] finds every [ArrowPart] child and drives it
 ## through one lifecycle, so no look scripts the arrow itself:
 ##
-##   [method paint]        — the shot's status colour, or a dud / absorb verdict
-##   [method launch]       — the arrow leaves the string (only with a status)
+##   [method ride]         — the volley's points, to an [member element_part] only
+##   [method paint]        — the part's colour, or a dud / absorb verdict
+##   [method launch]       — the arrow leaves the string (only with a colour)
 ##   [method stop]         — the arrow struck, or was spent; stop emitting
 ##   [method arrive]       — the landing counted: play the impact at [ArrowImpactContext]
 ##   [method drain_seconds] — how long this part outlives its own stop
@@ -31,7 +32,14 @@ extends Node2D
 @export var element_part: bool = false
 
 
-## Repaint for [param tint] (SDR status colour, alpha 0 = no status). The base
+## The volley carries [param points] of its element's stacks: how much of this
+## part to show. Called before [method paint], on an [member element_part] only.
+func ride(_points: int) -> void:
+	pass
+
+
+## Repaint for [param tint] (SDR; the status colour, or the element's on an
+## [member element_part]; alpha 0 = none, which hides the part). The base
 ## owns visibility; an override calls `super` and then lifts the colour to its
 ## own [Emissive] tier.
 func paint(tint: Color, dud: bool, absorbed: bool) -> void:
