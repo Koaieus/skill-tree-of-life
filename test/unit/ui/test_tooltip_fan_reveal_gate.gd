@@ -64,7 +64,7 @@ func test_a_cores_gains_open_only_with_the_node_revealed() -> void:
 
 	core.revealed = false
 	Events.skill_node_hovered.emit(core)
-	assert_false(_fan.visible, "no fan in the fog")
+	assert_null(_fan._current_fan, "no fan in the fog")
 	core.lantern_lit = true
 	Events.skill_node_hovered.emit(core)
-	assert_false(_fan.visible, "nor by a lantern's light")
+	assert_null(_fan._current_fan, "nor by a lantern's light")

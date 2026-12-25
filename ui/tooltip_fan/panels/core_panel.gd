@@ -76,6 +76,7 @@ func _rebuild_rows() -> void:
 		return
 	_header.bind(entity.core_class.display_name if not entity.core_class.display_name.is_empty() else "Core")
 	_add_core_hp_row(entity)
+	_add_gain_rows(entity)
 	for m in StatModifier.flatten_all(entity.core_class.modifiers):
 		_add_mod_row(m)
 
@@ -91,6 +92,21 @@ func _add_core_hp_row(entity: Entity) -> void:
 	_rows.add_child(row)
 	row.bind_pool(def, health.current, health.value)
 	_row_setters.append(row.set_progress)
+
+
+func _add_gain_rows(entity: Entity) -> void:
+	if entity.stat_board == null:
+		return
+	for element in ElementRoster.shared().elements:
+		var stat := entity.stat_board.facet(element.id(), StatDef.Role.COUNT)
+		var gain := int(stat.get_value()) if stat != null else 0
+		if gain <= 0:
+			continue
+		var row := _STAT_VALUE_ROW_SCENE.instantiate() as StatValueRow
+		_rows.add_child(row)
+		row.bind_scalar(element.stat, gain)
+		_row_setters.append(row.set_progress)
+		_gain_rows.append(row)
 
 
 func _add_mod_row(m: StatModifier) -> void:

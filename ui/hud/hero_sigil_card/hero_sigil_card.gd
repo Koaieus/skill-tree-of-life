@@ -123,7 +123,7 @@ func _process(delta: float) -> void:
 func bind(entity: Entity) -> void:
 	_binds.release()
 	_entity = entity
-	_gain_pips.bind_board(null)
+	_gain_pips.bind_board(_entity.stat_board if _entity != null else null)
 	# Above the null check on purpose: null is a real argument here (level
 	# teardown, or a handover to nobody), and letting go of the hero has to let
 	# go of their colour too — otherwise the departed hero's tint stays on the
