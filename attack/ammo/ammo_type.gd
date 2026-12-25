@@ -75,8 +75,8 @@ func first_status_def() -> StatusDef:
 	return null
 
 
-## A scout type: one of its riders lands a [ScoutStatus] — the only kind that
-## may fly into fog at a sensed-only node.
+## A scout type: one of its riders lands a [ScoutStatus]. The only kind a Scout
+## action ([ScoutShotPlan]) fires.
 func is_scout() -> bool:
 	for effect in on_hit_effects:
 		if effect != null and effect.status_def() is ScoutStatus:
