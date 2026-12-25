@@ -165,6 +165,40 @@ func _reach() -> Array:
 	return [_plan().elements.shape_element, _plan().elements.shape_points]
 
 
+## Set the reach as a player does: a pick, then scrolls up to [param points].
+func _set_by_socket(id: StringName, points: int) -> void:
+	_pick(id)
+	for _i in points:
+		if _plan().elements.shape_points >= points:
+			break
+		_scroll(1)
+	assert_eq(_reach(), [id, points], "fixture: the socket set the reach")
+
+
+## What the seat remembers of the reach.
+func _wish() -> Dictionary:
+	return _ctl.armed_stack.memory_for(_attacker).melee.fields
+
+
+func _shape_wish(id: StringName, points: int) -> Dictionary:
+	var fields := ElementFields.new()
+	fields.set_shape(id, points)
+	return fields.to_dict()
+
+
+func _drop_pivot() -> void:
+	_ctl.armed_stack.pop(_ctl.armed_stack.find(BladeMode))
+	assert_null(_plan().source, "fixture: the pivot is gone")
+
+
+## A new blade's pivot, armed again when a launch disarmed the mode.
+func _new_pivot() -> void:
+	if _plan() == null:
+		_ctl.arm_attack(BattleSystem.AttackMode.MELEE)
+	_ctl.route_left_click(_pivot)
+	assert_eq(_plan().source, _pivot, "fixture: a new blade is begun")
+
+
 # ── The prompt ───────────────────────────────────────────────────────────────
 
 func _prompt(body: MeleeBody) -> String:
@@ -271,7 +305,8 @@ func test_a_scroll_down_takes_a_lightning_reach_down_its_ladder() -> void:
 	if not _has_socket():
 		return
 	_fund(&"lightning", 10)
-	_blade().set_reach(&"lightning", 10)
+	_blade()
+	_set_by_socket(&"lightning", 10)
 	for want: Array in [[&"lightning", 6], [&"lightning", 3], [&"lightning", 1], [&"", 0]]:
 		_scroll(-1)
 		assert_eq(_reach(), want)
@@ -376,7 +411,9 @@ func test_off_turn_the_reach_stays_shown_but_takes_no_edit() -> void:
 	assert_false(_socket().tooltip_text.contains("click"),
 			"so it offers none: '%s'" % _socket().tooltip_text)
 	assert_ne(_socket().tooltip_text, "", "and says why")
+	_wish().clear()
 	_plan().clear_reach()
+	assert_eq(_socket().state, InfusionSocket.State.EMPTY, "fixture: the socket is empty")
 	assert_false(_socket().tooltip_text.contains("Click"),
 			"an empty socket offers none either: '%s'" % _socket().tooltip_text)
 	tm.start_turn(_attacker)
@@ -433,13 +470,14 @@ func test_the_lines_follow_a_reach_an_addon_and_a_reset_without_a_frame() -> voi
 	_fund(&"fire", 5)
 	_fund(&"lightning", 3)
 	var plan := _blade()
-	plan.set_reach(&"fire", 2)
+	_pick(&"fire")
+	_scroll(1)
 	assert_eq(_lines(), ["Fire: 2 points held back, 3 left in the pool"] as Array[String],
 			"a reach pick")
 	assert_true(plan.toggle_temp_upgrade(_members[0], _HEAT), "fixture: Heat goes on")
 	assert_eq(_lines(), ["Fire: 3 points held back, 2 left in the pool"] as Array[String],
 			"an addon adds to the reach's points")
-	plan.set_reach(&"lightning", 1)
+	_pick(&"lightning")
 	assert_eq(_lines().size(), 2, "one line per element drawn on")
 	assert_has(_lines(), "Lightning: 1 point held back, 2 left in the pool")
 	assert_has(_lines(), "Fire: 1 point held back, 4 left in the pool")
@@ -449,24 +487,25 @@ func test_the_lines_follow_a_reach_an_addon_and_a_reset_without_a_frame() -> voi
 	assert_eq(_lines(), [] as Array[String], "a reset")
 
 
-func test_an_unpayable_reach_says_why_the_blade_is_gone() -> void:
+func test_an_unpayable_addon_says_why_the_blade_is_gone() -> void:
 	_fund(&"fire", 1)
 	var plan := _blade()
+	assert_true(plan.toggle_temp_upgrade(_members[0], _HEAT), "fixture: Heat goes on")
 	assert_eq(_reason(), "", "a payable blade says nothing")
-	plan.set_reach(&"fire", 3)
-	assert_eq(_lines(), ["Fire: 3 points held back, 2 short"] as Array[String])
+	_fund(&"fire", 0)
+	assert_eq(_lines(), ["Fire: 1 point held back, 1 short"] as Array[String])
 	assert_eq(_reason(), "\n".join(plan.validate()), "the plan's own reason, verbatim")
 	assert_ne(_reason(), "")
-	plan.set_reach(&"fire", 1)
+	_fund(&"fire", 1)
 	assert_eq(_reason(), "", "payable again")
 
 
 ## No action point or plan edit moves here: the pool alone repaints. The wheel
 ## draws a wedge against the largest one, so Lightning holds the scale.
-func test_a_pool_change_alone_repaints_the_tray_and_keeps_the_reach() -> void:
+func test_a_pool_change_alone_repaints_the_tray_and_trims_the_reach() -> void:
 	_fund(&"fire", 3)
 	var plan := _blade()
-	plan.set_reach(&"fire", 3)
+	_set_by_socket(&"fire", 3)
 	assert_eq(_socket().line_text(), "3/3", "fixture: the reach is payable")
 	_fund(&"lightning", 3)
 	_press()
@@ -475,26 +514,30 @@ func test_a_pool_change_alone_repaints_the_tray_and_keeps_the_reach() -> void:
 			func(e: AspectWheelEntry) -> StringName: return e.id).find(&"fire")
 	var drawn := _wheel().fill_radius(wedge)
 	ElementPool.pay(_attacker, {&"fire": 2} as Dictionary[StringName, int])
-	assert_eq(_socket().line_text(), "3/1", "the socket reads the pool as it stands")
-	assert_eq(_lines(), ["Fire: 3 points held back, 2 short"] as Array[String])
-	assert_ne(_reason(), "", "the refusal is said")
-	assert_eq(_reach(), [&"fire", 3], "the swing's reach is not trimmed")
+	assert_eq(_reach(), [&"fire", 1], "the reach falls to what the pool pays")
+	assert_eq(_socket().line_text(), "1 of 3 · 1 banked", "and the socket says so")
+	assert_eq(_lines(), ["Fire: 1 point held back, 0 left in the pool"] as Array[String])
+	assert_eq(_reason(), "", "so nothing is refused")
 	assert_lt(_wheel().fill_radius(wedge), drawn, "the open wheel's Fire wedge shrinks with the pool")
 
 
 func test_a_plan_with_no_blade_yet_gives_no_reason() -> void:
 	_fund(&"fire", 0)
 	assert_true(_plan().set_pivot(_pivot), "fixture: the pivot is taken")
-	assert_true(_plan().set_reach(&"fire", 1), "fixture: the reach is taken")
 	assert_false(_plan().is_valid(), "fixture: the plan has errors to keep quiet about")
 	assert_eq(_reason(), "", "the hint already says what to pick")
 
 
 func test_the_tray_stays_bounded_with_every_line_and_a_reason_up() -> void:
-	_fund(&"lightning", 0)
+	_fund(&"lightning", 10)
+	_fund(&"fire", 1)
 	var plan := _blade()
-	plan.toggle_temp_upgrade(_members[0], _HEAT)
-	plan.set_reach(&"lightning", 10)
+	_set_by_socket(&"lightning", 10)
+	assert_true(plan.toggle_temp_upgrade(_members[0], _HEAT), "fixture: Heat goes on")
+	_fund(&"lightning", 1)
+	_fund(&"fire", 0)
+	assert_eq(_socket().line_text(), "1 of 10 · 1 banked", "fixture: the socket's longest line")
+	assert_eq(_lines().size(), 2, "fixture: both pool lines are up")
 	assert_ne(_reason(), "", "fixture: a reason is up")
 	await get_tree().process_frame
 	assert_lte(_body.get_combined_minimum_size().x, _MAX_TRAY_WIDTH)
@@ -520,7 +563,7 @@ func test_a_heat_card_is_disabled_once_the_pool_is_all_held_back() -> void:
 	assert_eq(_heat_card().state, TempUpgradeButton.State.AVAILABLE, "2 free")
 	plan.toggle_temp_upgrade(_members[0], _HEAT)
 	assert_eq(_heat_card().state, TempUpgradeButton.State.AVAILABLE, "1 free beside an addon")
-	plan.set_reach(&"fire", 1)
+	_pick(&"fire")
 	assert_eq(_heat_card().state, TempUpgradeButton.State.UNAFFORDABLE,
 			"reach and addon hold the whole pool")
 
@@ -546,7 +589,7 @@ func test_a_flying_swing_takes_no_scroll() -> void:
 func test_a_paid_launch_keeps_the_stranded_chip_and_holds_nothing_back() -> void:
 	_fund(&"fire", 1)
 	var plan := _blade()
-	plan.set_reach(&"fire", 1)
+	_pick(&"fire")
 	var scrubber := _body.get_node(^"%FuseScrubber") as FuseScrubber
 	scrubber.drag(_gate, 0.5)
 	assert_eq(scrubber.stranded_count(), 2, "fixture: the fuse strands B2 and B3")
@@ -573,6 +616,159 @@ func test_a_paid_launch_keeps_the_stranded_chip_and_holds_nothing_back() -> void
 	_ctl.arm_attack(BattleSystem.AttackMode.MELEE)
 	_ctl.route_left_click(_pivot)
 	assert_eq(_plan().source, _pivot, "fixture: a new blade is begun")
-	assert_eq(_plan().elements.shape_points, 0, "the reach is not remembered")
+	assert_eq(_plan().elements.shape_points, 0, "the launch emptied the pool: nothing pays the reach")
 	assert_false(_socket().disabled)
 	assert_eq(_socket().state, InfusionSocket.State.EMPTY)
+	assert_true(_socket().is_remembered(), "the reach waits behind the empty socket")
+
+
+# ── The remembered reach ─────────────────────────────────────────────────────
+
+func test_a_new_blade_carries_the_reach_last_set() -> void:
+	_fund(&"fire", 5)
+	_blade()
+	_set_by_socket(&"fire", 3)
+	for clear: Callable in [
+			func() -> void: _ctl.armed_stack.reset_plan(),
+			func() -> void: _ctl.armed_stack.pop(_ctl.armed_stack.find(BladeMode))]:
+		clear.call()
+		assert_null(_plan().source, "fixture: the pivot is gone")
+		assert_eq(_plan().elements.shape_points, 0, "the reach went with the blade")
+		assert_true(_socket().disabled)
+		_new_pivot()
+		assert_eq(_reach(), [&"fire", 3], "the new blade carries it, no click made")
+		assert_eq(_socket().line_text(), "3/5")
+
+
+func test_the_blade_after_a_launch_carries_what_the_launch_left() -> void:
+	_fund(&"fire", 5)
+	var plan := _blade()
+	_set_by_socket(&"fire", 3)
+	_bs.launch_attack(plan)
+	await wait_until(func() -> bool: return not _bs.is_launching, 5.0)
+	assert_eq(ElementPool.held(_attacker, &"fire"), 2, "fixture: the launch paid 3")
+	assert_eq(_wish(), _shape_wish(&"fire", 3), "a launch leaves the memory alone")
+	_new_pivot()
+	assert_eq(_reach(), [&"fire", 2])
+
+
+func test_a_reach_is_trimmed_to_the_pool_and_comes_back_whole() -> void:
+	_fund(&"lightning", 6)
+	_blade()
+	_set_by_socket(&"lightning", 6)
+	_drop_pivot()
+	_fund(&"lightning", 4)
+	_new_pivot()
+	assert_eq(_reach(), [&"lightning", 3], "the highest level 4 points pay")
+	assert_eq(_socket().line_text(), "3 of 6 · 4 banked")
+	_fund(&"lightning", 6)
+	assert_eq(_reach(), [&"lightning", 6], "whole again, no click made")
+
+
+func test_a_reach_nothing_pays_waits_until_a_right_click_forgets_it() -> void:
+	_fund(&"fire", 3)
+	_blade()
+	_set_by_socket(&"fire", 3)
+	_fund(&"fire", 0)
+	assert_eq(_reach(), [&"", 0])
+	assert_eq(_socket().state, InfusionSocket.State.EMPTY)
+	assert_true(_socket().is_remembered())
+	_fund(&"fire", 3)
+	assert_eq(_reach(), [&"fire", 3], "control: a refill brings a waiting reach back")
+	_fund(&"fire", 0)
+	_press(MOUSE_BUTTON_RIGHT)
+	assert_false(_socket().is_remembered())
+	assert_eq(_wish(), {})
+	_fund(&"fire", 3)
+	assert_eq(_reach(), [&"", 0], "a forgotten reach is not carried")
+
+
+func test_launch_and_the_cards_read_the_carried_plan() -> void:
+	_fund(&"fire", 3)
+	_blade()
+	_set_by_socket(&"fire", 3)
+	var launch := _body.get_node(^"%LaunchButton") as LaunchAttackButton
+	assert_true(launch.enabled, "fixture: the blade can launch")
+	ElementPool.pay(_attacker, {&"fire": 2} as Dictionary[StringName, int])
+	assert_eq(_reach(), [&"fire", 1])
+	assert_true(launch.enabled, "the trimmed reach is payable")
+	(_attacker.stat_board.get_stat(StatRegistry.facet_def(&"fire", StatDef.Role.POOL).id)
+			as PoolStat).replenish(2.0)
+	assert_eq(_reach(), [&"fire", 3])
+	assert_eq(_heat_card().state, TempUpgradeButton.State.UNAFFORDABLE,
+			"the carried reach holds the whole pool")
+
+
+func test_only_the_players_edit_writes_the_memory() -> void:
+	_fund(&"fire", 3)
+	_fund(&"lightning", 1)
+	_blade()
+	_pick(&"fire")
+	assert_eq(_wish(), _shape_wish(&"fire", 1), "a pick writes it")
+	_scroll(1)
+	assert_eq(_wish(), _shape_wish(&"fire", 2), "a step up")
+	_scroll(1)
+	_scroll(-1)
+	assert_eq(_wish(), _shape_wish(&"fire", 2), "a step down")
+	_fund(&"fire", 1)
+	assert_eq(_reach(), [&"fire", 1], "fixture: the reach is trimmed")
+	assert_eq(_wish(), _shape_wish(&"fire", 2), "a trim writes nothing")
+	_scroll(1)
+	assert_eq(_wish(), _shape_wish(&"fire", 2), "nor a refused step")
+	_pick(&"fire")
+	assert_eq(_wish(), _shape_wish(&"fire", 2), "nor a pick of the element in the socket")
+	_drop_pivot()
+	assert_eq(_wish(), _shape_wish(&"fire", 2), "nor a cleared pivot")
+	_new_pivot()
+	_ctl.armed_stack.reset_plan()
+	assert_eq(_wish(), _shape_wish(&"fire", 2), "nor a reset")
+	_new_pivot()
+	_pick(&"lightning")
+	assert_eq(_wish(), _shape_wish(&"lightning", 1), "a pick of another element writes it")
+	_press(MOUSE_BUTTON_RIGHT)
+	assert_eq(_wish(), {}, "a clear erases it")
+
+
+func test_the_carry_leaves_the_addons_their_points() -> void:
+	_fund(&"fire", 3)
+	var plan := _blade()
+	_set_by_socket(&"fire", 2)
+	assert_true(plan.toggle_temp_upgrade(_members[0], _HEAT), "fixture: Heat goes on")
+	assert_eq(_reach(), [&"fire", 2], "3 points pay both")
+	ElementPool.pay(_attacker, {&"fire": 1} as Dictionary[StringName, int])
+	assert_eq(_reach(), [&"fire", 1], "Heat keeps its point of the 2 left")
+	assert_eq(plan.validate(), [] as Array[String])
+
+
+func test_a_flying_swing_keeps_the_reach_it_paid_for() -> void:
+	_fund(&"fire", 3)
+	var plan := _blade()
+	_set_by_socket(&"fire", 2)
+	var seen: Array = []
+	_bs.attack_committed.connect(func(_outcome: AttackOutcome, _by: Entity) -> void:
+		_ctl.player_can_act_changed.emit(false)
+		seen.append([ElementPool.held(_attacker, &"fire"),
+				plan.elements.shape_element, plan.elements.shape_points]))
+	_bs.launch_attack(plan)
+	await wait_until(func() -> bool: return not _bs.is_launching, 5.0)
+	assert_eq(seen, [[1, &"fire", 2]], "1 point left, and the flying plan still reads 2")
+	_new_pivot()
+	assert_eq(_reach(), [&"fire", 1], "control: the next blade is trimmed")
+
+
+func test_off_turn_a_waiting_reach_is_not_forgotten() -> void:
+	_fund(&"fire", 1)
+	_blade()
+	_pick(&"fire")
+	_fund(&"fire", 0)
+	assert_true(_socket().is_remembered(), "fixture: the reach waits")
+	var tm := _bs.turn_manager
+	tm.adopt_turn(null, tm.turns_taken)
+	_ctl.player_can_act_changed.emit(false)
+	_press(MOUSE_BUTTON_RIGHT)
+	assert_eq(_wish(), _shape_wish(&"fire", 1), "off turn a right-click forgets nothing")
+	tm.start_turn(_attacker)
+	_fund(&"fire", 0)
+	_ctl.player_can_act_changed.emit(true)
+	_press(MOUSE_BUTTON_RIGHT)
+	assert_eq(_wish(), {}, "control: on the turn it does")

@@ -85,6 +85,17 @@ func test_hot_seat_keeps_each_entitys_spell_swing_and_infusion() -> void:
 			"A's melee plan is minted with A's swing")
 
 
+func test_each_seat_remembers_its_own_reach() -> void:
+	var stack := _ctl.armed_stack
+	assert_eq(stack.memory_for(_a).melee.fields, {}, "no reach is remembered at first")
+	stack.memory_for(_a).melee.fields["shape"] = {"id": "fire", "points": 2}
+	assert_eq(stack.memory_for(_b).melee.fields, {}, "B does not see A's reach")
+	_hand_to(_b)
+	_hand_to(_a)
+	assert_eq(stack.memory_for(_a).melee.fields, {"shape": {"id": "fire", "points": 2}},
+			"A's reach is back")
+
+
 func test_memory_outlives_clear_transient_state() -> void:
 	var stack := _ctl.armed_stack
 	stack.select_spell(_a, _PICK)
