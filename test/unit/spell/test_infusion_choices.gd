@@ -264,13 +264,31 @@ func test_a_level_the_pool_cannot_pay_is_not_taken_and_the_entry_says_what_is_mi
 ## "N more" is a promise the pool can keep: a level that costs more than the
 ## pool's cap is never named.
 func test_a_level_past_the_pools_cap_is_not_offered() -> void:
-	var caster := _caster({&"lightning": 10})
-	var cap := ElementPool.cap(caster, &"lightning")
-	assert_eq(cap, 10, "fixture: level 4 costs the whole pool")
+	var caster := _caster({&"lightning": 28})
+	assert_lt(ElementPool.cap(caster, &"lightning"), EdgeGoOff.points_for_level(8),
+			"fixture: level 8 costs more than the pool banks")
 	var plan := _plan(caster, _walk_spell(false))
-	assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, &"lightning", 4)[3], 10, "fixture: level 4")
-	assert_eq(_shape_entry(plan, &"lightning").hub_text, "Lightning 10 · all 10 in",
-			"level 5 costs 15, which no banking reaches")
+	assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, &"lightning", 7)[6], 28, "fixture: level 7")
+	assert_eq(_shape_entry(plan, &"lightning").hub_text, "Lightning 28 · all 28 in",
+			"level 8 costs 36, which no banking reaches")
+	var saving := _plan(_caster({&"lightning": 10}), _walk_spell(false))
+	assert_eq(_climb(saving, InfusionChoices.SHAPE_SOCKET, &"lightning", 4)[3], 10, "fixture: level 4")
+	assert_eq(_shape_entry(saving, &"lightning").hub_text, "5 more for level 5",
+			"level 5 costs 15, which the pool can bank")
+
+
+func test_the_cap_alone_says_which_loads_are_reachable() -> void:
+	var field := InfusionChoices.field_of(_plan(_caster({}), _walk_spell(false)), InfusionChoices.SHAPE_SOCKET)
+	assert_true(field.reachable(&"lightning", 15), "level 5")
+	assert_true(field.reachable(&"lightning", 28), "level 7")
+	assert_false(field.reachable(&"lightning", 36), "level 8")
+
+
+## A full bank is the only top of a load: 28 is the last level 30 points pay.
+func test_a_full_bank_climbs_a_lightning_shape_to_level_seven() -> void:
+	var plan := _plan(_caster({&"lightning": 30}), _walk_spell(false))
+	assert_eq(_climb(plan, InfusionChoices.SHAPE_SOCKET, &"lightning", 8),
+			[1, 3, 6, 10, 15, 21, 28, 28] as Array[int])
 
 
 ## A Lightning ride on the same pool counts against what the next level can take.
@@ -442,7 +460,7 @@ func test_the_hub_line_of_a_level_out_of_reach_says_what_is_missing_or_what_is_l
 	TestPools.hold(self, caster, &"lightning", 8)
 	var plan := _plan(caster, _walk_spell(false))
 	plan.set_shape(&"lightning", 6)
-	assert_eq(_hub(plan, shape, &"lightning"), "4 more for level 4", "8 of a pool that banks 10")
+	assert_eq(_hub(plan, shape, &"lightning"), "4 more for level 4", "8 of a pool that can bank the 10")
 	var small := _caster({})
 	small.stat_board.facet(&"lightning", StatDef.Role.POOL).base_value = 8.0
 	TestPools.hold(self, small, &"lightning", 8)
@@ -515,6 +533,13 @@ func test_a_volleys_stacks_step_a_point_at_a_time() -> void:
 				"%s stacks, a point a step" % id)
 	assert_eq(_volley_climb(_volley(_caster(held)), &"lightning", 4), [1, 2, 3, 4] as Array[int],
 			"Lightning stacks never climb by level")
+
+
+func test_a_full_bank_steps_a_volleys_stacks_to_all_it_holds() -> void:
+	var steps := _volley_climb(_volley(_caster({&"fire": 30})), &"fire", 31)
+	assert_eq(steps[10], 11, "past 10")
+	assert_eq(steps[29], 30, "to the whole bank")
+	assert_eq(steps[30], 30, "and no further")
 
 
 func test_a_volleys_stacks_step_down_to_empty() -> void:

@@ -59,6 +59,7 @@ func test_fresh_board_holds_three_empty_pools_at_their_authored_cap() -> void:
 			continue
 		assert_eq(pool.current, 0.0, "%s starts empty" % id)
 		assert_eq(float(pool.get_value()), def.default_value, "%s's cap is its def's" % id)
+		assert_eq(ElementPool.cap(_entity, element), 30, "%s banks up to 30" % id)
 
 
 func test_each_roster_element_names_its_pool_def() -> void:
@@ -91,6 +92,16 @@ func test_turn_start_fills_to_the_cap_and_no_further() -> void:
 	TestPools.hold(self, _entity, &"ice", int(cap) - 1)
 	_entity.begin_turn()
 	assert_eq(_pool(&"ice").current, cap, "1 short of the cap with count 3 stops at the cap")
+
+
+func test_a_pool_one_short_of_thirty_banks_one_of_its_income() -> void:
+	_entity.begin_turn()
+	for element in _ELEMENTS:
+		_set_count(element, 3)
+		TestPools.hold(self, _entity, element, 29)
+	_entity.begin_turn()
+	for element in _ELEMENTS:
+		assert_eq(ElementPool.held(_entity, element), 30, "29 held with count 3 is 30, not 32")
 
 
 # --- 3. Unspent points are held over ----------------------------------------

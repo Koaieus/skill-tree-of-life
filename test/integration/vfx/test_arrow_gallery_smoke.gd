@@ -174,6 +174,17 @@ func test_a_stacks_choice_plays_the_volley_in_the_elements_look() -> void:
 			"none: the arrow type's own look")
 
 
+## The gallery can play every load a bank can pay.
+func test_the_stack_points_range_reaches_the_banks_cap() -> void:
+	if _panel == null:
+		return
+	var hints := _panel.get_property_list().filter(
+			func(p: Dictionary) -> bool: return p.name == "stack_points")
+	assert_eq(hints.size(), 1, "the knob is there")
+	if hints.size() == 1:
+		assert_eq(str(hints[0].hint_string).split_floats(",")[1], 30.0, "the top of the range")
+
+
 ## The scene path of every arrow the live board is drawing.
 func _looks_in_flight() -> Array[String]:
 	var out: Array[String] = []
