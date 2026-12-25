@@ -454,7 +454,9 @@ func _best_attack_candidate(visible_enemies: Array[SkillNode], ranged_only: bool
 ## .can_reload]) and some bin has room — plain arrows below capacity, or a
 ## special the reload mints below its own [member AmmoType.max_stock] (ADR 0041:
 ## specials bank outside capacity, so a full plain quiver is not a full quiver). Stock is
-## every arrow held, plain and special. Σ shots_left is over every firing
+## every arrow held, plain and special — but 0 when scouts are all there is:
+## [method _gather_ranged_candidates] offers no volley of scouts alone, so they
+## cover no shot. Σ shots_left is over every firing
 ## position the entity holds, not one target's reaching subset — the question
 ## is "could my leaves fire more than I carry", whoever the target is.
 func _reload_is_due() -> bool:
@@ -463,13 +465,20 @@ func _reload_is_due() -> bool:
 	var quiver := entity.stat_board.arrows as Quiver
 	if quiver == null or not _reload_has_room(quiver):
 		return false
-	var stock: int = quiver.total_stock()
+	var stock: int = quiver.total_stock() if _stocks_a_non_scout(quiver) else 0
 	var probe := RangedAttackPlan.new()
 	probe.attacker = entity
 	var shots := 0
 	for leaf in probe.get_firing_positions():
 		shots += leaf.shots_left()
 	return stock < shots
+
+
+func _stocks_a_non_scout(quiver: Quiver) -> bool:
+	for t in _AMMO_TYPES.types:
+		if not t.is_scout() and quiver.stock_of(t.id) > 0:
+			return true
+	return false
 
 
 ## Plain arrows below capacity, or a special with a positive reload mint below
