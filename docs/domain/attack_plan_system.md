@@ -200,7 +200,9 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
   `MagicAttackPlan` filters highlights through the seat's `VisionSystem`;
   the AI keeps `AiRecon`. Baking one viewer's fog into a function the AI
   also calls would be wrong under `SeatPolicy` couch handover, where the
-  acting entity is not the viewing seat.
+  acting entity is not the viewing seat. A plan in flight without a fog of its
+  own (an AI's, a decoded one) gets the seat's from `HighlightController` for
+  the length of the flight, in every mode.
 
 ## Plumbing
 
