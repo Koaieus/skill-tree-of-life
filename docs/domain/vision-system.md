@@ -131,16 +131,28 @@ one stack on the host owner's turn end like any node status, and rides the
   adds a `SCOUT` source at `scouted_def.radius_for(node, power)` (the strongest such
   row). `_recompute` feeds those into the same `VisionCircles` index and `_circles`
   fog targets as owned discs; a scout source `max`es against an owned circle on the
-  same node. Another camp's rows draw nothing, so a hostile scout leaks nothing.
+  same node. Another camp's rows draw no disc; on a node of the viewer's own camp
+  they raise the scouted side's mark (below) and nothing else.
 - **The trigger.** Each node's own `SkillNode.statuses_changed` (apply, tick, removal
   — live and on a peer's replay), connected per node at `_ready` and on
   `graph.node_added`. The handler requests a recompute only if the node holds a
-  viewer-camp scout row now or drew a scout disc at the last recompute
-  (`_scout_nodes`), so a poison tick elsewhere never recomputes the fog.
+  viewer-camp scout row now, drew a scout disc at the last recompute
+  (`_scout_nodes`), or its `scouted_by_other` flag differs from what
+  `_is_scouted_by_other` answers now. The last is true when another camp's first
+  stack lands on a node of the viewer's camp and when its last one is gone, never
+  while the row only grows or shrinks. So a poison tick elsewhere never recomputes
+  the fog.
 - **Per-node feedback.** `SkillNode.scouted` is written beside `sensed`/`revealed`
   from the same read (true iff the node drew a scout disc for the local view); it
-  drives a lazily-instanced `skill_node/visuals/scout_marker.tscn` ring. The scouted
-  side sees the row's presence through its status readout, not this ring.
+  drives a lazily-instanced `skill_node/visuals/scout_marker.tscn` ring.
+- **The scouted side's mark.** `SkillNode.scouted_by_other` is written in the same
+  pass: true iff vision is enabled, the node's owner is in the viewer's camp, and
+  the node hosts a `scouted_def` row of a camp outside it. The camp of the owner
+  learns that the node is scouted, not by whom, not how many stacks, not the lit
+  area. The scouting camp and any third camp never get the flag, nor does a node
+  nobody owns. It drives the marker's second look (broken brackets, no icon); both
+  looks draw when both camps hold a row. The tooltip row is separate and unchanged:
+  it shows a foreign row by name only (`visible_if`).
 - **`pick_sensed`.** An `@export` marker: when true, `input_pickable = visible or
   sensed`. Toggled by the scout shot while a scout-armed ranged plan is live; default
   false. A scout type is `AmmoType.is_scout()` (a `ScoutStatus` rider) — the one

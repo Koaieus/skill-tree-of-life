@@ -819,8 +819,8 @@ func _apply_sensed_state() -> void:
 	sensed_changed.emit()
 
 
-## Scouted face: `skill_node/visuals/scout_marker.tscn`, instanced lazily on
-## the first mark so an unscouted node — the common case — carries nothing.
+## Scouted face, both looks ([member scouted], [member scouted_by_other]):
+## `skill_node/visuals/scout_marker.tscn`, instanced lazily on the first mark so an unscouted node — the common case — carries nothing.
 const SCOUT_MARKER := preload("res://skill_node/visuals/scout_marker.tscn")
 var _scout_marker: ScoutMarker = null
 
@@ -828,12 +828,15 @@ var _scout_marker: ScoutMarker = null
 func _apply_scouted_state() -> void:
 	if not is_node_ready():
 		return
-	if scouted and _scout_marker == null:
+	var shown := scouted or scouted_by_other
+	if shown and _scout_marker == null:
 		_scout_marker = SCOUT_MARKER.instantiate() as ScoutMarker
 		add_child(_scout_marker)
 	if _scout_marker != null:
 		_scout_marker.ring_radius = radius
-		_scout_marker.visible = scouted
+		_scout_marker.own = scouted
+		_scout_marker.watched = scouted_by_other
+		_scout_marker.visible = shown
 
 
 func _sync_collision() -> void:
