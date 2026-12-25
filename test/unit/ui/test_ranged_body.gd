@@ -673,11 +673,11 @@ func test_a_rebind_flies_nothing() -> void:
 	assert_eq(_flights().requested.size(), 0, "no reload, no pile→bar flights from unlaid cards")
 
 
-## The first refresh after a launch recomposes against the spent quiver: the
-## arrows that left must not fly back to the piles.
+## The first refresh after a launch reads the spent quiver: the arrows that left
+## must not fly back to the piles.
 func test_the_refresh_after_a_launch_flies_nothing_back() -> void:
-	# All but two of the leaves' shots: the drained bin still holds more, so the
-	# list is cut at the release and not while the volley flies.
+	# All but two of the leaves' shots: the drained bin still holds more, so
+	# nothing cuts the list while the volley flies.
 	_attacker.stat_board.arrows.add(_ARROW, 9)
 	_body.set_n(_body.max_n() - 2)
 	var fired := int(_counts()[_ARROW])

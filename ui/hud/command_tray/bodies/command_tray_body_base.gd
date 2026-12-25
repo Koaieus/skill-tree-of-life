@@ -54,6 +54,14 @@ func _is_own_launch_in_flight(mode: BattleSystem.AttackMode) -> bool:
 	return _battle_system != null and _battle_system.launch_in_flight_of(_player, mode) != null
 
 
+## Whether the armed plan is a flown one, about to be dropped: the release is
+## announced with nothing in flight any more, while the plan that paid still
+## stands. No refresh may write to it then.
+func _has_flown() -> bool:
+	var level := _armed_stack.find(AttackArmMode) as AttackArmMode if _armed_stack != null else null
+	return level != null and level.has_flown()
+
+
 ## The RESET button: clear the armed plan's selection.
 func _reset_plan() -> void:
 	if _armed_stack != null:
