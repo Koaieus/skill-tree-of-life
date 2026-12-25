@@ -117,6 +117,52 @@ whatever it did), ADR 0034 (armed input is a statechart stack).
     `docs/domain/elements.md` § Cast shapes.
   - **Preview.** `get_node_role` never answers `PROPAGATION` and
     `get_range_visual` draws no reach ring.
+  - **Hooks a ranged kind re-answers.** `_read_volley` (the wire fields, for a
+    kind's own `from_dict`), `_composition_errors` (the arrow list against the
+    quiver and the shots left), `_loose` (one scheduled shot's hits) and
+    `counts_as_volley()`. The schedule, the exerts, the timing and the applier
+    pass stay `resolve_against`'s.
+- **`ScoutShotPlan`** (`attack/plan/scout_shot_plan.gd`), **the Scout action** —
+  a ranged launch of its own kind beside the volley (ADR 0107): `mode` stays
+  `RANGED`, and `BattleSystem.mint_scout_plan(attacker, vision)` mints it, since
+  `mint_plan` is keyed by `AttackMode`. It reuses the volley's leaves, firing
+  schedule and quiver draw (`_consume_volley` spends its arrows and leaf shots
+  like any volley's) and answers five things itself:
+  - **Target.** Any node, whoever owns it, allocated or not. A seat's plan asks
+    that the node be visible or sensed; a decoded plan has no `viewer_vision`
+    and skips that check, so the host checks only what it can know (ADR 0035).
+  - **Reach.** `_leaf_range` is the leaf's `range` ×
+    `ScoutStatus.shot_range_factor` (authored on `scouted.tres`, read through
+    the scout arrow type's rider), so the reaching leaves, the schedule and the
+    range circles follow from one override.
+  - **Price.** `ap_cost()` is 0. `validate()` wants at least one arrow, scout
+    arrows only, within the scout stock and the shots left on the reaching
+    leaves. `effective_ammo()` is the list as written: an empty one is refused
+    as `ERR_NO_SCOUTS`, never filled with base arrows. `effective_elements()`
+    is always empty, so the bill and the wire carry no stacks.
+  - **Volley count.** `counts_as_volley()` is false (false on `AttackPlan`,
+    true on `RangedAttackPlan`): `BattleSystem._commit` notes no volley at the
+    target and `volleys_per_target` never refuses the action.
+  - **Landing.** `_loose` appends `RangedDamageFormula.scout_arrow`, a
+    zero-amount `ScoutCarrier` that rolls no crit and is gated only on its
+    firing leaf still being allocated, then `ride_scout` runs the scout type's
+    own `on_hit_effects` paired to it. The landing has no ownership mask and is
+    never `place()`d, so the carrier heads no gather and a primed node it lands
+    on does not go off. In the record the carrier is an ordinary zero-amount
+    damage hit with an ammo id, as a scout arrow on a volley already is, so the
+    record, the replay and the arrow flight need no new hit kind. The firing
+    leaves exert as a volley's do.
+  - **Wire.** The volley's fields plus `"kind": "scout"`
+    (`ScoutShotPlan.KEY_KIND`). `AttackPlanCodec` builds the subclass when the
+    key is present and an ordinary volley when it is absent; a kind it does not
+    know is refused like an unknown mode.
+  - **Roles.** The target reads `HOSTILE_TARGET` whoever owns it; every other
+    seen-or-sensed node in reach reads `IN_RANGE`, own, allied, hostile or
+    unowned alike, so a mark never tells whose node it is. The firing leaves
+    keep `ORIGIN` / `CASTER`.
+  - **Fade.** Nothing of its own: `scouted.tres` is `LINGER`, so stacks on an
+    owned node decay at its owner's turn end and stacks on an unowned node
+    once per world turn (ADR 0055).
 - **`MagicAttackPlan`** — pick the spell in the tray (`SpellPickMode`,
   `ui/spell_picker_bar`), then left-click a target directly; the cast-from node
   is auto-picked and stamped in the same click (no source-selection step).
