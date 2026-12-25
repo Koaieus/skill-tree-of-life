@@ -20,8 +20,9 @@ const CATALYST := &"catalyst"
 const CORE_HEALTH_BAR := &"core_health_bar"
 const SHOT_PIPS := &"shot_pips"
 const HP_NUMBERS := &"hp_numbers"
+const ELEMENT_GAIN := &"element_gain"
 const ON_NODE_IDS: Array[StringName] = [HEALTH_BAR, STATUS_BLIPS, TERRAIN_BARS,
-		CATALYST, CORE_HEALTH_BAR, SHOT_PIPS, HP_NUMBERS]
+		CATALYST, CORE_HEALTH_BAR, SHOT_PIPS, HP_NUMBERS, ELEMENT_GAIN]
 
 ## Readout id → mode. An id absent here reads [constant Mode.AUTO].
 @export var modes: Dictionary[StringName, Mode] = {}

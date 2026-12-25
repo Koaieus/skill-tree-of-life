@@ -784,6 +784,13 @@ func _refresh_core_health_bar(_is_core: bool) -> void:
 	core_health_bar.bind_health(pool)
 
 
+## The mark of the owner's element gains on its core:
+## `skill_node/readouts/element_gain_pips.tscn`, instanced lazily the first time
+## this node is a core, so a node that never is one carries nothing (null).
+const ELEMENT_GAIN_PIPS := preload("res://skill_node/readouts/element_gain_pips.tscn")
+var element_gain_pips: ElementGainPips = null
+
+
 ## Whether this node wears its revealed look: [member revealed], or lit by a
 ## lantern ([member lantern_lit]). The fog rule for readable detail — the core
 ## bar, the Catalyst, every on-node readout ([ReadoutGate]) — reads this.
