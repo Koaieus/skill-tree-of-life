@@ -33,7 +33,7 @@ roles. Elements are not parents of aspects, and no aspect's status is a member
   (`per_turn_mode = ADD`, `per_turn_stat_id` the count), the entity's first
   turn included (`fills_on_first_turn`), so a fresh entity opens holding one
   turn's income. Unspent points are held over. The pool is clamped to its own
-  cap (the def's `default_value`, 10, tentative) and never to the count: 1
+  cap (the def's `default_value`, 30) and never to the count: 1
   held with count 3 is 4 after the next turn start.
 - `ElementPool` (`elements/element_pool.gd`, static) is the one reader and
   writer of a pool: `held(entity, element)`, `can_pay(entity, bill)` and

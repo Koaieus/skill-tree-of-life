@@ -96,7 +96,9 @@ const _FIT_MARGIN := 70.0
 		gained_min_damage_taken = v
 		_rebuild_from_knob()
 ## Points of the picked element's stacks on a volley: each is 1 stack on every arrow.
-@export_range(1, 10, 1) var stack_points: int = 1
+## The range's top follows the bank's cap ([method ElementPool.cap]), as a literal
+## because an export hint takes constants only.
+@export_range(1, 30, 1) var stack_points: int = 1
 ## [member BattleSystem.instant_mutation] for every fire — the headless smoke
 ## sets it; the tab leaves it off so the reveal clock plays.
 @export var instant: bool = false
