@@ -820,7 +820,8 @@ func _apply_sensed_state() -> void:
 
 
 ## Scouted face, both looks ([member scouted], [member scouted_by_other]):
-## `skill_node/visuals/scout_marker.tscn`, instanced lazily on the first mark so an unscouted node — the common case — carries nothing.
+## `skill_node/visuals/scout_marker.tscn`, instanced lazily on the first mark
+## so an unscouted node — the common case — carries nothing.
 const SCOUT_MARKER := preload("res://skill_node/visuals/scout_marker.tscn")
 var _scout_marker: ScoutMarker = null
 
