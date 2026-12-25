@@ -308,7 +308,9 @@ line and no gate: it shows while a hero is bound, follows his gains live, and ne
 shows a bank (that is the turn panel's). `bind` hands it the hero's board; it drops
 the last board's subscriptions itself, so it stays out of `_binds`. The row keeps
 one pip's height (`custom_minimum_size`, twice the default `pip_radius`) so a first
-gain does not move the card; change the two together.
+gain does not move the card; change the two together. A gain past 7
+(`max_pips_per_element`) shows one pip and its number (`number_past_max`), so the row
+never widens the card: a larger pip needs a lower threshold.
 
 **XP is not this card's business.** The gauge, its "+N XP" chip and the
 level-replay state machine live in `XpTrack`. `XPRow` survives only as hidden,
