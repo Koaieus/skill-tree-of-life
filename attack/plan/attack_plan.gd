@@ -50,8 +50,8 @@ var mode: BattleSystem.AttackMode
 var resolve_seed: int = 0
 
 ## The viewing seat's fog, for caller-side vision filtering: set by whoever
-## mints the plan for a seat, null (no fog) on a plan with none, an AI's probe
-## included. Read, never written.
+## mints the plan for a seat; null (no fog) on an AI's or a decoded plan until it
+## flies, when [HighlightController] gives it the seat's. The plan only reads it.
 ##
 ## The VIEWER's, not the attacker's: under [SeatPolicy] couch handover the
 ## acting entity is not the viewing seat. So a plan filters what it answers and
