@@ -52,3 +52,24 @@ func test_the_card_wears_the_gains_and_never_the_bank() -> void:
 	_card.bind(null)
 	assert_false(_pips.is_shown(), "bound to nobody: no pips")
 	assert_true(_pips.shown_counts().is_empty())
+
+
+## Gains have no ceiling, so the card's size may not follow them. The least
+## health caption is the tightest case: the row then has the least room.
+func test_the_card_keeps_its_size_and_tells_the_truth_at_any_gain() -> void:
+	_card.bind(_entity)
+	_card.get_node("%HealthCaption").text = ""
+	_set_gains(3, 3, 3)
+	var authored := _card.get_combined_minimum_size()
+	for gains: Array in [[7, 7, 7], [8, 8, 8], [12, 1, 1], [20, 20, 20], [1, 1, 58], [200, 200, 200]]:
+		_set_gains(gains[0], gains[1], gains[2])
+		assert_eq(_card.get_combined_minimum_size(), authored, "the card's size at %s" % [gains])
+		assert_eq(_pips.shown_counts(), {&"fire": gains[0], &"ice": gains[1], &"lightning": gains[2]},
+				"no count is cut off at %s" % [gains])
+
+
+func _set_gains(fire: int, ice: int, lightning: int) -> void:
+	var wanted: Dictionary[StringName, int] = {&"fire": fire, &"ice": ice, &"lightning": lightning}
+	for element: StringName in wanted:
+		_add_gain(element, wanted[element]
+				- int(_entity.stat_board.facet(element, StatDef.Role.COUNT).get_value()))
