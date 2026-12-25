@@ -32,7 +32,7 @@ shader_parameter/active_strength = 0.0
 shader_parameter/disabled_strength = 0.0
 
 [sub_resource type="LabelSettings" id="LabelSettings_text"]
-font_size = 24
+font_size = 20
 
 [node name="LaunchAttackButton" type="Button" unique_id=1537963807]
 custom_minimum_size = Vector2(160, 64)
@@ -63,30 +63,29 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Label" type="Label" parent="." unique_id=2134566386]
+[node name="Content" type="HBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 6.0
+offset_right = -6.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Label" type="Label" parent="Content" unique_id=2134566386]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
 label_settings = SubResource("LabelSettings_text")
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="KeyChip" parent="." instance=ExtResource("3_keychip")]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -50.0
-offset_top = -24.0
-offset_right = -6.0
-offset_bottom = -6.0
-grow_horizontal = 0
-grow_vertical = 0
+[node name="KeyChip" parent="Content" instance=ExtResource("3_keychip")]
+layout_mode = 2
+size_flags_vertical = 4
 mouse_filter = 2
 font_size = 10
 action = &"ui_launch_attack"
