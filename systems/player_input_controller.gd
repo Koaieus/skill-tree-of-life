@@ -1253,25 +1253,42 @@ func _verb_level(verb: ManageVerb) -> ManageVerbMode:
 
 
 ## Arm an attack mode — the HUD's attack buttons, the melee hotkey, reform.
-## Switches (pop to root, then push); the mode already armed is a no-op, not a
+## Switches (pop to root, then push); the level already armed is a no-op, not a
 ## rebuilt plan. A refused request (mid-swing) pushes nothing. Returns whether
-## [param mode] is armed afterwards.
+## [param mode] is armed afterwards. [constant BattleSystem.AttackMode.NONE]
+## puts away whichever attack level stands, the Scout level included.
 func arm_attack(mode: BattleSystem.AttackMode) -> bool:
 	if armed_stack == null or battle_system == null:
 		return false
-	var current := armed_stack.find(AttackArmMode) as AttackArmMode
 	if mode == BattleSystem.AttackMode.NONE:
+		var current := armed_stack.find(AttackArmMode) as AttackArmMode
 		if current != null:
 			armed_stack.pop(current)
 		return false
-	# Already armed AND still holding its plan: a repeat press keeps the plan.
+	return _arm_level(_attack_level(mode))
+
+
+## Arm the Scout action ([ScoutMode]) — the tray's Scout button. The Scout plan
+## is a ranged launch of its own kind, so it has no [enum
+## BattleSystem.AttackMode] to ask [method arm_attack] for. Returns whether
+## Scout is armed afterwards; refused with no scout arrow in the quiver.
+func arm_scout() -> bool:
+	if armed_stack == null or battle_system == null:
+		return false
+	return _arm_level(ScoutMode.new(self))
+
+
+## Switch the seat to [param level], built and not yet pushed. Levels are told
+## apart by class, never by mode: Scout and Ranged share one.
+func _arm_level(level: AttackArmMode) -> bool:
+	var current := armed_stack.find(AttackArmMode) as AttackArmMode
+	# Already armed AND still holding its plan: a repeat request keeps the plan.
 	# A level left without a plan (armed on another entity's turn) is
 	# replaced, not trusted.
-	if current != null and current.mode == mode and current.plan() != null:
+	if current != null and current.get_script() == level.get_script() and current.plan() != null:
 		return true
 	if not can_player_act():
 		return false
-	var level := _attack_level(mode)
 	if not armed_stack.switch_to(level):
 		return false
 	# The first magic arm, with no sticky spell, opens the picker. Pushed here
