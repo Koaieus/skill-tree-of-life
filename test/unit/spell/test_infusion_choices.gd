@@ -436,6 +436,18 @@ func test_held_after_names_the_element_the_socket_would_hold() -> void:
 	assert_eq(InfusionChoices.held_after(plan, shape, InfusionChoices.CLEAR), [&"", 0])
 
 
+func test_only_the_clear_wedge_carries_a_glyph() -> void:
+	var plan := _plan(_caster({&"lightning": 3, &"fire": 2}), _walk_spell(false))
+	plan.set_shape(&"lightning", 1)
+	var entries := InfusionChoices.field_entries(plan, InfusionChoices.SHAPE_SOCKET)
+	assert_gt(entries.size(), 1, "precondition: elements and the clear wedge")
+	assert_true(_by_id(entries).has(InfusionChoices.CLEAR), "precondition: the clear wedge is offered")
+	for entry in entries:
+		var glyph := AspectWheelEntry.GLYPH_CLEAR if entry.id == InfusionChoices.CLEAR \
+				else AspectWheelEntry.GLYPH_NONE
+		assert_eq(entry.glyph, glyph, "%s" % entry.id)
+
+
 func _hub(plan: MagicAttackPlan, field: int, id: StringName) -> String:
 	return (_by_id(InfusionChoices.entries(plan, field))[id] as AspectWheelEntry).hub_text
 

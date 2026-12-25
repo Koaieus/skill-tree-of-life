@@ -298,6 +298,39 @@ func test_the_chooser_offers_a_clear_wedge_only_when_forged_and_it_clears_and_cl
 	assert_null(ctl.armed_stack.find(InfusionPickMode), "and the chooser closes")
 
 
+func test_an_open_socket_draws_no_line_and_its_neighbour_keeps_its_own() -> void:
+	var ctl := _armed()
+	var plan := ctl.armed_stack.attack_plan() as MagicAttackPlan
+	plan.set_shape(&"fire", 1)
+	plan.set_ride(&"fire", 1)
+	var sockets: InfusionSockets = _SOCKETS_SCENE.instantiate()
+	add_child_autofree(sockets)
+	sockets.bind(plan, ctl.armed_stack)
+	var ride := sockets.socket(RIDE)
+	var shape := sockets.socket(SHAPE)
+	var ride_line := ride.line_text()
+	var shape_line := shape.line_text()
+	assert_ne(ride_line, "", "precondition: the ride holds a line")
+	assert_ne(shape_line, "", "precondition: so does the shape")
+	assert_eq(ride.drawn_line(), ride_line, "closed: the ride draws its line")
+	assert_eq(shape.drawn_line(), shape_line, "closed: the shape draws its line")
+	ride.flash_hint("hint")
+	assert_eq(ride.drawn_line(), "hint", "closed: a flashing hint takes the line's place")
+	_press(ride, MOUSE_BUTTON_LEFT)
+	assert_true(sockets.wheel().visible, "precondition: the ride's wheel is open")
+	assert_eq(ride.drawn_line(), "", "open: the ride draws none")
+	ride.flash_hint("another")
+	assert_eq(ride.drawn_line(), "", "a flashing hint included")
+	assert_eq(shape.drawn_line(), shape_line, "the shape is not the open one")
+	assert_eq([ride.line_text(), shape.line_text()], [ride_line, shape_line], "the texts stand")
+	ride.flash_hint("")
+	_press(ride, MOUSE_BUTTON_LEFT)
+	assert_false(sockets.wheel().visible, "precondition: the wheel is closed")
+	assert_eq(ride.drawn_line(), ride_line, "closed again: the line is back")
+	assert_eq(shape.drawn_line(), shape_line)
+	assert_eq([ride.line_text(), shape.line_text()], [ride_line, shape_line], "the texts stand")
+
+
 func test_a_click_outside_the_wheel_closes_it_but_a_socket_or_the_wheel_does_not() -> void:
 	var ctl := _armed()
 	var sockets := _open_ride(ctl)

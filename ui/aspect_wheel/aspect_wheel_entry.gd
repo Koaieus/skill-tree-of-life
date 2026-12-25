@@ -19,10 +19,16 @@ var hub_text: String = ""
 ## What a pick does to its field's authored default (an element socket's
 ## wedge): [constant MARK_ADDS], [constant MARK_REPLACES], or none.
 var mark: StringName = MARK_NONE
+## What the wedge shows in place of a badge and a number:
+## [constant GLYPH_CLEAR], a cross, or none.
+var glyph: StringName = GLYPH_NONE
 
 const MARK_NONE := &""
 const MARK_ADDS := &"adds"
 const MARK_REPLACES := &"replaces"
+
+const GLYPH_NONE := &""
+const GLYPH_CLEAR := &"clear"
 
 
 func _init(p_id: StringName = &"", p_identity: Identity = null, p_value: int = 0) -> void:

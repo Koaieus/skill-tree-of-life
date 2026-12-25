@@ -60,6 +60,13 @@ signal dismissed
 	set(v):
 		fill_alpha = v
 		queue_redraw()
+## The disc behind the whole wheel, hub included, so nothing under it shows
+## through. Every channel under 1.0 so it never glows; alpha 0 draws none.
+## Tentative.
+@export var backing_color: Color = Color(0.0, 0.0, 0.0, 0.0):
+	set(v):
+		backing_color = v
+		queue_redraw()
 ## How lit tints, badges and values read.
 @export var emissive_tier: Emissive.Tier = Emissive.Tier.LABEL:
 	set(v):
@@ -265,6 +272,11 @@ func _tint(entry: AspectWheelEntry, is_hover: bool) -> Color:
 		return Color(Emissive.neutral(Emissive.stops(Emissive.Tier.INERT)), 0.45)
 	var hue := entry.identity.tint if entry.identity != null else Emissive.NEUTRAL
 	return Emissive.at(hue, Emissive.stops(hover_tier if is_hover else emissive_tier))
+
+
+## What [param entry]'s wedge prints as its value; empty when it prints none.
+func value_text(_entry_stub: AspectWheelEntry) -> String:
+	return "stub"
 
 
 ## [param text] as the hub sets it: whole words, wrapped between the badges of

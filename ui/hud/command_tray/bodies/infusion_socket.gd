@@ -401,6 +401,12 @@ func _gui_input(event: InputEvent) -> void:
 		cleared.emit(index)
 
 
+## What [method _draw] writes under the ring: nothing while this socket's wheel
+## is open over it, else the hint while it flashes, else the line.
+func drawn_line() -> String:
+	return "stub"
+
+
 func _draw() -> void:
 	var r := socket_px * 0.5 - _RING_WIDTH
 	var center := Vector2(size.x * 0.5, socket_px * 0.5)
