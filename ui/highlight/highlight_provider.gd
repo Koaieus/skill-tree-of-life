@@ -22,7 +22,7 @@ enum HighlightRole {
 	FRIENDLY_TARGET,  ## Committed allied target (heals / buffs).
 	IN_RANGE,         ## Valid candidate the provider would accept.
 	CASTER,           ## Owned node eligible to originate the armed attack (cast a spell, fire a shot).
-	INVALID,          ## Hovered-but-rejected (range / ownership / etc.).
+	INVALID,          ## A candidate that can take no more: still pickable, refused at the launch (ranged: a target that has taken all its volleys this turn).
 	REACHABLE,        ## Core-move: an owned node reachable within the MP budget.
 	PATH,             ## Edge role: a reachable / on-route edge (core-move).
 	PROPAGATION,      ## Aim-time propagation preview (#679), driven by [MagicAttackPlan].
@@ -93,6 +93,13 @@ func get_node_pip(_node: SkillNode) -> int:
 ## reaching it carries, so picking it would trim. Meaningless without a pip.
 func is_node_pip_red(_node: SkillNode) -> bool:
 	return false
+
+
+## A small count on [param node]: lit marks in [code]x[/code] of the total in
+## [code]y[/code] (ranged: volleys taken of volleys allowed this turn).
+## [code]Vector2i.ZERO[/code] = no marks.
+func get_node_marks(_node: SkillNode) -> Vector2i:
+	return Vector2i.ZERO
 
 
 ## [param node] is a committed pick that is "not using your full spec" — its

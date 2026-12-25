@@ -60,6 +60,13 @@ extends Node2D
 		pip_red = value
 		_apply_geometry()
 
+## A small count: [code]x[/code] marks lit of [code]y[/code]; ZERO = none.
+## Members that draw it read it.
+@export var marks: Vector2i = Vector2i.ZERO:
+	set(value):
+		marks = value
+		_apply_geometry()
+
 ## The muted look: a committed pick that trimmed the loadout. Members that
 ## show it fold it into [method _update_modulate].
 @export var muted: bool = false:

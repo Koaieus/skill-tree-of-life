@@ -87,6 +87,22 @@ func _process(delta: float) -> void:
 		spinner.rotation = wrapf(spinner.rotation + deg_to_rad(spin_degrees_per_second) * delta, -PI, PI)
 
 
+## How a count of marks is drawn: [member bars] single bars with the first
+## [member lit] lit, or, when [member long] is set, one long bar with
+## [member share] of it filled from the left. No bars and not long = nothing.
+class MarksLayout:
+	var bars: int = 0
+	var lit: int = 0
+	var long: bool = false
+	var share: float = 0.0
+
+
+## The layout of [param count] ([member Indicator.marks]), at most
+## [param limit] single bars before the long bar takes over.
+static func marks_layout(_count: Vector2i, _limit: int) -> MarksLayout:
+	return MarksLayout.new()
+
+
 ## A committed pick that trimmed the loadout: greyed and faded, drawn at the
 ## INERT tier — "not using your full spec" (ADR 0089 §4).
 func _update_modulate() -> void:
