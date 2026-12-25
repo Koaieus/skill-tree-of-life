@@ -18,6 +18,10 @@ extends Control
 ## judged there. Never reported by a read.
 const _PREVIEW_GAINS: Dictionary[StringName, int] = {&"fire": 3, &"ice": 1, &"lightning": 12}
 
+## On a core only: level with the bars of `skill_node.tscn`. Not authored on the
+## scene, where the hero card's instance would rise over a modal.
+const _CORE_Z := 10
+
 ## Every knob here is tentative, easy to change.
 @export_range(0.5, 20.0, 0.5, "or_greater") var pip_radius: float = 3.0:
 	set(value):
@@ -83,6 +87,7 @@ var _gains: Dictionary[StringName, int] = {}
 ## once, after `add_child`: the gate asks which tree it is in.
 func attach_node(node: SkillNode) -> void:
 	_node = node
+	z_index = _CORE_Z
 	_gate = ReadoutGate.new(self, ReadoutPolicy.ELEMENT_GAIN, node, clock,
 			ReadoutGate.DEFAULT_FADE_IN, ReadoutGate.DEFAULT_FADE_OUT, false)
 	_sync_gate()
