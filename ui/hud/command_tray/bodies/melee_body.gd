@@ -324,8 +324,9 @@ func _refresh() -> void:
 	_clear_hover()
 	var plan := _armed_plan() as MeleeAttackPlan
 	# First: Launch, the cards and the readouts below all read the carried plan.
-	# A swing in flight has paid its bill, so the pool it left trims nothing.
-	if plan != null and plan.source != null and not _is_swing_in_flight():
+	# A swing in flight has paid its bill, so the pool it left trims nothing, nor
+	# at its release, while the flown plan still stands.
+	if plan != null and plan.source != null and not _is_swing_in_flight() and not _has_flown():
 		_carry_reach(plan)
 	var max_blades := plan.max_blades() if plan != null else 1
 	var count := plan.blade_nodes.size() if plan != null else 0
@@ -553,6 +554,12 @@ func _input(event: InputEvent) -> void:
 
 func _is_swing_in_flight() -> bool:
 	return _is_own_launch_in_flight(BattleSystem.AttackMode.MELEE)
+
+
+## Whether the armed plan is a flown one, about to be dropped.
+func _has_flown() -> bool:
+	var level := _armed_stack.find(AttackArmMode) as AttackArmMode if _armed_stack != null else null
+	return level != null and level.has_flown()
 
 
 ## [method MeleeAttackPlan.validate]'s errors, verbatim, once there is a blade to

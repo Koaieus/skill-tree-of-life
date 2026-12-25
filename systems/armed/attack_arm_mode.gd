@@ -47,6 +47,13 @@ func plan() -> AttackPlan:
 	return _plan
 
 
+## Whether this level's plan has launched and is not dropped yet. Still true
+## while the release is announced, when [BattleSystem] already has nothing in
+## flight.
+func has_flown() -> bool:
+	return _flying != null
+
+
 func on_pushed() -> bool:
 	if not _request():
 		return false
