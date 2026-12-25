@@ -143,7 +143,7 @@ Review these for intentionality when adding a component that re-displays an alre
 |---|---|---|
 | `action_points` | `turn_resources_panel`, `action_cluster`, `command_tray` | pool overview, action readiness, spending gate |
 | `*_pool` | `turn_resources_panel`, the element sockets | what is banked vs what this cast may still forge. Its holder's secret: a bank is never drawn for another entity, an ally included |
-| `*_element` | `turn_resources_panel` ("+N"), the element sockets, the pips on every visible core, the core tooltip, `hero_sigil_card` | the holder's own income vs what anyone who sees the core may read of it: at a glance (pips, up to a cap) and as a number (tooltip) |
+| `*_element` | `turn_resources_panel` ("+N"), the disabled wedges of a cast's aspect wheel (`infusion_choices.gd`), the pips on every visible core, the core tooltip, `hero_sigil_card` | the holder's own income vs what anyone who sees the core may read of it: at a glance (pips, up to a cap) and as a number (tooltip) |
 | `strength` / `dexterity` | attributes panel (+radar), combat cards (effective), node stats panel (mods) | raw vs effective vs mod breakdown |
 | `health` | `hero_sigil_card` (entity gauge), `skill_node/core_health_bar.gd` | entity-level vs node-level |
 | `armor` | `combat_card_defense`, node stats panel | effective vs mod breakdown |
